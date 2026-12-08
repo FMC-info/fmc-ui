@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, type TemplateRef } from '@angular/core';
 import { FmcFieldBase, provideFieldAccessor } from './field-base';
 import { FmcFieldFrame } from './field-frame';
 
@@ -7,6 +7,9 @@ import { FmcFieldFrame } from './field-frame';
  * form la pretenda spuntata (consenso) serve Validators.requiredTrue sul controllo: il required
  * di Angular considera valido anche false.
  * In sola lettura non cambia al clic e resta leggibile (non grigia come una disabilitata).
+ * Un consenso ha spesso un link nel testo: `labelTemplate` (un ng-template) prende il posto del
+ * testo di `label`, che resta obbligatorio come versione semplice. Un clic sul link non spunta
+ * la casella (comportamento dell'HTML per gli elementi interattivi dentro un label).
  */
 @Component({
   selector: 'fmc-checkbox-field',
@@ -18,6 +21,7 @@ import { FmcFieldFrame } from './field-frame';
       inline
       [fieldId]="fieldId()"
       [label]="label()"
+      [labelTemplate]="labelTemplate()"
       [required]="required()"
       [help]="help()"
       [error]="error()"
@@ -45,6 +49,8 @@ import { FmcFieldFrame } from './field-frame';
   `,
 })
 export class FmcCheckboxField extends FmcFieldBase<boolean> {
+  readonly labelTemplate = input<TemplateRef<unknown> | null>(null);
+
   protected override writeControl(element: HTMLElement, value: boolean | null): void {
     (element as HTMLInputElement).checked = !!value;
   }

@@ -282,3 +282,35 @@ describe('@fmc/ui/form fields', () => {
     expect(q<HTMLSelectElement>('#late').selectedIndex).toBe(2);
   });
 });
+
+@Component({
+  imports: [ReactiveFormsModule, FmcCheckboxField],
+  template: `
+    <ng-template #privacy>Ho letto la <a href="/privacy">privacy</a></ng-template>
+    <fmc-checkbox-field
+      fieldId="consent"
+      label="Ho letto la privacy"
+      required
+      [labelTemplate]="privacy"
+      [formControl]="consent"
+    />
+  `,
+})
+class ConsentHost {
+  readonly consent = new FormControl(false, Validators.requiredTrue);
+}
+
+describe('fmc-checkbox-field with a label template', () => {
+  it('shows the template in the label, keeps the asterisk and does not tick on the link', () => {
+    const fixture = TestBed.createComponent(ConsentHost);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const label = el.querySelector('label[for="consent"]') as HTMLLabelElement;
+    const link = label.querySelector('a') as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toBe('/privacy');
+    expect(label.querySelector('.fmc-field-required')).not.toBeNull();
+    link.addEventListener('click', (event) => event.preventDefault());
+    link.click();
+    expect(fixture.componentInstance.consent.value).toBe(false);
+  });
+});

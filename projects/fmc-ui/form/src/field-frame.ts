@@ -1,5 +1,11 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, booleanAttribute, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  booleanAttribute,
+  input,
+  type TemplateRef,
+} from '@angular/core';
 
 /**
  * Cornice comune dei campi: etichetta sopra (o accanto, per la casella), asterisco, aiuto ed
@@ -14,7 +20,11 @@ import { ChangeDetectionStrategy, Component, booleanAttribute, input } from '@an
   template: `
     <ng-template #labelTpl>
       <label class="fmc-field-label" [attr.for]="fieldId()">
-        {{ label() }}
+        @if (labelTemplate(); as custom) {
+          <ng-container [ngTemplateOutlet]="custom" />
+        } @else {
+          {{ label() }}
+        }
         @if (required()) {
           <span class="fmc-field-required" aria-hidden="true">*</span>
         }
@@ -44,6 +54,8 @@ import { ChangeDetectionStrategy, Component, booleanAttribute, input } from '@an
 export class FmcFieldFrame {
   readonly fieldId = input.required<string>();
   readonly label = input.required<string>();
+  /** Etichetta con markup (es. un link), al posto del testo di `label`. */
+  readonly labelTemplate = input<TemplateRef<unknown> | null>(null);
   readonly required = input(false, { transform: booleanAttribute });
   readonly inline = input(false, { transform: booleanAttribute });
   readonly help = input<string | null | undefined>(null);

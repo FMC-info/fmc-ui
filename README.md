@@ -32,7 +32,7 @@ Un componente per tipo di campo, per i form reattivi (`formControlName`). L'erro
 
 Da sapere:
 
-- `required` mette asterisco e `aria-required`; la validazione resta del form. Una casella da spuntare per forza (consenso) vuole `Validators.requiredTrue`.
+- `required` mette asterisco e `aria-required`; la validazione resta del form. Una casella da spuntare per forza (consenso) vuole `Validators.requiredTrue`; se il suo testo ha un link, lo si passa come `ng-template` in `labelTemplate` (`label` resta, in testo semplice).
 - Disabilitato solo dal form (`control.disable()`), non con un attributo.
 - `fmc-date-field withTime` accetta e restituisce `YYYY-MM-DDTHH:mm` (senza secondi né fuso): un valore con il fuso va convertito prima.
 - La select in sola lettura si mostra disabilitata (il controllo nativo non ha una sola lettura).
