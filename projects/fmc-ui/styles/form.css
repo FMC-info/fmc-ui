@@ -1,0 +1,121 @@
+/*
+ * Aspetto dei campi di @fmc/ui/form (S05, S06, S10). Il progetto lo importa nel suo foglio
+ * globale, dopo i token:  @import '@fmc/ui/styles/form.css';
+ *
+ * - Tutto in @layer components e a specificità zero con :where(): una utility del progetto o
+ *   lo stile di un componente lo corregge senza !important.
+ * - Colori e misure solo dai token del sito (S04), elencati nel README del pacchetto:
+ *   --brand-field-text, -bg, -border, -placeholder, -radius, -focus, -ring, -error,
+ *   -disabled-bg, -readonly-border.
+ * - Bordo e sfondo sempre visibili, segnaposto di colore diverso dal testo, focus con anello,
+ *   errore con bordo e testo (mai solo il colore: c'è anche l'icona), sola lettura riconoscibile.
+ */
+
+@layer components {
+  :where(.fmc-field, .fmc-field-stack) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+
+  :where(.fmc-field-label) {
+    font-weight: 600;
+    font-size: 0.9rem;
+    color: var(--brand-field-text);
+  }
+
+  :where(.fmc-field-required) {
+    color: var(--brand-field-error);
+    margin-inline-start: 0.15em;
+  }
+
+  :where(.fmc-input) {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.75rem;
+    font: inherit;
+    font-size: 1rem;
+    line-height: 1.4;
+    color: var(--brand-field-text);
+    background: var(--brand-field-bg);
+    border: 1px solid var(--brand-field-border);
+    border-radius: var(--brand-field-radius);
+    transition:
+      border-color 0.15s,
+      box-shadow 0.15s;
+  }
+
+  :where(textarea.fmc-input) {
+    min-height: 6rem;
+    resize: vertical;
+  }
+
+  :where(.fmc-input)::placeholder {
+    color: var(--brand-field-placeholder);
+    opacity: 1;
+  }
+
+  :where(.fmc-input:focus-visible, .fmc-checkbox:focus-visible) {
+    /* trasparente, non none: con il contrasto forzato di Windows resta l'unico segno del focus */
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    border-color: var(--brand-field-focus);
+    box-shadow: 0 0 0 3px var(--brand-field-ring);
+  }
+
+  :where(.fmc-input[aria-invalid='true'], .fmc-checkbox[aria-invalid='true']) {
+    border-color: var(--brand-field-error);
+  }
+
+  :where(.fmc-input:disabled) {
+    background: var(--brand-field-disabled-bg);
+    cursor: not-allowed;
+    opacity: 0.75;
+  }
+
+  :where(.fmc-input:read-only:not(:disabled, select)) {
+    border-style: dashed;
+    border-color: var(--brand-field-readonly-border);
+  }
+
+  :where(.fmc-field-check) {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  :where(.fmc-field-check .fmc-field-label) {
+    font-weight: 400;
+  }
+
+  :where(.fmc-checkbox) {
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: 0.1rem 0 0;
+    accent-color: var(--brand-field-focus);
+  }
+
+  :where(.fmc-field-help) {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--brand-field-placeholder);
+  }
+
+  :where(.fmc-field-error) {
+    display: flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--brand-field-error);
+  }
+
+  :where(.fmc-field-counter) {
+    align-self: flex-end;
+    font-size: 0.8rem;
+    color: var(--brand-field-placeholder);
+  }
+}

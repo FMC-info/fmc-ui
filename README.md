@@ -16,6 +16,35 @@ In sviluppo, dalla cartella accanto al progetto (K08): `npm run watch` qui e `"@
 
 Si importa dai punti di ingresso separati, mai dal principale: `import { formatDuration } from '@fmc/ui/format';`.
 
+## Campi dei form (`@fmc/ui/form`)
+
+Un componente per tipo di campo, per i form reattivi (`formControlName`). L'errore da mostrare lo passa chi compone il form:
+
+```html
+<fmc-text-field
+  formControlName="email"
+  type="email"
+  label="Email"
+  required
+  [error]="emailError()"
+/>
+```
+
+Da sapere:
+
+- `required` mette asterisco e `aria-required`; la validazione resta del form. Una casella da spuntare per forza (consenso) vuole `Validators.requiredTrue`.
+- Disabilitato solo dal form (`control.disable()`), non con un attributo.
+- `fmc-date-field withTime` accetta e restituisce `YYYY-MM-DDTHH:mm` (senza secondi né fuso): un valore con il fuso va convertito prima.
+- La select in sola lettura si mostra disabilitata (il controllo nativo non ha una sola lettura).
+
+L'aspetto sta in un foglio da importare nel CSS globale del progetto, dopo i token:
+
+```css
+@import '@fmc/ui/styles/form.css';
+```
+
+Token che il progetto deve definire: `--brand-field-text`, `--brand-field-bg`, `--brand-field-border`, `--brand-field-placeholder`, `--brand-field-radius`, `--brand-field-focus`, `--brand-field-ring`, `--brand-field-error`, `--brand-field-disabled-bg`, `--brand-field-readonly-border`. Le icone dell'errore sono di Bootstrap Icons, che il progetto importa già (C06).
+
 ## Compatibilità (K09)
 
 La libreria si costruisce con la versione principale di Angular più vecchia ancora usata da un progetto e vale fino a 2 versioni più avanti. La CI prova un'app per ogni versione della tabella.

@@ -57,6 +57,8 @@ jobs:
         run: |
           app=$(ls src/app/app.ts src/app/app.component.ts 2>/dev/null | head -1)
           sed -i "1i import { formatDuration } from '@fmc/ui/format';\nexport const FMC_COMPAT_CHECK = formatDuration(90);" "$app"
+          sed -i "1i import { FmcTextField } from '@fmc/ui/form';\nexport const FMC_FORM_CHECK = FmcTextField;" "$app"
+          echo "@import '@fmc/ui/styles/form.css';" >> src/styles.css
       - name: Build the app
         working-directory: compat
         run: npx ng build

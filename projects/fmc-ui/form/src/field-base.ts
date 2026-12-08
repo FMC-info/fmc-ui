@@ -1,0 +1,91 @@
+import {
+  Directive,
+  ElementRef,
+  booleanAttribute,
+  computed,
+  forwardRef,
+  input,
+  signal,
+  type Provider,
+  type Type,
+  viewChild,
+} from '@angular/core';
+import { NG_VALUE_ACCESSOR, type ControlValueAccessor } from '@angular/forms';
+
+let nextId = 0;
+
+/**
+ * Base comune dei campi: input condivisi, id collegati e ControlValueAccessor (form reattivi).
+ *
+ * `value` è il valore corrente (contatori, opzione scelta); `shown` è ciò che il form ha scritto
+ * e serve al primo disegno. Dopo, writeValue scrive nel controllo (#control) direttamente: il
+ * binding di Angular non riscriverebbe un valore uguale al precedente (reset dopo l'invio), e
+ * legarlo a `value` svuoterebbe il campo mentre si digita (una data a metà o "1." valgono null).
+ */
+@Directive()
+export abstract class FmcFieldBase<T> implements ControlValueAccessor {
+  readonly label = input.required<string>();
+  readonly required = input(false, { transform: booleanAttribute });
+  readonly readonly = input(false, { transform: booleanAttribute });
+  readonly help = input<string | null | undefined>(null);
+  readonly error = input<string | null | undefined>(null);
+  readonly placeholder = input<string | null | undefined>(null);
+  readonly autocomplete = input<string | null | undefined>(null);
+  readonly name = input<string | null | undefined>(null);
+  readonly fieldId = input<string>(`fmc-field-${nextId++}`);
+
+  protected readonly value = signal<T | null>(null);
+  protected readonly shown = signal<T | null>(null);
+  private readonly control = viewChild<ElementRef<HTMLElement>>('control');
+
+  /**
+   * Disabilitato solo dal form (control.disable()): niente input `disabled`, che con
+   * formControlName grigerebbe il campo lasciando il valore nel form e i validatori attivi.
+   */
+  protected readonly isDisabled = signal(false);
+
+  protected readonly helpId = computed(() => `${this.fieldId()}-help`);
+  protected readonly errorId = computed(() => `${this.fieldId()}-error`);
+  protected readonly describedBy = computed(() => {
+    const ids = [this.help() ? this.helpId() : '', this.error() ? this.errorId() : ''];
+    return ids.filter(Boolean).join(' ') || null;
+  });
+
+  private onChange: (value: T | null) => void = () => undefined;
+  protected onTouched: () => void = () => undefined;
+
+  writeValue(value: T | null): void {
+    this.value.set(value ?? null);
+    this.shown.set(value ?? null);
+    const element = this.control()?.nativeElement;
+    if (element) this.writeControl(element, value ?? null);
+  }
+
+  /** Scrive il valore nel controllo; casella e select lo ridefiniscono. */
+  protected writeControl(element: HTMLElement, value: T | null): void {
+    (element as HTMLInputElement).value = value == null ? '' : String(value);
+  }
+
+  registerOnChange(fn: (value: T | null) => void): void {
+    this.onChange = fn;
+  }
+
+  registerOnTouched(fn: () => void): void {
+    this.onTouched = fn;
+  }
+
+  setDisabledState(disabled: boolean): void {
+    this.isDisabled.set(disabled);
+  }
+
+  /** Da chiamare quando l'utente cambia il valore. */
+  protected updateValue(value: T | null): void {
+    this.value.set(value);
+    this.onChange(value);
+  }
+}
+
+/** Provider NG_VALUE_ACCESSOR per un componente di campo. */
+export function provideFieldAccessor(component: () => Type<unknown>): Provider {
+  return { provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(component), multi: true };
+}

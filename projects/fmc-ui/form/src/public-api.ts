@@ -1,0 +1,18 @@
+/*
+ * @fmc/ui/form: un componente per ogni tipo di campo (S10), tutti con etichetta sopra, segno di
+ * obbligatorio (asterisco visibile e aria-required), aiuto ed errore collegati al controllo con
+ * aria-describedby, stati disabilitato e sola lettura.
+ * L'aspetto sta in styles/form.css del pacchetto, che il progetto importa nel suo foglio globale:
+ * i componenti scrivono solo classi fmc-, i colori vengono dai token --brand-field-* del sito.
+ * Si usano con i form reattivi (formControlName / formControl); l'errore da mostrare lo passa
+ * chi compone il form (messaggio di validazione o errore del server sul campo).
+ */
+
+export * from './field-base';
+export * from './field-frame';
+export * from './text-field';
+export * from './textarea-field';
+export * from './number-field';
+export * from './date-field';
+export * from './select-field';
+export * from './checkbox-field';

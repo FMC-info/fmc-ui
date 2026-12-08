@@ -1,0 +1,55 @@
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { FmcFieldBase, provideFieldAccessor } from './field-base';
+import { FmcFieldFrame } from './field-frame';
+
+/**
+ * Casella singola, con l'etichetta accanto. `required` dà asterisco e aria-required; perché il
+ * form la pretenda spuntata (consenso) serve Validators.requiredTrue sul controllo: il required
+ * di Angular considera valido anche false.
+ * In sola lettura non cambia al clic e resta leggibile (non grigia come una disabilitata).
+ */
+@Component({
+  selector: 'fmc-checkbox-field',
+  imports: [FmcFieldFrame],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [provideFieldAccessor(() => FmcCheckboxField)],
+  template: `
+    <fmc-field-frame
+      inline
+      [fieldId]="fieldId()"
+      [label]="label()"
+      [required]="required()"
+      [help]="help()"
+      [error]="error()"
+      [helpId]="helpId()"
+      [errorId]="errorId()"
+    >
+      <input
+        #control
+        class="fmc-checkbox"
+        type="checkbox"
+        [id]="fieldId()"
+        [attr.name]="name()"
+        [checked]="!!shown()"
+        [disabled]="isDisabled()"
+        [required]="required()"
+        [attr.aria-required]="required() || null"
+        [attr.aria-invalid]="error() ? true : null"
+        [attr.aria-describedby]="describedBy()"
+        [attr.aria-readonly]="readonly() || null"
+        (click)="blockIfReadonly($event)"
+        (change)="updateValue($any($event.target).checked)"
+        (blur)="onTouched()"
+      />
+    </fmc-field-frame>
+  `,
+})
+export class FmcCheckboxField extends FmcFieldBase<boolean> {
+  protected override writeControl(element: HTMLElement, value: boolean | null): void {
+    (element as HTMLInputElement).checked = !!value;
+  }
+
+  protected blockIfReadonly(event: Event): void {
+    if (this.readonly()) event.preventDefault();
+  }
+}
