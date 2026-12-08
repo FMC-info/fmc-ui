@@ -1,0 +1,68 @@
+import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
+import { FmcFieldBase, provideFieldAccessor } from './field-base';
+import { FmcFieldFrame } from './field-frame';
+
+/**
+ * Password con il pulsante per mostrarla (aria-pressed). I testi del pulsante li passa il
+ * progetto, tradotti. `autocomplete` va scelto da chi compone il form: `new-password` quando si
+ * imposta, `current-password` quando si chiede quella attuale (il gestore delle password lo usa).
+ */
+@Component({
+  selector: 'fmc-password-field',
+  imports: [FmcFieldFrame],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [provideFieldAccessor(() => FmcPasswordField)],
+  template: `
+    <fmc-field-frame
+      [fieldId]="fieldId()"
+      [label]="label()"
+      [required]="required()"
+      [help]="help()"
+      [error]="error()"
+      [helpId]="helpId()"
+      [errorId]="errorId()"
+    >
+      <div class="fmc-input-group">
+        <input
+          #control
+          class="fmc-input"
+          [id]="fieldId()"
+          [type]="visible() ? 'text' : 'password'"
+          [attr.name]="name()"
+          [value]="shown() ?? ''"
+          [disabled]="isDisabled()"
+          [readOnly]="readonly()"
+          [required]="required()"
+          [attr.aria-required]="required() || null"
+          [attr.aria-invalid]="error() ? true : null"
+          [attr.aria-describedby]="describedBy()"
+          [attr.placeholder]="placeholder()"
+          [attr.autocomplete]="autocomplete()"
+          (input)="updateValue($any($event.target).value)"
+          (blur)="onTouched()"
+        />
+        <button
+          type="button"
+          class="fmc-input-addon"
+          [attr.aria-controls]="fieldId()"
+          [attr.aria-pressed]="visible()"
+          [attr.aria-label]="visible() ? hideLabel() : showLabel()"
+          [disabled]="isDisabled()"
+          (click)="visible.set(!visible())"
+        >
+          <i
+            class="bi"
+            [class.bi-eye]="!visible()"
+            [class.bi-eye-slash]="visible()"
+            aria-hidden="true"
+          ></i>
+        </button>
+      </div>
+    </fmc-field-frame>
+  `,
+})
+export class FmcPasswordField extends FmcFieldBase<string> {
+  readonly showLabel = input('Mostra password');
+  readonly hideLabel = input('Nascondi password');
+  protected readonly visible = signal(false);
+}

@@ -16,3 +16,7 @@ export * from './number-field';
 export * from './date-field';
 export * from './select-field';
 export * from './checkbox-field';
+export * from './checkbox-group-field';
+export * from './password-field';
+export * from './time-field';
+export * from './file-field';

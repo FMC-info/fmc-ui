@@ -3,6 +3,7 @@
 ## 0.2.0 (non pubblicata)
 
 - Punto di ingresso `@fmc/ui/form` con i primi campi per i form reattivi: `fmc-text-field` (testo, email, telefono), `fmc-textarea-field`, `fmc-number-field`, `fmc-date-field` (data e data-ora), `fmc-select-field`, `fmc-checkbox-field`. Etichetta sopra, asterisco con `aria-required`, aiuto ed errore collegati con `aria-describedby`, stati disabilitato e sola lettura. La casella accetta un'etichetta con markup (`labelTemplate`), per i consensi con un link.
+- Altri campi: `fmc-password-field` (pulsante mostra/nascondi con `aria-pressed`), `fmc-time-field`, `fmc-checkbox-group-field` (scelta multipla a caselle, con gruppi apribili e «seleziona tutti»), `fmc-file-field` (anteprima per le immagini, nome e dimensione per gli altri file, limite di peso `maxSize` con errore sul campo, `accept`). Funzione `formatFileSize`. I testi dei campi sono input con il default in italiano, da tradurre nel progetto.
 - Foglio `@fmc/ui/styles/form.css` con l'aspetto dei campi dai token `--brand-field-*`, in `@layer components` e a specificità zero.
 - `@angular/forms` fra le `peerDependencies`.
 

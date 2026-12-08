@@ -118,4 +118,126 @@
     font-size: 0.8rem;
     color: var(--brand-field-placeholder);
   }
+
+  /* Password: pulsante attaccato al campo */
+  :where(.fmc-input-group) {
+    display: flex;
+  }
+
+  :where(.fmc-input-group .fmc-input) {
+    flex: 1;
+    min-width: 0;
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  :where(.fmc-input-addon) {
+    flex: none;
+    min-width: 2.75rem;
+    padding: 0 0.75rem;
+    font: inherit;
+    color: var(--brand-field-text);
+    background: var(--brand-field-bg);
+    border: 1px solid var(--brand-field-border);
+    border-inline-start: 0;
+    border-start-end-radius: var(--brand-field-radius);
+    border-end-end-radius: var(--brand-field-radius);
+    cursor: pointer;
+  }
+
+  :where(
+    .fmc-input-addon:focus-visible,
+    .fmc-check-all:focus-visible,
+    .fmc-check-group > summary:focus-visible
+  ) {
+    outline: 2px solid var(--brand-field-focus);
+    outline-offset: 2px;
+  }
+
+  :where(.fmc-input-addon:disabled) {
+    cursor: not-allowed;
+    opacity: 0.75;
+  }
+
+  /* File: il pulsante nativo resta, dentro la cornice del campo */
+  :where(.fmc-file-input) {
+    padding: 0.4rem 0.5rem;
+    cursor: pointer;
+  }
+
+  :where(.fmc-file-preview) {
+    max-width: 12rem;
+    max-height: 8rem;
+    object-fit: contain;
+    border: 1px solid var(--brand-field-border);
+    border-radius: var(--brand-field-radius);
+    background: var(--brand-field-bg);
+  }
+
+  :where(.fmc-file-info) {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--brand-field-text);
+    overflow-wrap: anywhere;
+  }
+
+  /* Gruppo di caselle */
+  :where(.fmc-check-fieldset) {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  :where(.fmc-check-fieldset > legend) {
+    margin-bottom: 0.25rem;
+    padding: 0;
+  }
+
+  :where(.fmc-check-list) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    padding: 0.5rem 0;
+  }
+
+  :where(.fmc-check-item) {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 0.4rem;
+    color: var(--brand-field-text);
+    cursor: pointer;
+  }
+
+  :where(.fmc-check-group) {
+    margin-top: 0.4rem;
+    padding: 0.4rem 0.75rem;
+    border: 1px solid var(--brand-field-border);
+    border-radius: var(--brand-field-radius);
+  }
+
+  :where(.fmc-check-group > summary) {
+    font-weight: 600;
+    color: var(--brand-field-text);
+    cursor: pointer;
+  }
+
+  :where(.fmc-check-count) {
+    margin-inline-start: 0.4rem;
+    font-weight: 400;
+    font-size: 0.85rem;
+    color: var(--brand-field-placeholder);
+  }
+
+  :where(.fmc-check-all) {
+    margin-top: 0.4rem;
+    padding: 0;
+    font: inherit;
+    font-size: 0.85rem;
+    color: var(--brand-field-text);
+    text-decoration: underline;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
 }
