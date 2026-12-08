@@ -36,7 +36,7 @@ Da sapere:
 - Disabilitato solo dal form (`control.disable()`), non con un attributo.
 - `fmc-date-field withTime` accetta e restituisce `YYYY-MM-DDTHH:mm` (senza secondi né fuso): un valore con il fuso va convertito prima.
 - La select in sola lettura si mostra disabilitata (il controllo nativo non ha una sola lettura).
-- `fmc-file-field` ha come valore il `File` scelto (o `null`): un file oltre `maxSize` (byte) non entra nel form e mostra il suo errore (`tooLargeMessage`, con `{max}`). Con `currentUrl` mostra il file già salvato e `required` non vale più. Limiti e formati li legge il progetto dai metadati del backend.
+- `fmc-file-field` ha come valore il `File` scelto (o `null`): un file oltre `maxSize` (byte) non entra nel form, mostra il suo errore (`tooLargeMessage`, con `{max}`) e lascia il controllo non valido (`fileTooLarge`) finché non se ne sceglie un altro. Con `currentUrl` mostra il file già salvato e `required` non vale più. Limiti e formati li legge il progetto dai metadati del backend.
 - I testi propri dei campi (mostra/nascondi password, «seleziona tutti», file troppo grande) sono input con il default in italiano: un progetto multilingua li passa tradotti.
 
 L'aspetto sta in un foglio da importare nel CSS globale del progetto, dopo i token:

@@ -7,8 +7,10 @@ import {
   computed,
   inject,
   input,
+  forwardRef,
   signal,
 } from '@angular/core';
+import { NG_VALIDATORS, type ValidationErrors, type Validator } from '@angular/forms';
 import { FmcFieldBase, provideFieldAccessor } from './field-base';
 import { FmcFieldFrame } from './field-frame';
 
@@ -23,8 +25,10 @@ export function formatFileSize(bytes: number, locale = 'it'): string {
 /**
  * File e immagine (U17): un solo campo. Formati (`accept`) e peso massimo (`maxSize`, in byte)
  * li passa chi compone il form, letti dai metadati del backend: mai scritti nel frontend.
- * Il valore è il File scelto, o null. Un file più pesante del limite non entra nel form e il
- * campo mostra `tooLargeMessage` ({max} = limite leggibile); il server lo controlla comunque.
+ * Il valore è il File scelto, o null. Un file più pesante del limite non entra nel form, il
+ * campo mostra `tooLargeMessage` ({max} = limite leggibile) e il controllo resta non valido
+ * (`fileTooLarge`) finché non si sceglie un altro file: il form non si salva senza il file
+ * credendo di averlo caricato. Il server lo controlla comunque.
  * Con `image` mostra l'anteprima (del file scelto o di `currentUrl`, quello già salvato); per
  * gli altri file nome e peso. Le anteprime si liberano quando cambiano e quando il campo sparisce.
  */
@@ -32,7 +36,10 @@ export function formatFileSize(bytes: number, locale = 'it'): string {
   selector: 'fmc-file-field',
   imports: [FmcFieldFrame],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [provideFieldAccessor(() => FmcFileField)],
+  providers: [
+    provideFieldAccessor(() => FmcFileField),
+    { provide: NG_VALIDATORS, useExisting: forwardRef(() => FmcFileField), multi: true },
+  ],
   template: `
     <fmc-field-frame
       [fieldId]="fieldId()"
@@ -67,7 +74,7 @@ export function formatFileSize(bytes: number, locale = 'it'): string {
     </fmc-field-frame>
   `,
 })
-export class FmcFileField extends FmcFieldBase<File> {
+export class FmcFileField extends FmcFieldBase<File> implements Validator {
   readonly accept = input<string | null | undefined>(null);
   readonly maxSize = input<number | null | undefined>(null);
   readonly image = input(false, { transform: booleanAttribute });
@@ -80,6 +87,7 @@ export class FmcFileField extends FmcFieldBase<File> {
   protected readonly chosen = signal<File | null>(null);
   protected readonly preview = signal<string | null>(null);
   private readonly tooLarge = signal(false);
+  private validatorChange: () => void = () => undefined;
 
   protected readonly shownError = computed(() =>
     this.tooLarge()
@@ -95,6 +103,14 @@ export class FmcFileField extends FmcFieldBase<File> {
   constructor() {
     super();
     inject(DestroyRef).onDestroy(() => this.setPreview(null));
+  }
+
+  validate(): ValidationErrors | null {
+    return this.tooLarge() ? { fileTooLarge: { max: this.maxSize() } } : null;
+  }
+
+  registerOnValidatorChange(fn: () => void): void {
+    this.validatorChange = fn;
   }
 
   protected size(bytes: number): string {
@@ -119,8 +135,11 @@ export class FmcFileField extends FmcFieldBase<File> {
     if (value) return;
     (element as HTMLInputElement).value = '';
     this.chosen.set(null);
-    this.tooLarge.set(false);
     this.setPreview(null);
+    if (this.tooLarge()) {
+      this.tooLarge.set(false);
+      this.validatorChange();
+    }
   }
 
   private setPreview(url: string | null): void {

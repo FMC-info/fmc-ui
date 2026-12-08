@@ -168,6 +168,19 @@ describe('@fmc/ui/form extra fields', () => {
     expect(createUrl).not.toHaveBeenCalled();
   });
 
+  it('keeps the form invalid while the file is too heavy, until another choice or a reset', () => {
+    const { fixture, host, q } = setup();
+    const input = q<HTMLInputElement>('#logo');
+    choose(input, new File(['x'.repeat(2048)], 'big.png'));
+    fixture.detectChanges();
+    expect(host.form.get('logo')!.errors).toEqual({ fileTooLarge: { max: 1024 } });
+    choose(input, new File(['a'], 'a.png'));
+    expect(host.form.get('logo')!.valid).toBe(true);
+    choose(input, new File(['x'.repeat(2048)], 'big.png'));
+    host.form.reset();
+    expect(host.form.get('logo')!.valid).toBe(true);
+  });
+
   it('forgets the file when the choice is cancelled or the form is reset', () => {
     const { fixture, host, q } = setup();
     const input = q<HTMLInputElement>('#logo');
