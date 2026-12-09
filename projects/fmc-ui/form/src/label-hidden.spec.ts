@@ -10,7 +10,16 @@ import { FmcTextareaField } from './textarea-field';
 import { FmcTimeField } from './time-field';
 
 // Tutti i campi con l'etichetta sopra: le caselle e i gruppi non hanno labelHidden (README)
-const FIELDS = ['text', 'number', 'select', 'date', 'textarea', 'time', 'password', 'file'];
+const FIELDS = [
+  ['text', 'Testo'],
+  ['number', 'Numero'],
+  ['select', 'Scelta'],
+  ['date', 'Data'],
+  ['textarea', 'Note'],
+  ['time', 'Ora'],
+  ['password', 'Password'],
+  ['file', 'File'],
+];
 
 @Component({
   imports: [
@@ -41,12 +50,12 @@ class Host {}
 describe('labelHidden', () => {
   it.each(FIELDS)(
     'keeps the label of the %s field tied to the control, hidden from view only',
-    (type) => {
+    (type, text) => {
       const fixture = TestBed.createComponent(Host);
       fixture.detectChanges();
       const host = fixture.nativeElement as HTMLElement;
       const label = host.querySelector(`label[for="f-${type}"]`)!;
-      expect(label.textContent?.trim()).toBeTruthy();
+      expect(label.textContent?.trim()).toBe(text);
       expect(label.classList).toContain('fmc-field-label-hidden');
       expect(host.querySelector(`#f-${type}`)).not.toBeNull();
     },
