@@ -56,7 +56,7 @@ const PALETTE_SIZE = 8;
               <tr>
                 <th scope="row">{{ l }}</th>
                 @for (s of series(); track $index) {
-                  <td>{{ format(s.data[i] ?? 0) }}</td>
+                  <td>{{ format(s.data[i] || 0) }}</td>
                 }
               </tr>
             }

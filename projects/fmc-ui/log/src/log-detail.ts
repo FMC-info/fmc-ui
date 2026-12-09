@@ -1,0 +1,116 @@
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { Tag } from 'primeng/tag';
+
+/** Una modifica di campo; `label` manca nelle righe vecchie copiate. */
+export interface FmcLogChange {
+  field: string;
+  label?: string;
+  old: unknown;
+  new: unknown;
+}
+
+/** Forma di `Log.detail` scritta da `log_event` di fmc-django. */
+export interface FmcLogDetailData {
+  action?: string;
+  info?: string;
+  changes?: FmcLogChange[];
+  data?: Record<string, unknown>;
+}
+
+/** Colore di p-tag per la gravità del log (L05); `C` solo nelle righe vecchie copiate. */
+export const FMC_LOG_SEVERITY: Readonly<Record<string, 'info' | 'warn' | 'danger' | 'contrast'>> = {
+  I: 'info',
+  W: 'warn',
+  E: 'danger',
+  C: 'danger',
+  S: 'contrast',
+  F: 'contrast',
+};
+
+/** Il dettaglio ha qualcosa da aprire (modifiche o istantanea): serve a chi decide se espandere la riga. */
+export function hasFmcLogDetail(detail: FmcLogDetailData | null | undefined): boolean {
+  return !!(detail && (detail.changes?.length || (detail.data && Object.keys(detail.data).length)));
+}
+
+/**
+ * Dettaglio di una riga del log di audit (fmc-django): azione, descrizione, tabella delle
+ * modifiche (prima e dopo) e istantanea dei dati. Solo presentazione: la pagina della lista resta
+ * del progetto. I titoli della tabella sono input con il default in italiano, da tradurre nel
+ * progetto. I valori arrivano già oscurati dal backend (`[REDACTED]`): qui non si filtra niente.
+ */
+@Component({
+  selector: 'fmc-log-detail',
+  imports: [Tag],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="fmc-log-detail">
+      @if (detail().action || detail().info) {
+        <div class="fmc-log-head">
+          @if (detail().action) {
+            <p-tag [value]="detail().action" [severity]="severity()" />
+          }
+          @if (detail().info) {
+            <span class="fmc-log-info">{{ detail().info }}</span>
+          }
+        </div>
+      }
+
+      @if (changes().length) {
+        <table class="fmc-log-changes" [attr.aria-label]="changesLabel()">
+          <thead>
+            <tr>
+              <th scope="col">{{ fieldLabel() }}</th>
+              <th scope="col">{{ oldLabel() }}</th>
+              <th scope="col">{{ newLabel() }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of changes(); track c.field) {
+              <tr>
+                <th scope="row" class="fmc-log-field">{{ c.label || c.field }}</th>
+                <td class="fmc-log-old">{{ format(c.old) }}</td>
+                <td class="fmc-log-new">{{ format(c.new) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+
+      @if (dataRows().length) {
+        <dl class="fmc-log-data">
+          @for (r of dataRows(); track r.key) {
+            <div class="fmc-log-data-row">
+              <dt>{{ r.key }}</dt>
+              <dd>{{ r.value }}</dd>
+            </div>
+          }
+        </dl>
+      }
+    </div>
+  `,
+})
+export class FmcLogDetail {
+  readonly detail = input.required<FmcLogDetailData>();
+  /** Gravità della riga (I, W, E, S, F; C nelle righe vecchie): colore dell'azione. */
+  readonly type = input('');
+  /** Nome della tabella delle modifiche per i lettori di schermo. */
+  readonly changesLabel = input('Modifiche');
+  readonly fieldLabel = input('Campo');
+  readonly oldLabel = input('Prima');
+  readonly newLabel = input('Dopo');
+
+  protected readonly severity = computed(() => FMC_LOG_SEVERITY[this.type()] ?? 'info');
+  protected readonly changes = computed(() => this.detail().changes ?? []);
+  protected readonly dataRows = computed(() =>
+    Object.entries(this.detail().data ?? {}).map(([key, value]) => ({
+      key,
+      value: this.format(value),
+    })),
+  );
+
+  // Vuoto e null diventano un trattino: una cella vuota sembrerebbe un dato mancante per errore
+  protected format(value: unknown): string {
+    if (value === null || value === undefined || value === '') return '—';
+    return typeof value === 'object' ? JSON.stringify(value) : String(value);
+  }
+}

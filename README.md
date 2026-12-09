@@ -69,10 +69,38 @@ Da sapere:
 - `label` è obbligatoria: diventa la didascalia di una tabella nascosta con gli stessi dati, letta dagli screen reader al posto del canvas.
 - I colori sono i token `--brand-chart-1` … `--brand-chart-8`, in ordine per serie (o per barra, con `colorByPoint`); senza token vale `--brand-primary`. Il font è `--brand-font-body`.
 - `valueFormat` formatta i valori in tooltip, assi e tabella (es. ore in `hh:mm`).
+- La legenda c'è con più serie e in torta e ciambella; `[legend]="true"` la mostra anche con una serie sola.
+
+Altri token del foglio: `--brand-primary`, `--brand-on-primary`, `--brand-text`, `--brand-text-muted`, `--brand-font-heading`.
 
 ```css
 @import '@fmc/ui/styles/dashboard.css';
 ```
+
+## Log di audit (`@fmc/ui/log`)
+
+Dettaglio di una riga del log di fmc-django (`Log.detail`): azione su `p-tag` con il colore della gravità, descrizione, tabella delle modifiche e istantanea dei dati. La lista dei log resta del progetto (scheletro CRUD, filtri, domini del log), che usa il dettaglio nella riga espansa:
+
+```html
+<fmc-log-detail
+  [detail]="row.detail"
+  [type]="row.type"
+  changesLabel="Changes"
+  fieldLabel="Field"
+  oldLabel="Before"
+  newLabel="After"
+/>
+```
+
+- `hasFmcLogDetail(detail)` dice se c'è qualcosa da aprire (modifiche o istantanea), per mostrare il pulsante di espansione solo lì.
+- `FMC_LOG_SEVERITY` dà il colore di `p-tag` per ogni gravità (`I`, `W`, `E`, `S`, `F`; `C` nelle righe vecchie).
+- I valori arrivano già oscurati dal backend: il componente non filtra niente.
+
+```css
+@import '@fmc/ui/styles/log.css';
+```
+
+Token: `--brand-text`, `--brand-text-muted`, `--brand-border`, `--brand-surface`, `--brand-error-text`, `--brand-success-text`, `--brand-font-mono` (facoltativo).
 
 ## Compatibilità (K09)
 
