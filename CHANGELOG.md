@@ -9,6 +9,7 @@
 - Foglio `@fmc/ui/styles/form.css` con l'aspetto dei campi dai token `--brand-field-*`, in `@layer components` e a specificità zero.
 - Punto di ingresso `@fmc/ui/dashboard`: `fmc-chart` (barre, linee, torta e ciambella su `p-chart`, colori dai token `--brand-chart-*`, tabella nascosta per gli screen reader) e `fmc-stat-card` (numero riassuntivo su `p-card`), con il foglio `@fmc/ui/styles/dashboard.css`. La legenda compare con più serie e in torta e ciambella; l'input `legend` la forza.
 - Punto di ingresso `@fmc/ui/log`: `fmc-log-detail` (dettaglio di una riga del log di fmc-django, con azione su `p-tag`, modifiche e istantanea), `hasFmcLogDetail`, `FMC_LOG_SEVERITY` e il foglio `@fmc/ui/styles/log.css`.
+- Punto di ingresso `@fmc/ui/dialog`: `fmc-form-dialog`, finestra per i form che non si chiude con il clic fuori e chiede conferma prima di perdere le modifiche (Esc e X).
 - `@angular/forms` fra le `peerDependencies`; `primeng` e `chart.js` fra quelle facoltative.
 
 ## 0.1.0 (2026-12-03)

@@ -51,7 +51,7 @@ jobs:
         run: npx -y "@angular/cli@${{ matrix.angular }}" new compat --minimal --skip-git --defaults --style css
       - name: Install the packed library
         working-directory: compat
-        # PrimeNG follows the Angular major; it and chart.js are optional peers, used by @fmc/ui/dashboard and @fmc/ui/log.
+        # PrimeNG follows the Angular major; it and chart.js are optional peers, used by @fmc/ui/dashboard, @fmc/ui/log and @fmc/ui/dialog.
         run: npm install ../fmc-ui-*.tgz "primeng@^${{ matrix.angular }}" "chart.js@^4"
       - name: Use every entry point
         working-directory: compat
@@ -62,6 +62,7 @@ jobs:
           sed -i "1i import { FmcChart } from '@fmc/ui/dashboard';\nexport const FMC_DASHBOARD_CHECK = FmcChart;" "$app"
           echo "@import '@fmc/ui/styles/form.css';" >> src/styles.css
           sed -i "1i import { FmcLogDetail } from '@fmc/ui/log';\nexport const FMC_LOG_CHECK = FmcLogDetail;" "$app"
+          sed -i "1i import { FmcFormDialog } from '@fmc/ui/dialog';\nexport const FMC_DIALOG_CHECK = FmcFormDialog;" "$app"
           echo "@import '@fmc/ui/styles/dashboard.css';" >> src/styles.css
           echo "@import '@fmc/ui/styles/log.css';" >> src/styles.css
       - name: Build the app

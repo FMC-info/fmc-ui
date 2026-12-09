@@ -104,6 +104,28 @@ Dettaglio di una riga del log di fmc-django (`Log.detail`): azione su `p-tag` co
 
 Token: `--brand-text`, `--brand-text-muted`, `--brand-border`, `--brand-surface`, `--brand-error-text`, `--brand-success-text`, `--brand-font-mono` (facoltativo).
 
+## Finestra con un form (`@fmc/ui/dialog`)
+
+`fmc-form-dialog`, su `p-dialog`, per ogni finestra che contiene un form. Il clic fuori non la chiude; Esc e la X la chiudono subito se non ci sono modifiche, altrimenti chiedono «Chiudere senza salvare?» con il focus su «Continua a modificare». Le finestre di sola conferma restano `p-dialog` con `dismissableMask`.
+
+```html
+<fmc-form-dialog
+  [visible]="editing() !== null"
+  [header]="title()"
+  [dirty]="form.dirty"
+  (cancelled)="editing.set(null)"
+  (hidden)="restoreFocus()"
+>
+  <!-- il form -->
+</fmc-form-dialog>
+```
+
+- `dirty` lo calcola la pagina (per un form reattivo `form.dirty`, che cambia solo con le azioni dell'utente).
+- `cancelled`: l'utente chiude senza salvare (dopo la conferma, se serviva); la pagina mette `visible` a falso. Dopo un salvataggio la pagina chiude da sé, senza conferma.
+- `hidden`: la finestra è sparita, il momento di riportare il focus al pulsante che l'ha aperta.
+- Il focus iniziale lo dà il form (`focusOnShow` spento), sul primo campo.
+- Testi da tradurre nel progetto: `closeLabel`, `discardTitle`, `discardMessage`, `discardLabel`, `keepLabel`; `width` (default `min(960px, 96vw)`).
+
 ## Compatibilità (K09)
 
 La libreria si costruisce con la versione principale di Angular più vecchia ancora usata da un progetto e vale fino a 2 versioni più avanti. La CI prova un'app per ogni versione della tabella.
