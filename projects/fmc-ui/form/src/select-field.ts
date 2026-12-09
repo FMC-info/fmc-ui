@@ -1,4 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import {
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+} from '@angular/core';
 import { FmcFieldBase, provideFieldAccessor } from './field-base';
 import { FmcFieldFrame } from './field-frame';
 
@@ -42,7 +48,9 @@ export interface FmcOption<V = string | number> {
         (change)="selectIndex($any($event.target).value)"
         (blur)="onTouched()"
       >
-        <option value="" [selected]="selectedIndex() < 0">{{ emptyLabel() }}</option>
+        @if (allowEmpty()) {
+          <option value="" [selected]="selectedIndex() < 0">{{ emptyLabel() }}</option>
+        }
         @for (option of options(); track $index) {
           <option
             [value]="$index"
@@ -60,15 +68,17 @@ export class FmcSelectField<V = string | number> extends FmcFieldBase<V> {
   readonly options = input<readonly FmcOption<V>[]>([]);
   /** Testo della voce vuota (es. «Seleziona…»): lo passa il progetto, tradotto. */
   readonly emptyLabel = input('');
+  /** Senza voce vuota quando un valore c'è sempre (es. l'anno da mostrare). */
+  readonly allowEmpty = input(true, { transform: booleanAttribute });
 
   protected readonly selectedIndex = computed(() =>
     this.options().findIndex((o) => o.value === this.value()),
   );
 
   protected override writeControl(element: HTMLElement, value: V | null): void {
-    // +1: la prima voce è quella vuota
-    (element as HTMLSelectElement).selectedIndex =
-      this.options().findIndex((o) => o.value === value) + 1;
+    // +1 se la prima voce è quella vuota
+    const index = this.options().findIndex((o) => o.value === value);
+    (element as HTMLSelectElement).selectedIndex = this.allowEmpty() ? index + 1 : index;
   }
 
   protected selectIndex(raw: string): void {
