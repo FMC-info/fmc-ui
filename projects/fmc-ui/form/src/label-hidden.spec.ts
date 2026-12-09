@@ -1,32 +1,61 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { FormsModule } from '@angular/forms';
+import { FmcDateField } from './date-field';
+import { FmcFileField } from './file-field';
 import { FmcNumberField } from './number-field';
+import { FmcPasswordField } from './password-field';
+import { FmcSelectField } from './select-field';
 import { FmcTextField } from './text-field';
+import { FmcTextareaField } from './textarea-field';
+import { FmcTimeField } from './time-field';
+
+// Tutti i campi con l'etichetta sopra: le caselle e i gruppi non hanno labelHidden (README)
+const FIELDS = ['text', 'number', 'select', 'date', 'textarea', 'time', 'password', 'file'];
 
 @Component({
-  imports: [FormsModule, FmcTextField, FmcNumberField],
+  imports: [
+    FmcTextField,
+    FmcNumberField,
+    FmcSelectField,
+    FmcDateField,
+    FmcTextareaField,
+    FmcTimeField,
+    FmcPasswordField,
+    FmcFileField,
+  ],
   template: `
-    <fmc-text-field fieldId="row-1-desc" label="Descrizione" labelHidden [(ngModel)]="text" />
-    <fmc-number-field fieldId="row-1-qty" label="Quantità" [(ngModel)]="qty" />
+    <fmc-text-field fieldId="f-text" label="Testo" labelHidden />
+    <fmc-number-field fieldId="f-number" label="Numero" labelHidden />
+    <fmc-select-field fieldId="f-select" label="Scelta" [options]="[]" labelHidden />
+    <fmc-date-field fieldId="f-date" label="Data" labelHidden />
+    <fmc-textarea-field fieldId="f-textarea" label="Note" labelHidden />
+    <fmc-time-field fieldId="f-time" label="Ora" labelHidden />
+    <fmc-password-field fieldId="f-password" label="Password" labelHidden />
+    <fmc-file-field fieldId="f-file" label="File" labelHidden />
+    <fmc-text-field fieldId="f-shown" label="Visibile" />
   `,
 })
-class Host {
-  text = '';
-  qty = 1;
-}
+class Host {}
 
 // Campi nelle righe di una tabella: il titolo sta in colonna, l'etichetta resta ai lettori di schermo.
 describe('labelHidden', () => {
-  it('keeps the label tied to the control but hides it from view only', () => {
+  it.each(FIELDS)(
+    'keeps the label of the %s field tied to the control, hidden from view only',
+    (type) => {
+      const fixture = TestBed.createComponent(Host);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const label = host.querySelector(`label[for="f-${type}"]`)!;
+      expect(label.textContent?.trim()).toBeTruthy();
+      expect(label.classList).toContain('fmc-field-label-hidden');
+      expect(host.querySelector(`#f-${type}`)).not.toBeNull();
+    },
+  );
+
+  it('leaves the label visible without the input', () => {
     const fixture = TestBed.createComponent(Host);
     fixture.detectChanges();
-    const host = fixture.nativeElement as HTMLElement;
-    const hidden = host.querySelector('label[for="row-1-desc"]')!;
-    expect(hidden.textContent?.trim()).toBe('Descrizione');
-    expect(hidden.classList).toContain('fmc-field-label-hidden');
-    expect(host.querySelector('#row-1-desc')).not.toBeNull();
-    const shown = host.querySelector('label[for="row-1-qty"]')!;
+    const shown = (fixture.nativeElement as HTMLElement).querySelector('label[for="f-shown"]')!;
     expect(shown.classList).not.toContain('fmc-field-label-hidden');
   });
 });

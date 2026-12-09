@@ -33,7 +33,7 @@ Un componente per tipo di campo, per i form reattivi (`formControlName`). L'erro
 Da sapere:
 
 - `required` mette asterisco e `aria-required`; la validazione resta del form. Una casella da spuntare per forza (consenso) vuole `Validators.requiredTrue`; se il suo testo ha un link, lo si passa come `ng-template` in `labelTemplate` (`label` resta, in testo semplice).
-- `labelHidden` nasconde l'etichetta alla vista e la lascia ai lettori di schermo: per i campi nelle righe di una tabella, dove il titolo sta in colonna. `label` resta obbligatoria.
+- `labelHidden` nasconde l'etichetta alla vista e la lascia ai lettori di schermo: per i campi nelle righe di una tabella, dove il titolo sta in colonna. `label` resta obbligatoria. Vale per i campi con l'etichetta sopra; casella e gruppo di caselle non lo hanno.
 - Disabilitato solo dal form (`control.disable()`), non con un attributo.
 - `fmc-date-field withTime` accetta e restituisce `YYYY-MM-DDTHH:mm` (senza secondi né fuso): un valore con il fuso va convertito prima.
 - La select in sola lettura si mostra disabilitata (il controllo nativo non ha una sola lettura).
