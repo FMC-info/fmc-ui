@@ -47,6 +47,33 @@ L'aspetto sta in un foglio da importare nel CSS globale del progetto, dopo i tok
 
 Token che il progetto deve definire: `--brand-field-text`, `--brand-field-bg`, `--brand-field-border`, `--brand-field-placeholder`, `--brand-field-radius`, `--brand-field-focus`, `--brand-field-ring`, `--brand-field-error`, `--brand-field-disabled-bg`, `--brand-field-readonly-border`. Le icone dell'errore sono di Bootstrap Icons, che il progetto importa già (C06).
 
+## Cruscotto (`@fmc/ui/dashboard`)
+
+Grafici e numeri riassuntivi su PrimeNG (`p-chart`, `p-card`): il progetto installa `primeng` e `chart.js`, dipendenze facoltative che servono solo a questo punto di ingresso.
+
+```html
+<fmc-stat-card label="Ore del mese" [value]="total()" icon="bi bi-clock" />
+<fmc-chart
+  type="bar"
+  label="Ore per cliente e mese"
+  [labels]="months"
+  [series]="series()"
+  stacked
+  valueTitle="Ore"
+  [valueFormat]="formatHours"
+/>
+```
+
+Da sapere:
+
+- `label` è obbligatoria: diventa la didascalia di una tabella nascosta con gli stessi dati, letta dagli screen reader al posto del canvas.
+- I colori sono i token `--brand-chart-1` … `--brand-chart-8`, in ordine per serie (o per barra, con `colorByPoint`); senza token vale `--brand-primary`. Il font è `--brand-font-body`.
+- `valueFormat` formatta i valori in tooltip, assi e tabella (es. ore in `hh:mm`).
+
+```css
+@import '@fmc/ui/styles/dashboard.css';
+```
+
 ## Compatibilità (K09)
 
 La libreria si costruisce con la versione principale di Angular più vecchia ancora usata da un progetto e vale fino a 2 versioni più avanti. La CI prova un'app per ogni versione della tabella.
