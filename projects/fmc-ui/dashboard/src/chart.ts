@@ -39,27 +39,30 @@ const PALETTE_SIZE = 8;
       <div class="fmc-chart-canvas" [style.height]="height()" aria-hidden="true">
         <p-chart [type]="type()" [data]="data()" [options]="options()" height="100%" />
       </div>
-      <table class="fmc-sr-only">
-        <caption [textContent]="label()"></caption>
-        <thead>
-          <tr>
-            <td></td>
-            @for (s of series(); track $index) {
-              <th scope="col">{{ s.label }}</th>
-            }
-          </tr>
-        </thead>
-        <tbody>
-          @for (l of labels(); track $index; let i = $index) {
+      <!-- Nel div: su una tabella larghezza e overflow non valgono, e allargherebbe la pagina -->
+      <div class="fmc-sr-only">
+        <table>
+          <caption [textContent]="label()"></caption>
+          <thead>
             <tr>
-              <th scope="row">{{ l }}</th>
+              <td></td>
               @for (s of series(); track $index) {
-                <td>{{ format(s.data[i] ?? 0) }}</td>
+                <th scope="col">{{ s.label }}</th>
               }
             </tr>
-          }
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            @for (l of labels(); track $index; let i = $index) {
+              <tr>
+                <th scope="row">{{ l }}</th>
+                @for (s of series(); track $index) {
+                  <td>{{ format(s.data[i] ?? 0) }}</td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
     </figure>
   `,
 })
@@ -76,6 +79,8 @@ export class FmcChart {
   /** Titolo dell'asse dei valori. */
   readonly valueTitle = input<string | null | undefined>(null);
   readonly valueFormat = input<(value: number) => string>((value) => String(value));
+  /** Legenda: di default solo con più serie o in torta e ciambella. */
+  readonly legend = input<boolean | undefined>(undefined);
   /** Altezza del disegno (la larghezza segue il contenitore). */
   readonly height = input('320px');
 
@@ -110,7 +115,7 @@ export class FmcChart {
 
   protected readonly options = computed(() => {
     const format = this.valueFormat();
-    const legend = this.round() || this.series().length > 1;
+    const legend = this.legend() ?? (this.round() || this.series().length > 1);
     const base = {
       responsive: true,
       maintainAspectRatio: false,
@@ -163,7 +168,9 @@ export class FmcChart {
   }
 
   private readToken(name: string): string {
-    const root = this.view?.document.documentElement;
-    return root ? this.view!.getComputedStyle(root).getPropertyValue(name).trim() : '';
+    // Nel rendering lato server il DOM può non avere getComputedStyle: si usa il colore di riserva
+    const view = this.view;
+    if (!view || typeof view.getComputedStyle !== 'function') return '';
+    return view.getComputedStyle(view.document.documentElement).getPropertyValue(name).trim();
   }
 }

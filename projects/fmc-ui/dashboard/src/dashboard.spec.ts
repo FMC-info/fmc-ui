@@ -59,6 +59,44 @@ describe('@fmc/ui/dashboard', () => {
     expect(cmp.options().scales?.y.title?.text).toBe('Ore');
   });
 
+  it('draws pie and doughnut without axes, one colour per slice and the legend', () => {
+    for (const type of ['pie', 'doughnut']) {
+      const { cmp } = chart({
+        type,
+        label: 'Ripartizione',
+        labels: ['X', 'Y'],
+        series: [{ label: 'Ore', data: [1, 2] }],
+      });
+      expect(cmp.data().datasets[0].backgroundColor).toEqual(['rgb(1, 1, 1)', 'rgb(2, 2, 2)']);
+      // Chart.js aggiunge da sé un oggetto scales vuoto alle opzioni che riceve
+      expect(cmp.options().scales?.y).toBeUndefined();
+      expect(cmp.options().plugins.legend.display).toBe(true);
+    }
+  });
+
+  it('gives the line its colour also on the border', () => {
+    const { cmp } = chart({
+      type: 'line',
+      label: 'Andamento',
+      labels: ['Gen', 'Feb'],
+      series: [{ label: 'A', data: [1, 2], color: 'rgb(9, 9, 9)' }],
+    });
+    const dataset = cmp.data().datasets[0] as unknown as Record<string, unknown>;
+    expect(dataset['backgroundColor']).toBe('rgb(9, 9, 9)');
+    expect(dataset['borderColor']).toBe('rgb(9, 9, 9)');
+    expect(cmp.options().scales?.y).toBeDefined();
+  });
+
+  it('shows the legend when asked, also with one series', () => {
+    const { cmp } = chart({
+      label: 'Ore',
+      labels: ['Gen'],
+      series: [{ label: 'Solo', data: [1] }],
+      legend: true,
+    });
+    expect(cmp.options().plugins.legend.display).toBe(true);
+  });
+
   it('writes the data in a table for screen readers, with the project format', () => {
     const { host } = chart({
       label: 'Ore per mese',
@@ -66,7 +104,7 @@ describe('@fmc/ui/dashboard', () => {
       series: [{ label: 'Alpha', data: [1.5, 0] }],
       valueFormat: (n: number) => `${n} h`,
     });
-    const table = host.querySelector('table.fmc-sr-only')!;
+    const table = host.querySelector('.fmc-sr-only table')!;
     expect(table.querySelector('caption')?.textContent?.trim()).toBe('Ore per mese');
     expect(table.querySelector('thead th')?.textContent).toBe('Alpha');
     const rows = [...table.querySelectorAll('tbody tr')].map((r) => r.textContent?.trim());

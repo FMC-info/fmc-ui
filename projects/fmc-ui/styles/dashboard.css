@@ -10,7 +10,9 @@
  */
 
 @layer components {
+  /* relative: riferimento della tabella nascosta, che è in posizione assoluta */
   :where(.fmc-chart) {
+    position: relative;
     margin: 0;
   }
 
