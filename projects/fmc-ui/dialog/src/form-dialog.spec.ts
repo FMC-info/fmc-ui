@@ -53,13 +53,15 @@ describe('FmcFormDialog', () => {
     expect(closeButton().getAttribute('aria-label')).toBe('Chiudi');
   });
 
-  it('does not close on a click outside', async () => {
+  it('does not close on a click outside, and keeps the focus in the form', async () => {
     const mask = el.querySelector<HTMLElement>('.p-dialog-mask')!;
-    mask.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    mask.dispatchEvent(press);
     mask.click();
     await render();
     expect(host.cancelled).toBe(0);
     expect(host.open()).toBe(true);
+    expect(press.defaultPrevented).toBe(true);
   });
 
   it('closes at once with Esc or the X when nothing changed', async () => {

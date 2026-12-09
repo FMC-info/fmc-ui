@@ -151,6 +151,14 @@ export class FmcFormDialog {
     else this.requestClose();
   }
 
+  // Il clic sullo sfondo non chiude e non deve nemmeno togliere il focus dal form: il browser
+  // lo darebbe al primo antenato con tabindex (es. il <main> della pagina) e si scriverebbe nel vuoto
+  @HostListener('mousedown', ['$event'])
+  protected onMaskMouseDown(event: MouseEvent): void {
+    const target = event.target as HTMLElement | null;
+    if (target?.classList.contains('p-dialog-mask')) event.preventDefault();
+  }
+
   /** Esc o X: chiude subito se non c'è niente da perdere, altrimenti chiede. */
   requestClose(): void {
     if (!this.dirty()) {
