@@ -44,6 +44,7 @@ export function formatFileSize(bytes: number, locale = 'it'): string {
     <fmc-field-frame
       [fieldId]="fieldId()"
       [label]="label()"
+      [labelHidden]="labelHidden()"
       [required]="required()"
       [help]="help()"
       [error]="shownError()"

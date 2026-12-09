@@ -25,6 +25,17 @@
     color: var(--brand-field-text);
   }
 
+  /* labelHidden: fuori dalla vista, non dal lettore di schermo */
+  :where(.fmc-field-label-hidden) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   :where(.fmc-field-required) {
     color: var(--brand-field-error);
     margin-inline-start: 0.15em;

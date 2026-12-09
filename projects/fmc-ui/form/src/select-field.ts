@@ -21,6 +21,7 @@ export interface FmcOption<V = string | number> {
     <fmc-field-frame
       [fieldId]="fieldId()"
       [label]="label()"
+      [labelHidden]="labelHidden()"
       [required]="required()"
       [help]="help()"
       [error]="error()"

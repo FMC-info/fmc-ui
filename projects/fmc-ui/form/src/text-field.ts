@@ -14,6 +14,7 @@ export type FmcTextType = 'text' | 'email' | 'tel' | 'url' | 'search';
     <fmc-field-frame
       [fieldId]="fieldId()"
       [label]="label()"
+      [labelHidden]="labelHidden()"
       [required]="required()"
       [help]="help()"
       [error]="error()"

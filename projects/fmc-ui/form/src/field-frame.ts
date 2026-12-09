@@ -19,7 +19,11 @@ import {
   host: { class: 'fmc-field' },
   template: `
     <ng-template #labelTpl>
-      <label class="fmc-field-label" [attr.for]="fieldId()">
+      <label
+        class="fmc-field-label"
+        [class.fmc-field-label-hidden]="labelHidden()"
+        [attr.for]="fieldId()"
+      >
         @if (labelTemplate(); as custom) {
           <ng-container [ngTemplateOutlet]="custom" />
         } @else {
@@ -58,6 +62,8 @@ export class FmcFieldFrame {
   readonly labelTemplate = input<TemplateRef<unknown> | null>(null);
   readonly required = input(false, { transform: booleanAttribute });
   readonly inline = input(false, { transform: booleanAttribute });
+  /** Etichetta solo per i lettori di schermo (campi in una tabella, col titolo in colonna). */
+  readonly labelHidden = input(false, { transform: booleanAttribute });
   readonly help = input<string | null | undefined>(null);
   readonly error = input<string | null | undefined>(null);
   readonly helpId = input.required<string>();

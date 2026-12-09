@@ -26,6 +26,8 @@ let nextId = 0;
 export abstract class FmcFieldBase<T> implements ControlValueAccessor {
   readonly label = input.required<string>();
   readonly required = input(false, { transform: booleanAttribute });
+  /** Etichetta nascosta alla vista ma letta dai lettori di schermo (righe di una tabella). */
+  readonly labelHidden = input(false, { transform: booleanAttribute });
   readonly readonly = input(false, { transform: booleanAttribute });
   readonly help = input<string | null | undefined>(null);
   readonly error = input<string | null | undefined>(null);
