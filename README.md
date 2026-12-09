@@ -126,6 +126,20 @@ Token: `--brand-text`, `--brand-text-muted`, `--brand-border`, `--brand-surface`
 - Il focus iniziale lo dà il form (`focusOnShow` spento), sul primo campo.
 - Testi da tradurre nel progetto: `closeLabel`, `discardTitle`, `discardMessage`, `discardLabel`, `keepLabel`; `width` (default `min(960px, 96vw)`).
 
+## Pagina-catalogo (`@fmc/ui/catalog`)
+
+`fmc-catalog` mostra ogni componente del pacchetto in ogni stato con i token del sito (S11): ogni tipo di campo in sei stati (normale, compilato, obbligatorio con aiuto, errore, disabilitato, sola lettura), pulsanti, etichette, messaggi, tabella, finestra con un form, schede numeriche, grafico e dettaglio del log. È una pagina per chi sviluppa: testi in italiano, mai servita ai visitatori.
+
+Il progetto la monta in un'app di sola build (in fmcinfo `angular/catalog/`) con i suoi stili e il tema di PrimeNG; `prestart` ne fa il prerender in `design/preview/`, da aprire dal PC come file. I componenti del sito pubblico (DaisyUI) li mette il progetto:
+
+```html
+<fmc-catalog>
+  <div fmcCatalogSite><!-- schede, avvisi, pulsanti del sito --></div>
+</fmc-catalog>
+```
+
+Nel file statico non gira JavaScript: i grafici restano vuoti.
+
 ## Compatibilità (K09)
 
 La libreria si costruisce con la versione principale di Angular più vecchia ancora usata da un progetto e vale fino a 2 versioni più avanti. La CI prova un'app per ogni versione della tabella.

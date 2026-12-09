@@ -4,7 +4,8 @@
   "compileOnSave": false,
   "compilerOptions": {
     "paths": {
-      "@fmc/ui": ["./dist/fmc/ui"]
+      "@fmc/ui": ["./dist/fmc/ui"],
+      "@fmc/ui/*": ["./projects/fmc-ui/*/src/public-api.ts"]
     },
     "strict": true,
     "noImplicitOverride": true,

@@ -1,0 +1,275 @@
+<main class="fmc-catalog">
+  <h1>Catalogo dei componenti</h1>
+  <p>
+    Ogni componente di <code>&#64;fmc/ui</code> in ogni stato, con i token del sito. Pagina statica:
+    i grafici si disegnano solo nell'app.
+  </p>
+
+  <section aria-labelledby="fmc-catalog-fields">
+    <h2 id="fmc-catalog-fields">Campi del form (&#64;fmc/ui/form)</h2>
+    @for (k of kinds; track k.kind) {
+      <h3>{{ k.title }}</h3>
+      <div class="fmc-catalog-grid">
+        @for (s of states; track s.name) {
+          <div>
+            <p class="fmc-catalog-state">{{ s.name }}</p>
+            @switch (k.kind) {
+              @case ('textarea') {
+                <fmc-textarea-field
+                  [label]="k.title"
+                  placeholder="Segnaposto"
+                  [required]="!!s.required"
+                  [help]="s.help"
+                  [error]="s.error"
+                  [readonly]="!!s.readonly"
+                  [ngModel]="value(k.kind, s)"
+                  [disabled]="!!s.disabled"
+                  [rows]="3"
+                />
+              }
+              @case ('password') {
+                <fmc-password-field
+                  [label]="k.title"
+                  placeholder="Segnaposto"
+                  [required]="!!s.required"
+                  [help]="s.help"
+                  [error]="s.error"
+                  [readonly]="!!s.readonly"
+                  [ngModel]="value(k.kind, s)"
+                  [disabled]="!!s.disabled"
+                />
+              }
+              @case ('number') {
+                <fmc-number-field
+                  [label]="k.title"
+                  placeholder="0"
+                  [required]="!!s.required"
+                  [help]="s.help"
+                  [error]="s.error"
+                  [readonly]="!!s.readonly"
+                  [ngModel]="value(k.kind, s)"
+                  [disabled]="!!s.disabled"
+                />
+              }
+              @case ('date') {
+                <fmc-date-field
+                  [label]="k.title"
+                  [required]="!!s.required"
+                  [help]="s.help"
+                  [error]="s.error"
+                  [readonly]="!!s.readonly"
+                  [ngModel]="value(k.kind, s)"
+                  [disabled]="!!s.disabled"
+                />
+              }
+              @case ('datetime') {
+                <fmc-date-field
+                  withTime
+                  [label]="k.title"
+                  [required]="!!s.required"
+                  [help]="s.help"
+                  [error]="s.error"
+                  [readonly]="!!s.readonly"
+                  [ngModel]="value(k.kind, s)"
+                  [disabled]="!!s.disabled"
+                />
+              }
+              @case ('time') {
+                <fmc-time-field
+                  [label]="k.title"
+                  [required]="!!s.required"
+                  [help]="s.help"
+                  [error]="s.error"
+                  [readonly]="!!s.readonly"
+                  [ngModel]="value(k.kind, s)"
+                  [disabled]="!!s.disabled"
+                />
+              }
+              @case ('select') {
+                <fmc-select-field
+                  [label]="k.title"
+                  emptyLabel="Scegli…"
+                  [options]="options"
+                  [required]="!!s.required"
+                  [help]="s.help"
+                  [error]="s.error"
+                  [readonly]="!!s.readonly"
+                  [ngModel]="value(k.kind, s)"
+                  [disabled]="!!s.disabled"
+                />
+              }
+              @case ('checkbox') {
+                <fmc-checkbox-field
+                  label="Accetto le condizioni"
+                  [required]="!!s.required"
+                  [help]="s.help"
+                  [error]="s.error"
+                  [readonly]="!!s.readonly"
+                  [ngModel]="value(k.kind, s)"
+                  [disabled]="!!s.disabled"
+                />
+              }
+              @case ('group') {
+                <fmc-checkbox-group-field
+                  [label]="k.title"
+                  [options]="options"
+                  [required]="!!s.required"
+                  [help]="s.help"
+                  [error]="s.error"
+                  [readonly]="!!s.readonly"
+                  [ngModel]="value(k.kind, s)"
+                  [disabled]="!!s.disabled"
+                />
+              }
+              @case ('file') {
+                <fmc-file-field
+                  [label]="k.title"
+                  [maxSize]="5 * 1024 * 1024"
+                  [required]="!!s.required"
+                  [help]="s.help"
+                  [error]="s.error"
+                  [readonly]="!!s.readonly"
+                  [ngModel]="value(k.kind, s)"
+                  [disabled]="!!s.disabled"
+                />
+              }
+              @case ('image') {
+                <fmc-file-field
+                  image
+                  accept="image/*"
+                  [label]="k.title"
+                  [maxSize]="5 * 1024 * 1024"
+                  [required]="!!s.required"
+                  [help]="s.help"
+                  [error]="s.error"
+                  [readonly]="!!s.readonly"
+                  [ngModel]="value(k.kind, s)"
+                  [disabled]="!!s.disabled"
+                />
+              }
+              @default {
+                <fmc-text-field
+                  [type]="k.kind === 'email' || k.kind === 'tel' ? k.kind : 'text'"
+                  [label]="k.title"
+                  placeholder="Segnaposto"
+                  [required]="!!s.required"
+                  [help]="s.help"
+                  [error]="s.error"
+                  [readonly]="!!s.readonly"
+                  [ngModel]="value(k.kind, s)"
+                  [disabled]="!!s.disabled"
+                />
+              }
+            }
+          </div>
+        }
+      </div>
+    }
+  </section>
+
+  <section aria-labelledby="fmc-catalog-buttons">
+    <h2 id="fmc-catalog-buttons">Pulsanti (p-button)</h2>
+    <div class="fmc-catalog-row">
+      <p-button label="Principale" icon="bi bi-check-lg" />
+      <p-button label="Secondario" severity="secondary" outlined />
+      <p-button label="Pericolo" severity="danger" icon="bi bi-trash" />
+      <p-button label="Testo" text />
+      <p-button label="In corso" [loading]="true" />
+      <p-button label="Disabilitato" [disabled]="true" />
+      <p-button icon="bi bi-pencil" ariaLabel="Modifica" rounded text />
+    </div>
+  </section>
+
+  <section aria-labelledby="fmc-catalog-states">
+    <h2 id="fmc-catalog-states">Etichette e messaggi (p-tag, p-message)</h2>
+    <div class="fmc-catalog-row">
+      <p-tag value="Info" severity="info" />
+      <p-tag value="Riuscito" severity="success" />
+      <p-tag value="Avviso" severity="warn" />
+      <p-tag value="Errore" severity="danger" />
+      <p-tag value="Neutro" severity="secondary" />
+    </div>
+    <div class="fmc-catalog-grid fmc-catalog-spaced">
+      <p-message severity="info" text="Messaggio informativo." />
+      <p-message severity="success" text="Operazione riuscita." />
+      <p-message severity="warn" text="Attenzione a questo dato." />
+      <p-message severity="error" text="Qualcosa non è andato." />
+    </div>
+  </section>
+
+  <section aria-labelledby="fmc-catalog-table">
+    <h2 id="fmc-catalog-table">Tabella (p-table)</h2>
+    <p-table [value]="rows" [tableStyle]="{ 'min-width': '32rem' }">
+      <ng-template #header>
+        <tr>
+          <th scope="col">Cliente</th>
+          <th scope="col">Città</th>
+          <th scope="col">Stato</th>
+          <th scope="col">Ore</th>
+        </tr>
+      </ng-template>
+      <ng-template #body let-row>
+        <tr>
+          <td>{{ row.name }}</td>
+          <td>{{ row.city }}</td>
+          <td>
+            <p-tag [value]="row.status" [severity]="row.status === 'Attivo' ? 'success' : 'warn'" />
+          </td>
+          <td>{{ row.hours }}</td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </section>
+
+  <section aria-labelledby="fmc-catalog-dialog">
+    <h2 id="fmc-catalog-dialog">Finestra con un form (&#64;fmc/ui/dialog)</h2>
+    <div class="fmc-catalog-dialog">
+      <fmc-form-dialog
+        [visible]="true"
+        header="Modifica cliente"
+        width="min(560px, 92%)"
+        (cancelled)="ignore()"
+      >
+        <fmc-text-field label="Ragione sociale" [ngModel]="'Alpha S.r.l.'" required />
+        <div class="fmc-catalog-row fmc-catalog-actions fmc-catalog-spaced">
+          <p-button label="Annulla" severity="secondary" outlined />
+          <p-button label="Salva" icon="bi bi-check-lg" />
+        </div>
+      </fmc-form-dialog>
+    </div>
+  </section>
+
+  <section aria-labelledby="fmc-catalog-dashboard">
+    <h2 id="fmc-catalog-dashboard">Schede e grafici (&#64;fmc/ui/dashboard)</h2>
+    <div class="fmc-catalog-grid">
+      <fmc-stat-card label="Clienti" [value]="24" icon="bi bi-people" />
+      <fmc-stat-card
+        label="Ore del mese"
+        value="132,5 h"
+        icon="bi bi-clock"
+        hint="+12% sul mese scorso"
+      />
+      <fmc-stat-card label="Preventivi aperti" [value]="5" icon="bi bi-file-earmark-text" />
+    </div>
+    <h3>Grafico (si disegna solo nell'app)</h3>
+    <fmc-chart
+      label="Ore per mese"
+      [labels]="['Gen', 'Feb', 'Mar']"
+      [series]="[
+        { label: 'Alpha', data: [10, 12, 8] },
+        { label: 'Beta', data: [4, 6, 9] },
+      ]"
+      height="240px"
+    />
+  </section>
+
+  <section aria-labelledby="fmc-catalog-log">
+    <h2 id="fmc-catalog-log">Dettaglio del log (&#64;fmc/ui/log)</h2>
+    <fmc-log-detail [detail]="logDetail" type="I" />
+  </section>
+
+  <section aria-labelledby="fmc-catalog-site">
+    <h2 id="fmc-catalog-site">Componenti del sito pubblico</h2>
+    <ng-content select="[fmcCatalogSite]" />
+  </section>
+</main>

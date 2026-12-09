@@ -63,6 +63,7 @@ jobs:
           echo "@import '@fmc/ui/styles/form.css';" >> src/styles.css
           sed -i "1i import { FmcLogDetail } from '@fmc/ui/log';\nexport const FMC_LOG_CHECK = FmcLogDetail;" "$app"
           sed -i "1i import { FmcFormDialog } from '@fmc/ui/dialog';\nexport const FMC_DIALOG_CHECK = FmcFormDialog;" "$app"
+          sed -i "1i import { FmcCatalog } from '@fmc/ui/catalog';\nexport const FMC_CATALOG_CHECK = FmcCatalog;" "$app"
           echo "@import '@fmc/ui/styles/dashboard.css';" >> src/styles.css
           echo "@import '@fmc/ui/styles/log.css';" >> src/styles.css
       - name: Build the app

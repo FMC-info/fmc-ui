@@ -1,0 +1,48 @@
+/* Solo disposizione della pagina-catalogo; la finestra di esempio resta dentro il suo riquadro */
+.fmc-catalog {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 2rem 1rem 4rem;
+}
+.fmc-catalog section {
+  margin-top: 3rem;
+}
+.fmc-catalog h2 {
+  margin-bottom: 1rem;
+}
+.fmc-catalog h3 {
+  margin: 1.5rem 0 0.75rem;
+}
+.fmc-catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 1.25rem 1.5rem;
+  align-items: start;
+}
+.fmc-catalog-state {
+  margin-bottom: 0.25rem;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  opacity: 0.7;
+}
+.fmc-catalog-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+.fmc-catalog-spaced {
+  margin-top: 1rem;
+}
+.fmc-catalog-actions {
+  justify-content: flex-end;
+}
+.fmc-catalog-dialog {
+  position: relative;
+  height: 26rem;
+  overflow: hidden;
+}
+.fmc-catalog-dialog .p-dialog-mask {
+  position: absolute !important;
+}
