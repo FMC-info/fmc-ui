@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, ViewEncapsulation } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Button } from 'primeng/button';
 import { Message } from 'primeng/message';
@@ -6,6 +6,7 @@ import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { FmcChart, FmcStatCard } from '@fmc/ui/dashboard';
 import { FmcFormDialog } from '@fmc/ui/dialog';
+import { FmcToastService, FmcToast } from '@fmc/ui/feedback';
 import {
   FmcCheckboxField,
   FmcCheckboxGroupField,
@@ -93,6 +94,7 @@ const EMPTY: Record<FieldKind, unknown> = {
     FmcChart,
     FmcStatCard,
     FmcFormDialog,
+    FmcToast,
     FmcLogDetail,
     FmcCheckboxField,
     FmcCheckboxGroupField,
@@ -106,12 +108,27 @@ const EMPTY: Record<FieldKind, unknown> = {
     FmcTimeField,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  // Senza incapsulamento: lo stile deve raggiungere la maschera della finestra di PrimeNG
+  // Senza incapsulamento: lo stile deve raggiungere i componenti di esempio (es. la finestra)
   encapsulation: ViewEncapsulation.None,
   templateUrl: './catalog.html',
   styleUrl: './catalog.css',
 })
 export class FmcCatalog {
+  constructor() {
+    // Un toast per gravità, senza scadenza: nel file statico restano visibili
+    const toasts = inject(FmcToastService);
+    toasts.clear();
+    toasts.add({ severity: 'success', summary: 'Salvataggio completato.', life: 0 });
+    toasts.add({
+      severity: 'info',
+      summary: 'Informazione.',
+      detail: 'Con un dettaglio.',
+      life: 0,
+    });
+    toasts.add({ severity: 'warn', summary: 'Attenzione.', life: 0 });
+    toasts.add({ severity: 'error', summary: 'Errore.', life: 0 });
+  }
+
   protected readonly kinds: { kind: FieldKind; title: string }[] = [
     { kind: 'text', title: 'Testo breve' },
     { kind: 'email', title: 'Email' },

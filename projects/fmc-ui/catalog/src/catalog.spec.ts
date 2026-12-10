@@ -73,6 +73,7 @@ describe('@fmc/ui/catalog', () => {
       'p-message',
       'p-table',
       'fmc-form-dialog',
+      'fmc-toast .fmc-toast-item',
       'fmc-stat-card',
       'fmc-chart',
       'fmc-log-detail',

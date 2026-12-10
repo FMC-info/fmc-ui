@@ -146,9 +146,25 @@ Su `<dialog>` nativo con `showModal()`: il browser tiene il focus dentro e rende
 
 Nei test (jsdom non ha `showModal()` e `close()`): `stubNativeDialog()` di `@fmc/ui/testing` nel file di setup (`setupFiles` del builder `@angular/build:unit-test`).
 
+## Esito delle operazioni (`@fmc/ui/feedback`)
+
+Toast senza PrimeNG. `fmc-toast` una volta nel layout (`top` per la distanza dall'alto, `closeLabel` da tradurre); gli scheletri chiamano `FmcToastService.add()` con la stessa forma di `MessageService` di PrimeNG:
+
+```ts
+inject(FmcToastService).add({
+  severity: 'success',
+  summary: 'Salvataggio completato.',
+  life: 4000,
+});
+```
+
+Gravità `success`, `info`, `warn`, `error`; `life` in millisecondi (4000 se manca, 0 finché non si chiude con la X). Con il mouse o il focus sui messaggi la scadenza si ferma (`pause`, `resume`). Il contenitore ha `role="status"` ed esiste anche vuoto, così il lettore di schermo annuncia i messaggi; un errore ha anche `role="alert"`. `inline` lo mette nella pagina invece che fisso in alto a destra (catalogo statico). Token: `--brand-{success,info,warning,error}-{bg,text,border}`.
+
+Il contenitore non sta nel top layer: un toast mandato mentre una finestra modale è aperta resterebbe sotto e non verrebbe annunciato. Si manda a finestra chiusa (l'esito di un salvataggio); gli errori di un form restano sul form.
+
 ## Pagina-catalogo (`@fmc/ui/catalog`)
 
-`fmc-catalog` mostra ogni componente del pacchetto in ogni stato con i token del sito (S11): ogni tipo di campo in sei stati (normale, compilato, obbligatorio con aiuto, errore, disabilitato, sola lettura), pulsanti, etichette, messaggi, tabella, finestra con un form, schede numeriche, grafico e dettaglio del log. È una pagina per chi sviluppa: testi in italiano, mai servita ai visitatori.
+`fmc-catalog` mostra ogni componente del pacchetto in ogni stato con i token del sito (S11): ogni tipo di campo in sei stati (normale, compilato, obbligatorio con aiuto, errore, disabilitato, sola lettura), pulsanti, etichette, messaggi, tabella, finestra con un form, toast, schede numeriche, grafico e dettaglio del log. È una pagina per chi sviluppa: testi in italiano, mai servita ai visitatori.
 
 Il progetto la monta in un'app di sola build (in fmcinfo `angular/catalog/`) con i suoi stili e il tema di PrimeNG; `prestart` ne fa il prerender in `design/preview/`, da aprire dal PC come file. I componenti del sito pubblico (DaisyUI) li mette il progetto:
 

@@ -1,0 +1,146 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { FmcToast, FmcToastService } from './toast';
+
+// Servizio: stessa chiamata di MessageService di PrimeNG, scadenza dei messaggi
+describe('FmcToastService', () => {
+  let service: FmcToastService;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    service = TestBed.inject(FmcToastService);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('keeps the messages in order with their own ids', () => {
+    service.add({ severity: 'success', summary: 'Salvato.' });
+    service.add({ severity: 'error', summary: 'Errore.', detail: 'Riprova.' });
+    const list = service.messages();
+    expect(list.map((m) => m.summary)).toEqual(['Salvato.', 'Errore.']);
+    expect(list[1].detail).toBe('Riprova.');
+    expect(list[0].id).not.toBe(list[1].id);
+  });
+
+  it('removes a message after its life, 4 seconds by default', () => {
+    service.add({ severity: 'success', summary: 'Breve.', life: 1000 });
+    service.add({ severity: 'success', summary: 'Normale.' });
+    vi.advanceTimersByTime(1000);
+    expect(service.messages().map((m) => m.summary)).toEqual(['Normale.']);
+    vi.advanceTimersByTime(3000);
+    expect(service.messages()).toEqual([]);
+  });
+
+  it('keeps a message with life 0 until it is removed', () => {
+    service.add({ severity: 'warn', summary: 'Fisso.', life: 0 });
+    vi.advanceTimersByTime(60_000);
+    expect(service.messages().length).toBe(1);
+    service.remove(service.messages()[0].id);
+    expect(service.messages()).toEqual([]);
+  });
+
+  it('ignores the removal of a message that has already expired', () => {
+    service.add({ severity: 'success', summary: 'Uno.', life: 500 });
+    const id = service.messages()[0].id;
+    service.add({ severity: 'success', summary: 'Due.', life: 0 });
+    vi.advanceTimersByTime(500);
+    service.remove(id);
+    expect(service.messages().map((m) => m.summary)).toEqual(['Due.']);
+  });
+
+  it('stops the expiry while paused and restarts it in full on resume', () => {
+    service.add({ severity: 'success', summary: 'Prima.', life: 1000 });
+    vi.advanceTimersByTime(800);
+    service.pause();
+    service.add({ severity: 'info', summary: 'Durante.', life: 1000 });
+    vi.advanceTimersByTime(5000);
+    expect(service.messages().length).toBe(2);
+
+    service.resume();
+    vi.advanceTimersByTime(999);
+    expect(service.messages().length).toBe(2);
+    vi.advanceTimersByTime(1);
+    expect(service.messages()).toEqual([]);
+  });
+
+  it('clears every message and its timer', () => {
+    service.add({ severity: 'info', summary: 'Uno.' });
+    service.add({ severity: 'info', summary: 'Due.' });
+    service.clear();
+    expect(service.messages()).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+// Componente: regione annunciata sempre presente, colori dai token, chiusura con la X
+describe('FmcToast', () => {
+  let fixture: ComponentFixture<FmcToast>;
+  let el: HTMLElement;
+  let service: FmcToastService;
+
+  beforeEach(async () => {
+    fixture = TestBed.createComponent(FmcToast);
+    el = fixture.nativeElement as HTMLElement;
+    service = TestBed.inject(FmcToastService);
+    fixture.componentRef.setInput('top', '68px');
+    await fixture.whenStable();
+  });
+  afterEach(() => service.clear());
+
+  it('has an announced region even when empty, at the given distance from the top', () => {
+    const region = el.querySelector<HTMLElement>('[role="status"]')!;
+    expect(region.getAttribute('aria-live')).toBe('polite');
+    expect(region.children.length).toBe(0);
+    expect(region.style.top).toBe('68px');
+  });
+
+  it('shows summary, detail and icon with the colors of the severity', async () => {
+    service.add({ severity: 'warn', summary: 'Attenzione.', detail: 'Controlla i dati.' });
+    await fixture.whenStable();
+    const item = el.querySelector<HTMLElement>('.fmc-toast-item')!;
+    expect(item.textContent).toContain('Attenzione.');
+    expect(item.textContent).toContain('Controlla i dati.');
+    expect(item.classList).toContain('fmc-toast-warn');
+    expect(item.querySelector('i')!.classList).toContain('bi-exclamation-triangle');
+    expect(item.style.getPropertyValue('--fmc-toast-bg')).toBe('var(--brand-warning-bg)');
+  });
+
+  it('marks an error as an alert, the other severities only through the region', async () => {
+    service.add({ severity: 'error', summary: 'Errore.' });
+    service.add({ severity: 'info', summary: 'Info.' });
+    await fixture.whenStable();
+    const [error, info] = Array.from(el.querySelectorAll<HTMLElement>('.fmc-toast-item'));
+    expect(error.getAttribute('role')).toBe('alert');
+    expect(error.querySelector('i')!.classList).toContain('bi-x-circle');
+    expect(error.style.getPropertyValue('--fmc-toast-border')).toBe('var(--brand-error-border)');
+    expect(info.hasAttribute('role')).toBe(false);
+    expect(info.style.getPropertyValue('--fmc-toast-text')).toBe('var(--brand-info-text)');
+  });
+
+  it('pauses the expiry with the mouse or the focus on the messages', async () => {
+    const region = el.querySelector<HTMLElement>('[role="status"]')!;
+    const pause = vi.spyOn(service, 'pause');
+    const resume = vi.spyOn(service, 'resume');
+    region.dispatchEvent(new MouseEvent('mouseenter'));
+    region.dispatchEvent(new FocusEvent('focusin'));
+    region.dispatchEvent(new MouseEvent('mouseleave'));
+    expect(resume).not.toHaveBeenCalled();
+    region.dispatchEvent(new FocusEvent('focusout', { relatedTarget: document.body }));
+    expect(pause).toHaveBeenCalled();
+    expect(resume).toHaveBeenCalledTimes(1);
+  });
+
+  it('sits in the page with inline', async () => {
+    fixture.componentRef.setInput('inline', true);
+    await fixture.whenStable();
+    expect(el.querySelector('.fmc-toast')!.classList).toContain('fmc-toast-inline');
+  });
+
+  it('closes a message with its named X', async () => {
+    service.add({ severity: 'success', summary: 'Salvato.' });
+    await fixture.whenStable();
+    const close = el.querySelector<HTMLButtonElement>('.fmc-toast-close')!;
+    expect(close.getAttribute('aria-label')).toBe('Chiudi');
+    close.click();
+    await fixture.whenStable();
+    expect(el.querySelector('.fmc-toast-item')).toBeNull();
+  });
+});
