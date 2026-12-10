@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.1 (non pubblicata)
+## 0.2.1 (2026-12-10)
 
 - `@fmc/ui/mfa`: il codice dell'app parte da solo alla sesta cifra, nel secondo passo e nella prima configurazione; un invio mentre il precedente è in corso si ignora. Codici di riserva anche come file `.txt` (testi nuovi `backupDownload`, `backupFileName`).
 
