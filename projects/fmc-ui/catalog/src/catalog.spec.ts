@@ -1,13 +1,23 @@
 import { TestBed } from '@angular/core/testing';
-import { providePrimeNG } from 'primeng/config';
+import { FMC_CHART_LOADER } from '@fmc/ui/dashboard';
 import { FmcCatalog } from './catalog';
+
+// Chart.js finto: jsdom non disegna su canvas
+class NoChart {
+  update(): void {
+    /* niente da disegnare */
+  }
+  destroy(): void {
+    /* niente da togliere */
+  }
+}
+const providers = [{ provide: FMC_CHART_LOADER, useValue: () => Promise.resolve(NoChart) }];
 
 // Il catalogo deve mostrare ogni tipo di campo in ogni stato (S11): se un componente nuovo o uno
 // stato manca, chi guarda design/preview/ non lo vede.
 describe('@fmc/ui/catalog', () => {
   const render = async () => {
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
-    TestBed.configureTestingModule({ providers: [providePrimeNG()] });
+    TestBed.configureTestingModule({ providers });
     const fixture = TestBed.createComponent(FmcCatalog);
     // ngModel applica valore e disabilitato in un microtask: un secondo giro li disegna
     fixture.detectChanges();
@@ -22,7 +32,7 @@ describe('@fmc/ui/catalog', () => {
   // creato di nuovo) fa ripartire ngModel all'infinito e la build del progetto non finisce mai.
   // Nel TestBed il ciclo non si vede, quindi si controlla che ogni valore resti lo stesso oggetto.
   it('gives ngModel the same value object on every check', () => {
-    TestBed.configureTestingModule({ providers: [providePrimeNG()] });
+    TestBed.configureTestingModule({ providers });
     const catalog = TestBed.createComponent(FmcCatalog).componentInstance;
     for (const { kind } of catalog['kinds']) {
       for (const state of catalog['states']) {
@@ -68,10 +78,10 @@ describe('@fmc/ui/catalog', () => {
   it('shows buttons, tags, messages, table, dialog, stat cards, chart and log detail', async () => {
     const host = await render();
     for (const selector of [
-      'p-button',
-      'p-tag',
-      'p-message',
-      'p-table',
+      '.btn.btn-primary',
+      '.badge.badge-success',
+      '.alert.alert-error',
+      '.fmc-catalog-table table',
       'fmc-form-dialog',
       'fmc-toast .fmc-toast-item',
       'fmc-paginator nav',

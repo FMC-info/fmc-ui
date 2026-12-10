@@ -51,8 +51,8 @@ jobs:
         run: npx -y "@angular/cli@${{ matrix.angular }}" new compat --minimal --skip-git --defaults --style css
       - name: Install the packed library
         working-directory: compat
-        # PrimeNG follows the Angular major; it and chart.js are optional peers, used by @fmc/ui/dashboard, @fmc/ui/log and @fmc/ui/dialog.
-        run: npm install ../fmc-ui-*.tgz "primeng@^${{ matrix.angular }}" "chart.js@^4"
+        # chart.js is an optional peer, used only by @fmc/ui/dashboard (no PrimeNG since 0.2.0).
+        run: npm install ../fmc-ui-*.tgz "chart.js@^4"
       - name: Use every entry point
         working-directory: compat
         run: |
@@ -64,6 +64,9 @@ jobs:
           sed -i "1i import { FmcLogDetail } from '@fmc/ui/log';\nexport const FMC_LOG_CHECK = FmcLogDetail;" "$app"
           sed -i "1i import { FmcFormDialog } from '@fmc/ui/dialog';\nexport const FMC_DIALOG_CHECK = FmcFormDialog;" "$app"
           sed -i "1i import { FmcCatalog } from '@fmc/ui/catalog';\nexport const FMC_CATALOG_CHECK = FmcCatalog;" "$app"
+          sed -i "1i import { FmcToast } from '@fmc/ui/feedback';\nexport const FMC_FEEDBACK_CHECK = FmcToast;" "$app"
+          sed -i "1i import { FmcPaginator } from '@fmc/ui/paginator';\nexport const FMC_PAGINATOR_CHECK = FmcPaginator;" "$app"
+          sed -i "1i import { stubNativeDialog } from '@fmc/ui/testing';\nexport const FMC_TESTING_CHECK = stubNativeDialog;" "$app"
           echo "@import '@fmc/ui/styles/dashboard.css';" >> src/styles.css
           echo "@import '@fmc/ui/styles/log.css';" >> src/styles.css
       - name: Build the app

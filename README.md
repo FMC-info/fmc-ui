@@ -188,7 +188,7 @@ Il contenitore non sta nel top layer: un toast mandato mentre una finestra modal
 
 `fmc-catalog` mostra ogni componente del pacchetto in ogni stato con i token del sito (S11): ogni tipo di campo in sei stati (normale, compilato, obbligatorio con aiuto, errore, disabilitato, sola lettura), pulsanti, etichette, messaggi, tabella, finestra con un form, paginatore, toast, schede numeriche, grafico e dettaglio del log. È una pagina per chi sviluppa: testi in italiano, mai servita ai visitatori.
 
-Il progetto la monta in un'app di sola build (in fmcinfo `angular/catalog/`) con i suoi stili e il tema di PrimeNG; `prestart` ne fa il prerender in `design/preview/`, da aprire dal PC come file. I componenti del sito pubblico (DaisyUI) li mette il progetto:
+Il progetto la monta in un'app di sola build (in fmcinfo `angular/catalog/`) con i suoi stili e DaisyUI; `prestart` ne fa il prerender in `design/preview/`, da aprire dal PC come file. I componenti del sito pubblico (DaisyUI) li mette il progetto:
 
 ```html
 <fmc-catalog>

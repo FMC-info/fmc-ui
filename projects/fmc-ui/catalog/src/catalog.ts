@@ -1,9 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, ViewEncapsulation } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Button } from 'primeng/button';
-import { Message } from 'primeng/message';
-import { TableModule } from 'primeng/table';
-import { Tag } from 'primeng/tag';
 import { FmcChart, FmcStatCard } from '@fmc/ui/dashboard';
 import { FmcFormDialog } from '@fmc/ui/dialog';
 import { FmcToastService, FmcToast } from '@fmc/ui/feedback';
@@ -88,10 +84,6 @@ const EMPTY: Record<FieldKind, unknown> = {
   selector: 'fmc-catalog',
   imports: [
     FormsModule,
-    Button,
-    Message,
-    TableModule,
-    Tag,
     FmcChart,
     FmcStatCard,
     FmcFormDialog,

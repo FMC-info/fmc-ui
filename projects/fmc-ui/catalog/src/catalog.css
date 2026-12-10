@@ -13,6 +13,21 @@
 .fmc-catalog h3 {
   margin: 1.5rem 0 0.75rem;
 }
+/* Tabella d'esempio, nativa: celle e bordi come le tabelle del gestionale */
+.fmc-catalog-table {
+  overflow-x: auto;
+}
+.fmc-catalog-table table {
+  width: 100%;
+  min-width: 32rem;
+  border-collapse: collapse;
+}
+.fmc-catalog-table th,
+.fmc-catalog-table td {
+  padding: 0.5rem 0.875rem;
+  border-bottom: 1px solid var(--brand-border);
+  text-align: left;
+}
 .fmc-catalog-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));

@@ -168,57 +168,73 @@
   </section>
 
   <section aria-labelledby="fmc-catalog-buttons">
-    <h2 id="fmc-catalog-buttons">Pulsanti (p-button)</h2>
+    <h2 id="fmc-catalog-buttons">Pulsanti (btn di DaisyUI)</h2>
     <div class="fmc-catalog-row">
-      <p-button label="Principale" icon="bi bi-check-lg" />
-      <p-button label="Secondario" severity="secondary" outlined />
-      <p-button label="Pericolo" severity="danger" icon="bi bi-trash" />
-      <p-button label="Testo" text />
-      <p-button label="In corso" [loading]="true" />
-      <p-button label="Disabilitato" [disabled]="true" />
-      <p-button icon="bi bi-pencil" ariaLabel="Modifica" rounded text />
+      <button type="button" class="btn btn-primary btn-sm">
+        <i class="bi bi-check-lg" aria-hidden="true"></i> Principale
+      </button>
+      <button type="button" class="btn btn-outline btn-sm">Secondario</button>
+      <button type="button" class="btn btn-error btn-sm">
+        <i class="bi bi-trash" aria-hidden="true"></i> Pericolo
+      </button>
+      <button type="button" class="btn btn-ghost btn-sm">Testo</button>
+      <button type="button" class="btn btn-primary btn-sm" disabled>
+        <span class="loading loading-spinner loading-sm" aria-hidden="true"></span> In corso
+      </button>
+      <button type="button" class="btn btn-primary btn-sm" disabled>Disabilitato</button>
+      <button type="button" class="btn btn-ghost btn-sm btn-circle" aria-label="Modifica">
+        <i class="bi bi-pencil" aria-hidden="true"></i>
+      </button>
     </div>
   </section>
 
   <section aria-labelledby="fmc-catalog-states">
-    <h2 id="fmc-catalog-states">Etichette e messaggi (p-tag, p-message)</h2>
+    <h2 id="fmc-catalog-states">Etichette e messaggi (badge e alert di DaisyUI)</h2>
     <div class="fmc-catalog-row">
-      <p-tag value="Info" severity="info" />
-      <p-tag value="Riuscito" severity="success" />
-      <p-tag value="Avviso" severity="warn" />
-      <p-tag value="Errore" severity="danger" />
-      <p-tag value="Neutro" severity="secondary" />
+      <span class="badge badge-soft badge-info">Info</span>
+      <span class="badge badge-soft badge-success">Riuscito</span>
+      <span class="badge badge-soft badge-warning">Avviso</span>
+      <span class="badge badge-soft badge-error">Errore</span>
+      <span class="badge badge-soft badge-neutral">Neutro</span>
     </div>
     <div class="fmc-catalog-grid fmc-catalog-spaced">
-      <p-message severity="info" text="Messaggio informativo." />
-      <p-message severity="success" text="Operazione riuscita." />
-      <p-message severity="warn" text="Attenzione a questo dato." />
-      <p-message severity="error" text="Qualcosa non è andato." />
+      <div class="alert alert-info alert-soft" role="status">Messaggio informativo.</div>
+      <div class="alert alert-success alert-soft" role="status">Operazione riuscita.</div>
+      <div class="alert alert-warning alert-soft" role="status">Attenzione a questo dato.</div>
+      <div class="alert alert-error alert-soft" role="alert">Qualcosa non è andato.</div>
     </div>
   </section>
 
   <section aria-labelledby="fmc-catalog-table">
-    <h2 id="fmc-catalog-table">Tabella (p-table)</h2>
-    <p-table [value]="rows" [tableStyle]="{ 'min-width': '32rem' }">
-      <ng-template #header>
-        <tr>
-          <th scope="col">Cliente</th>
-          <th scope="col">Città</th>
-          <th scope="col">Stato</th>
-          <th scope="col">Ore</th>
-        </tr>
-      </ng-template>
-      <ng-template #body let-row>
-        <tr>
-          <td>{{ row.name }}</td>
-          <td>{{ row.city }}</td>
-          <td>
-            <p-tag [value]="row.status" [severity]="row.status === 'Attivo' ? 'success' : 'warn'" />
-          </td>
-          <td>{{ row.hours }}</td>
-        </tr>
-      </ng-template>
-    </p-table>
+    <h2 id="fmc-catalog-table">Tabella (nativa)</h2>
+    <div class="fmc-catalog-table">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Cliente</th>
+            <th scope="col">Città</th>
+            <th scope="col">Stato</th>
+            <th scope="col">Ore</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows; track row.name) {
+            <tr>
+              <td>{{ row.name }}</td>
+              <td>{{ row.city }}</td>
+              <td>
+                <span
+                  class="badge badge-soft"
+                  [class]="row.status === 'Attivo' ? 'badge-success' : 'badge-warning'"
+                  >{{ row.status }}</span
+                >
+              </td>
+              <td>{{ row.hours }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
   </section>
 
   <section aria-labelledby="fmc-catalog-dialog">
@@ -233,8 +249,10 @@
       >
         <fmc-text-field label="Ragione sociale" [ngModel]="'Alpha S.r.l.'" required />
         <div fmcDialogActions>
-          <p-button label="Annulla" severity="secondary" outlined />
-          <p-button label="Salva" icon="bi bi-check-lg" />
+          <button type="button" class="btn btn-outline btn-sm">Annulla</button>
+          <button type="button" class="btn btn-primary btn-sm">
+            <i class="bi bi-check-lg" aria-hidden="true"></i> Salva
+          </button>
         </div>
       </fmc-form-dialog>
     </div>

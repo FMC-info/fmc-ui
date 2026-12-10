@@ -14,7 +14,7 @@
 - Punto di ingresso `@fmc/ui/paginator`: `fmc-paginator` (resoconto, prima, precedente, pagine vicine, successiva, ultima e righe per pagina; `pageChange` con pagina e righe, che riparte dalla prima se cambiano le righe; testi da tradurre con i segnaposto `{page}`, `{pages}`, `{total}`) e le funzioni `pageCount` e `pageWindow`.
 - Punto di ingresso `@fmc/ui/testing`: `stubNativeDialog()`, da chiamare nel setup dei test, aggiunge a jsdom solo `showModal()` e `close()`.
 - Punto di ingresso `@fmc/ui/catalog`: `fmc-catalog`, pagina con ogni componente in ogni stato (S11), da montare in un'app di sola build del progetto e da prerenderizzare in `design/preview/`; slot `[fmcCatalogSite]` per i componenti del sito pubblico.
-- `@angular/forms` fra le `peerDependencies`; `primeng` e `chart.js` fra quelle facoltative.
+- `@angular/forms` fra le `peerDependencies`; `chart.js` fra quelle facoltative. Nessuna dipendenza da PrimeNG: i componenti stanno su DaisyUI, che il progetto carica con il suo tema, e su elementi nativi.
 
 ## 0.1.0 (2026-12-03)
 
