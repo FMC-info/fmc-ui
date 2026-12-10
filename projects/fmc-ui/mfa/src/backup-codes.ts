@@ -14,7 +14,7 @@ import { FmcMfaTexts, fmcMfaTexts } from './mfa-texts';
 
 /**
  * I codici di riserva appena creati, mostrati una volta sola: elenco in carattere fisso, copia
- * negli appunti e «Ho salvato i codici», che li toglie dallo schermo (`done`).
+ * negli appunti, file .txt e «Ho salvato i codici», che li toglie dallo schermo (`done`).
  */
 @Component({
   selector: 'fmc-mfa-backup-codes',
@@ -54,6 +54,9 @@ import { FmcMfaTexts, fmcMfaTexts } from './mfa-texts';
         <button type="button" class="btn btn-outline btn-sm" (click)="copy()">
           <i class="bi bi-clipboard" aria-hidden="true"></i> {{ t().backupCopy }}
         </button>
+        <button type="button" class="btn btn-outline btn-sm" (click)="download()">
+          <i class="bi bi-download" aria-hidden="true"></i> {{ t().backupDownload }}
+        </button>
         <button type="button" class="btn btn-primary btn-sm" (click)="done.emit()">
           {{ t().backupDone }}
         </button>
@@ -79,6 +82,17 @@ export class FmcMfaBackupCodes {
   constructor() {
     // Il passo di prima è sparito: il focus va sul titolo dei codici, non sul body
     afterNextRender(() => this.title()?.nativeElement.focus());
+  }
+
+  /** File .txt con un codice per riga (decisione 25), creato nel browser: niente richieste. */
+  protected download(): void {
+    const blob = new Blob([this.codes().join('\n') + '\n'], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = this.t().backupFileName;
+    link.click();
+    URL.revokeObjectURL(url);
   }
 
   protected async copy(): Promise<void> {

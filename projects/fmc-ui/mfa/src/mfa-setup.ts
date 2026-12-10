@@ -18,6 +18,7 @@ import { FmcMfaBackupCodes } from './backup-codes';
 import { FmcMfaApi, FmcMfaMethod, fmcApiDetail } from './mfa-api';
 import { FmcMfaTexts, fmcMfaTexts } from './mfa-texts';
 import { FMC_MFA_BASE_STYLES } from './mfa-styles';
+import { fmcIsAppCode } from './mfa-verify';
 import { FMC_QR_MATRIX, FMC_WEBAUTHN, fmcQrPath } from './webauthn';
 
 /**
@@ -197,6 +198,7 @@ type Step = 'choose' | 'totp' | 'passkey' | 'codes';
                 [label]="t().appCodeLabel"
                 [error]="fieldError()"
                 [(ngModel)]="code"
+                (ngModelChange)="appCodeTyped($event)"
               />
               <div class="fmc-mfa-actions">
                 <button type="button" class="btn btn-ghost btn-sm" (click)="goBack()">
@@ -332,7 +334,14 @@ export class FmcMfaSetup {
     });
   }
 
+  /** Sesta cifra del primo codice: conferma automatica (decisione 25), se la chiave è arrivata. */
+  protected appCodeTyped(value: string): void {
+    if (fmcIsAppCode(value) && this.secret() && !this.busy()) void this.confirmTotp();
+  }
+
   protected async confirmTotp(): Promise<void> {
+    // Conferma già in corso (automatica alla sesta cifra, poi Invio): un solo tentativo
+    if (this.busy()) return;
     const code = this.code.trim();
     if (!code) {
       this.fieldError.set(this.t().codeRequired);

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 (non pubblicata)
+
+- `@fmc/ui/mfa`: il codice dell'app parte da solo alla sesta cifra, nel secondo passo e nella prima configurazione; un invio mentre il precedente è in corso si ignora. Codici di riserva anche come file `.txt` (testi nuovi `backupDownload`, `backupFileName`).
+
 ## 0.2.0 (2026-12-10)
 
 - Punto di ingresso `@fmc/ui/form` con i primi campi per i form reattivi: `fmc-text-field` (testo, email, telefono), `fmc-textarea-field`, `fmc-number-field`, `fmc-date-field` (data e data-ora), `fmc-select-field`, `fmc-checkbox-field`. Etichetta sopra, asterisco con `aria-required`, aiuto ed errore collegati con `aria-describedby`, stati disabilitato e sola lettura. La casella accetta un'etichetta con markup (`labelTemplate`), per i consensi con un link.

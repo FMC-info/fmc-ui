@@ -80,6 +80,7 @@ import { FMC_WEBAUTHN } from './webauthn';
               [help]="t().appCodeHelp"
               [error]="codeError()"
               [(ngModel)]="code"
+              (ngModelChange)="appCodeTyped($event)"
             />
             <button type="submit" class="btn btn-primary btn-sm" [disabled]="busy()">
               {{ t().verifySubmit }}
@@ -171,7 +172,14 @@ export class FmcMfaVerify {
     this.codeError.set(null);
   }
 
+  /** Sesta cifra del codice dell'app: invio automatico (decisione 25), senza attendere il clic. */
+  protected appCodeTyped(value: string): void {
+    if (fmcIsAppCode(value) && !this.busy()) void this.submitCode('totp');
+  }
+
   protected async submitCode(method: 'totp' | 'backup'): Promise<void> {
+    // Invio già in corso (automatico alla sesta cifra, poi Invio): un solo tentativo
+    if (this.busy()) return;
     const code = this.code.trim();
     if (!code) {
       this.codeError.set(this.t().codeRequired);
@@ -226,5 +234,10 @@ export class FmcMfaVerify {
 }
 
 class PasskeyCancelled extends Error {}
+
+/** Codice completo dell'app di autenticazione: 6 cifre, spazi ai lati ammessi. */
+export function fmcIsAppCode(value: string | null | undefined): boolean {
+  return /^\d{6}$/.test((value ?? '').trim());
+}
 
 let nextId = 0;

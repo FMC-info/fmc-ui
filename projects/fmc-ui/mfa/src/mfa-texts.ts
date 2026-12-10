@@ -37,6 +37,8 @@ export interface FmcMfaTexts {
   backupIntro: string;
   backupCopy: string;
   backupCopied: string;
+  backupDownload: string;
+  backupFileName: string;
   backupDone: string;
   manageTitle: string;
   requiredNotice: string;
@@ -101,6 +103,8 @@ export const FMC_MFA_TEXTS: FmcMfaTexts = {
     'Salvali in un posto sicuro: servono se perdi il telefono o la passkey. Ognuno vale una volta e non li vedrai più.',
   backupCopy: 'Copia i codici',
   backupCopied: 'Codici copiati.',
+  backupDownload: 'Scarica i codici (.txt)',
+  backupFileName: 'codici-di-riserva.txt',
   backupDone: 'Ho salvato i codici',
   manageTitle: 'Verifica in due passaggi',
   requiredNotice:

@@ -107,6 +107,28 @@ describe('FmcMfaBackupCodes', () => {
     vi.unstubAllGlobals();
   });
 
+  it('downloads the codes as a .txt file, one per line', async () => {
+    // jsdom non ha createObjectURL: si mettono due finte e alla fine si rimettono le originali
+    const original = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
+    const created = vi.fn(() => 'blob:codes');
+    const revoked = vi.fn();
+    URL.createObjectURL = created;
+    URL.revokeObjectURL = revoked;
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+    const fixture = await create();
+    button(fixture, 'Scarica i codici').click();
+    const blob = (created.mock.calls[0] as unknown as [Blob])[0];
+    expect(await blob.text()).toBe('AAAA1111\nBBBB2222\n');
+    const link = click.mock.contexts[0] as HTMLAnchorElement;
+    expect(link.download).toBe('codici-di-riserva.txt');
+    expect(revoked).toHaveBeenCalledWith('blob:codes');
+    click.mockRestore();
+    URL.createObjectURL = original.create;
+    URL.revokeObjectURL = original.revoke;
+  });
+
   it('keeps the codes on screen when the clipboard is refused', async () => {
     vi.stubGlobal('navigator', {
       clipboard: { writeText: vi.fn(async () => Promise.reject(new Error('denied'))) },
@@ -166,6 +188,17 @@ describe('FmcMfaVerify', () => {
     await settle(fixture);
     expect(el(fixture).textContent).toContain('Invalid code.');
     expect(done).not.toHaveBeenCalled();
+  });
+
+  it('sends the app code by itself at the sixth digit', async () => {
+    await create(['totp']);
+    await type(fixture, 'fmc-mfa-code', '12345');
+    http.expectNone(`${BASE}verify/`);
+    await type(fixture, 'fmc-mfa-code', '123456');
+    const req = http.expectOne(`${BASE}verify/`);
+    expect(req.request.body).toEqual({ ticket: 'T1', method: 'totp', code: '123456' });
+    req.flush(null, { status: 204, statusText: 'No Content' });
+    await settle(fixture);
   });
 
   it('asks for the code when the field is empty, without calling the backend', async () => {
@@ -348,6 +381,15 @@ describe('FmcMfaSetup', () => {
     http.expectOne(`${BASE}totp/setup/`).flush({ secret: 'S', uri: 'otpauth://x' });
     await settle(fixture);
     expect(el(fixture).textContent).not.toContain('Crea la passkey');
+  });
+
+  it('confirms the first app code by itself at the sixth digit', async () => {
+    await create(null, ['totp']);
+    http.expectOne(`${BASE}totp/setup/`).flush({ secret: 'S', uri: 'otpauth://x' });
+    await settle(fixture);
+    await type(fixture, 'fmc-mfa-setup-code', '654321');
+    http.expectOne(`${BASE}totp/confirm/`).flush({ backup_codes: [] });
+    await settle(fixture);
   });
 
   it('shows a wrong first code under the field', async () => {
