@@ -184,6 +184,30 @@ Il contenitore non sta nel top layer: un toast mandato mentre una finestra modal
 
 `pageChange` porta pagina e righe; cambiando le righe si riparte dalla prima. Testi da tradurre nel progetto: `report`, `pageLabel` (segnaposto `{page}`, `{pages}`, `{total}`), `navLabel`, `firstLabel`, `prevLabel`, `nextLabel`, `lastLabel`, `sizeLabel`. Token: `--brand-bg`, `--brand-surface`, `--brand-text`, `--brand-text-muted`, `--brand-primary-soft`, `--brand-field-*` (facoltativi).
 
+## Indirizzo delle API (`@fmc/ui/http`)
+
+I componenti che chiamano il backend (`@fmc/ui/mfa`, `@fmc/ui/settings`) usano indirizzi relativi (`api/...`). Se il progetto ha la lingua nel percorso delle API, o un `<base href>` diverso dal percorso delle API (in sviluppo è spesso `/`), dà il prefisso con il token:
+
+```ts
+{ provide: FMC_API_BASE, useFactory: () => inject(ApiService).baseUrl } // es. '/it'
+```
+
+## Doppia chiave (`@fmc/ui/mfa`)
+
+Pagine sulle API della doppia chiave di fmc-django (`api/auth/mfa/`). Servono `provideHttpClient` con il CSRF di Django, `FMC_API_BASE` se serve e, per il QR, `qrcode` installato nel progetto (peer facoltativa, caricata con `import()` solo all'attivazione dell'app).
+
+- `fmc-mfa-verify [ticket] [methods] (done) (backToLogin)`: secondo passo del login. Quando il login risponde con `mfa_required` (`isFmcMfaLoginStep`), la pagina tiene il ticket in memoria (mai nell'indirizzo) e mostra questo componente; `done` arriva a sessione aperta.
+- `fmc-mfa-setup [ticket] [methods] (done) (cancelled) (backToLogin)`: attivazione dell'app di autenticazione o di una passkey. Con il ticket e `setup_required` è la prima configurazione obbligatoria, e la conferma apre la sessione. Alla prima attivazione mostra i codici di riserva una volta.
+- `fmc-mfa-manage`: pagina dell'utente collegato (metodi, passkey, codici rimasti, codici nuovi, rimozione con conferma). Usa `FmcToastService`: serve `fmc-toast` nel layout.
+
+Le passkey usano le funzioni WebAuthn del browser (`PublicKeyCredential.parse*OptionsFromJSON`); se mancano, la scelta della passkey non compare (e se era l'unico metodo permesso lo dice un avviso). Il QR è un SVG disegnato dal componente con i moduli di `qrcode.create`, senza `innerHTML`; `qrcode` è CommonJS: per togliere l'avviso della build si aggiunge `"allowedCommonJsDependencies": ["qrcode"]` alle opzioni di build. Nei test si sostituiscono i token `FMC_WEBAUTHN` e `FMC_QR_MATRIX`. Tutti i testi stanno nell'input `texts` (`FMC_MFA_TEXTS` per i default italiani). Al cambio di passo il focus va sul titolo del passo nuovo.
+
+I componenti di `mfa` e `settings` usano classi di DaisyUI e Tailwind nei template (`alert`, `btn`, `card`, `loading`, `sr-only`): il progetto le genera solo se legge i file del pacchetto, con `@source "../node_modules/@fmc/ui/fesm2022/fmc-ui-mfa.mjs";` (e `fmc-ui-settings.mjs`) nel suo CSS. Token usati: `--brand-bg`, `--brand-border`, `--brand-dark`, `--brand-primary`, `--brand-surface`, `--brand-text-muted`, `--brand-font-heading`, `--brand-font-mono`.
+
+## Impostazioni (`@fmc/ui/settings`)
+
+`fmc-app-settings`: pagina dello staff su `api/manage/system/settings/` (GET e PATCH), con posta in uscita e destinatari delle notifiche dei contatti. Invia solo i campi cambiati; la password non si rilegge mai (`mail_password_set` dice se c'è) e lasciata vuota resta quella salvata. Errori sotto il campo, `detail` in cima, esito con `FmcToastService`. Testi nell'input `texts` (`FMC_APP_SETTINGS_TEXTS`).
+
 ## Pagina-catalogo (`@fmc/ui/catalog`)
 
 `fmc-catalog` mostra ogni componente del pacchetto in ogni stato con i token del sito (S11): ogni tipo di campo in sei stati (normale, compilato, obbligatorio con aiuto, errore, disabilitato, sola lettura), pulsanti, etichette, messaggi, tabella, finestra con un form, paginatore, toast, schede numeriche, grafico e dettaglio del log. È una pagina per chi sviluppa: testi in italiano, mai servita ai visitatori.

@@ -52,7 +52,7 @@ jobs:
       - name: Install the packed library
         working-directory: compat
         # chart.js is an optional peer, used only by @fmc/ui/dashboard (no PrimeNG since 0.2.0).
-        run: npm install ../fmc-ui-*.tgz "chart.js@^4"
+        run: npm install ../fmc-ui-*.tgz "chart.js@^4" "qrcode@^1.5"
       - name: Use every entry point
         working-directory: compat
         run: |
@@ -67,6 +67,9 @@ jobs:
           sed -i "1i import { FmcToast } from '@fmc/ui/feedback';\nexport const FMC_FEEDBACK_CHECK = FmcToast;" "$app"
           sed -i "1i import { FmcPaginator } from '@fmc/ui/paginator';\nexport const FMC_PAGINATOR_CHECK = FmcPaginator;" "$app"
           sed -i "1i import { stubNativeDialog } from '@fmc/ui/testing';\nexport const FMC_TESTING_CHECK = stubNativeDialog;" "$app"
+          sed -i "1i import { FMC_API_BASE } from '@fmc/ui/http';\nexport const FMC_HTTP_CHECK = FMC_API_BASE;" "$app"
+          sed -i "1i import { FmcMfaManage } from '@fmc/ui/mfa';\nexport const FMC_MFA_CHECK = FmcMfaManage;" "$app"
+          sed -i "1i import { FmcAppSettings } from '@fmc/ui/settings';\nexport const FMC_SETTINGS_CHECK = FmcAppSettings;" "$app"
           echo "@import '@fmc/ui/styles/dashboard.css';" >> src/styles.css
           echo "@import '@fmc/ui/styles/log.css';" >> src/styles.css
       - name: Build the app

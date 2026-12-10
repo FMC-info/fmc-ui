@@ -1,0 +1,131 @@
+import { HttpClient } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { Observable } from 'rxjs';
+import { FMC_API_BASE, fmcApiUrl } from '@fmc/ui/http';
+
+/**
+ * Chiamate alle API della doppia chiave di fmc-django (AU02, AU03), con URL relativi come tutte
+ * le API dei progetti FMC (A14), preceduti da `FMC_API_BASE` se il progetto lo dà. Il ticket arriva dalla risposta del login quando serve un
+ * secondo passo (`mfa_required`) o la prima configurazione (`setup_required`): vale 3 minuti,
+ * una volta sola e per pochi errori. Senza ticket le chiamate valgono per l'utente collegato.
+ */
+
+export type FmcMfaMethod = 'totp' | 'passkey';
+
+/** Risposta del login quando la password è giusta ma serve un secondo passo. */
+export interface FmcMfaLoginStep {
+  mfa_required: true;
+  setup_required: boolean;
+  methods: FmcMfaMethod[];
+  ticket: string;
+}
+
+export interface FmcMfaPasskey {
+  id: number;
+  name: string;
+  created_at: string;
+  last_used_at: string | null;
+}
+
+export interface FmcMfaStatus {
+  required: boolean;
+  allowed: FmcMfaMethod[];
+  registered: FmcMfaMethod[];
+  passkeys: FmcMfaPasskey[];
+  backup_codes_left: number;
+}
+
+export interface FmcTotpSetup {
+  secret: string;
+  uri: string;
+}
+
+/** Dopo un metodo nuovo: i codici di riserva, solo la prima volta (poi lista vuota). */
+export interface FmcBackupCodes {
+  backup_codes: string[];
+}
+
+/** Opzioni WebAuthn in JSON, come le prepara il backend (base64url). */
+export type FmcWebAuthnOptions = Record<string, unknown>;
+/** Credenziale WebAuthn in JSON (`PublicKeyCredential.toJSON()`). */
+export type FmcWebAuthnCredential = Record<string, unknown>;
+
+@Injectable({ providedIn: 'root' })
+export class FmcMfaApi {
+  private readonly http = inject(HttpClient);
+  private readonly base = fmcApiUrl(inject(FMC_API_BASE), 'api/auth/mfa/');
+
+  status(): Observable<FmcMfaStatus> {
+    return this.http.get<FmcMfaStatus>(this.base);
+  }
+
+  /** Secondo passo del login: apre la sessione (204) o risponde 400 con `detail`. */
+  verify(
+    ticket: string,
+    method: FmcMfaMethod | 'backup',
+    proof: { code?: string; credential?: FmcWebAuthnCredential },
+  ): Observable<void> {
+    return this.http.post<void>(`${this.base}verify/`, { ticket, method, ...proof });
+  }
+
+  passkeyLoginOptions(ticket: string): Observable<FmcWebAuthnOptions> {
+    return this.http.post<FmcWebAuthnOptions>(`${this.base}passkey/login-options/`, { ticket });
+  }
+
+  totpSetup(ticket?: string | null): Observable<FmcTotpSetup> {
+    return this.http.post<FmcTotpSetup>(`${this.base}totp/setup/`, withTicket({}, ticket));
+  }
+
+  totpConfirm(code: string, ticket?: string | null): Observable<FmcBackupCodes> {
+    return this.http.post<FmcBackupCodes>(
+      `${this.base}totp/confirm/`,
+      withTicket({ code }, ticket),
+    );
+  }
+
+  passkeyRegisterOptions(ticket?: string | null): Observable<FmcWebAuthnOptions> {
+    return this.http.post<FmcWebAuthnOptions>(
+      `${this.base}passkey/register-options/`,
+      withTicket({}, ticket),
+    );
+  }
+
+  passkeyRegister(
+    credential: FmcWebAuthnCredential,
+    name: string,
+    ticket?: string | null,
+  ): Observable<FmcBackupCodes> {
+    return this.http.post<FmcBackupCodes>(
+      `${this.base}passkey/register/`,
+      withTicket({ credential, name }, ticket),
+    );
+  }
+
+  newBackupCodes(): Observable<FmcBackupCodes> {
+    return this.http.post<FmcBackupCodes>(`${this.base}backup-codes/`, {});
+  }
+
+  removeTotp(): Observable<void> {
+    return this.http.delete<void>(`${this.base}totp/`);
+  }
+
+  removePasskey(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}passkeys/${id}/`);
+  }
+}
+
+function withTicket<T extends object>(body: T, ticket?: string | null): T & { ticket?: string } {
+  return ticket ? { ...body, ticket } : body;
+}
+
+/** Il login ha chiesto un secondo passo o la prima configurazione. */
+export function isFmcMfaLoginStep(value: unknown): value is FmcMfaLoginStep {
+  return !!value && typeof value === 'object' && (value as FmcMfaLoginStep).mfa_required === true;
+}
+
+/** Messaggio `detail` di un errore 400 di DRF, se c'è. */
+export function fmcApiDetail(error: unknown): string | null {
+  const body = (error as { error?: unknown } | null)?.error;
+  const detail = (body as { detail?: unknown } | null)?.detail;
+  return typeof detail === 'string' ? detail : null;
+}
