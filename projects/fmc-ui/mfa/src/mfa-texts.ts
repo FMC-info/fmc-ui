@@ -71,7 +71,7 @@ export const FMC_MFA_TEXTS: FmcMfaTexts = {
   verifyTitle: 'Verifica in due passaggi',
   verifyIntro: 'Conferma che sei tu per completare l’accesso.',
   appCodeLabel: 'Codice dell’app',
-  appCodeHelp: 'Il codice di 6 cifre che mostra l’app di autenticazione.',
+  appCodeHelp: 'Il codice di 6 cifre che mostra l’app di autenticazione: si invia da solo.',
   codeRequired: 'Scrivi il codice.',
   verifySubmit: 'Verifica',
   usePasskey: 'Usa la passkey',

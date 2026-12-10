@@ -117,16 +117,22 @@ describe('FmcMfaBackupCodes', () => {
     const click = vi
       .spyOn(HTMLAnchorElement.prototype, 'click')
       .mockImplementation(() => undefined);
-    const fixture = await create();
-    button(fixture, 'Scarica i codici').click();
-    const blob = (created.mock.calls[0] as unknown as [Blob])[0];
-    expect(await blob.text()).toBe('AAAA1111\nBBBB2222\n');
-    const link = click.mock.contexts[0] as HTMLAnchorElement;
-    expect(link.download).toBe('codici-di-riserva.txt');
-    expect(revoked).toHaveBeenCalledWith('blob:codes');
-    click.mockRestore();
-    URL.createObjectURL = original.create;
-    URL.revokeObjectURL = original.revoke;
+    try {
+      const fixture = await create();
+      button(fixture, 'Scarica i codici').click();
+      const blob = (created.mock.calls[0] as unknown as [Blob])[0];
+      expect(await blob.text()).toBe('AAAA1111\nBBBB2222\n');
+      const link = click.mock.contexts[0] as HTMLAnchorElement;
+      expect(link.download).toBe('codici-di-riserva.txt');
+      expect(link.isConnected).toBe(false);
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(revoked).toHaveBeenCalledWith('blob:codes');
+    } finally {
+      // Anche se un'asserzione fallisce, gli altri test ritrovano URL e link originali
+      click.mockRestore();
+      URL.createObjectURL = original.create;
+      URL.revokeObjectURL = original.revoke;
+    }
   });
 
   it('keeps the codes on screen when the clipboard is refused', async () => {
@@ -198,6 +204,15 @@ describe('FmcMfaVerify', () => {
     const req = http.expectOne(`${BASE}verify/`);
     expect(req.request.body).toEqual({ ticket: 'T1', method: 'totp', code: '123456' });
     req.flush(null, { status: 204, statusText: 'No Content' });
+    await settle(fixture);
+  });
+
+  it('ignores Enter while the automatic sending is still running', async () => {
+    await create(['totp']);
+    await type(fixture, 'fmc-mfa-code', '123456');
+    await submit(fixture);
+    // Una sola richiesta: expectOne fallisce se ne sono partite due
+    http.expectOne(`${BASE}verify/`).flush(null, { status: 204, statusText: 'No Content' });
     await settle(fixture);
   });
 

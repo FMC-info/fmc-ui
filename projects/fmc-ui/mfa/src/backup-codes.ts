@@ -91,8 +91,13 @@ export class FmcMfaBackupCodes {
     const link = document.createElement('a');
     link.href = url;
     link.download = this.t().backupFileName;
+    link.hidden = true;
+    // Nel documento per i browser che non scaricano da un link staccato; l'indirizzo del Blob si
+    // libera al giro dopo, quando lo scaricamento è partito
+    document.body.appendChild(link);
     link.click();
-    URL.revokeObjectURL(url);
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url));
   }
 
   protected async copy(): Promise<void> {
