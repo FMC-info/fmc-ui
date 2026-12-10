@@ -12,10 +12,29 @@ describe('@fmc/ui/log', () => {
 
   it('shows the action with the colour of the severity and the description', () => {
     const host = render({ action: 'update', info: 'Contratto #4' }, { type: 'W' });
-    const tag = host.querySelector('p-tag')!;
+    const tag = host.querySelector('.fmc-log-action')!;
     expect(tag.textContent?.trim()).toBe('update');
-    expect(tag.classList).toContain('p-tag-warn');
+    expect(tag.classList).toContain('badge-warning');
     expect(host.querySelector('.fmc-log-info')?.textContent).toBe('Contratto #4');
+  });
+
+  it('gives every severity its badge, info for an unknown or missing one', () => {
+    const expected: Record<string, string> = {
+      I: 'badge-info',
+      W: 'badge-warning',
+      E: 'badge-error',
+      C: 'badge-error',
+      S: 'badge-neutral',
+      F: 'badge-neutral',
+      X: 'badge-info',
+      '': 'badge-info',
+    };
+    for (const [type, badge] of Object.entries(expected)) {
+      const host = render({ action: 'create' }, { type });
+      const classes = host.querySelector('.fmc-log-action')!.classList;
+      expect(classes, type).toContain(badge);
+      expect(classes).toContain('badge-soft');
+    }
   });
 
   it('lists the changes with label (or field), old and new, dashes for empty values', () => {

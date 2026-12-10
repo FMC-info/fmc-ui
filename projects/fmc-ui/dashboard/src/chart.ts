@@ -1,13 +1,37 @@
 import { DOCUMENT } from '@angular/common';
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   booleanAttribute,
   computed,
+  DestroyRef,
+  ElementRef,
   inject,
+  InjectionToken,
   input,
+  viewChild,
 } from '@angular/core';
-import { UIChart } from 'primeng/chart';
+import type { Chart, ChartConfiguration } from 'chart.js';
+
+/** Come si costruisce un grafico: la classe `Chart` di Chart.js o, nei test, una finta. */
+export type FmcChartConstructor = new (
+  canvas: HTMLCanvasElement,
+  config: ChartConfiguration,
+) => Chart;
+
+/**
+ * Carica Chart.js. Di default con `import()`, così sta solo nel chunk della pagina che mostra il
+ * grafico; i test lo sostituiscono con una classe finta (jsdom non disegna su canvas).
+ */
+export const FMC_CHART_LOADER = new InjectionToken<() => Promise<FmcChartConstructor>>(
+  'FMC_CHART_LOADER',
+  {
+    providedIn: 'root',
+    factory: () => () =>
+      import('chart.js/auto').then((m) => m.Chart as unknown as FmcChartConstructor),
+  },
+);
 
 /** Tipi di grafico offerti: gli altri si aggiungono qui quando servono a un progetto. */
 export type FmcChartType = 'bar' | 'line' | 'pie' | 'doughnut';
@@ -22,7 +46,8 @@ export interface FmcChartSeries {
 const PALETTE_SIZE = 8;
 
 /**
- * Grafico delle dashboard (C08) su p-chart di PrimeNG (Chart.js sotto).
+ * Grafico delle dashboard (C08) su Chart.js, caricato con `import()` solo nel browser e solo
+ * dalla pagina che mostra il grafico (mai nel pacchetto iniziale, mai nel prerender).
  * - Colori dai token del sito `--brand-chart-1` … `--brand-chart-8`, in giro; senza token
  *   `--brand-primary`. Un colore per serie, o per voce con `colorByPoint` (sempre in torta e ciambella).
  * - `valueFormat` scrive i valori nei tooltip, sull'asse e nella tabella: il formato dei numeri
@@ -32,12 +57,11 @@ const PALETTE_SIZE = 8;
  */
 @Component({
   selector: 'fmc-chart',
-  imports: [UIChart],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <figure class="fmc-chart">
       <div class="fmc-chart-canvas" [style.height]="height()" aria-hidden="true">
-        <p-chart [type]="type()" [data]="data()" [options]="options()" height="100%" />
+        <canvas #canvas></canvas>
       </div>
       <!-- Nel div: su una tabella larghezza e overflow non valgono, e allargherebbe la pagina -->
       <div class="fmc-sr-only">
@@ -85,6 +109,24 @@ export class FmcChart {
   readonly height = input('320px');
 
   private readonly view = inject(DOCUMENT).defaultView;
+  private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
+  private readonly loadChart = inject(FMC_CHART_LOADER);
+  private chart: Chart | null = null;
+  private chartType: FmcChartType | null = null;
+  private drawing = 0;
+  private destroyed = false;
+
+  constructor() {
+    afterRenderEffect(() => {
+      void this.draw(this.type(), this.data(), this.options());
+    });
+    // `destroyed`: un disegno che finisce di caricare Chart.js dopo la distruzione non crea niente
+    inject(DestroyRef).onDestroy(() => {
+      this.destroyed = true;
+      this.chart?.destroy();
+      this.chart = null;
+    });
+  }
 
   // Letti una volta: i token del sito non cambiano mentre la pagina è aperta
   private readonly palette = this.readPalette();
@@ -152,6 +194,30 @@ export class FmcChart {
 
   protected format(value: number): string {
     return this.valueFormat()(value);
+  }
+
+  // Dati nuovi sullo stesso tipo: si aggiorna il grafico che c'è. Il contatore scarta i disegni
+  // superati mentre Chart.js si stava ancora caricando. Un errore (chunk che non arriva dopo un
+  // rilascio, canvas non disponibile) resta qui: la tabella dei dati c'è comunque e il prossimo
+  // cambio dei dati riprova.
+  private async draw(type: FmcChartType, data: object, options: object): Promise<void> {
+    const turn = ++this.drawing;
+    try {
+      const ChartClass = await this.loadChart();
+      if (this.destroyed || turn !== this.drawing) return;
+      const config = { type, data, options } as unknown as ChartConfiguration;
+      if (this.chart && this.chartType === type) {
+        this.chart.data = config.data;
+        this.chart.options = config.options ?? {};
+        this.chart.update();
+        return;
+      }
+      this.chart?.destroy();
+      this.chart = new ChartClass(this.canvas().nativeElement, config);
+      this.chartType = type;
+    } catch {
+      console.error('fmc-chart: the chart could not be drawn');
+    }
   }
 
   private colorAt(index: number): string {

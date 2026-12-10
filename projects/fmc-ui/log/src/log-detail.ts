@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { Tag } from 'primeng/tag';
 
 /** Una modifica di campo; `label` manca nelle righe vecchie copiate. */
 export interface FmcLogChange {
@@ -17,15 +16,24 @@ export interface FmcLogDetailData {
   data?: Record<string, unknown>;
 }
 
-/** Colore di p-tag per la gravità del log (L05); `C` solo nelle righe vecchie copiate. */
-export const FMC_LOG_SEVERITY: Readonly<Record<string, 'info' | 'warn' | 'danger' | 'contrast'>> = {
-  I: 'info',
-  W: 'warn',
-  E: 'danger',
-  C: 'danger',
-  S: 'contrast',
-  F: 'contrast',
-};
+/** Colore del badge di DaisyUI per la gravità del log (L05); `C` solo nelle righe vecchie copiate. */
+export const FMC_LOG_SEVERITY: Readonly<Record<string, 'info' | 'warning' | 'error' | 'neutral'>> =
+  {
+    I: 'info',
+    W: 'warning',
+    E: 'error',
+    C: 'error',
+    S: 'neutral',
+    F: 'neutral',
+  };
+
+// Classi scritte per intero: Tailwind genera solo quelle che trova nei sorgenti
+const BADGE = {
+  info: 'badge-info',
+  warning: 'badge-warning',
+  error: 'badge-error',
+  neutral: 'badge-neutral',
+} as const;
 
 /** Il dettaglio ha qualcosa da aprire (modifiche o istantanea): serve a chi decide se espandere la riga. */
 export function hasFmcLogDetail(detail: FmcLogDetailData | null | undefined): boolean {
@@ -40,14 +48,15 @@ export function hasFmcLogDetail(detail: FmcLogDetailData | null | undefined): bo
  */
 @Component({
   selector: 'fmc-log-detail',
-  imports: [Tag],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="fmc-log-detail">
       @if (detail().action || detail().info) {
         <div class="fmc-log-head">
           @if (detail().action) {
-            <p-tag [value]="detail().action" [severity]="severity()" />
+            <span class="badge badge-soft fmc-log-action" [class]="badgeClass()">{{
+              detail().action
+            }}</span>
           }
           @if (detail().info) {
             <span class="fmc-log-info">{{ detail().info }}</span>
@@ -99,7 +108,7 @@ export class FmcLogDetail {
   readonly oldLabel = input('Prima');
   readonly newLabel = input('Dopo');
 
-  protected readonly severity = computed(() => FMC_LOG_SEVERITY[this.type()] ?? 'info');
+  protected readonly badgeClass = computed(() => BADGE[FMC_LOG_SEVERITY[this.type()] ?? 'info']);
   protected readonly changes = computed(() => this.detail().changes ?? []);
   protected readonly dataRows = computed(() =>
     Object.entries(this.detail().data ?? {}).map(([key, value]) => ({

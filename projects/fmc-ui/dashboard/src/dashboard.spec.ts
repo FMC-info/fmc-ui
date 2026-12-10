@@ -1,13 +1,44 @@
 import { TestBed } from '@angular/core/testing';
-import { FmcChart } from './chart';
+import type { ChartConfiguration } from 'chart.js';
+import { FMC_CHART_LOADER, FmcChart, FmcChartConstructor } from './chart';
 import { FmcStatCard } from './stat-card';
 
-// Chart.js disegna su canvas, che jsdom non ha: qui si provano dati, opzioni e tabella accessibile.
+// jsdom non disegna su canvas: Chart.js è sostituito da una classe finta che registra creazione,
+// aggiornamenti e distruzione; dati, opzioni e tabella accessibile si provano dal componente.
+class FakeChart {
+  static created: FakeChart[] = [];
+  data: unknown;
+  options: unknown;
+  updates = 0;
+  destroyed = false;
+  constructor(
+    readonly canvas: HTMLCanvasElement,
+    readonly config: ChartConfiguration,
+  ) {
+    this.data = config.data;
+    this.options = config.options;
+    FakeChart.created.push(this);
+  }
+  update(): void {
+    this.updates++;
+  }
+  destroy(): void {
+    this.destroyed = true;
+  }
+}
+
+let loader: () => Promise<FmcChartConstructor>;
+const fake = FakeChart as unknown as FmcChartConstructor;
+
 describe('@fmc/ui/dashboard', () => {
   beforeEach(() => {
     document.documentElement.style.setProperty('--brand-chart-1', 'rgb(1, 1, 1)');
     document.documentElement.style.setProperty('--brand-chart-2', 'rgb(2, 2, 2)');
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    FakeChart.created = [];
+    loader = () => Promise.resolve(fake);
+    TestBed.configureTestingModule({
+      providers: [{ provide: FMC_CHART_LOADER, useValue: () => loader() }],
+    });
   });
 
   afterEach(() => {
@@ -112,6 +143,78 @@ describe('@fmc/ui/dashboard', () => {
     expect(host.querySelector('.fmc-chart-canvas')?.getAttribute('aria-hidden')).toBe('true');
   });
 
+  // Disegno con Chart.js (finto): creazione, aggiornamento, cambio di tipo, distruzione, corse
+  const settle = async (fixture: { whenStable: () => Promise<unknown> }) => {
+    await fixture.whenStable();
+    await new Promise((r) => setTimeout(r));
+  };
+  const bars = { label: 'Ore', labels: ['Gen'], series: [{ label: 'A', data: [1] }] };
+
+  it('creates the chart on its canvas with type, data and options', async () => {
+    const { fixture, host } = chart(bars);
+    await settle(fixture);
+    expect(FakeChart.created.length).toBe(1);
+    const created = FakeChart.created[0];
+    expect(created.canvas).toBe(host.querySelector('canvas'));
+    expect(created.config.type).toBe('bar');
+    expect((created.data as { labels: string[] }).labels).toEqual(['Gen']);
+  });
+
+  it('updates the same chart with new data, and replaces it when the type changes', async () => {
+    const { fixture } = chart(bars);
+    await settle(fixture);
+    fixture.componentRef.setInput('labels', ['Feb']);
+    await settle(fixture);
+    expect(FakeChart.created.length).toBe(1);
+    expect(FakeChart.created[0].updates).toBe(1);
+    expect((FakeChart.created[0].data as { labels: string[] }).labels).toEqual(['Feb']);
+
+    fixture.componentRef.setInput('type', 'pie');
+    await settle(fixture);
+    expect(FakeChart.created.length).toBe(2);
+    expect(FakeChart.created[0].destroyed).toBe(true);
+    expect(FakeChart.created[1].config.type).toBe('pie');
+  });
+
+  it('destroys the chart with the component, and creates none if destroyed while loading', async () => {
+    const first = chart(bars);
+    await settle(first.fixture);
+    first.fixture.destroy();
+    expect(FakeChart.created[0].destroyed).toBe(true);
+
+    let release!: (c: FmcChartConstructor) => void;
+    loader = () => new Promise((r) => (release = r));
+    const second = chart(bars);
+    await second.fixture.whenStable();
+    second.fixture.destroy();
+    release(fake);
+    await new Promise((r) => setTimeout(r));
+    expect(FakeChart.created.length).toBe(1);
+  });
+
+  it('keeps only the latest of two draws started while Chart.js was loading', async () => {
+    const releases: ((c: FmcChartConstructor) => void)[] = [];
+    loader = () => new Promise((r) => releases.push(r));
+    const { fixture } = chart(bars);
+    await fixture.whenStable();
+    fixture.componentRef.setInput('labels', ['Mar']);
+    await fixture.whenStable();
+    releases.forEach((r) => r(fake));
+    await new Promise((r) => setTimeout(r));
+    expect(FakeChart.created.length).toBe(1);
+    expect((FakeChart.created[0].data as { labels: string[] }).labels).toEqual(['Mar']);
+  });
+
+  it('logs a failed load without data and keeps the table', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    loader = () => Promise.reject(new Error('chunk missing'));
+    const { fixture, host } = chart(bars);
+    await settle(fixture);
+    expect(error).toHaveBeenCalledWith('fmc-chart: the chart could not be drawn');
+    expect(FakeChart.created.length).toBe(0);
+    expect(host.querySelector('.fmc-sr-only table')).not.toBeNull();
+  });
+
   it('shows label, value, icon and hint in a card', () => {
     const fixture = TestBed.createComponent(FmcStatCard);
     fixture.componentRef.setInput('label', 'Ore del mese');
@@ -124,5 +227,6 @@ describe('@fmc/ui/dashboard', () => {
     expect(host.querySelector('.fmc-stat-value')?.textContent).toBe('12:30');
     expect(host.querySelector('.fmc-stat-icon')?.getAttribute('aria-hidden')).toBe('true');
     expect(host.querySelector('.fmc-stat-hint')?.textContent).toBe('su 20:00');
+    expect(host.querySelector('.card.fmc-stat-panel > .card-body > .fmc-stat')).not.toBeNull();
   });
 });

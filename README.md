@@ -51,7 +51,7 @@ Token che il progetto deve definire: `--brand-field-text`, `--brand-field-bg`, `
 
 ## Cruscotto (`@fmc/ui/dashboard`)
 
-Grafici e numeri riassuntivi su PrimeNG (`p-chart`, `p-card`): il progetto installa `primeng` e `chart.js`, dipendenze facoltative che servono solo a questo punto di ingresso.
+Grafici su Chart.js e numeri riassuntivi su `card` di DaisyUI: il progetto installa `chart.js`, dipendenza facoltativa che serve solo a questo punto di ingresso; il grafico la carica con `import()` solo nel browser, quindi resta fuori dal pacchetto iniziale e dal prerender.
 
 ```html
 <fmc-stat-card label="Ore del mese" [value]="total()" icon="bi bi-clock" />
@@ -73,7 +73,9 @@ Da sapere:
 - `valueFormat` formatta i valori in tooltip, assi e tabella (es. ore in `hh:mm`).
 - La legenda c'è con più serie e in torta e ciambella; `[legend]="true"` la mostra anche con una serie sola.
 
-Altri token del foglio: `--brand-primary`, `--brand-on-primary`, `--brand-text`, `--brand-text-muted`, `--brand-font-heading`.
+Altri token del foglio: `--brand-primary`, `--brand-on-primary`, `--brand-text`, `--brand-text-muted`, `--brand-font-heading`, `--brand-bg` e `--brand-dark` (fondo e ombra della scheda).
+
+Il progetto carica DaisyUI con `card` non escluso e fa leggere a Tailwind il codice del pacchetto, altrimenti `card-body` non viene generato: `@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-dashboard.mjs';`. Nei test `FMC_CHART_LOADER` sostituisce Chart.js con una classe finta (jsdom non disegna su canvas). Se Chart.js non si carica, il grafico scrive un errore in console senza dati e la tabella resta.
 
 ```css
 @import '@fmc/ui/styles/dashboard.css';
@@ -81,7 +83,7 @@ Altri token del foglio: `--brand-primary`, `--brand-on-primary`, `--brand-text`,
 
 ## Log di audit (`@fmc/ui/log`)
 
-Dettaglio di una riga del log di fmc-django (`Log.detail`): azione su `p-tag` con il colore della gravità, descrizione, tabella delle modifiche e istantanea dei dati. La lista dei log resta del progetto (scheletro CRUD, filtri, domini del log), che usa il dettaglio nella riga espansa:
+Dettaglio di una riga del log di fmc-django (`Log.detail`): azione su `badge` di DaisyUI con il colore della gravità, descrizione, tabella delle modifiche e istantanea dei dati. La lista dei log resta del progetto (scheletro CRUD, filtri, domini del log), che usa il dettaglio nella riga espansa:
 
 ```html
 <fmc-log-detail
@@ -95,7 +97,7 @@ Dettaglio di una riga del log di fmc-django (`Log.detail`): azione su `p-tag` co
 ```
 
 - `hasFmcLogDetail(detail)` dice se c'è qualcosa da aprire (modifiche o istantanea), per mostrare il pulsante di espansione solo lì.
-- `FMC_LOG_SEVERITY` dà il colore di `p-tag` per ogni gravità (`I`, `W`, `E`, `S`, `F`; `C` nelle righe vecchie).
+- `FMC_LOG_SEVERITY` dà il colore del `badge` (`info`, `warning`, `error`, `neutral`) per ogni gravità (`I`, `W`, `E`, `S`, `F`; `C` nelle righe vecchie).
 - I valori arrivano già oscurati dal backend: il componente non filtra niente.
 
 ```css
@@ -103,6 +105,8 @@ Dettaglio di una riga del log di fmc-django (`Log.detail`): azione su `p-tag` co
 ```
 
 Token: `--brand-text`, `--brand-text-muted`, `--brand-border`, `--brand-surface`, `--brand-error-text`, `--brand-success-text`, `--brand-font-mono` (facoltativo).
+
+Il badge dell'azione è `badge` di DaisyUI: il progetto non lo esclude e fa leggere a Tailwind il codice del pacchetto (`@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-log.mjs';`), dove le classi `badge-info`, `badge-warning`, `badge-error`, `badge-neutral` sono scritte per intero.
 
 ## Finestre e pannelli (`@fmc/ui/dialog`)
 
