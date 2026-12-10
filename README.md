@@ -166,9 +166,25 @@ Gravità `success`, `info`, `warn`, `error`; `life` in millisecondi (4000 se man
 
 Il contenitore non sta nel top layer: un toast mandato mentre una finestra modale è aperta resterebbe sotto e non verrebbe annunciato. Si manda a finestra chiusa (l'esito di un salvataggio); gli errori di un form restano sul form.
 
+## Paginatore (`@fmc/ui/paginator`)
+
+`fmc-paginator`, senza PrimeNG: resoconto («Pagina 1 di 2 · 86 elementi»), pulsanti prima, precedente, le cinque pagine attorno alla corrente (`aria-current="page"`), successiva, ultima e la scelta delle righe per pagina. Pagine numerate da 1.
+
+```html
+<fmc-paginator
+  [page]="page()"
+  [pageSize]="pageSize()"
+  [total]="count()"
+  [pageSizeOptions]="[25, 50, 100]"
+  (pageChange)="load($event.page, $event.pageSize)"
+/>
+```
+
+`pageChange` porta pagina e righe; cambiando le righe si riparte dalla prima. Testi da tradurre nel progetto: `report`, `pageLabel` (segnaposto `{page}`, `{pages}`, `{total}`), `navLabel`, `firstLabel`, `prevLabel`, `nextLabel`, `lastLabel`, `sizeLabel`. Token: `--brand-bg`, `--brand-surface`, `--brand-text`, `--brand-text-muted`, `--brand-primary-soft`, `--brand-field-*` (facoltativi).
+
 ## Pagina-catalogo (`@fmc/ui/catalog`)
 
-`fmc-catalog` mostra ogni componente del pacchetto in ogni stato con i token del sito (S11): ogni tipo di campo in sei stati (normale, compilato, obbligatorio con aiuto, errore, disabilitato, sola lettura), pulsanti, etichette, messaggi, tabella, finestra con un form, toast, schede numeriche, grafico e dettaglio del log. È una pagina per chi sviluppa: testi in italiano, mai servita ai visitatori.
+`fmc-catalog` mostra ogni componente del pacchetto in ogni stato con i token del sito (S11): ogni tipo di campo in sei stati (normale, compilato, obbligatorio con aiuto, errore, disabilitato, sola lettura), pulsanti, etichette, messaggi, tabella, finestra con un form, paginatore, toast, schede numeriche, grafico e dettaglio del log. È una pagina per chi sviluppa: testi in italiano, mai servita ai visitatori.
 
 Il progetto la monta in un'app di sola build (in fmcinfo `angular/catalog/`) con i suoi stili e il tema di PrimeNG; `prestart` ne fa il prerender in `design/preview/`, da aprire dal PC come file. I componenti del sito pubblico (DaisyUI) li mette il progetto:
 

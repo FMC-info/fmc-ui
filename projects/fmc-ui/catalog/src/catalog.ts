@@ -7,6 +7,7 @@ import { Tag } from 'primeng/tag';
 import { FmcChart, FmcStatCard } from '@fmc/ui/dashboard';
 import { FmcFormDialog } from '@fmc/ui/dialog';
 import { FmcToastService, FmcToast } from '@fmc/ui/feedback';
+import { FmcPaginator } from '@fmc/ui/paginator';
 import {
   FmcCheckboxField,
   FmcCheckboxGroupField,
@@ -95,6 +96,7 @@ const EMPTY: Record<FieldKind, unknown> = {
     FmcStatCard,
     FmcFormDialog,
     FmcToast,
+    FmcPaginator,
     FmcLogDetail,
     FmcCheckboxField,
     FmcCheckboxGroupField,

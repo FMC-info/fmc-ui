@@ -240,6 +240,16 @@
     </div>
   </section>
 
+  <section aria-labelledby="fmc-catalog-paginator">
+    <h2 id="fmc-catalog-paginator">Paginatore (&#64;fmc/ui/paginator)</h2>
+    <h3>Pagina centrale</h3>
+    <fmc-paginator [page]="5" [pageSize]="25" [total]="240" [pageSizeOptions]="[25, 50, 100]" />
+    <h3>Prima pagina</h3>
+    <fmc-paginator [page]="1" [pageSize]="50" [total]="86" [pageSizeOptions]="[25, 50, 100]" />
+    <h3>Ultima pagina, una sola misura</h3>
+    <fmc-paginator [page]="2" [pageSize]="50" [total]="86" [pageSizeOptions]="[50]" />
+  </section>
+
   <section aria-labelledby="fmc-catalog-toast">
     <h2 id="fmc-catalog-toast">Esito delle operazioni (&#64;fmc/ui/feedback)</h2>
     <fmc-toast inline />

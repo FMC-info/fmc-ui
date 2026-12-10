@@ -74,6 +74,7 @@ describe('@fmc/ui/catalog', () => {
       'p-table',
       'fmc-form-dialog',
       'fmc-toast .fmc-toast-item',
+      'fmc-paginator nav',
       'fmc-stat-card',
       'fmc-chart',
       'fmc-log-detail',
