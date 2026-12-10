@@ -38,11 +38,9 @@
 .fmc-catalog-actions {
   justify-content: flex-end;
 }
+/* La finestra di esempio è inline (fmc-dialog-inline, position absolute): resta in questo riquadro */
 .fmc-catalog-dialog {
   position: relative;
-  height: 26rem;
+  height: 22rem;
   overflow: hidden;
-}
-.fmc-catalog-dialog .p-dialog-mask {
-  position: absolute !important;
 }

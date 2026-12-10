@@ -1,10 +1,11 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FmcFormDialog } from './form-dialog';
 
 @Component({
   imports: [FmcFormDialog],
   template: `
+    <button id="opener" type="button">Nuovo</button>
     <fmc-form-dialog
       header="Modifica cliente"
       [visible]="open()"
@@ -12,16 +13,22 @@ import { FmcFormDialog } from './form-dialog';
       (cancelled)="cancelled = cancelled + 1; open.set(false)"
     >
       <input id="name" />
+      <button id="cancel" type="button" (click)="dialog().requestClose('cancel-button')">
+        Annulla
+      </button>
     </fmc-form-dialog>
   `,
 })
 class Host {
   readonly open = signal(true);
   readonly dirty = signal(false);
+  readonly dialog = viewChild.required(FmcFormDialog);
   cancelled = 0;
 }
 
-// Finestra con un form: niente chiusura con il clic fuori, conferma su Esc e X se ci sono modifiche.
+// Finestra con un form su <dialog>: niente chiusura con il clic fuori, conferma su Esc, X e
+// «Annulla» se ci sono modifiche. Le regole sono provate senza DOM in close-guard.spec.ts;
+// qui il collegamento con la finestra vera.
 describe('FmcFormDialog', () => {
   let fixture: ComponentFixture<Host>;
   let host: Host;
@@ -32,10 +39,15 @@ describe('FmcFormDialog', () => {
     await fixture.whenStable();
     fixture.detectChanges();
   };
-  const escape = () =>
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
-  const closeButton = () => el.querySelector<HTMLButtonElement>('.fmc-form-dialog-close button')!;
-  const confirmText = () => el.querySelector('.fmc-form-dialog-confirm')?.textContent ?? '';
+  const formDialog = () => el.querySelector<HTMLDialogElement>('.fmc-form-dialog dialog')!;
+  const confirmDialog = () =>
+    el.querySelector<HTMLDialogElement>('.fmc-form-dialog-confirm dialog')!;
+  const escape = (target: Element) =>
+    target.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    );
+  const closeButton = () => formDialog().querySelector<HTMLButtonElement>('.fmc-dialog-close')!;
+  const confirmText = () => (confirmDialog().open ? (confirmDialog().textContent ?? '') : '');
 
   beforeEach(async () => {
     fixture = TestBed.createComponent(Host);
@@ -46,63 +58,75 @@ describe('FmcFormDialog', () => {
   });
   afterEach(() => el.remove());
 
-  it('shows the title as the accessible name and a named close button', () => {
-    const dialog = el.querySelector('[role="dialog"]')!;
-    const title = el.querySelector(`#${dialog.getAttribute('aria-labelledby')}`);
+  it('opens as a modal <dialog> named by its title, with a named close button', () => {
+    expect(formDialog().open).toBe(true);
+    const title = el.querySelector(`#${formDialog().getAttribute('aria-labelledby')}`);
     expect(title?.textContent?.trim()).toBe('Modifica cliente');
     expect(closeButton().getAttribute('aria-label')).toBe('Chiudi');
   });
 
+  it('puts the focus on the first field, not on the X', () => {
+    expect(document.activeElement).toBe(el.querySelector('#name'));
+  });
+
   it('does not close on a click outside, and keeps the focus in the form', async () => {
-    const mask = el.querySelector<HTMLElement>('.p-dialog-mask')!;
+    const backdrop = formDialog().querySelector<HTMLElement>('.modal-backdrop')!;
     const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
-    mask.dispatchEvent(press);
-    mask.click();
+    backdrop.dispatchEvent(press);
+    backdrop.click();
     await render();
     expect(host.cancelled).toBe(0);
-    expect(host.open()).toBe(true);
+    expect(formDialog().open).toBe(true);
     expect(press.defaultPrevented).toBe(true);
   });
 
-  it('closes at once with Esc or the X when nothing changed', async () => {
-    escape();
+  it('closes at once with Esc, the X or «Annulla» when nothing changed', async () => {
+    escape(formDialog());
     await render();
     expect(host.cancelled).toBe(1);
+    expect(formDialog().open).toBe(false);
 
     host.open.set(true);
     await render();
     closeButton().click();
     await render();
     expect(host.cancelled).toBe(2);
+
+    host.open.set(true);
+    await render();
+    el.querySelector<HTMLButtonElement>('#cancel')!.click();
+    await render();
+    expect(host.cancelled).toBe(3);
     expect(confirmText()).toBe('');
   });
 
-  it('asks before losing changes, focusing «Continua a modificare»', async () => {
+  it('asks before losing changes on «Annulla» too, focusing «Continua a modificare»', async () => {
     host.dirty.set(true);
     await render();
-    escape();
+    el.querySelector<HTMLButtonElement>('#cancel')!.click();
     await render();
     expect(host.cancelled).toBe(0);
     expect(confirmText()).toContain('Chiudere senza salvare?');
-    expect(document.activeElement?.closest('.fmc-form-dialog-keep')).not.toBeNull();
+    expect(document.activeElement?.classList).toContain('fmc-form-dialog-keep');
   });
 
-  it('keeps editing with «Continua a modificare» or a second Esc, and focus goes back', async () => {
+  it('keeps editing with «Continua a modificare» or Esc on the question, focus goes back', async () => {
     host.dirty.set(true);
     await render();
     const input = el.querySelector<HTMLInputElement>('#name')!;
     input.focus();
-    closeButton().click();
+    escape(input);
     await render();
-    el.querySelector<HTMLButtonElement>('.fmc-form-dialog-keep button')!.click();
+    el.querySelector<HTMLButtonElement>('.fmc-form-dialog-keep')!.click();
     await render();
     expect(confirmText()).toBe('');
     expect(host.cancelled).toBe(0);
+    expect(formDialog().open).toBe(true);
     expect(document.activeElement).toBe(input);
 
-    escape();
+    closeButton().click();
     await render();
-    escape();
+    escape(document.activeElement!);
     await render();
     expect(confirmText()).toBe('');
     expect(host.cancelled).toBe(0);
@@ -111,25 +135,64 @@ describe('FmcFormDialog', () => {
   it('closes without saving after «Chiudi senza salvare»', async () => {
     host.dirty.set(true);
     await render();
-    escape();
+    escape(formDialog());
     await render();
-    el.querySelector<HTMLButtonElement>('.fmc-form-dialog-discard button')!.click();
+    el.querySelector<HTMLButtonElement>('.fmc-form-dialog-discard')!.click();
     await render();
     expect(host.cancelled).toBe(1);
     expect(host.open()).toBe(false);
+    expect(formDialog().open).toBe(false);
+    expect(confirmDialog().open).toBe(false);
+  });
+
+  it('drops the question when the page closes the window while it is open', async () => {
+    host.dirty.set(true);
+    await render();
+    escape(formDialog());
+    await render();
+    expect(confirmDialog().open).toBe(true);
+
+    host.open.set(false);
+    await render();
+    expect(confirmDialog().open).toBe(false);
+
+    host.dirty.set(false);
+    host.open.set(true);
+    await render();
+    expect(confirmDialog().open).toBe(false);
+    escape(formDialog());
+    await render();
+    expect(host.cancelled).toBe(1);
   });
 
   it('ignores Esc when hidden or already handled by someone else', async () => {
-    const handled = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+    const handled = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true,
+    });
     handled.preventDefault();
-    document.dispatchEvent(handled);
+    formDialog().dispatchEvent(handled);
     await render();
     expect(host.cancelled).toBe(0);
 
     host.open.set(false);
     await render();
-    escape();
+    escape(formDialog());
     await render();
     expect(host.cancelled).toBe(0);
+  });
+
+  it('gives the focus back to the element that had it before opening', async () => {
+    host.open.set(false);
+    await render();
+    const opener = el.querySelector<HTMLButtonElement>('#opener')!;
+    opener.focus();
+    host.open.set(true);
+    await render();
+    expect(document.activeElement).toBe(el.querySelector('#name'));
+    escape(formDialog());
+    await render();
+    expect(document.activeElement).toBe(opener);
   });
 });

@@ -165,7 +165,7 @@ export class FmcCatalog {
     return state.filled ? VALUES[kind] : EMPTY[kind];
   }
 
-  // Esempio statico: la finestra di esempio resta aperta
+  // Esempio statico: la finestra di esempio (inline) resta aperta
   protected ignore(): void {
     /* niente da fare */
   }

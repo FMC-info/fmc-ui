@@ -226,12 +226,13 @@
     <div class="fmc-catalog-dialog">
       <fmc-form-dialog
         [visible]="true"
+        inline
         header="Modifica cliente"
         width="min(560px, 92%)"
         (cancelled)="ignore()"
       >
         <fmc-text-field label="Ragione sociale" [ngModel]="'Alpha S.r.l.'" required />
-        <div class="fmc-catalog-row fmc-catalog-actions fmc-catalog-spaced">
+        <div fmcDialogActions>
           <p-button label="Annulla" severity="secondary" outlined />
           <p-button label="Salva" icon="bi bi-check-lg" />
         </div>

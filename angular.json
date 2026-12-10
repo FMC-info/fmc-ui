@@ -27,7 +27,8 @@
         "test": {
           "builder": "@angular/build:unit-test",
           "options": {
-            "tsConfig": "projects/fmc-ui/tsconfig.spec.json"
+            "tsConfig": "projects/fmc-ui/tsconfig.spec.json",
+            "setupFiles": ["projects/fmc-ui/test-setup.ts"]
           }
         }
       }

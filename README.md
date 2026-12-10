@@ -104,27 +104,47 @@ Dettaglio di una riga del log di fmc-django (`Log.detail`): azione su `p-tag` co
 
 Token: `--brand-text`, `--brand-text-muted`, `--brand-border`, `--brand-surface`, `--brand-error-text`, `--brand-success-text`, `--brand-font-mono` (facoltativo).
 
-## Finestra con un form (`@fmc/ui/dialog`)
+## Finestre e pannelli (`@fmc/ui/dialog`)
 
-`fmc-form-dialog`, su `p-dialog`, per ogni finestra che contiene un form. Il clic fuori non la chiude; Esc e la X la chiudono subito se non ci sono modifiche, altrimenti chiedono «Chiudere senza salvare?» con il focus su «Continua a modificare». Le finestre di sola conferma restano `p-dialog` con `dismissableMask`.
+Su `<dialog>` nativo con `showModal()`: il browser tiene il focus dentro e rende inerte il resto della pagina. Aspetto da `modal` e `btn` di DaisyUI, che il progetto carica con il suo tema. Le regole di chiusura (U05) stanno in `decideClose` e `CloseGuard`, senza DOM.
+
+`fmc-dialog`, finestra di conferma o di dettaglio: Esc, la X e il clic fuori emettono `closed` (con la causa) e la pagina mette `visible` a falso; `closable` falso (es. durante un'eliminazione) toglie la X e blocca la chiusura. All'apertura il focus va sull'elemento con l'attributo `fmcDialogInitialFocus`, altrimenti sul primo campo o pulsante del contenuto (niente `autofocus`, che il lint dei progetti vieta). Quando `visible` diventa falso il focus torna a chi l'ha aperta; se la pagina toglie il componente con un `@if`, il focus lo riporta la pagina. Se il browser la chiude da sé (un `cancel` che non si può fermare) vale come Esc, e si riapre se la pagina non mette `visible` a falso. I pulsanti in fondo in un elemento con `fmcDialogActions`. `inline` la disegna aperta nella pagina senza `showModal()` (catalogo statico).
+
+```html
+<fmc-dialog [visible]="true" [header]="title" [closable]="!busy()" (closed)="cancel()">
+  <p>Testo</p>
+  <div fmcDialogActions>
+    <button type="button" class="btn btn-outline" fmcDialogInitialFocus (click)="cancel()">
+      Annulla
+    </button>
+    <button type="button" class="btn btn-error" (click)="confirm()">Elimina</button>
+  </div>
+</fmc-dialog>
+```
+
+`fmc-drawer`: lo stesso sul lato sinistro, alto come lo schermo (menu su mobile); colori con `panelClass`.
+
+`fmc-form-dialog`, per ogni finestra che contiene un form. Il clic fuori non la chiude; Esc, la X e «Annulla» la chiudono subito se non ci sono modifiche, altrimenti chiedono «Chiudere senza salvare?» con il focus su «Continua a modificare».
 
 ```html
 <fmc-form-dialog
+  #dialog
   [visible]="editing() !== null"
   [header]="title()"
   [dirty]="form.dirty"
   (cancelled)="editing.set(null)"
   (hidden)="restoreFocus()"
 >
-  <!-- il form -->
+  <app-form (cancelled)="dialog.requestClose('cancel-button')" />
 </fmc-form-dialog>
 ```
 
 - `dirty` lo calcola la pagina (per un form reattivo `form.dirty`, che cambia solo con le azioni dell'utente).
 - `cancelled`: l'utente chiude senza salvare (dopo la conferma, se serviva); la pagina mette `visible` a falso. Dopo un salvataggio la pagina chiude da sé, senza conferma.
-- `hidden`: la finestra è sparita, il momento di riportare il focus al pulsante che l'ha aperta.
-- Il focus iniziale lo dà il form (`focusOnShow` spento), sul primo campo.
+- `hidden`: la finestra è chiusa, il momento di riportare il focus al pulsante che l'ha aperta.
 - Testi da tradurre nel progetto: `closeLabel`, `discardTitle`, `discardMessage`, `discardLabel`, `keepLabel`; `width` (default `min(960px, 96vw)`).
+
+Nei test (jsdom non ha `showModal()` e `close()`): `stubNativeDialog()` di `@fmc/ui/testing` nel file di setup (`setupFiles` del builder `@angular/build:unit-test`).
 
 ## Pagina-catalogo (`@fmc/ui/catalog`)
 
