@@ -102,7 +102,64 @@ describe('FmcPaginator', () => {
   });
 
   it('uses the translated texts and placeholders given by the project', async () => {
-    await set({ report: 'Page {page} of {pages} · {total} items', pageLabel: 'Page {page}' });
-    expect(el.querySelector('.fmc-paginator-report')!.textContent).toBe('Page 1 of 2 · 86 items');
+    await set({
+      report: 'Pagina {page} di {pages} · {total} elementi',
+      pageLabel: 'Pagina {page}',
+    });
+    expect(el.querySelector('.fmc-paginator-report')!.textContent).toBe(
+      'Pagina 1 di 2 · 86 elementi',
+    );
+  });
+
+  describe('go to page', () => {
+    const field = () => el.querySelector<HTMLInputElement>('.fmc-paginator-goto-input');
+    const type = async (value: string) => {
+      field()!.value = value;
+      field()!.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+    };
+    const enter = async () => {
+      field()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      await fixture.whenStable();
+    };
+
+    it('appears only with more than five pages', async () => {
+      expect(field()).toBeNull();
+      await set({ total: 250 });
+      expect(field()).toBeNull();
+      await set({ total: 251 });
+      expect(field()).not.toBeNull();
+      expect(el.querySelector(`label[for="${field()!.id}"]`)!.textContent).toBe('Go to page');
+      expect(field()!.max).toBe('6');
+    });
+
+    it('goes to the page with the button or Enter, keeping the page size', async () => {
+      await set({ total: 1000 });
+      await type('7');
+      el.querySelector<HTMLButtonElement>('.fmc-paginator-goto-button')!.click();
+      await type('12');
+      await enter();
+      expect(changes).toEqual([
+        { page: 7, pageSize: 50 },
+        { page: 12, pageSize: 50 },
+      ]);
+      expect(field()!.value).toBe('');
+    });
+
+    it('says when the page is out of range and stays where it is', async () => {
+      await set({ total: 1000 });
+      for (const wrong of ['0', '21', '', '2.5']) {
+        await type(wrong);
+        await enter();
+        const error = el.querySelector('.fmc-paginator-goto-error')!;
+        expect(error.textContent!.trim()).toBe('Enter a page from 1 to 20.');
+        expect(error.getAttribute('role')).toBe('alert');
+        expect(field()!.getAttribute('aria-invalid')).toBe('true');
+        expect(field()!.getAttribute('aria-describedby')).toBe(error.id);
+      }
+      expect(changes).toEqual([]);
+      await type('3');
+      expect(el.querySelector('.fmc-paginator-goto-error')).toBeNull();
+    });
   });
 });

@@ -9,6 +9,7 @@
 - `fmc-file-field` confronta il file con `accept` (estensioni, MIME, `image/*`): un file di un altro tipo non entra nel form, il messaggio compare subito e il controllo ha l'errore `fileType`. Funzione `fileMatchesAccept`, input `wrongTypeMessage`, testo nuovo `fileWrongType`.
 - Select: input `defaultValue`. Con un default, l'opzione va in cima e non c'è voce vuota in cima; se il campo è facoltativo, «—» in fondo per svuotarlo (`clearOption`). Senza default, «Select…» in cima (`selectPlaceholder`). **Cambia il comportamento**: `emptyLabel` non ha più il default vuoto: senza, la voce in cima dice `selectPlaceholder`.
 - `fmc-date-field` con l'input `mode`: `year` (numero), `year-month` (`YYYY-MM` con due select, mese e anno) e `month` (1-12), oltre a `date`. Mesi da `Intl` nella lingua della pagina con l'iniziale maiuscola, anni da `min` e `max` o quest'anno ±10, dal più recente. Funzioni `monthNames`, `yearRange`, `yearOf`; testi nuovi `month` e `year`.
+- Paginatore: con più di 5 pagine il campo «Go to page» (pulsante o Invio); un numero fuori da 1…ultima dà un messaggio e la pagina non cambia. Input `gotoLabel`, `gotoButton`, `gotoError`; costante `FMC_PAGINATOR_GOTO_FROM`.
 
 ## 0.3.0 (2026-12-11)
 

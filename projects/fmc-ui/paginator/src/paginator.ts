@@ -1,9 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 
 /**
  * Paginatore delle liste, senza PrimeNG, con l'aspetto del `p-paginator` di prima: resoconto
  * («Page 1 of 2 · 86 items»), prima, precedente, i numeri vicini alla pagina corrente,
- * successiva, ultima e la scelta delle righe per pagina. Pagine numerate da 1.
+ * successiva, ultima e la scelta delle righe per pagina. Pagine numerate da 1. Con più di 5
+ * pagine anche il campo «Go to page» (pulsante o Invio): un numero fuori da 1…ultima lo dice
+ * sotto il campo e la pagina non cambia.
  *
  * Emette `pageChange` con pagina e righe: cambiando le righe per pagina si riparte dalla prima.
  * Prima, precedente, successiva e ultima non si disabilitano davvero (`aria-disabled` e clic
@@ -29,6 +31,9 @@ export function pageWindow(page: number, pages: number, size = 5): number[] {
   start = Math.min(start, pages - count + 1);
   return Array.from({ length: count }, (_, i) => start + i);
 }
+
+/** Oltre questo numero di pagine compare il campo «Go to page». */
+export const FMC_PAGINATOR_GOTO_FROM = 5;
 
 let nextId = 0;
 
@@ -81,6 +86,40 @@ let nextId = 0;
       border-radius: var(--brand-field-radius, 6px);
       background: var(--brand-field-bg, var(--brand-bg));
       color: var(--brand-field-text, var(--brand-text));
+    }
+    .fmc-paginator-goto {
+      position: relative;
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-left: 8px;
+    }
+    .fmc-paginator-goto-input {
+      width: 4.5rem;
+      height: 2.5rem;
+      padding: 0 0.5rem;
+      border: 1px solid var(--brand-field-border, var(--brand-border));
+      border-radius: var(--brand-field-radius, 6px);
+      background: var(--brand-field-bg, var(--brand-bg));
+      color: var(--brand-field-text, var(--brand-text));
+    }
+    .fmc-paginator-goto-input[aria-invalid='true'] {
+      border-color: var(--brand-field-error, var(--brand-error-text));
+    }
+    .fmc-paginator-goto-button {
+      height: 2.5rem;
+      padding: 0 0.75rem;
+      border: 1px solid var(--brand-field-border, var(--brand-border));
+      border-radius: var(--brand-field-radius, 6px);
+      background: var(--brand-surface);
+      color: var(--brand-text);
+      cursor: pointer;
+    }
+    .fmc-paginator-goto-error {
+      flex-basis: 100%;
+      font-size: 0.85rem;
+      color: var(--brand-field-error, var(--brand-error-text));
     }
     .fmc-paginator-sr {
       position: absolute;
@@ -141,6 +180,32 @@ let nextId = 0;
       >
         <i class="bi bi-chevron-double-right" aria-hidden="true"></i>
       </button>
+      @if (last() > gotoFrom) {
+        <span class="fmc-paginator-goto">
+          <label [for]="gotoId">{{ gotoLabel() }}</label>
+          <input
+            #gotoInput
+            class="fmc-paginator-goto-input"
+            type="number"
+            inputmode="numeric"
+            min="1"
+            [max]="last()"
+            [id]="gotoId"
+            [attr.aria-invalid]="gotoInvalid() || null"
+            [attr.aria-describedby]="gotoInvalid() ? gotoErrorId : null"
+            (keydown.enter)="jump(gotoInput)"
+            (input)="gotoInvalid.set(false)"
+          />
+          <button type="button" class="fmc-paginator-goto-button" (click)="jump(gotoInput)">
+            {{ gotoButton() }}
+          </button>
+          @if (gotoInvalid()) {
+            <span class="fmc-paginator-goto-error" role="alert" [id]="gotoErrorId">
+              {{ label(gotoError(), page()) }}
+            </span>
+          }
+        </span>
+      }
       @if (pageSizeOptions().length > 1) {
         <label class="fmc-paginator-sr" [for]="sizeId">{{ sizeLabel() }}</label>
         <select
@@ -170,10 +235,20 @@ export class FmcPaginator {
   readonly lastLabel = input('Last page');
   readonly pageLabel = input('Page {page}');
   readonly sizeLabel = input('Rows per page');
+  readonly gotoLabel = input('Go to page');
+  readonly gotoButton = input('Go');
+  /** Numero fuori da 1…ultima; `{pages}` è l'ultima pagina. */
+  readonly gotoError = input('Enter a page from 1 to {pages}.');
 
   readonly pageChange = output<FmcPageChange>();
 
-  protected readonly sizeId = `fmc-paginator-size-${nextId++}`;
+  /** Il salto a una pagina compare solo oltre queste pagine: prima bastano i numeri. */
+  protected readonly gotoFrom = FMC_PAGINATOR_GOTO_FROM;
+  private readonly uid = nextId++;
+  protected readonly sizeId = `fmc-paginator-size-${this.uid}`;
+  protected readonly gotoId = `fmc-paginator-goto-${this.uid}`;
+  protected readonly gotoErrorId = `fmc-paginator-goto-error-${this.uid}`;
+  protected readonly gotoInvalid = signal(false);
   protected readonly last = computed(() => pageCount(this.total(), this.pageSize()));
   protected readonly pages = computed(() => pageWindow(this.page(), this.last()));
   protected readonly reportText = computed(() => this.label(this.report(), this.page()));
@@ -187,6 +262,18 @@ export class FmcPaginator {
 
   protected goTo(page: number): void {
     const target = Math.min(Math.max(1, page), this.last());
+    if (target !== this.page()) this.pageChange.emit({ page: target, pageSize: this.pageSize() });
+  }
+
+  /** Va alla pagina scritta; fuori da 1…ultima lo dice e resta dov'è. */
+  protected jump(field: HTMLInputElement): void {
+    const target = Number(field.value);
+    if (!field.value || !Number.isInteger(target) || target < 1 || target > this.last()) {
+      this.gotoInvalid.set(true);
+      return;
+    }
+    this.gotoInvalid.set(false);
+    field.value = '';
     if (target !== this.page()) this.pageChange.emit({ page: target, pageSize: this.pageSize() });
   }
 

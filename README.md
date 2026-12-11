@@ -186,7 +186,7 @@ Il contenitore non sta nel top layer: un toast mandato mentre una finestra modal
 
 ## Paginatore (`@fmc/ui/paginator`)
 
-`fmc-paginator`, senza PrimeNG: resoconto («Pagina 1 di 2 · 86 elementi»), pulsanti prima, precedente, le cinque pagine attorno alla corrente (`aria-current="page"`), successiva, ultima e la scelta delle righe per pagina. Pagine numerate da 1.
+`fmc-paginator`, senza PrimeNG: resoconto («Page 1 of 2 · 86 items»), pulsanti prima, precedente, le cinque pagine attorno alla corrente (`aria-current="page"`), successiva, ultima e la scelta delle righe per pagina. Pagine numerate da 1. Con più di 5 pagine (`FMC_PAGINATOR_GOTO_FROM`) c'è anche il campo «Go to page», con il pulsante o Invio: un numero fuori da 1…ultima lo dice sotto il campo (`role="alert"`) e la pagina non cambia.
 
 ```html
 <fmc-paginator
@@ -198,7 +198,7 @@ Il contenitore non sta nel top layer: un toast mandato mentre una finestra modal
 />
 ```
 
-`pageChange` porta pagina e righe; cambiando le righe si riparte dalla prima. Testi da tradurre nel progetto: `report`, `pageLabel` (segnaposto `{page}`, `{pages}`, `{total}`), `navLabel`, `firstLabel`, `prevLabel`, `nextLabel`, `lastLabel`, `sizeLabel`. Token: `--brand-bg`, `--brand-surface`, `--brand-text`, `--brand-text-muted`, `--brand-primary-soft`, `--brand-field-*` (facoltativi).
+`pageChange` porta pagina e righe; cambiando le righe si riparte dalla prima. Testi da tradurre nel progetto: `report`, `pageLabel` (segnaposto `{page}`, `{pages}`, `{total}`), `navLabel`, `firstLabel`, `prevLabel`, `nextLabel`, `lastLabel`, `sizeLabel`, `gotoLabel`, `gotoButton`, `gotoError` (segnaposto `{pages}`). Token: `--brand-bg`, `--brand-surface`, `--brand-text`, `--brand-text-muted`, `--brand-primary-soft`, `--brand-field-*` (facoltativi).
 
 ## Indirizzo delle API (`@fmc/ui/http`)
 
