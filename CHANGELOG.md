@@ -10,6 +10,9 @@
 - Select: input `defaultValue`. Con un default, l'opzione va in cima e non c'è voce vuota in cima; se il campo è facoltativo, «—» in fondo per svuotarlo (`clearOption`). Senza default, «Select…» in cima (`selectPlaceholder`). **Cambia il comportamento**: `emptyLabel` non ha più il default vuoto: senza, la voce in cima dice `selectPlaceholder`.
 - `fmc-date-field` con l'input `mode`: `year` (numero), `year-month` (`YYYY-MM` con due select, mese e anno) e `month` (1-12), oltre a `date`. Mesi da `Intl` nella lingua della pagina con l'iniziale maiuscola, anni da `min` e `max` o quest'anno ±10, dal più recente. Funzioni `monthNames`, `yearRange`, `yearOf`; testi nuovi `month` e `year`.
 - Paginatore: con più di 5 pagine il campo «Go to page» (pulsante o Invio); un numero fuori da 1…ultima dà un messaggio e la pagina non cambia. Input `gotoLabel`, `gotoButton`, `gotoError`; costante `FMC_PAGINATOR_GOTO_FROM`.
+- Asterisco dei campi obbligatori del colore del testo (prima rosso, come l'errore); token facoltativo `--brand-field-required`.
+- `fmc-file-field` come pulsante tenue («Choose image», «Change file»…), seconda etichetta del campo nativo, che resta nella pagina fuori dalla vista e raggiungibile da tastiera; sotto, nome e peso del file e l'anteprima di **ogni** immagine scelta (non solo con `image`), o un testo se il browser non sa disegnarla (es. HEIC). Testi nuovi `chooseFile`, `chooseImage`, `changeFile`, `changeImage`, `previewUnavailable`.
+- `fmc-mfa-manage`: con nessun metodo acceso sul sito e niente di registrato dice che la doppia chiave non è disponibile (testo nuovo `unavailable`), invece di una pagina con il solo titolo.
 - Catalogo: sezione «Field cases» con tooltip (chiuso e aperto), errori scelti dal campo, errore del server, select con e senza default, modi della data; paginatore con «Go to page».
 
 ### Per aggiornare
@@ -21,7 +24,9 @@
    - `FmcFieldBase` ha un `ngAfterViewInit`: un campo del progetto che la estende e lo ridefinisce chiama `super.ngAfterViewInit()`.
 4. **Select**: senza `emptyLabel` la voce in cima dice `selectPlaceholder` («Select…»), non più vuota. Per un campo con default si passa `defaultValue` (e il valore iniziale al form).
 5. **Test del progetto**: le asserzioni sui testi di default dei componenti vanno sui testi che il progetto ora fornisce.
-6. **Stili**: `form.css` usa ora anche `--brand-dark` (fondo del fumetto del tooltip); facoltativi `--brand-field-tip-bg` e `--brand-field-tip-text` (altrimenti `--brand-dark` e `--brand-field-bg`).
+6. **Stili**: `form.css` usa ora anche `--brand-dark` (fondo del fumetto del tooltip); facoltativi `--brand-field-tip-bg` e `--brand-field-tip-text` (altrimenti `--brand-dark` e `--brand-field-bg`) e `--brand-field-required` (asterisco, altrimenti il colore del testo: chi lo vuole rosso lo mette a `var(--brand-field-error)`).
+7. **Campo file**: il DOM cambia (campo nativo nascosto, pulsante `label.fmc-file-button`): i test del progetto che cliccano il campo nativo o ne leggono l'aspetto vanno rivisti; un file non si trascina più sul campo. Un'immagine scelta ha l'anteprima anche senza `image`: con una CSP in vigore, `img-src` deve ammettere `blob:`.
+8. **Doppia chiave**: testo nuovo `unavailable` nei `texts` di `mfa`.
 
 ## 0.3.0 (2026-12-11)
 

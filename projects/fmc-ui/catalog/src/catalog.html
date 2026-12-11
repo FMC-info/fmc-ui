@@ -249,6 +249,16 @@
         />
       </div>
       <div>
+        <p class="fmc-catalog-state">Saved image (change button and preview)</p>
+        <fmc-file-field
+          label="Photo"
+          image
+          accept="image/*"
+          [currentUrl]="savedImage"
+          formControlName="photo"
+        />
+      </div>
+      <div>
         <p class="fmc-catalog-state">Error from the server wins</p>
         <fmc-text-field
           label="Email"

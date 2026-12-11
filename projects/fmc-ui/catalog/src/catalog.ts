@@ -194,6 +194,7 @@ export class FmcCatalog {
     terms: new FormControl(false, Validators.requiredTrue),
     document: new FormControl<File | null>(null, Validators.required),
     logo: new FormControl<File | null>(null),
+    photo: new FormControl<File | null>(null),
     noDefault: new FormControl<number | null>(null),
     optionalDefault: new FormControl<number | null>(2),
     requiredDefault: new FormControl<number | null>(2),
@@ -201,6 +202,13 @@ export class FmcCatalog {
     yearMonth: new FormControl<string | null>('2026-03'),
     month: new FormControl<number | null>(12),
   });
+
+  /** Immagine già salvata di esempio, scritta nella pagina: il file statico non carica altro. */
+  protected readonly savedImage =
+    'data:image/svg+xml,' +
+    encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="100"><rect width="160" height="100" fill="#ffc451"/><circle cx="80" cy="50" r="28" fill="#151515"/></svg>',
+    );
 
   // Sempre lo stesso oggetto per lo stesso campo: un array nuovo a ogni controllo farebbe ripartire
   // ngModel all'infinito e il prerender non finirebbe mai
