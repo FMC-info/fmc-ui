@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0
+## 0.3.0 (2026-12-11)
 
 - Punto di ingresso `@fmc/ui/files`: `downloadBlob(blob, fileName)`, scaricamento di un file ricevuto dall'API o creato nel browser con il link nella pagina mentre si clicca (Firefox non scarica da un link staccato) e l'indirizzo del Blob liberato dopo 40 secondi (`DOWNLOAD_BLOB_REVOKE_MS`, come FileSaver.js). `fmc-mfa-backup-codes` la usa per il file `.txt` dei codici di riserva, al posto della sua copia.
 
