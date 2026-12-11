@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 (in preparazione)
+## 0.4.0 (2026-12-11)
 
 - **Costruita con Angular 22 e TypeScript 6** (K09): `peerDependencies` di `@angular/common`, `core` e `forms` a `>=22.0.0 <25.0.0`; Angular 21 non è più ammesso. CI: test e build con Angular 22, prova di un'app Angular 22 (via il job con Angular 21 e quello separato per la 22).
 - Testi di default in inglese in tutti i componenti (form, finestre, toast, paginatore, log, doppia chiave, impostazioni) e nel catalogo. **Cambia il comportamento**: un progetto che contava sui default italiani deve passare i suoi testi.
