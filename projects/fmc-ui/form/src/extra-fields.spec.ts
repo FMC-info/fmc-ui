@@ -2,7 +2,7 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { FmcCheckboxGroupField, type FmcGroupOption } from './checkbox-group-field';
-import { FmcFileField, formatFileSize } from './file-field';
+import { FmcFileField, fileMatchesAccept, formatFileSize } from './file-field';
 import { FmcPasswordField } from './password-field';
 import { FmcTimeField } from './time-field';
 
@@ -67,6 +67,11 @@ function setup() {
   const q = <T extends Element>(selector: string) => el.querySelector(selector) as T;
   const all = <T extends Element>(selector: string) => [...el.querySelectorAll(selector)] as T[];
   return { fixture, host: fixture.componentInstance, el, q, all };
+}
+
+/** Immagine di prova con il tipo che il browser ricava dall'estensione. */
+function png(content: string, name: string): File {
+  return new File([content], name, { type: 'image/png' });
 }
 
 function choose(input: HTMLInputElement, ...files: File[]) {
@@ -145,12 +150,12 @@ describe('@fmc/ui/form extra fields', () => {
     const { fixture, host, q } = setup();
     const input = q<HTMLInputElement>('#logo');
     expect(input.accept).toBe('image/*');
-    choose(input, new File(['a'], 'a.png'));
+    choose(input, png('a', 'a.png'));
     fixture.detectChanges();
     expect(host.form.value.logo?.name).toBe('a.png');
     expect(q('.fmc-file-preview').getAttribute('src')).toBe('blob:a.png');
     expect(q('.fmc-file-info').textContent).toContain('a.png');
-    choose(input, new File(['b'], 'b.png'));
+    choose(input, png('b', 'b.png'));
     fixture.detectChanges();
     expect(revokeUrl.mock.calls).toEqual([['blob:a.png']]);
     expect(createUrl).toHaveBeenCalledTimes(2);
@@ -159,7 +164,7 @@ describe('@fmc/ui/form extra fields', () => {
   it('keeps a file heavier than the limit out of the form and says why', () => {
     const { fixture, host, q } = setup();
     const input = q<HTMLInputElement>('#logo');
-    choose(input, new File(['x'.repeat(2048)], 'big.png'));
+    choose(input, png('x'.repeat(2048), 'big.png'));
     fixture.detectChanges();
     expect(host.form.value.logo).toBeNull();
     expect(q('#logo-error').textContent).toContain('Troppo grande, max 1 KB');
@@ -171,25 +176,56 @@ describe('@fmc/ui/form extra fields', () => {
   it('keeps the form invalid while the file is too heavy, until another choice or a reset', () => {
     const { fixture, host, q } = setup();
     const input = q<HTMLInputElement>('#logo');
-    choose(input, new File(['x'.repeat(2048)], 'big.png'));
+    choose(input, png('x'.repeat(2048), 'big.png'));
     fixture.detectChanges();
     expect(host.form.get('logo')!.errors).toEqual({ fileTooLarge: { max: 1024 } });
-    choose(input, new File(['a'], 'a.png'));
+    choose(input, png('a', 'a.png'));
     expect(host.form.get('logo')!.valid).toBe(true);
-    choose(input, new File(['x'.repeat(2048)], 'big.png'));
+    choose(input, png('x'.repeat(2048), 'big.png'));
     host.form.reset();
     expect(host.form.get('logo')!.valid).toBe(true);
+  });
+
+  it('keeps a file of another type out of the form and says it at once', () => {
+    const { fixture, host, q } = setup();
+    const input = q<HTMLInputElement>('#logo');
+    choose(input, new File(['%PDF'], 'invoice.pdf', { type: 'application/pdf' }));
+    fixture.detectChanges();
+    expect(host.form.value.logo).toBeNull();
+    expect(input.value).toBe('');
+    expect(host.form.get('logo')!.errors).toEqual({ fileType: { accept: 'image/*' } });
+    expect(q('#logo-error').textContent).toContain(
+      'This type of file is not accepted. Choose one of: image/*.',
+    );
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(createUrl).not.toHaveBeenCalled();
+    choose(input, png('a', 'a.png'));
+    fixture.detectChanges();
+    expect(host.form.get('logo')!.valid).toBe(true);
+    expect(q('#logo-error')).toBeNull();
+  });
+
+  it('matches accept like the browser: extensions, types and families, any case', () => {
+    const pdf = new File([''], 'Invoice.PDF', { type: 'application/pdf' });
+    const jpg = new File([''], 'photo.jpeg', { type: 'image/jpeg' });
+    expect(fileMatchesAccept(pdf, '.pdf')).toBe(true);
+    expect(fileMatchesAccept(pdf, 'application/pdf')).toBe(true);
+    expect(fileMatchesAccept(pdf, 'image/*, .png')).toBe(false);
+    expect(fileMatchesAccept(jpg, 'image/*')).toBe(true);
+    expect(fileMatchesAccept(jpg, '.jpg,.png')).toBe(false);
+    expect(fileMatchesAccept(jpg, null)).toBe(true);
+    expect(fileMatchesAccept(jpg, ' ')).toBe(true);
   });
 
   it('forgets the file when the choice is cancelled or the form is reset', () => {
     const { fixture, host, q } = setup();
     const input = q<HTMLInputElement>('#logo');
-    choose(input, new File(['a'], 'a.png'));
+    choose(input, png('a', 'a.png'));
     choose(input);
     fixture.detectChanges();
     expect(host.form.value.logo).toBeNull();
     expect(q('.fmc-file-preview')).toBeNull();
-    choose(input, new File(['b'], 'b.png'));
+    choose(input, png('b', 'b.png'));
     host.form.reset();
     fixture.detectChanges();
     expect(q('.fmc-file-preview')).toBeNull();
@@ -202,7 +238,7 @@ describe('@fmc/ui/form extra fields', () => {
     fixture.detectChanges();
     expect(q('.fmc-file-preview').getAttribute('src')).toBe('/media/logo.png');
     expect(q<HTMLInputElement>('#logo').required).toBe(false);
-    choose(q<HTMLInputElement>('#logo'), new File(['a'], 'a.png'));
+    choose(q<HTMLInputElement>('#logo'), png('a', 'a.png'));
     fixture.detectChanges();
     expect(q('.fmc-file-preview').getAttribute('src')).toBe('blob:a.png');
     fixture.destroy();

@@ -6,6 +6,7 @@
 - Token `FMC_FORM_TEXTS` (tipo `FmcFormTexts`, default `FMC_FORM_TEXTS_EN`) per i testi propri dei campi; gli input dei singoli campi restano e, se passati, vincono sul token.
 - Input `tooltip` su tutti i campi: pallino «?» accanto all'etichetta (fuori dal `<label>`, area di 44 px) con il fumetto sopra il campo, testo legato con `aria-describedby`; si apre con puntatore, focus e tocco, si chiude con Esc, resta aperto con il puntatore sopra (WCAG 1.4.13). Componente `fmc-field-tip`, testo nuovo `moreInfo`, stili in `form.css`.
 - Errori precisi decisi dal campo, a campo toccato: obbligatorio (testi diversi per select, casella, gruppo di caselle e file), email, lunghezza minima e massima, minimo e massimo, valore scritto a metà (numero, data, ora: chiave `incomplete`, controllata dal campo anche all'uscita) e data fuori da `min` e `max` (`minDate`, `maxDate`). L'errore passato con `error` vince sempre; le chiavi del progetto e quelle sconosciute non mostrano niente. Funzioni `fmcErrorMessage` e `formatIsoDate`, testi nuovi in `FmcFormTexts`. **Cambia il comportamento**: un campo con un validatore noto e senza `error` ora mostra un messaggio.
+- `fmc-file-field` confronta il file con `accept` (estensioni, MIME, `image/*`): un file di un altro tipo non entra nel form, il messaggio compare subito e il controllo ha l'errore `fileType`. Funzione `fileMatchesAccept`, input `wrongTypeMessage`, testo nuovo `fileWrongType`.
 
 ## 0.3.0 (2026-12-11)
 

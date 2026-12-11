@@ -13,6 +13,8 @@ export interface FmcFormTexts {
   selectAll: string;
   deselectAll: string;
   fileTooLarge: string;
+  /** `{types}` diventa l'elenco dei formati ammessi (`accept`). */
+  fileWrongType: string;
   /** Nome del pallino del tooltip per i lettori di schermo; `{label}` è l'etichetta del campo. */
   moreInfo: string;
   // Errori: `{min}` e `{max}` sono il limite, scritto nella lingua della pagina
@@ -40,6 +42,7 @@ export const FMC_FORM_TEXTS_EN: FmcFormTexts = {
   selectAll: 'Select all',
   deselectAll: 'Deselect all',
   fileTooLarge: 'The file is too large: the limit is {max}.',
+  fileWrongType: 'This type of file is not accepted. Choose one of: {types}.',
   moreInfo: 'More information about {label}',
   required: 'This field is required.',
   requiredSelect: 'Choose an option.',

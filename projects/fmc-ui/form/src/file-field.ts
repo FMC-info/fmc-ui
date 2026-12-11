@@ -21,12 +21,33 @@ export function formatFileSize(bytes: number, locale = 'it'): string {
 }
 
 /**
+ * Il file rispetta `accept` come fa il browser: estensioni (`.pdf`), tipi (`application/pdf`) e
+ * famiglie (`image/*`), senza badare a maiuscole. Senza `accept` va bene tutto.
+ * La finestra del browser filtra già, ma «Tutti i file» o il trascinamento la saltano.
+ */
+export function fileMatchesAccept(file: File, accept: string | null | undefined): boolean {
+  const tokens = (accept ?? '')
+    .split(',')
+    .map((t) => t.trim().toLowerCase())
+    .filter(Boolean);
+  if (!tokens.length) return true;
+  const name = file.name.toLowerCase();
+  const type = (file.type || '').toLowerCase();
+  return tokens.some((token) => {
+    if (token.startsWith('.')) return name.endsWith(token);
+    if (token.endsWith('/*')) return type.startsWith(token.slice(0, -1));
+    return type === token;
+  });
+}
+
+/**
  * File e immagine (U17): un solo campo. Formati (`accept`) e peso massimo (`maxSize`, in byte)
  * li passa chi compone il form, letti dai metadati del backend: mai scritti nel frontend.
- * Il valore è il File scelto, o null. Un file più pesante del limite non entra nel form, il
- * campo mostra `tooLargeMessage` ({max} = limite leggibile) e il controllo resta non valido
- * (`fileTooLarge`) finché non si sceglie un altro file: il form non si salva senza il file
- * credendo di averlo caricato. Il server lo controlla comunque.
+ * Il valore è il File scelto, o null. Un file di un tipo non ammesso o più pesante del limite
+ * non entra nel form: il campo lo dice subito (`wrongTypeMessage` con {types}, `tooLargeMessage`
+ * con {max}) e il controllo resta non valido (`fileType`, `fileTooLarge`) finché non si sceglie
+ * un altro file: il form non si salva senza il file credendo di averlo caricato. Il server lo
+ * controlla comunque.
  * Con `image` mostra l'anteprima (del file scelto o di `currentUrl`, quello già salvato); per
  * gli altri file nome e peso. Le anteprime si liberano quando cambiano e quando il campo sparisce.
  */
@@ -81,23 +102,34 @@ export class FmcFileField extends FmcFieldBase<File> implements Validator {
   readonly currentUrl = input<string | null | undefined>(null);
   /** Messaggio del file troppo pesante, al posto di FMC_FORM_TEXTS; {max} diventa il limite. */
   readonly tooLargeMessage = input<string | null | undefined>(null);
+  /** Messaggio del tipo non ammesso, al posto di FMC_FORM_TEXTS; {types} diventa `accept`. */
+  readonly wrongTypeMessage = input<string | null | undefined>(null);
 
   protected readonly chosen = signal<File | null>(null);
   protected readonly preview = signal<string | null>(null);
-  private readonly tooLarge = signal(false);
+  /** Perché l'ultimo file scelto è stato rifiutato (prima il tipo, poi il peso). */
+  private readonly rejected = signal<'type' | 'size' | null>(null);
 
   /**
    * Il file appena rifiutato si dice subito, anche prima di un errore del progetto: riguarda la
    * scelta di adesso, mentre l'errore del server è dell'invio precedente.
    */
-  protected override readonly fieldError = computed(() =>
-    this.tooLarge()
-      ? (this.tooLargeMessage() ?? this.texts.fileTooLarge).replace(
+  protected override readonly fieldError = computed(() => {
+    switch (this.rejected()) {
+      case 'type':
+        return (this.wrongTypeMessage() ?? this.texts.fileWrongType).replace(
+          '{types}',
+          this.typesText(),
+        );
+      case 'size':
+        return (this.tooLargeMessage() ?? this.texts.fileTooLarge).replace(
           '{max}',
           this.size(this.maxSize() ?? 0),
-        )
-      : this.error() || this.autoError(),
-  );
+        );
+      default:
+        return this.error() || this.autoError();
+    }
+  });
 
   constructor() {
     super();
@@ -105,7 +137,23 @@ export class FmcFileField extends FmcFieldBase<File> implements Validator {
   }
 
   validate(): ValidationErrors | null {
-    return this.tooLarge() ? { fileTooLarge: { max: this.maxSize() } } : null;
+    switch (this.rejected()) {
+      case 'type':
+        return { fileType: { accept: this.accept() } };
+      case 'size':
+        return { fileTooLarge: { max: this.maxSize() } };
+      default:
+        return null;
+    }
+  }
+
+  /** «.pdf, .jpg» o «image/*»: i formati ammessi come li scrive `accept`. */
+  private typesText(): string {
+    return (this.accept() ?? '')
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean)
+      .join(', ');
   }
 
   protected override requiredText(): string {
@@ -119,9 +167,11 @@ export class FmcFileField extends FmcFieldBase<File> implements Validator {
   protected selectFile(element: HTMLInputElement): void {
     const file = element.files?.[0] ?? null;
     const limit = this.maxSize();
-    this.tooLarge.set(!!file && !!limit && file.size > limit);
+    if (file && !fileMatchesAccept(file, this.accept())) this.rejected.set('type');
+    else if (file && limit && file.size > limit) this.rejected.set('size');
+    else this.rejected.set(null);
     // Annullare la scelta svuota il campo: anche il file scelto prima esce dal form
-    const accepted = this.tooLarge() ? null : file;
+    const accepted = this.rejected() ? null : file;
     if (!accepted) element.value = '';
     this.chosen.set(accepted);
     this.setPreview(accepted && this.image() ? URL.createObjectURL(accepted) : null);
@@ -135,8 +185,8 @@ export class FmcFileField extends FmcFieldBase<File> implements Validator {
     (element as HTMLInputElement).value = '';
     this.chosen.set(null);
     this.setPreview(null);
-    if (this.tooLarge()) {
-      this.tooLarge.set(false);
+    if (this.rejected()) {
+      this.rejected.set(null);
       this.revalidate();
     }
   }
