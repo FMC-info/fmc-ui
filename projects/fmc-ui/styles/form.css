@@ -6,7 +6,8 @@
  *   lo stile di un componente lo corregge senza !important.
  * - Colori e misure solo dai token del sito (S04), elencati nel README del pacchetto:
  *   --brand-field-text, -bg, -border, -placeholder, -radius, -focus, -ring, -error,
- *   -disabled-bg, -readonly-border, più --brand-dark; facoltativi -tip-bg e -tip-text (fumetto
+ *   -disabled-bg, -readonly-border, più --brand-dark; facoltativi -required (asterisco,
+ *   altrimenti il colore del testo), -tip-bg e -tip-text (fumetto
  *   del tooltip, altrimenti --brand-dark e il fondo dei campi).
  * - Bordo e sfondo sempre visibili, segnaposto di colore diverso dal testo, focus con anello,
  *   errore con bordo e testo (mai solo il colore: c'è anche l'icona), sola lettura riconoscibile.
@@ -136,8 +137,9 @@
     height: 10px;
   }
 
+  /* Asterisco del colore del testo: il rosso lo tiene l'errore, così non si confondono */
   :where(.fmc-field-required) {
-    color: var(--brand-field-error);
+    color: var(--brand-field-required, var(--brand-field-text));
     margin-inline-start: 0.15em;
   }
 
