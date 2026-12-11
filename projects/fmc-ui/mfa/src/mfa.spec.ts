@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FmcToastService } from '@fmc/ui/feedback';
@@ -37,7 +37,7 @@ function setup(
   webauthn = new FakeWebAuthn();
   TestBed.configureTestingModule({
     providers: [
-      provideHttpClient(),
+      provideHttpClient(withXhr()),
       provideHttpClientTesting(),
       { provide: FMC_WEBAUTHN, useValue: webauthn },
       { provide: FMC_QR_MATRIX, useValue: qr },

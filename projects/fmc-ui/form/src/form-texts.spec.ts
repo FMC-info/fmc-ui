@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { FmcCheckboxGroupField } from './checkbox-group-field';
@@ -15,6 +15,7 @@ const ITALIAN: FmcFormTexts = {
 
 @Component({
   imports: [ReactiveFormsModule, FmcPasswordField, FmcCheckboxGroupField],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <fmc-password-field fieldId="a" label="A" [formControl]="a" />
     <fmc-password-field fieldId="b" label="B" showLabel="Vedi" [formControl]="b" />

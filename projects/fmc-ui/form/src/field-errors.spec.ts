@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { FmcCheckboxField } from './checkbox-field';
@@ -68,6 +68,7 @@ describe('fmcErrorMessage', () => {
     FmcCheckboxGroupField,
     FmcFileField,
   ],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <form [formGroup]="form">
       <fmc-text-field fieldId="name" label="Name" help="As on the ID" formControlName="name" />

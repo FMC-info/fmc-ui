@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { FmcSelectField, type FmcOption } from './select-field';
@@ -12,6 +12,7 @@ const OPTIONS: FmcOption<number>[] = [
 // Le tre forme della voce vuota: senza default, con default facoltativo, con default obbligatorio
 @Component({
   imports: [ReactiveFormsModule, FmcSelectField],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <fmc-select-field fieldId="none" label="None" [options]="options" [formControl]="none" />
     <fmc-select-field

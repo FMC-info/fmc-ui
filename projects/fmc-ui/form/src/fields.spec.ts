@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { FmcCheckboxField } from './checkbox-field';
@@ -18,6 +18,7 @@ import { FmcTextareaField } from './textarea-field';
     FmcSelectField,
     FmcCheckboxField,
   ],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <form [formGroup]="form">
       <fmc-text-field
@@ -285,6 +286,7 @@ describe('@fmc/ui/form fields', () => {
 
 @Component({
   imports: [ReactiveFormsModule, FmcCheckboxField],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <ng-template #privacy>Ho letto la <a href="/privacy">privacy</a></ng-template>
     <fmc-checkbox-field

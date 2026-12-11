@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FmcDateField } from './date-field';
 import { FmcFileField } from './file-field';
@@ -32,6 +32,7 @@ const FIELDS = [
     FmcPasswordField,
     FmcFileField,
   ],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <fmc-text-field fieldId="f-text" label="Testo" labelHidden />
     <fmc-number-field fieldId="f-number" label="Numero" labelHidden />

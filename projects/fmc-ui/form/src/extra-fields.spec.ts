@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { FmcCheckboxGroupField, type FmcGroupOption } from './checkbox-group-field';
@@ -14,6 +14,7 @@ import { FmcTimeField } from './time-field';
     FmcCheckboxGroupField,
     FmcFileField,
   ],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <form [formGroup]="form">
       <fmc-password-field

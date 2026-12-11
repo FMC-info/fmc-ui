@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { FmcFormDialog } from '@fmc/ui/dialog';
@@ -8,6 +8,7 @@ import { FmcTextField } from './text-field';
 
 @Component({
   imports: [ReactiveFormsModule, FmcTextField, FmcCheckboxGroupField],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <fmc-text-field
       fieldId="mail"
@@ -35,6 +36,7 @@ class Host {
 // Un campo con tooltip dentro una finestra con un form: Esc sul campo deve chiudere il fumetto
 @Component({
   imports: [ReactiveFormsModule, FmcTextField, FmcFormDialog],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <fmc-form-dialog [visible]="true" header="Edit" (cancelled)="cancelled()">
       <fmc-text-field fieldId="inner" label="Inner" tooltip="Some help." [formControl]="inner" />

@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { FmcFileField } from './file-field';
@@ -7,6 +7,7 @@ import { FmcFileField } from './file-field';
 // la decide il file scelto
 @Component({
   imports: [ReactiveFormsModule, FmcFileField],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <fmc-file-field fieldId="doc" label="Document" help="PDF or image" [formControl]="doc" />
     <fmc-file-field

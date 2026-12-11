@@ -1,9 +1,10 @@
-import { Component, signal, viewChild } from '@angular/core';
+import { Component, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FmcFormDialog } from './form-dialog';
 
 @Component({
   imports: [FmcFormDialog],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <button id="opener" type="button">Nuovo</button>
     <fmc-form-dialog

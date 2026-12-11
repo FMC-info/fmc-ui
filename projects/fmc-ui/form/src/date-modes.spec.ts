@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { FmcDateField } from './date-field';
@@ -33,6 +33,7 @@ describe('date parts', () => {
 
 @Component({
   imports: [ReactiveFormsModule, FmcDateField],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <fmc-date-field fieldId="y" label="Year" mode="year" min="2024" max="2026" [formControl]="y" />
     <fmc-date-field

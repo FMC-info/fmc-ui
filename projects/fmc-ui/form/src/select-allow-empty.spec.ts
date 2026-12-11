@@ -1,10 +1,11 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
 import { FmcSelectField } from './select-field';
 
 @Component({
   imports: [FormsModule, FmcSelectField],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <fmc-select-field
       fieldId="year"
@@ -54,6 +55,7 @@ describe('FmcSelectField allowEmpty', () => {
 
 @Component({
   imports: [FormsModule, FmcSelectField],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <fmc-select-field
       fieldId="kind"
