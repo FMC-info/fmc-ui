@@ -4,11 +4,13 @@
  * aria-describedby, stati disabilitato e sola lettura.
  * L'aspetto sta in styles/form.css del pacchetto, che il progetto importa nel suo foglio globale:
  * i componenti scrivono solo classi fmc-, i colori vengono dai token --brand-field-* del sito.
- * Si usano con i form reattivi (formControlName / formControl); l'errore da mostrare lo passa
- * chi compone il form (messaggio di validazione o errore del server sul campo).
+ * Si usano con i form reattivi (formControlName / formControl). L'errore lo sceglie il campo dai
+ * validatori del controllo (field-errors.ts); quello passato da chi compone il form (es. errore
+ * del server sul campo) vince sempre.
  */
 
 export * from './form-texts';
+export * from './field-errors';
 export * from './field-base';
 export * from './field-tip';
 export * from './field-frame';

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import { FmcFieldBase, provideFieldAccessor } from './field-base';
+import type { ValidationErrors, Validator } from '@angular/forms';
+import { FmcFieldBase, badInput, provideFieldAccessor, provideFieldValidator } from './field-base';
 import { FmcFieldFrame } from './field-frame';
 
 /**
@@ -10,7 +11,10 @@ import { FmcFieldFrame } from './field-frame';
   selector: 'fmc-number-field',
   imports: [FmcFieldFrame],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [provideFieldAccessor(() => FmcNumberField)],
+  providers: [
+    provideFieldAccessor(() => FmcNumberField),
+    provideFieldValidator(() => FmcNumberField),
+  ],
   template: `
     <fmc-field-frame
       [fieldId]="fieldId()"
@@ -18,7 +22,7 @@ import { FmcFieldFrame } from './field-frame';
       [labelHidden]="labelHidden()"
       [required]="required()"
       [help]="help()"
-      [error]="error()"
+      [error]="fieldError()"
       [helpId]="helpId()"
       [errorId]="errorId()"
       [tooltip]="tooltip()"
@@ -36,22 +40,31 @@ import { FmcFieldFrame } from './field-frame';
         [readOnly]="readonly()"
         [required]="required()"
         [attr.aria-required]="required() || null"
-        [attr.aria-invalid]="error() ? true : null"
+        [attr.aria-invalid]="fieldError() ? true : null"
         [attr.aria-describedby]="describedBy()"
         [attr.placeholder]="placeholder()"
         [attr.min]="min()"
         [attr.max]="max()"
         [attr.step]="step()"
         (input)="readNumber($any($event.target))"
-        (blur)="onTouched()"
+        (blur)="leave()"
       />
     </fmc-field-frame>
   `,
 })
-export class FmcNumberField extends FmcFieldBase<number> {
+export class FmcNumberField extends FmcFieldBase<number> implements Validator {
   readonly min = input<number | null | undefined>(null);
   readonly max = input<number | null | undefined>(null);
   readonly step = input<number | 'any'>('any');
+
+  /** "1." o "1e" a metà: il form riceve null, ma il campo non è vuoto né valido. */
+  validate(): ValidationErrors | null {
+    return badInput(this.controlElement()) ? { incomplete: true } : null;
+  }
+
+  protected override incompleteText(): string {
+    return this.texts.incompleteNumber;
+  }
 
   protected readNumber(target: HTMLInputElement): void {
     const n = target.valueAsNumber;

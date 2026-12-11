@@ -15,6 +15,22 @@ export interface FmcFormTexts {
   fileTooLarge: string;
   /** Nome del pallino del tooltip per i lettori di schermo; `{label}` è l'etichetta del campo. */
   moreInfo: string;
+  // Errori: `{min}` e `{max}` sono il limite, scritto nella lingua della pagina
+  required: string;
+  requiredSelect: string;
+  requiredCheckbox: string;
+  requiredGroup: string;
+  requiredFile: string;
+  email: string;
+  minlength: string;
+  maxlength: string;
+  min: string;
+  max: string;
+  incompleteNumber: string;
+  incompleteDate: string;
+  incompleteTime: string;
+  minDate: string;
+  maxDate: string;
 }
 
 export const FMC_FORM_TEXTS_EN: FmcFormTexts = {
@@ -25,6 +41,21 @@ export const FMC_FORM_TEXTS_EN: FmcFormTexts = {
   deselectAll: 'Deselect all',
   fileTooLarge: 'The file is too large: the limit is {max}.',
   moreInfo: 'More information about {label}',
+  required: 'This field is required.',
+  requiredSelect: 'Choose an option.',
+  requiredCheckbox: 'Check this box to continue.',
+  requiredGroup: 'Choose at least one option.',
+  requiredFile: 'Choose a file.',
+  email: 'Enter a valid email address, like name@example.com.',
+  minlength: 'Enter at least {min} characters.',
+  maxlength: 'Enter at most {max} characters.',
+  min: 'Enter a value of at least {min}.',
+  max: 'Enter a value of at most {max}.',
+  incompleteNumber: 'Enter a valid number.',
+  incompleteDate: 'Enter a complete date.',
+  incompleteTime: 'Enter a complete time.',
+  minDate: 'Enter a date from {min} onwards.',
+  maxDate: 'Enter a date up to {max}.',
 };
 
 export const FMC_FORM_TEXTS = new InjectionToken<FmcFormTexts>('FMC_FORM_TEXTS', {

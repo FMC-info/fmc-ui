@@ -68,10 +68,10 @@ export interface FmcGroupOption<V = string | number> extends FmcOption<V> {
     @if (help()) {
       <p class="fmc-field-help" [id]="helpId()">{{ help() }}</p>
     }
-    @if (error()) {
+    @if (fieldError(); as message) {
       <p class="fmc-field-error" [id]="errorId()">
         <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
-        <span>{{ error() }}</span>
+        <span>{{ message }}</span>
       </p>
     }
 
@@ -84,7 +84,7 @@ export interface FmcGroupOption<V = string | number> extends FmcOption<V> {
               type="checkbox"
               [checked]="isChecked(option.value)"
               [disabled]="isDisabled() || (option.disabled ?? false)"
-              [attr.aria-invalid]="error() ? true : null"
+              [attr.aria-invalid]="fieldError() ? true : null"
               [attr.aria-readonly]="readonly() || null"
               (click)="blockIfReadonly($event)"
               (change)="toggle(option.value)"
@@ -109,6 +109,10 @@ export class FmcCheckboxGroupField<V = string | number> extends FmcFieldBase<V[]
   protected readonly deselectAllText = computed(
     () => this.deselectAllLabel() ?? this.texts.deselectAll,
   );
+
+  protected override requiredText(): string {
+    return this.texts.requiredGroup;
+  }
 
   /** Sezioni nell'ordine delle opzioni; le opzioni senza `group` stanno in quella senza nome. */
   protected readonly groups = computed(() => {

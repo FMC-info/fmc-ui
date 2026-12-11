@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import { FmcFieldBase, provideFieldAccessor } from './field-base';
+import type { ValidationErrors, Validator } from '@angular/forms';
+import { FmcFieldBase, badInput, provideFieldAccessor, provideFieldValidator } from './field-base';
 import { FmcFieldFrame } from './field-frame';
 
 /** Ora ("HH:mm"), controllo nativo del browser. Vuoto emette null, come la data. */
@@ -7,7 +8,7 @@ import { FmcFieldFrame } from './field-frame';
   selector: 'fmc-time-field',
   imports: [FmcFieldFrame],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [provideFieldAccessor(() => FmcTimeField)],
+  providers: [provideFieldAccessor(() => FmcTimeField), provideFieldValidator(() => FmcTimeField)],
   template: `
     <fmc-field-frame
       [fieldId]="fieldId()"
@@ -15,7 +16,7 @@ import { FmcFieldFrame } from './field-frame';
       [labelHidden]="labelHidden()"
       [required]="required()"
       [help]="help()"
-      [error]="error()"
+      [error]="fieldError()"
       [helpId]="helpId()"
       [errorId]="errorId()"
       [tooltip]="tooltip()"
@@ -33,16 +34,25 @@ import { FmcFieldFrame } from './field-frame';
         [readOnly]="readonly()"
         [required]="required()"
         [attr.aria-required]="required() || null"
-        [attr.aria-invalid]="error() ? true : null"
+        [attr.aria-invalid]="fieldError() ? true : null"
         [attr.aria-describedby]="describedBy()"
         [attr.step]="step()"
         (input)="updateValue($any($event.target).value || null)"
-        (blur)="onTouched()"
+        (blur)="leave()"
       />
     </fmc-field-frame>
   `,
 })
-export class FmcTimeField extends FmcFieldBase<string> {
+export class FmcTimeField extends FmcFieldBase<string> implements Validator {
+  /** Ora scritta a metà: il form riceve null, ma il campo non è vuoto. */
+  validate(): ValidationErrors | null {
+    return badInput(this.controlElement()) ? { incomplete: true } : null;
+  }
+
+  protected override incompleteText(): string {
+    return this.texts.incompleteTime;
+  }
+
   /** Passo in secondi (60 = minuti). */
   readonly step = input<number | null | undefined>(null);
 }

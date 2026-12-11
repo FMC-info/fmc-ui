@@ -1,17 +1,29 @@
 import {
+  DestroyRef,
   Directive,
   ElementRef,
+  Injector,
+  LOCALE_ID,
   booleanAttribute,
   computed,
   forwardRef,
   inject,
   input,
   signal,
+  type AfterViewInit,
   type Provider,
   type Type,
   viewChild,
 } from '@angular/core';
-import { NG_VALUE_ACCESSOR, type ControlValueAccessor } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+  NG_VALIDATORS,
+  NG_VALUE_ACCESSOR,
+  NgControl,
+  type ControlValueAccessor,
+  type ValidationErrors,
+} from '@angular/forms';
+import { fmcErrorMessage, formatIsoDate } from './field-errors';
 import { FMC_FORM_TEXTS } from './form-texts';
 
 let nextId = 0;
@@ -23,9 +35,14 @@ let nextId = 0;
  * e serve al primo disegno. Dopo, writeValue scrive nel controllo (#control) direttamente: il
  * binding di Angular non riscriverebbe un valore uguale al precedente (reset dopo l'invio), e
  * legarlo a `value` svuoterebbe il campo mentre si digita (una data a metà o "1." valgono null).
+ *
+ * Errore mostrato (`fieldError`): quello passato dal progetto con `error` (es. del server) vince
+ * sempre; altrimenti, a campo toccato, il messaggio della prima chiave del controllo che il
+ * pacchetto conosce (field-errors.ts). Il controllo si legge dopo la creazione della vista:
+ * prima formControlName non l'ha ancora collegato.
  */
 @Directive()
-export abstract class FmcFieldBase<T> implements ControlValueAccessor {
+export abstract class FmcFieldBase<T> implements ControlValueAccessor, AfterViewInit {
   readonly label = input.required<string>();
   readonly required = input(false, { transform: booleanAttribute });
   /** Etichetta nascosta alla vista ma letta dai lettori di schermo (righe di una tabella). */
@@ -42,9 +59,44 @@ export abstract class FmcFieldBase<T> implements ControlValueAccessor {
 
   /** Testi del progetto (FMC_FORM_TEXTS), usati quando l'input del campo non è passato. */
   protected readonly texts = inject(FMC_FORM_TEXTS);
+  protected readonly locale = inject(LOCALE_ID);
+  private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly value = signal<T | null>(null);
   protected readonly shown = signal<T | null>(null);
   private readonly control = viewChild<ElementRef<HTMLElement>>('control');
+  private readonly controlErrors = signal<ValidationErrors | null>(null);
+  private readonly controlTouched = signal(false);
+
+  /** Il controllo nativo (#control), per i campi che ne leggono la validità. */
+  protected controlElement(): HTMLElement | undefined {
+    return this.control()?.nativeElement;
+  }
+
+  /** Testo dell'obbligatorio di questo tipo di campo. */
+  protected requiredText(): string {
+    return this.texts.required;
+  }
+
+  /** Testo del valore scritto a metà (numero, data, ora). */
+  protected incompleteText(): string {
+    return '';
+  }
+
+  /** Messaggio del pacchetto per gli errori del controllo, a campo toccato. */
+  protected readonly autoError = computed(() =>
+    this.controlTouched()
+      ? fmcErrorMessage(this.controlErrors(), this.texts, {
+          required: this.requiredText(),
+          incomplete: this.incompleteText(),
+          formatNumber: (n) => new Intl.NumberFormat(this.locale).format(n),
+          formatDate: (d) => formatIsoDate(d, this.locale),
+        })
+      : null,
+  );
+
+  /** Errore mostrato sotto il campo: quello del progetto, altrimenti quello del pacchetto. */
+  protected readonly fieldError = computed(() => this.error() || this.autoError());
 
   /**
    * Disabilitato solo dal form (control.disable()): niente input `disabled`, che con
@@ -58,7 +110,19 @@ export abstract class FmcFieldBase<T> implements ControlValueAccessor {
   protected readonly tipLabel = computed(() =>
     this.texts.moreInfo.replace('{label}', this.label()),
   );
-  protected readonly describedBy = computed(() => this.describe(this.error()));
+  protected readonly describedBy = computed(() => this.describe(this.fieldError()));
+
+  ngAfterViewInit(): void {
+    const control = this.injector.get(NgControl, null, { self: true, optional: true })?.control;
+    if (!control) return;
+    const sync = () => {
+      this.controlErrors.set(control.errors);
+      this.controlTouched.set(control.touched);
+    };
+    sync();
+    // events copre valore, stato, toccato (anche markAllAsTouched all'invio) e reset
+    control.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(sync);
+  }
 
   /** Aiuto, tooltip ed errore, nell'ordine in cui si vedono. */
   protected describe(error: string | null | undefined): string | null {
@@ -72,6 +136,26 @@ export abstract class FmcFieldBase<T> implements ControlValueAccessor {
 
   private onChange: (value: T | null) => void = () => undefined;
   protected onTouched: () => void = () => undefined;
+  private validatorChange: () => void = () => undefined;
+
+  /** Per i campi che sono anche Validator (NG_VALIDATORS). */
+  registerOnValidatorChange(fn: () => void): void {
+    this.validatorChange = fn;
+  }
+
+  /**
+   * Uscita dal campo: si ricontrolla il valore prima di segnarlo toccato. Il browser non manda
+   * `input` mentre si scrive una data a metà: senza, l'errore «incompleto» non arriverebbe.
+   */
+  protected leave(): void {
+    this.revalidate();
+    this.onTouched();
+  }
+
+  /** Chiede al form di rifare i controlli del campo (è cambiato qualcosa che il valore non dice). */
+  protected revalidate(): void {
+    this.validatorChange();
+  }
 
   writeValue(value: T | null): void {
     this.value.set(value ?? null);
@@ -107,4 +191,14 @@ export abstract class FmcFieldBase<T> implements ControlValueAccessor {
 /** Provider NG_VALUE_ACCESSOR per un componente di campo. */
 export function provideFieldAccessor(component: () => Type<unknown>): Provider {
   return { provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(component), multi: true };
+}
+
+/** Il browser ha un testo che non sa leggere (data, ora o numero scritti a metà). */
+export function badInput(element: HTMLElement | undefined): boolean {
+  return !!(element as HTMLInputElement | undefined)?.validity?.badInput;
+}
+
+/** Provider NG_VALIDATORS per un campo che controlla da sé il suo valore (es. data a metà). */
+export function provideFieldValidator(component: () => Type<unknown>): Provider {
+  return { provide: NG_VALIDATORS, useExisting: forwardRef(component), multi: true };
 }

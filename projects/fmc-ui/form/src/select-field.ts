@@ -30,7 +30,7 @@ export interface FmcOption<V = string | number> {
       [labelHidden]="labelHidden()"
       [required]="required()"
       [help]="help()"
-      [error]="error()"
+      [error]="fieldError()"
       [helpId]="helpId()"
       [errorId]="errorId()"
       [tooltip]="tooltip()"
@@ -45,7 +45,7 @@ export interface FmcOption<V = string | number> {
         [disabled]="isDisabled() || readonly()"
         [required]="required()"
         [attr.aria-required]="required() || null"
-        [attr.aria-invalid]="error() ? true : null"
+        [attr.aria-invalid]="fieldError() ? true : null"
         [attr.aria-describedby]="describedBy()"
         [attr.aria-readonly]="readonly() || null"
         (change)="selectIndex($any($event.target).value)"
@@ -77,6 +77,10 @@ export class FmcSelectField<V = string | number> extends FmcFieldBase<V> {
   protected readonly selectedIndex = computed(() =>
     this.options().findIndex((o) => o.value === this.value()),
   );
+
+  protected override requiredText(): string {
+    return this.texts.requiredSelect;
+  }
 
   protected override writeControl(element: HTMLElement, value: V | null): void {
     // +1 se la prima voce è quella vuota

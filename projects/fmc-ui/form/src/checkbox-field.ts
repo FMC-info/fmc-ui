@@ -24,7 +24,7 @@ import { FmcFieldFrame } from './field-frame';
       [labelTemplate]="labelTemplate()"
       [required]="required()"
       [help]="help()"
-      [error]="error()"
+      [error]="fieldError()"
       [helpId]="helpId()"
       [errorId]="errorId()"
       [tooltip]="tooltip()"
@@ -41,7 +41,7 @@ import { FmcFieldFrame } from './field-frame';
         [disabled]="isDisabled()"
         [required]="required()"
         [attr.aria-required]="required() || null"
-        [attr.aria-invalid]="error() ? true : null"
+        [attr.aria-invalid]="fieldError() ? true : null"
         [attr.aria-describedby]="describedBy()"
         [attr.aria-readonly]="readonly() || null"
         (click)="blockIfReadonly($event)"
@@ -53,6 +53,10 @@ import { FmcFieldFrame } from './field-frame';
 })
 export class FmcCheckboxField extends FmcFieldBase<boolean> {
   readonly labelTemplate = input<TemplateRef<unknown> | null>(null);
+
+  protected override requiredText(): string {
+    return this.texts.requiredCheckbox;
+  }
 
   protected override writeControl(element: HTMLElement, value: boolean | null): void {
     (element as HTMLInputElement).checked = !!value;

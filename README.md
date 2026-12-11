@@ -20,7 +20,7 @@ Lingua: il pacchetto non usa `$localize`. Tutti i testi propri dei componenti ha
 
 ## Campi dei form (`@fmc/ui/form`)
 
-Un componente per tipo di campo, per i form reattivi (`formControlName`). L'errore da mostrare lo passa chi compone il form:
+Un componente per tipo di campo, per i form reattivi (`formControlName`). L'errore lo sceglie il campo dai validatori del suo controllo, a campo toccato (anche con `markAllAsTouched()` all'invio):
 
 ```html
 <fmc-text-field
@@ -28,9 +28,17 @@ Un componente per tipo di campo, per i form reattivi (`formControlName`). L'erro
   type="email"
   label="Email"
   required
-  [error]="emailError()"
+  [error]="serverErrors().email"
 />
 ```
+
+Errori:
+
+- Chiavi che il pacchetto conosce, in quest'ordine: `incomplete` (numero, data o ora scritti a metà: lo controlla il campo da sé), `required` (testo diverso per select, casella, gruppo di caselle e file), `email`, `minlength`, `maxlength`, `min`, `max`, `minDate` e `maxDate` (data fuori da `min` e `max` del campo: lo controlla il campo da sé). Limiti scritti nella lingua della pagina (`LOCALE_ID`).
+- L'errore passato con `error` (es. quello del server sul campo) vince sempre.
+- Le chiavi proprie del progetto (es. i requisiti della password) restano al progetto, che le mostra con `error` o vicino al campo; una chiave sconosciuta non mostra niente, mai un messaggio generico.
+- Aiuto ed errore restano visibili insieme, tutti e due in `aria-describedby`.
+- Funzioni `fmcErrorMessage` (scelta del messaggio, senza DOM) e `formatIsoDate`.
 
 Da sapere:
 
@@ -42,7 +50,7 @@ Da sapere:
 - `fmc-date-field withTime` accetta e restituisce `YYYY-MM-DDTHH:mm` (senza secondi né fuso): un valore con il fuso va convertito prima.
 - La select in sola lettura si mostra disabilitata (il controllo nativo non ha una sola lettura).
 - `fmc-file-field` ha come valore il `File` scelto (o `null`): un file oltre `maxSize` (byte) non entra nel form, mostra il suo errore (`tooLargeMessage`, con `{max}`) e lascia il controllo non valido (`fileTooLarge`) finché non se ne sceglie un altro. Con `currentUrl` mostra il file già salvato e `required` non vale più. Limiti e formati li legge il progetto dai metadati del backend.
-- I testi propri dei campi (mostra/nascondi password, «seleziona tutti», file troppo grande) hanno il default in inglese (`FMC_FORM_TEXTS_EN`). Il progetto li traduce una volta sola fornendo il token `FMC_FORM_TEXTS` con un oggetto `FmcFormTexts` completo: un testo nuovo del pacchetto diventa un errore di compilazione finché il progetto non lo traduce. Gli input dei singoli campi (`showLabel`, `hideLabel`, `emptyLabel`, `selectAllLabel`, `deselectAllLabel`, `tooLargeMessage`) restano e, se passati, vincono sul token.
+- I testi propri dei campi (mostra/nascondi password, «seleziona tutti», file troppo grande, errori) hanno il default in inglese (`FMC_FORM_TEXTS_EN`). Il progetto li traduce una volta sola fornendo il token `FMC_FORM_TEXTS` con un oggetto `FmcFormTexts` completo: un testo nuovo del pacchetto diventa un errore di compilazione finché il progetto non lo traduce. Gli input dei singoli campi (`showLabel`, `hideLabel`, `emptyLabel`, `selectAllLabel`, `deselectAllLabel`, `tooLargeMessage`) restano e, se passati, vincono sul token.
 
 ```ts
 providers: [{ provide: FMC_FORM_TEXTS, useValue: FORM_TEXTS_IT }],

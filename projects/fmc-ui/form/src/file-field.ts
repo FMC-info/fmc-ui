@@ -2,16 +2,14 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  LOCALE_ID,
   booleanAttribute,
   computed,
   inject,
   input,
-  forwardRef,
   signal,
 } from '@angular/core';
-import { NG_VALIDATORS, type ValidationErrors, type Validator } from '@angular/forms';
-import { FmcFieldBase, provideFieldAccessor } from './field-base';
+import type { ValidationErrors, Validator } from '@angular/forms';
+import { FmcFieldBase, provideFieldAccessor, provideFieldValidator } from './field-base';
 import { FmcFieldFrame } from './field-frame';
 
 /** Peso leggibile di un file: «820 B», «120 KB», «1,5 MB» (cifre nella lingua della pagina). */
@@ -36,10 +34,7 @@ export function formatFileSize(bytes: number, locale = 'it'): string {
   selector: 'fmc-file-field',
   imports: [FmcFieldFrame],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [
-    provideFieldAccessor(() => FmcFileField),
-    { provide: NG_VALIDATORS, useExisting: forwardRef(() => FmcFileField), multi: true },
-  ],
+  providers: [provideFieldAccessor(() => FmcFileField), provideFieldValidator(() => FmcFileField)],
   template: `
     <fmc-field-frame
       [fieldId]="fieldId()"
@@ -47,7 +42,7 @@ export function formatFileSize(bytes: number, locale = 'it'): string {
       [labelHidden]="labelHidden()"
       [required]="required()"
       [help]="help()"
-      [error]="shownError()"
+      [error]="fieldError()"
       [helpId]="helpId()"
       [errorId]="errorId()"
       [tooltip]="tooltip()"
@@ -64,8 +59,8 @@ export function formatFileSize(bytes: number, locale = 'it'): string {
         [disabled]="isDisabled() || readonly()"
         [required]="required() && !currentUrl()"
         [attr.aria-required]="required() || null"
-        [attr.aria-invalid]="shownError() ? true : null"
-        [attr.aria-describedby]="fileDescribedBy()"
+        [attr.aria-invalid]="fieldError() ? true : null"
+        [attr.aria-describedby]="describedBy()"
         (change)="selectFile($any($event.target))"
         (blur)="onTouched()"
       />
@@ -87,22 +82,22 @@ export class FmcFileField extends FmcFieldBase<File> implements Validator {
   /** Messaggio del file troppo pesante, al posto di FMC_FORM_TEXTS; {max} diventa il limite. */
   readonly tooLargeMessage = input<string | null | undefined>(null);
 
-  private readonly locale = inject(LOCALE_ID);
   protected readonly chosen = signal<File | null>(null);
   protected readonly preview = signal<string | null>(null);
   private readonly tooLarge = signal(false);
-  private validatorChange: () => void = () => undefined;
 
-  protected readonly shownError = computed(() =>
+  /**
+   * Il file appena rifiutato si dice subito, anche prima di un errore del progetto: riguarda la
+   * scelta di adesso, mentre l'errore del server è dell'invio precedente.
+   */
+  protected override readonly fieldError = computed(() =>
     this.tooLarge()
       ? (this.tooLargeMessage() ?? this.texts.fileTooLarge).replace(
           '{max}',
           this.size(this.maxSize() ?? 0),
         )
-      : this.error(),
+      : this.error() || this.autoError(),
   );
-  // describedBy della base guarda solo error(): qui conta anche l'errore del peso
-  protected readonly fileDescribedBy = computed(() => this.describe(this.shownError()));
 
   constructor() {
     super();
@@ -113,8 +108,8 @@ export class FmcFileField extends FmcFieldBase<File> implements Validator {
     return this.tooLarge() ? { fileTooLarge: { max: this.maxSize() } } : null;
   }
 
-  registerOnValidatorChange(fn: () => void): void {
-    this.validatorChange = fn;
+  protected override requiredText(): string {
+    return this.texts.requiredFile;
   }
 
   protected size(bytes: number): string {
@@ -142,7 +137,7 @@ export class FmcFileField extends FmcFieldBase<File> implements Validator {
     this.setPreview(null);
     if (this.tooLarge()) {
       this.tooLarge.set(false);
-      this.validatorChange();
+      this.revalidate();
     }
   }
 
