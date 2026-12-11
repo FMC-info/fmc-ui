@@ -10,6 +10,7 @@
 
 export * from './form-texts';
 export * from './field-base';
+export * from './field-tip';
 export * from './field-frame';
 export * from './text-field';
 export * from './textarea-field';

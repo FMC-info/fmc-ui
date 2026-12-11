@@ -21,6 +21,9 @@ import { FmcFieldFrame } from './field-frame';
       [error]="error()"
       [helpId]="helpId()"
       [errorId]="errorId()"
+      [tooltip]="tooltip()"
+      [tipId]="tipId()"
+      [tipLabel]="tipLabel()"
     >
       <input
         #control

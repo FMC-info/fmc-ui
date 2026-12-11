@@ -4,6 +4,7 @@
 
 - Testi di default in inglese in tutti i componenti (form, finestre, toast, paginatore, log, doppia chiave, impostazioni) e nel catalogo. **Cambia il comportamento**: un progetto che contava sui default italiani deve passare i suoi testi.
 - Token `FMC_FORM_TEXTS` (tipo `FmcFormTexts`, default `FMC_FORM_TEXTS_EN`) per i testi propri dei campi; gli input dei singoli campi restano e, se passati, vincono sul token.
+- Input `tooltip` su tutti i campi: pallino «?» accanto all'etichetta (fuori dal `<label>`, area di 44 px) con il fumetto sopra il campo, testo legato con `aria-describedby`; si apre con puntatore, focus e tocco, si chiude con Esc, resta aperto con il puntatore sopra (WCAG 1.4.13). Componente `fmc-field-tip`, testo nuovo `moreInfo`, stili in `form.css`.
 
 ## 0.3.0 (2026-12-11)
 

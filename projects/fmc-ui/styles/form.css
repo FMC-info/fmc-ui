@@ -6,7 +6,8 @@
  *   lo stile di un componente lo corregge senza !important.
  * - Colori e misure solo dai token del sito (S04), elencati nel README del pacchetto:
  *   --brand-field-text, -bg, -border, -placeholder, -radius, -focus, -ring, -error,
- *   -disabled-bg, -readonly-border.
+ *   -disabled-bg, -readonly-border; facoltativi -tip-bg e -tip-text (fumetto del tooltip,
+ *   altrimenti --brand-dark e bianco).
  * - Bordo e sfondo sempre visibili, segnaposto di colore diverso dal testo, focus con anello,
  *   errore con bordo e testo (mai solo il colore: c'è anche l'icona), sola lettura riconoscibile.
  */
@@ -34,6 +35,105 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+
+  /* Riga dell'etichetta: riferimento del fumetto del tooltip, che così resta nel campo */
+  :where(.fmc-field-label-row, .fmc-field-check) {
+    position: relative;
+  }
+
+  :where(.fmc-field-label-row) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+
+  /* Tooltip: cerchio di 18 px in un'area cliccabile di 44 px (WCAG 2.5.5), che con i margini
+     negativi non allarga la riga */
+  :where(.fmc-field-tip-button) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    margin: -13px -13px -13px -9px;
+    padding: 0;
+    font: inherit;
+    color: var(--brand-field-placeholder);
+    background: none;
+    border: 0;
+    cursor: help;
+  }
+
+  :where(.fmc-field-tip-dot) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    border: 1.5px solid currentColor;
+    border-radius: 50%;
+  }
+
+  :where(.fmc-field-tip-button:hover, .fmc-field-tip-button[aria-expanded='true']) {
+    color: var(--brand-field-text);
+  }
+
+  :where(.fmc-field-tip-button:focus-visible) {
+    outline: none;
+  }
+
+  :where(.fmc-field-tip-button:focus-visible .fmc-field-tip-dot) {
+    outline: 2px solid var(--brand-field-focus);
+    outline-offset: 2px;
+  }
+
+  /* Fumetto scuro sopra il campo, largo al massimo 280 px, con la freccia sopra il pallino */
+  :where(.fmc-field-tip-bubble) {
+    position: absolute;
+    inset-inline-start: 0;
+    bottom: calc(100% + 8px);
+    z-index: 20;
+    display: none;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: min(280px, 100%);
+    padding: 0.5rem 0.75rem;
+    font-size: 0.85rem;
+    font-weight: 400;
+    line-height: 1.4;
+    color: var(--brand-field-tip-text, #fff);
+    background: var(--brand-field-tip-bg, var(--brand-dark, #151515));
+    border-radius: var(--brand-field-radius);
+    box-shadow: 0 4px 12px rgb(0 0 0 / 0.2);
+    white-space: normal;
+  }
+
+  :where(.fmc-field-tip-bubble.fmc-field-tip-open) {
+    display: block;
+  }
+
+  :where(.fmc-field-tip-bubble)::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    inset-inline-start: calc(var(--fmc-tip-x, 16px) - 6px);
+    border: 6px solid transparent;
+    border-top-color: var(--brand-field-tip-bg, var(--brand-dark, #151515));
+  }
+
+  /* Ponte invisibile fra fumetto e pallino: il puntatore ci passa senza chiuderlo */
+  :where(.fmc-field-tip-bubble)::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 100%;
+    height: 10px;
   }
 
   :where(.fmc-field-required) {

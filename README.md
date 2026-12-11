@@ -34,6 +34,7 @@ Un componente per tipo di campo, per i form reattivi (`formControlName`). L'erro
 
 Da sapere:
 
+- `tooltip` mette accanto all'etichetta un pallino «?» (cerchio di 18 px in un'area cliccabile di 44 px) con il testo in un fumetto scuro sopra il campo. Il pallino sta fuori dal `<label>`, il testo è legato al campo con `aria-describedby` (letto anche a fumetto chiuso) e il pallino si chiama «More information about {label}» (`moreInfo` di `FMC_FORM_TEXTS`). Si apre con il puntatore, con il focus da tastiera e con il tocco; si chiude con Esc (che allora non chiude la finestra intorno), uscendo o con un secondo tocco; resta aperto con il puntatore sopra il fumetto (WCAG 1.4.13). Per un testo breve sempre visibile c'è `help`. Token facoltativi `--brand-field-tip-bg` e `--brand-field-tip-text`.
 - `required` mette asterisco e `aria-required`; la validazione resta del form. Una casella da spuntare per forza (consenso) vuole `Validators.requiredTrue`; se il suo testo ha un link, lo si passa come `ng-template` in `labelTemplate` (`label` resta, in testo semplice).
 - `labelHidden` nasconde l'etichetta alla vista e la lascia ai lettori di schermo: per i campi nelle righe di una tabella, dove il titolo sta in colonna. `label` resta obbligatoria. Vale per i campi con l'etichetta sopra; casella e gruppo di caselle non lo hanno.
 - La select ha una voce vuota (testo in `emptyLabel`, emette `null`); `allowEmpty="false"` la toglie quando un valore c'è sempre.

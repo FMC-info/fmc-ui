@@ -50,6 +50,9 @@ export function formatFileSize(bytes: number, locale = 'it'): string {
       [error]="shownError()"
       [helpId]="helpId()"
       [errorId]="errorId()"
+      [tooltip]="tooltip()"
+      [tipId]="tipId()"
+      [tipLabel]="tipLabel()"
     >
       <input
         #control
@@ -99,10 +102,7 @@ export class FmcFileField extends FmcFieldBase<File> implements Validator {
       : this.error(),
   );
   // describedBy della base guarda solo error(): qui conta anche l'errore del peso
-  protected readonly fileDescribedBy = computed(() => {
-    const ids = [this.help() ? this.helpId() : '', this.shownError() ? this.errorId() : ''];
-    return ids.filter(Boolean).join(' ') || null;
-  });
+  protected readonly fileDescribedBy = computed(() => this.describe(this.shownError()));
 
   constructor() {
     super();

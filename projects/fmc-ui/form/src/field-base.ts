@@ -32,6 +32,8 @@ export abstract class FmcFieldBase<T> implements ControlValueAccessor {
   readonly labelHidden = input(false, { transform: booleanAttribute });
   readonly readonly = input(false, { transform: booleanAttribute });
   readonly help = input<string | null | undefined>(null);
+  /** Spiegazione più lunga, nel fumetto del pallino «?» accanto all'etichetta. */
+  readonly tooltip = input<string | null | undefined>(null);
   readonly error = input<string | null | undefined>(null);
   readonly placeholder = input<string | null | undefined>(null);
   readonly autocomplete = input<string | null | undefined>(null);
@@ -52,10 +54,21 @@ export abstract class FmcFieldBase<T> implements ControlValueAccessor {
 
   protected readonly helpId = computed(() => `${this.fieldId()}-help`);
   protected readonly errorId = computed(() => `${this.fieldId()}-error`);
-  protected readonly describedBy = computed(() => {
-    const ids = [this.help() ? this.helpId() : '', this.error() ? this.errorId() : ''];
+  protected readonly tipId = computed(() => `${this.fieldId()}-tip`);
+  protected readonly tipLabel = computed(() =>
+    this.texts.moreInfo.replace('{label}', this.label()),
+  );
+  protected readonly describedBy = computed(() => this.describe(this.error()));
+
+  /** Aiuto, tooltip ed errore, nell'ordine in cui si vedono. */
+  protected describe(error: string | null | undefined): string | null {
+    const ids = [
+      this.help() ? this.helpId() : '',
+      this.tooltip() ? this.tipId() : '',
+      error ? this.errorId() : '',
+    ];
     return ids.filter(Boolean).join(' ') || null;
-  });
+  }
 
   private onChange: (value: T | null) => void = () => undefined;
   protected onTouched: () => void = () => undefined;

@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { FmcFieldBase, provideFieldAccessor } from './field-base';
+import { FmcFieldTip } from './field-tip';
 import { type FmcOption } from './select-field';
 
 /** Opzione di un gruppo di caselle: `group` la mette in una sezione richiudibile. */
@@ -22,10 +23,13 @@ export interface FmcGroupOption<V = string | number> extends FmcOption<V> {
   host: { class: 'fmc-field' },
   template: `
     <fieldset class="fmc-check-fieldset" [attr.aria-describedby]="describedBy()">
-      <legend class="fmc-field-label">
+      <legend class="fmc-field-label fmc-field-label-row">
         {{ label() }}
         @if (required()) {
           <span class="fmc-field-required">*</span>
+        }
+        @if (tooltip(); as text) {
+          <fmc-field-tip [tipId]="tipId()" [text]="text" [buttonLabel]="tipLabel()" />
         }
       </legend>
       @if (!options().length) {
@@ -92,7 +96,7 @@ export interface FmcGroupOption<V = string | number> extends FmcOption<V> {
       </div>
     </ng-template>
   `,
-  imports: [NgTemplateOutlet],
+  imports: [NgTemplateOutlet, FmcFieldTip],
 })
 export class FmcCheckboxGroupField<V = string | number> extends FmcFieldBase<V[]> {
   readonly options = input<readonly FmcGroupOption<V>[]>([]);

@@ -13,6 +13,8 @@ export interface FmcFormTexts {
   selectAll: string;
   deselectAll: string;
   fileTooLarge: string;
+  /** Nome del pallino del tooltip per i lettori di schermo; `{label}` è l'etichetta del campo. */
+  moreInfo: string;
 }
 
 export const FMC_FORM_TEXTS_EN: FmcFormTexts = {
@@ -22,6 +24,7 @@ export const FMC_FORM_TEXTS_EN: FmcFormTexts = {
   selectAll: 'Select all',
   deselectAll: 'Deselect all',
   fileTooLarge: 'The file is too large: the limit is {max}.',
+  moreInfo: 'More information about {label}',
 };
 
 export const FMC_FORM_TEXTS = new InjectionToken<FmcFormTexts>('FMC_FORM_TEXTS', {

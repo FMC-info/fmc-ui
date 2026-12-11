@@ -33,6 +33,9 @@ export interface FmcOption<V = string | number> {
       [error]="error()"
       [helpId]="helpId()"
       [errorId]="errorId()"
+      [tooltip]="tooltip()"
+      [tipId]="tipId()"
+      [tipLabel]="tipLabel()"
     >
       <select
         #control

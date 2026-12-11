@@ -6,6 +6,7 @@ import {
   input,
   type TemplateRef,
 } from '@angular/core';
+import { FmcFieldTip } from './field-tip';
 
 /**
  * Cornice comune dei campi: etichetta sopra (o accanto, per la casella), asterisco, aiuto ed
@@ -14,7 +15,7 @@ import {
  */
 @Component({
   selector: 'fmc-field-frame',
-  imports: [NgTemplateOutlet],
+  imports: [NgTemplateOutlet, FmcFieldTip],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'fmc-field' },
   template: `
@@ -34,14 +35,24 @@ import {
         }
       </label>
     </ng-template>
+    <!-- Pallino del tooltip fuori dal label: un clic non deve portare il focus nel campo -->
+    <ng-template #tipTpl>
+      @if (tooltip(); as text) {
+        <fmc-field-tip [tipId]="tipId()" [text]="text" [buttonLabel]="tipLabel()" />
+      }
+    </ng-template>
     <!-- ng-content una volta sola: dentro un @if il contenuto non si proietta due volte -->
     <div [class]="inline() ? 'fmc-field-check' : 'fmc-field-stack'">
       @if (!inline()) {
-        <ng-container [ngTemplateOutlet]="labelTpl" />
+        <div class="fmc-field-label-row">
+          <ng-container [ngTemplateOutlet]="labelTpl" />
+          <ng-container [ngTemplateOutlet]="tipTpl" />
+        </div>
       }
       <ng-content />
       @if (inline()) {
         <ng-container [ngTemplateOutlet]="labelTpl" />
+        <ng-container [ngTemplateOutlet]="tipTpl" />
       }
     </div>
     @if (help()) {
@@ -68,4 +79,9 @@ export class FmcFieldFrame {
   readonly error = input<string | null | undefined>(null);
   readonly helpId = input.required<string>();
   readonly errorId = input.required<string>();
+  /** Testo del pallino «?»; senza, niente pallino. */
+  readonly tooltip = input<string | null | undefined>(null);
+  readonly tipId = input('');
+  /** Nome del pallino per i lettori di schermo. */
+  readonly tipLabel = input('');
 }
