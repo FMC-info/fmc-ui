@@ -1,5 +1,11 @@
 import { ChangeDetectionStrategy, Component, inject, ViewEncapsulation } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import {
+  FormControl,
+  FormGroup,
+  FormsModule,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { FmcChart, FmcStatCard } from '@fmc/ui/dashboard';
 import { FmcFormDialog } from '@fmc/ui/dialog';
 import { FmcToastService, FmcToast } from '@fmc/ui/feedback';
@@ -84,6 +90,7 @@ const EMPTY: Record<FieldKind, unknown> = {
   selector: 'fmc-catalog',
   imports: [
     FormsModule,
+    ReactiveFormsModule,
     FmcChart,
     FmcStatCard,
     FmcFormDialog,
@@ -121,6 +128,7 @@ export class FmcCatalog {
     });
     toasts.add({ severity: 'warn', summary: 'Warning.', life: 0 });
     toasts.add({ severity: 'error', summary: 'Error.', life: 0 });
+    this.cases.markAllAsTouched();
   }
 
   protected readonly kinds: { kind: FieldKind; title: string }[] = [
@@ -169,6 +177,30 @@ export class FmcCatalog {
       { field: 'phone', label: 'Phone', old: null, new: '+39 02 1234567' },
     ],
   };
+
+  /**
+   * Casi nuovi dei campi, con i validatori veri: tutti toccati, così ogni campo mostra l'errore
+   * che sceglie da sé (anche nel prerender statico).
+   */
+  protected readonly cases = new FormGroup({
+    message: new FormControl(''),
+    copy: new FormControl(false),
+    name: new FormControl('', Validators.required),
+    email: new FormControl('mario.rossi@', Validators.email),
+    short: new FormControl('Too short', Validators.minLength(20)),
+    quantity: new FormControl<number | null>(12, Validators.max(9)),
+    day: new FormControl<string | null>('2025-12-31'),
+    kind: new FormControl<number | null>(null, Validators.required),
+    terms: new FormControl(false, Validators.requiredTrue),
+    document: new FormControl<File | null>(null, Validators.required),
+    logo: new FormControl<File | null>(null),
+    noDefault: new FormControl<number | null>(null),
+    optionalDefault: new FormControl<number | null>(2),
+    requiredDefault: new FormControl<number | null>(2),
+    year: new FormControl<number | null>(new Date().getFullYear()),
+    yearMonth: new FormControl<string | null>('2026-03'),
+    month: new FormControl<number | null>(12),
+  });
 
   // Sempre lo stesso oggetto per lo stesso campo: un array nuovo a ogni controllo farebbe ripartire
   // ngModel all'infinito e il prerender non finirebbe mai

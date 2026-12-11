@@ -44,9 +44,12 @@ describe('@fmc/ui/catalog', () => {
   });
 
   it('shows each field type in the six states', async () => {
-    const host = await render();
+    const page = await render();
+    // Solo la sezione dei sei stati: i casi nuovi hanno la loro sezione e il loro test
+    const host = page.querySelector('[aria-labelledby="fmc-catalog-fields"]')!;
+    expect(page.querySelector('fmc-form-dialog fmc-text-field')).not.toBeNull();
     const counts: Record<string, number> = {
-      'fmc-text-field': 3 * 6 + 1, // testo, email, telefono, più il campo nella finestra
+      'fmc-text-field': 3 * 6, // testo, email, telefono
       'fmc-password-field': 6,
       'fmc-number-field': 6,
       'fmc-textarea-field': 6,
@@ -73,6 +76,36 @@ describe('@fmc/ui/catalog', () => {
     };
     expect(seen).toEqual({ error: true, disabled: true, readOnly: true, value: true });
     expect(host.textContent).toContain('Field error message.');
+  });
+
+  it('shows the new field cases: tooltip, errors of the field, select, date modes, go to page', async () => {
+    const page = await render();
+    const host = page.querySelector('[aria-labelledby="fmc-catalog-cases"]')!;
+    const text = host.textContent!;
+    expect(host.querySelector('.fmc-catalog-tip-open .fmc-field-tip-bubble')).not.toBeNull();
+    expect(host.querySelector('fmc-checkbox-field .fmc-field-tip-button')).not.toBeNull();
+    for (const message of [
+      'This field is required.',
+      'Enter a valid email address, like name@example.com.',
+      'Enter at least 20 characters.',
+      'Enter a value of at most 9.',
+      'Enter a date from',
+      'Choose an option.',
+      'Check this box to continue.',
+      'Choose a file.',
+      'This type of file is not accepted.',
+      'This address is already registered.',
+    ]) {
+      expect(text, message).toContain(message);
+    }
+    const selects = [...host.querySelectorAll('fmc-select-field select')].map((s) =>
+      [...(s as HTMLSelectElement).options].map((o) => o.textContent!.trim()),
+    );
+    expect(selects.at(-3)![0]).toBe('Select…');
+    expect(selects.at(-2)).toEqual(['Second choice', 'First choice', 'Third choice', '—']);
+    expect(selects.at(-1)).toEqual(['Second choice', 'First choice', 'Third choice']);
+    expect(host.querySelectorAll('.fmc-date-parts select').length).toBe(2);
+    expect(page.querySelector('.fmc-paginator-goto-input')).not.toBeNull();
   });
 
   it('shows buttons, tags, messages, table, dialog, stat cards, chart and log detail', async () => {

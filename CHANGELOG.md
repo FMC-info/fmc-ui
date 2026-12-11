@@ -10,6 +10,16 @@
 - Select: input `defaultValue`. Con un default, l'opzione va in cima e non c'è voce vuota in cima; se il campo è facoltativo, «—» in fondo per svuotarlo (`clearOption`). Senza default, «Select…» in cima (`selectPlaceholder`). **Cambia il comportamento**: `emptyLabel` non ha più il default vuoto: senza, la voce in cima dice `selectPlaceholder`.
 - `fmc-date-field` con l'input `mode`: `year` (numero), `year-month` (`YYYY-MM` con due select, mese e anno) e `month` (1-12), oltre a `date`. Mesi da `Intl` nella lingua della pagina con l'iniziale maiuscola, anni da `min` e `max` o quest'anno ±10, dal più recente. Funzioni `monthNames`, `yearRange`, `yearOf`; testi nuovi `month` e `year`.
 - Paginatore: con più di 5 pagine il campo «Go to page» (pulsante o Invio); un numero fuori da 1…ultima dà un messaggio e la pagina non cambia. Input `gotoLabel`, `gotoButton`, `gotoError`; costante `FMC_PAGINATOR_GOTO_FROM`.
+- Catalogo: sezione «Field cases» con tooltip (chiuso e aperto), errori scelti dal campo, errore del server, select con e senza default, modi della data; paginatore con «Go to page».
+
+### Per aggiornare
+
+1. **Testi dei campi**: fornire `FMC_FORM_TEXTS` con un oggetto `FmcFormTexts` completo nella lingua del progetto (il tipo completo fa fallire la compilazione se un testo manca). Gli input dei campi già passati (`showLabel`, `emptyLabel`…) continuano a vincere.
+2. **Altri testi**: chi contava sui default italiani passa i suoi testi a `fmc-dialog`, `fmc-drawer`, `fmc-form-dialog` (`closeLabel`, `discardTitle`, `discardMessage`, `discardLabel`, `keepLabel`), `fmc-toast` (`closeLabel`), `fmc-paginator` (tutti i testi, anche i nuovi `gotoLabel`, `gotoButton`, `gotoError`), `fmc-log-detail` (`changesLabel`, `fieldLabel`, `oldLabel`, `newLabel`), `texts` di `mfa` e `settings`. Il file dei codici di riserva ora si chiama `backup-codes.txt` se `backupFileName` non è passato.
+3. **Errori**: i messaggi per `required`, `email`, `minlength`, `maxlength`, `min`, `max` li sceglie ora il campo, a campo toccato. Si toglie dal progetto il codice che li calcolava e si passa con `error` solo l'errore del server o quello delle chiavi proprie del progetto (es. requisiti della password); un `error` passato vince sempre. All'invio, `markAllAsTouched()` mostra tutti gli errori.
+4. **Select**: senza `emptyLabel` la voce in cima dice `selectPlaceholder` («Select…»), non più vuota. Per un campo con default si passa `defaultValue` (e il valore iniziale al form).
+5. **Test del progetto**: le asserzioni sui testi di default dei componenti vanno sui testi che il progetto ora fornisce.
+6. **Stili**: nessun token obbligatorio nuovo; facoltativi `--brand-field-tip-bg` e `--brand-field-tip-text` per il fumetto (altrimenti `--brand-dark` e bianco).
 
 ## 0.3.0 (2026-12-11)
 

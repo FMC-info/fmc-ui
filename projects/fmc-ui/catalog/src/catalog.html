@@ -167,6 +167,142 @@
     }
   </section>
 
+  <section aria-labelledby="fmc-catalog-cases" [formGroup]="cases">
+    <h2 id="fmc-catalog-cases">Field cases (&#64;fmc/ui/form)</h2>
+
+    <h3>Tooltip</h3>
+    <div class="fmc-catalog-grid">
+      <div>
+        <p class="fmc-catalog-state">Closed</p>
+        <fmc-text-field
+          label="Message"
+          help="At least 20 characters"
+          tooltip="The more details you give (devices, desks, urgency), the more precise our answer."
+          formControlName="message"
+        />
+      </div>
+      <div class="fmc-catalog-tip-open">
+        <p class="fmc-catalog-state">Open</p>
+        <fmc-text-field
+          label="Message"
+          help="At least 20 characters"
+          tooltip="The more details you give (devices, desks, urgency), the more precise our answer."
+          formControlName="message"
+        />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Checkbox with tooltip</p>
+        <fmc-checkbox-field
+          label="Send me a copy"
+          tooltip="A copy of the message goes to your address."
+          formControlName="copy"
+        />
+      </div>
+    </div>
+
+    <h3>Errors chosen by the field (touched)</h3>
+    <div class="fmc-catalog-grid">
+      <div>
+        <p class="fmc-catalog-state">Required</p>
+        <fmc-text-field label="Name" required formControlName="name" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Email</p>
+        <fmc-text-field label="Email" type="email" formControlName="email" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Minimum length, with help</p>
+        <fmc-textarea-field
+          label="Message"
+          help="At least 20 characters"
+          [rows]="2"
+          formControlName="short"
+        />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Maximum</p>
+        <fmc-number-field label="Quantity" formControlName="quantity" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Date out of range</p>
+        <fmc-date-field label="Day" min="2026-01-01" max="2026-12-31" formControlName="day" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Required select</p>
+        <fmc-select-field label="Kind" required [options]="options" formControlName="kind" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Required checkbox</p>
+        <fmc-checkbox-field label="I accept the terms" required formControlName="terms" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Required file</p>
+        <fmc-file-field label="Document" required formControlName="document" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">File of another type</p>
+        <fmc-file-field
+          label="Logo"
+          accept="image/*"
+          error="This type of file is not accepted. Choose one of: image/*."
+          formControlName="logo"
+        />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Error from the server wins</p>
+        <fmc-text-field
+          label="Email"
+          type="email"
+          error="This address is already registered."
+          formControlName="email"
+        />
+      </div>
+    </div>
+
+    <h3>Select</h3>
+    <div class="fmc-catalog-grid">
+      <div>
+        <p class="fmc-catalog-state">No default</p>
+        <fmc-select-field label="Kind" [options]="options" formControlName="noDefault" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Default, optional («—» at the bottom)</p>
+        <fmc-select-field
+          label="Kind"
+          [options]="options"
+          [defaultValue]="2"
+          formControlName="optionalDefault"
+        />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Default, required</p>
+        <fmc-select-field
+          label="Kind"
+          required
+          [options]="options"
+          [defaultValue]="2"
+          formControlName="requiredDefault"
+        />
+      </div>
+    </div>
+
+    <h3>Date modes</h3>
+    <div class="fmc-catalog-grid">
+      <div>
+        <p class="fmc-catalog-state">Year only</p>
+        <fmc-date-field label="Year" mode="year" formControlName="year" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Year and month</p>
+        <fmc-date-field label="Start" mode="year-month" formControlName="yearMonth" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Month only</p>
+        <fmc-date-field label="Month" mode="month" formControlName="month" />
+      </div>
+    </div>
+  </section>
+
   <section aria-labelledby="fmc-catalog-buttons">
     <h2 id="fmc-catalog-buttons">Buttons (DaisyUI btn)</h2>
     <div class="fmc-catalog-row">
@@ -264,6 +400,8 @@
     <fmc-paginator [page]="5" [pageSize]="25" [total]="240" [pageSizeOptions]="[25, 50, 100]" />
     <h3>First page</h3>
     <fmc-paginator [page]="1" [pageSize]="50" [total]="86" [pageSizeOptions]="[25, 50, 100]" />
+    <h3>Many pages, with «Go to page»</h3>
+    <fmc-paginator [page]="12" [pageSize]="25" [total]="1000" [pageSizeOptions]="[25, 50, 100]" />
     <h3>Last page, one size only</h3>
     <fmc-paginator [page]="2" [pageSize]="50" [total]="86" [pageSizeOptions]="[50]" />
   </section>

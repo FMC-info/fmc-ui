@@ -50,6 +50,19 @@
 .fmc-catalog-spaced {
   margin-top: 1rem;
 }
+/* Nel file statico non gira JavaScript: un fumetto aperto per mostrarne l'aspetto */
+.fmc-catalog-tip-open .fmc-field-tip-bubble {
+  display: block;
+}
+/* Spazio per il fumetto sotto la didascalia dello stato */
+.fmc-catalog-tip-open > .fmc-catalog-state {
+  margin-bottom: 5.5rem;
+}
+/* Nell'app la freccia va sopra il pallino calcolandone la posizione all'apertura; nel file
+   statico si mette a mano sopra il pallino dell'etichetta «Message» */
+.fmc-catalog-tip-open .fmc-field-tip-bubble::after {
+  inset-inline-start: 84px;
+}
 .fmc-catalog-actions {
   justify-content: flex-end;
 }
