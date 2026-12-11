@@ -14,9 +14,21 @@ export interface FmcOption<V = string | number> {
   disabled?: boolean;
 }
 
+/** Una riga della select: un'opzione (con la sua posizione in `options`) o la voce vuota. */
+interface Entry<V> {
+  key: string;
+  label: string;
+  option: FmcOption<V> | null;
+}
+
 /**
  * Select nativa. Le opzioni sono indicizzate: il valore emesso è quello dell'opzione con il suo
  * tipo (numero resta numero), non la stringa del DOM. La voce vuota emette null.
+ *
+ * Voce vuota (`allowEmpty`, di default sì):
+ * - senza `defaultValue`: «Select…» in cima, come invito a scegliere;
+ * - con `defaultValue`: il default va in cima e la voce in cima sparisce (si parte già da una
+ *   scelta); se il campo non è obbligatorio resta «—» in fondo, per svuotarlo.
  */
 @Component({
   selector: 'fmc-select-field',
@@ -48,19 +60,16 @@ export interface FmcOption<V = string | number> {
         [attr.aria-invalid]="fieldError() ? true : null"
         [attr.aria-describedby]="describedBy()"
         [attr.aria-readonly]="readonly() || null"
-        (change)="selectIndex($any($event.target).value)"
+        (change)="selectKey($any($event.target).value)"
         (blur)="onTouched()"
       >
-        @if (allowEmpty()) {
-          <option value="" [selected]="selectedIndex() < 0">{{ emptyLabel() }}</option>
-        }
-        @for (option of options(); track $index) {
+        @for (entry of entries(); track entry.key) {
           <option
-            [value]="$index"
-            [selected]="$index === selectedIndex()"
-            [disabled]="option.disabled ?? false"
+            [value]="entry.key"
+            [selected]="isSelected(entry)"
+            [disabled]="entry.option?.disabled ?? false"
           >
-            {{ option.label }}
+            {{ entry.label }}
           </option>
         }
       </select>
@@ -69,27 +78,55 @@ export interface FmcOption<V = string | number> {
 })
 export class FmcSelectField<V = string | number> extends FmcFieldBase<V> {
   readonly options = input<readonly FmcOption<V>[]>([]);
-  /** Testo della voce vuota (es. «Seleziona…»): lo passa il progetto, tradotto. */
-  readonly emptyLabel = input('');
+  /** Valore di default (dai metadati): la sua opzione va in cima. Il valore iniziale lo dà il form. */
+  readonly defaultValue = input<V | null | undefined>(undefined);
+  /** Testo della voce vuota in cima, al posto di `selectPlaceholder` di FMC_FORM_TEXTS. */
+  readonly emptyLabel = input<string | null | undefined>(null);
   /** Senza voce vuota quando un valore c'è sempre (es. l'anno da mostrare). */
   readonly allowEmpty = input(true, { transform: booleanAttribute });
 
-  protected readonly selectedIndex = computed(() =>
-    this.options().findIndex((o) => o.value === this.value()),
-  );
+  private readonly defaultOption = computed(() => {
+    const value = this.defaultValue();
+    return value == null ? undefined : this.options().find((o) => o.value === value);
+  });
+
+  /** Le righe nell'ordine in cui si vedono; la chiave è la posizione in `options` ('' = vuota). */
+  protected readonly entries = computed<Entry<V>[]>(() => {
+    const options = this.options();
+    const first = this.defaultOption();
+    const ordered = first ? [first, ...options.filter((o) => o !== first)] : options;
+    const rows: Entry<V>[] = ordered.map((option) => ({
+      key: String(options.indexOf(option)),
+      label: option.label,
+      option,
+    }));
+    if (!this.allowEmpty()) return rows;
+    if (!first) {
+      const label = this.emptyLabel() ?? this.texts.selectPlaceholder;
+      return [{ key: '', label, option: null }, ...rows];
+    }
+    // Facoltativo: «—» in fondo per tornare a nessun valore
+    const clear: Entry<V> = { key: '', label: this.texts.clearOption, option: null };
+    return this.required() ? rows : [...rows, clear];
+  });
+
+  protected isSelected(entry: Entry<V>): boolean {
+    return entry.option ? entry.option.value === this.value() : this.value() == null;
+  }
 
   protected override requiredText(): string {
     return this.texts.requiredSelect;
   }
 
   protected override writeControl(element: HTMLElement, value: V | null): void {
-    // +1 se la prima voce è quella vuota
-    const index = this.options().findIndex((o) => o.value === value);
-    (element as HTMLSelectElement).selectedIndex = this.allowEmpty() ? index + 1 : index;
+    // Posizione nel DOM della riga del valore; -1 (nessuna) se il valore non c'è
+    (element as HTMLSelectElement).selectedIndex = this.entries().findIndex((entry) =>
+      entry.option ? entry.option.value === value : value == null,
+    );
   }
 
-  protected selectIndex(raw: string): void {
-    const option = raw === '' ? undefined : this.options()[Number(raw)];
+  protected selectKey(key: string): void {
+    const option = key === '' ? undefined : this.options()[Number(key)];
     this.updateValue(option ? option.value : null);
   }
 }

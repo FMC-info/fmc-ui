@@ -17,6 +17,10 @@ export interface FmcFormTexts {
   fileWrongType: string;
   /** Nome del pallino del tooltip per i lettori di schermo; `{label}` è l'etichetta del campo. */
   moreInfo: string;
+  /** Voce vuota in cima alla select senza default. */
+  selectPlaceholder: string;
+  /** Voce in fondo alla select facoltativa con default, per svuotarla. */
+  clearOption: string;
   // Errori: `{min}` e `{max}` sono il limite, scritto nella lingua della pagina
   required: string;
   requiredSelect: string;
@@ -44,6 +48,8 @@ export const FMC_FORM_TEXTS_EN: FmcFormTexts = {
   fileTooLarge: 'The file is too large: the limit is {max}.',
   fileWrongType: 'This type of file is not accepted. Choose one of: {types}.',
   moreInfo: 'More information about {label}',
+  selectPlaceholder: 'Select…',
+  clearOption: '—',
   required: 'This field is required.',
   requiredSelect: 'Choose an option.',
   requiredCheckbox: 'Check this box to continue.',
