@@ -102,6 +102,11 @@ type Pending = { kind: 'totp' } | { kind: 'passkey'; passkey: FmcMfaPasskey };
         @if (s.required) {
           <p class="alert alert-info alert-soft">{{ t().requiredNotice }}</p>
         }
+        <!-- Nessun metodo acceso sul sito e niente di registrato: lo si dice, invece di una pagina
+             con il solo titolo -->
+        @if (unavailable(s)) {
+          <p class="alert alert-info alert-soft fmc-mfa-unavailable">{{ t().unavailable }}</p>
+        }
 
         @if (s.allowed.includes('totp') || s.registered.includes('totp')) {
           <div class="fmc-mfa-block">
@@ -179,22 +184,24 @@ type Pending = { kind: 'totp' } | { kind: 'passkey'; passkey: FmcMfaPasskey };
           </div>
         }
 
-        <div class="fmc-mfa-block">
-          <h3>{{ t().backupSection }}</h3>
-          <div class="fmc-mfa-row">
-            <span>{{ backupLine(s) }}</span>
-            @if (s.registered.length) {
-              <button
-                type="button"
-                class="btn btn-outline btn-sm"
-                [disabled]="busy()"
-                (click)="renewCodes()"
-              >
-                {{ t().newBackupCodes }}
-              </button>
-            }
+        @if (!unavailable(s)) {
+          <div class="fmc-mfa-block">
+            <h3>{{ t().backupSection }}</h3>
+            <div class="fmc-mfa-row">
+              <span>{{ backupLine(s) }}</span>
+              @if (s.registered.length) {
+                <button
+                  type="button"
+                  class="btn btn-outline btn-sm"
+                  [disabled]="busy()"
+                  (click)="renewCodes()"
+                >
+                  {{ t().newBackupCodes }}
+                </button>
+              }
+            </div>
           </div>
-        </div>
+        }
       } @else if (!error()) {
         <p>
           <span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
@@ -245,6 +252,11 @@ export class FmcMfaManage implements OnInit {
 
   ngOnInit(): void {
     void this.load();
+  }
+
+  /** Nessun metodo acceso sul sito (MFA_*_ACT spenti) e nessun metodo registrato dall'utente. */
+  protected unavailable(s: FmcMfaStatus): boolean {
+    return !s.allowed.length && !s.registered.length && !s.passkeys.length;
   }
 
   protected backupLine(s: FmcMfaStatus): string {

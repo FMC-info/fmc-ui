@@ -464,6 +464,18 @@ describe('FmcMfaManage', () => {
     expect(text).toContain('Codes left: 8.');
   });
 
+  it('says that two-step verification is not available when no method is on', async () => {
+    await create({ ...STATUS, required: false, allowed: [], registered: [], passkeys: [] });
+    const host = el(fixture);
+    expect(host.querySelector('.fmc-mfa-unavailable')!.textContent).toContain(
+      'Two-step verification is not available on this site yet.',
+    );
+    // Nessun pulsante di attivazione (resta solo la X della finestra di conferma, chiusa)
+    const actions = [...host.querySelectorAll('button')].filter((b) => !b.closest('fmc-dialog'));
+    expect(actions).toHaveLength(0);
+    expect(host.textContent).not.toContain('Backup codes');
+  });
+
   it('removes a passkey after the confirmation and reloads', async () => {
     await create();
     const add = vi.spyOn(TestBed.inject(FmcToastService), 'add');

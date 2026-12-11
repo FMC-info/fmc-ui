@@ -42,6 +42,8 @@ export interface FmcMfaTexts {
   backupDone: string;
   manageTitle: string;
   requiredNotice: string;
+  /** Nessun metodo acceso sul sito: la pagina lo dice invece di restare vuota. */
+  unavailable: string;
   appSection: string;
   appActive: string;
   appInactive: string;
@@ -108,6 +110,8 @@ export const FMC_MFA_TEXTS: FmcMfaTexts = {
   manageTitle: 'Two-step verification',
   requiredNotice:
     'Verification is required for your account: at least one method must stay active.',
+  unavailable:
+    'Two-step verification is not available on this site yet. Contact the administrator to turn it on.',
   appSection: 'Authenticator app',
   appActive: 'Active.',
   appInactive: 'Not active.',
