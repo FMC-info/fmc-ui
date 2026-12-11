@@ -1,10 +1,10 @@
-import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import { FmcFieldBase, provideFieldAccessor } from './field-base';
 import { FmcFieldFrame } from './field-frame';
 
 /**
- * Password con il pulsante per mostrarla (aria-pressed). I testi del pulsante li passa il
- * progetto, tradotti. `autocomplete` va scelto da chi compone il form: `new-password` quando si
+ * Password con il pulsante per mostrarla (aria-pressed). I testi del pulsante vengono da
+ * FMC_FORM_TEXTS, o dagli input se passati. `autocomplete` va scelto da chi compone il form: `new-password` quando si
  * imposta, `current-password` quando si chiede quella attuale (il gestore delle password lo usa).
  */
 @Component({
@@ -47,7 +47,7 @@ import { FmcFieldFrame } from './field-frame';
           class="fmc-input-addon"
           [attr.aria-controls]="fieldId()"
           [attr.aria-pressed]="visible()"
-          [attr.aria-label]="visible() ? hideLabel() : showLabel()"
+          [attr.aria-label]="toggleLabel()"
           [disabled]="isDisabled()"
           (click)="visible.set(!visible())"
         >
@@ -63,7 +63,12 @@ import { FmcFieldFrame } from './field-frame';
   `,
 })
 export class FmcPasswordField extends FmcFieldBase<string> {
-  readonly showLabel = input('Mostra password');
-  readonly hideLabel = input('Nascondi password');
+  readonly showLabel = input<string | null | undefined>(null);
+  readonly hideLabel = input<string | null | undefined>(null);
   protected readonly visible = signal(false);
+  protected readonly toggleLabel = computed(() =>
+    this.visible()
+      ? (this.hideLabel() ?? this.texts.hidePassword)
+      : (this.showLabel() ?? this.texts.showPassword),
+  );
 }

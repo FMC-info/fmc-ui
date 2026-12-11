@@ -27,7 +27,7 @@ import {
  * che è cambiato: così un campo non toccato non sovrascrive un valore modificato altrove. La
  * password non torna mai dal server (c'è solo `mail_password_set`): il campo parte vuoto e si
  * invia solo se compilato, perché vuoto significa «tieni quella salvata».
- * I testi sono un input con il default in italiano: il progetto passa le traduzioni.
+ * I testi sono un input con il default in inglese: il progetto passa le traduzioni.
  */
 
 /** Come arrivano le impostazioni dall'API. */
@@ -87,30 +87,30 @@ export interface FmcAppSettingsTexts {
 }
 
 export const FMC_APP_SETTINGS_TEXTS: FmcAppSettingsTexts = {
-  loading: 'Caricamento delle impostazioni…',
-  loadError: 'Non è stato possibile caricare le impostazioni.',
-  mailTitle: 'Posta in uscita',
-  host: 'Server SMTP',
-  port: 'Porta',
-  username: 'Utente',
+  loading: 'Loading settings…',
+  loadError: 'The settings could not be loaded.',
+  mailTitle: 'Outgoing mail',
+  host: 'SMTP server',
+  port: 'Port',
+  username: 'Username',
   password: 'Password',
-  passwordSet: 'Una password è salvata. Lascia vuoto per conservarla.',
-  passwordNotSet: 'Nessuna password salvata. Lascia vuoto per non impostarla.',
-  useTls: 'Usa TLS',
-  useSsl: 'Usa SSL',
-  fromEmail: 'Indirizzo del mittente',
-  simulateSend: "Simula l'invio",
-  simulateSendHelp: 'Le email partono davvero, ma solo verso il mittente, non verso i destinatari.',
-  notifyTitle: 'Notifiche dei contatti',
-  recipients: 'Destinatari',
-  recipientsHelp: 'Un indirizzo email per riga.',
-  save: 'Salva',
-  saving: 'Salvataggio in corso…',
-  cancel: 'Annulla',
-  saved: 'Impostazioni salvate.',
-  saveError: 'Non è stato possibile salvare le impostazioni.',
-  showPassword: 'Mostra password',
-  hidePassword: 'Nascondi password',
+  passwordSet: 'A password is saved. Leave empty to keep it.',
+  passwordNotSet: 'No password saved. Leave empty to not set one.',
+  useTls: 'Use TLS',
+  useSsl: 'Use SSL',
+  fromEmail: 'Sender address',
+  simulateSend: 'Simulate sending',
+  simulateSendHelp: 'Emails are really sent, but only to the sender, not to the recipients.',
+  notifyTitle: 'Contact notifications',
+  recipients: 'Recipients',
+  recipientsHelp: 'One email address per line.',
+  save: 'Save',
+  saving: 'Saving…',
+  cancel: 'Cancel',
+  saved: 'Settings saved.',
+  saveError: 'The settings could not be saved.',
+  showPassword: 'Show password',
+  hidePassword: 'Hide password',
 };
 
 const SETTINGS_URL = 'api/manage/system/settings/';
@@ -291,7 +291,7 @@ function toValues(data: FmcAppSettingsData): FormValues {
   `,
 })
 export class FmcAppSettings {
-  /** Testi tradotti dal progetto; quelli mancanti restano in italiano. */
+  /** Testi tradotti dal progetto; quelli mancanti restano in inglese. */
   readonly texts = input<Partial<FmcAppSettingsTexts>>({});
 
   private readonly http = inject(HttpClient);

@@ -43,7 +43,7 @@ export function hasFmcLogDetail(detail: FmcLogDetailData | null | undefined): bo
 /**
  * Dettaglio di una riga del log di audit (fmc-django): azione, descrizione, tabella delle
  * modifiche (prima e dopo) e istantanea dei dati. Solo presentazione: la pagina della lista resta
- * del progetto. I titoli della tabella sono input con il default in italiano, da tradurre nel
+ * del progetto. I titoli della tabella sono input con il default in inglese, da tradurre nel
  * progetto. I valori arrivano già oscurati dal backend (`[REDACTED]`): qui non si filtra niente.
  */
 @Component({
@@ -103,10 +103,10 @@ export class FmcLogDetail {
   /** Gravità della riga (I, W, E, S, F; C nelle righe vecchie): colore dell'azione. */
   readonly type = input('');
   /** Nome della tabella delle modifiche per i lettori di schermo. */
-  readonly changesLabel = input('Modifiche');
-  readonly fieldLabel = input('Campo');
-  readonly oldLabel = input('Prima');
-  readonly newLabel = input('Dopo');
+  readonly changesLabel = input('Changes');
+  readonly fieldLabel = input('Field');
+  readonly oldLabel = input('Before');
+  readonly newLabel = input('After');
 
   protected readonly badgeClass = computed(() => BADGE[FMC_LOG_SEVERITY[this.type()] ?? 'info']);
   protected readonly changes = computed(() => this.detail().changes ?? []);

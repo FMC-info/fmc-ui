@@ -16,6 +16,8 @@ In sviluppo, dalla cartella accanto al progetto (K08): `npm run watch` qui e `"@
 
 Si importa dai punti di ingresso separati, mai dal principale: `import { formatDuration } from '@fmc/ui/format';`.
 
+Lingua: il pacchetto non usa `$localize`. Tutti i testi propri dei componenti hanno il default in inglese e il progetto li passa tradotti (input dei componenti, `texts` di `mfa` e `settings`, token `FMC_FORM_TEXTS` per i campi). Dalla 0.4.0; fino alla 0.3.0 i default erano in italiano.
+
 ## Campi dei form (`@fmc/ui/form`)
 
 Un componente per tipo di campo, per i form reattivi (`formControlName`). L'errore da mostrare lo passa chi compone il form:
@@ -39,7 +41,11 @@ Da sapere:
 - `fmc-date-field withTime` accetta e restituisce `YYYY-MM-DDTHH:mm` (senza secondi né fuso): un valore con il fuso va convertito prima.
 - La select in sola lettura si mostra disabilitata (il controllo nativo non ha una sola lettura).
 - `fmc-file-field` ha come valore il `File` scelto (o `null`): un file oltre `maxSize` (byte) non entra nel form, mostra il suo errore (`tooLargeMessage`, con `{max}`) e lascia il controllo non valido (`fileTooLarge`) finché non se ne sceglie un altro. Con `currentUrl` mostra il file già salvato e `required` non vale più. Limiti e formati li legge il progetto dai metadati del backend.
-- I testi propri dei campi (mostra/nascondi password, «seleziona tutti», file troppo grande) sono input con il default in italiano: un progetto multilingua li passa tradotti.
+- I testi propri dei campi (mostra/nascondi password, «seleziona tutti», file troppo grande) hanno il default in inglese (`FMC_FORM_TEXTS_EN`). Il progetto li traduce una volta sola fornendo il token `FMC_FORM_TEXTS` con un oggetto `FmcFormTexts` completo: un testo nuovo del pacchetto diventa un errore di compilazione finché il progetto non lo traduce. Gli input dei singoli campi (`showLabel`, `hideLabel`, `emptyLabel`, `selectAllLabel`, `deselectAllLabel`, `tooLargeMessage`) restano e, se passati, vincono sul token.
+
+```ts
+providers: [{ provide: FMC_FORM_TEXTS, useValue: FORM_TEXTS_IT }],
+```
 
 L'aspetto sta in un foglio da importare nel CSS globale del progetto, dopo i token:
 
@@ -200,7 +206,7 @@ Pagine sulle API della doppia chiave di fmc-django (`api/auth/mfa/`). Servono `p
 - `fmc-mfa-setup [ticket] [methods] (done) (cancelled) (backToLogin)`: attivazione dell'app di autenticazione o di una passkey. Con il ticket e `setup_required` è la prima configurazione obbligatoria, e la conferma apre la sessione. Alla prima attivazione mostra i codici di riserva una volta.
 - `fmc-mfa-manage`: pagina dell'utente collegato (metodi, passkey, codici rimasti, codici nuovi, rimozione con conferma). Usa `FmcToastService`: serve `fmc-toast` nel layout.
 
-Le passkey usano le funzioni WebAuthn del browser (`PublicKeyCredential.parse*OptionsFromJSON`); se mancano, la scelta della passkey non compare (e se era l'unico metodo permesso lo dice un avviso). Il QR è un SVG disegnato dal componente con i moduli di `qrcode.create`, senza `innerHTML`; `qrcode` è CommonJS: per togliere l'avviso della build si aggiunge `"allowedCommonJsDependencies": ["qrcode"]` alle opzioni di build. Nei test si sostituiscono i token `FMC_WEBAUTHN` e `FMC_QR_MATRIX`. Tutti i testi stanno nell'input `texts` (`FMC_MFA_TEXTS` per i default italiani). Al cambio di passo il focus va sul titolo del passo nuovo.
+Le passkey usano le funzioni WebAuthn del browser (`PublicKeyCredential.parse*OptionsFromJSON`); se mancano, la scelta della passkey non compare (e se era l'unico metodo permesso lo dice un avviso). Il QR è un SVG disegnato dal componente con i moduli di `qrcode.create`, senza `innerHTML`; `qrcode` è CommonJS: per togliere l'avviso della build si aggiunge `"allowedCommonJsDependencies": ["qrcode"]` alle opzioni di build. Nei test si sostituiscono i token `FMC_WEBAUTHN` e `FMC_QR_MATRIX`. Tutti i testi stanno nell'input `texts` (`FMC_MFA_TEXTS` per i default inglesi). Al cambio di passo il focus va sul titolo del passo nuovo.
 
 I componenti di `mfa` e `settings` usano classi di DaisyUI e Tailwind nei template (`alert`, `btn`, `card`, `loading`, `sr-only`): il progetto le genera solo se legge i file del pacchetto, con `@source "../node_modules/@fmc/ui/fesm2022/fmc-ui-mfa.mjs";` (e `fmc-ui-settings.mjs`) nel suo CSS. Token usati: `--brand-bg`, `--brand-border`, `--brand-dark`, `--brand-primary`, `--brand-surface`, `--brand-text-muted`, `--brand-font-heading`, `--brand-font-mono`.
 
@@ -218,11 +224,11 @@ Il link resta nella pagina mentre si clicca (Firefox non scarica da un link stac
 
 ## Impostazioni (`@fmc/ui/settings`)
 
-`fmc-app-settings`: pagina dello staff su `api/manage/system/settings/` (GET e PATCH), con posta in uscita e destinatari delle notifiche dei contatti. Invia solo i campi cambiati; la password non si rilegge mai (`mail_password_set` dice se c'è) e lasciata vuota resta quella salvata. Errori sotto il campo, `detail` in cima, esito con `FmcToastService`. Testi nell'input `texts` (`FMC_APP_SETTINGS_TEXTS`).
+`fmc-app-settings`: pagina dello staff su `api/manage/system/settings/` (GET e PATCH), con posta in uscita e destinatari delle notifiche dei contatti. Invia solo i campi cambiati; la password non si rilegge mai (`mail_password_set` dice se c'è) e lasciata vuota resta quella salvata. Errori sotto il campo, `detail` in cima, esito con `FmcToastService`. Testi nell'input `texts` (`FMC_APP_SETTINGS_TEXTS`, default in inglese).
 
 ## Pagina-catalogo (`@fmc/ui/catalog`)
 
-`fmc-catalog` mostra ogni componente del pacchetto in ogni stato con i token del sito (S11): ogni tipo di campo in sei stati (normale, compilato, obbligatorio con aiuto, errore, disabilitato, sola lettura), pulsanti, etichette, messaggi, tabella, finestra con un form, paginatore, toast, schede numeriche, grafico e dettaglio del log. È una pagina per chi sviluppa: testi in italiano, mai servita ai visitatori.
+`fmc-catalog` mostra ogni componente del pacchetto in ogni stato con i token del sito (S11): ogni tipo di campo in sei stati (normale, compilato, obbligatorio con aiuto, errore, disabilitato, sola lettura), pulsanti, etichette, messaggi, tabella, finestra con un form, paginatore, toast, schede numeriche, grafico e dettaglio del log. È una pagina per chi sviluppa: testi in inglese, mai servita ai visitatori.
 
 Il progetto la monta in un'app di sola build (in fmcinfo `angular/catalog/`) con i suoi stili e DaisyUI; `prestart` ne fa il prerender in `design/preview/`, da aprire dal PC come file. I componenti del sito pubblico (DaisyUI) li mette il progetto:
 

@@ -36,7 +36,7 @@ describe('FmcAppSettings', () => {
   const buttons = () => Array.from(el.querySelectorAll<HTMLButtonElement>('button[type]'));
   const saveButton = () => el.querySelector<HTMLButtonElement>('button[type="submit"]')!;
   const cancelButton = () =>
-    buttons().find((b) => b.textContent!.trim() === 'Annulla') as HTMLButtonElement;
+    buttons().find((b) => b.textContent!.trim() === 'Cancel') as HTMLButtonElement;
 
   const load = async (data: FmcAppSettingsData = DATA) => {
     http.expectOne(URL_SETTINGS).flush(data);
@@ -57,7 +57,7 @@ describe('FmcAppSettings', () => {
   it('shows a spinner with hidden text while loading', async () => {
     await fixture.whenStable();
     expect(el.querySelector('.loading.loading-spinner')).not.toBeNull();
-    expect(el.querySelector('.sr-only')!.textContent).toContain('Caricamento');
+    expect(el.querySelector('.sr-only')!.textContent).toContain('Loading');
     http.expectOne(URL_SETTINGS).flush(DATA);
   });
 
@@ -84,14 +84,14 @@ describe('FmcAppSettings', () => {
   it('says whether a password is saved', async () => {
     await load();
     expect(el.querySelector('#fmc-settings-password-help')!.textContent).toContain(
-      'Una password è salvata',
+      'A password is saved',
     );
   });
 
   it('says when no password is saved', async () => {
     await load({ ...DATA, mail_password_set: false });
     expect(el.querySelector('#fmc-settings-password-help')!.textContent).toContain(
-      'Nessuna password salvata',
+      'No password saved',
     );
   });
 
@@ -168,14 +168,14 @@ describe('FmcAppSettings', () => {
     http.expectOne(URL_SETTINGS).flush({ ...DATA, mail_host: 'x.example.org' });
     await fixture.whenStable();
     expect(toast.messages().map((m) => [m.severity, m.summary])).toEqual([
-      ['success', 'Impostazioni salvate.'],
+      ['success', 'Settings saved.'],
     ]);
   });
 
-  it('takes the texts from the input, keeping the Italian defaults for the rest', async () => {
-    fixture.componentRef.setInput('texts', { save: 'Save' });
+  it('takes the texts from the input, keeping the English defaults for the rest', async () => {
+    fixture.componentRef.setInput('texts', { save: 'Salva' });
     await load();
-    expect(saveButton().textContent).toContain('Save');
+    expect(saveButton().textContent).toContain('Salva');
     expect(cancelButton()).toBeDefined();
   });
 });

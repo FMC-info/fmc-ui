@@ -22,7 +22,7 @@ import { FmcLogDetail } from '@fmc/ui/log';
  * Pagina-catalogo (S11): ogni componente del pacchetto in ogni stato, con i token del sito che la
  * mostra. Il progetto la monta in una piccola app di sola build (`catalog/`) e ne fa il prerender
  * in `design/preview/`, da aprire dal PC come file. Pagina per chi sviluppa, mai servita ai
- * visitatori: i testi sono in italiano senza traduzione. I componenti del sito pubblico (DaisyUI)
+ * visitatori: i testi sono in inglese senza traduzione. I componenti del sito pubblico (DaisyUI)
  * dipendono dal progetto e arrivano nello slot `[fmcCatalogSite]`.
  * Nel file statico non gira JavaScript: i grafici (canvas) restano vuoti, il resto è com'è.
  */
@@ -60,7 +60,7 @@ const VALUES: Record<FieldKind, unknown> = {
   tel: '+39 02 1234567',
   password: 'x'.repeat(12),
   number: 42,
-  textarea: 'Un testo su più righe,\nper vedere il campo lungo.',
+  textarea: 'A text on several lines,\nto show the long field.',
   date: '2026-12-09',
   datetime: '2026-12-09T10:30',
   time: '10:30',
@@ -112,61 +112,61 @@ export class FmcCatalog {
     // Un toast per gravità, senza scadenza: nel file statico restano visibili
     const toasts = inject(FmcToastService);
     toasts.clear();
-    toasts.add({ severity: 'success', summary: 'Salvataggio completato.', life: 0 });
+    toasts.add({ severity: 'success', summary: 'Saved.', life: 0 });
     toasts.add({
       severity: 'info',
-      summary: 'Informazione.',
-      detail: 'Con un dettaglio.',
+      summary: 'Information.',
+      detail: 'With a detail.',
       life: 0,
     });
-    toasts.add({ severity: 'warn', summary: 'Attenzione.', life: 0 });
-    toasts.add({ severity: 'error', summary: 'Errore.', life: 0 });
+    toasts.add({ severity: 'warn', summary: 'Warning.', life: 0 });
+    toasts.add({ severity: 'error', summary: 'Error.', life: 0 });
   }
 
   protected readonly kinds: { kind: FieldKind; title: string }[] = [
-    { kind: 'text', title: 'Testo breve' },
+    { kind: 'text', title: 'Short text' },
     { kind: 'email', title: 'Email' },
-    { kind: 'tel', title: 'Telefono' },
+    { kind: 'tel', title: 'Phone' },
     { kind: 'password', title: 'Password' },
-    { kind: 'number', title: 'Numero' },
-    { kind: 'textarea', title: 'Testo lungo' },
-    { kind: 'date', title: 'Data' },
-    { kind: 'datetime', title: 'Data e ora' },
-    { kind: 'time', title: 'Ora' },
+    { kind: 'number', title: 'Number' },
+    { kind: 'textarea', title: 'Long text' },
+    { kind: 'date', title: 'Date' },
+    { kind: 'datetime', title: 'Date and time' },
+    { kind: 'time', title: 'Time' },
     { kind: 'select', title: 'Select' },
-    { kind: 'checkbox', title: 'Casella' },
-    { kind: 'group', title: 'Gruppo di caselle' },
+    { kind: 'checkbox', title: 'Checkbox' },
+    { kind: 'group', title: 'Checkbox group' },
     { kind: 'file', title: 'File' },
-    { kind: 'image', title: 'Immagine' },
+    { kind: 'image', title: 'Image' },
   ];
 
   protected readonly states: FieldState[] = [
-    { name: 'Normale' },
-    { name: 'Compilato', filled: true },
-    { name: 'Obbligatorio, con aiuto', required: true, help: 'Testo di aiuto sotto il campo.' },
-    { name: 'Errore', filled: true, error: 'Messaggio di errore del campo.' },
-    { name: 'Disabilitato', filled: true, disabled: true },
-    { name: 'Sola lettura', filled: true, readonly: true },
+    { name: 'Normal' },
+    { name: 'Filled', filled: true },
+    { name: 'Required, with help', required: true, help: 'Help text below the field.' },
+    { name: 'Error', filled: true, error: 'Field error message.' },
+    { name: 'Disabled', filled: true, disabled: true },
+    { name: 'Read-only', filled: true, readonly: true },
   ];
 
   protected readonly options = [
-    { value: 1, label: 'Prima scelta' },
-    { value: 2, label: 'Seconda scelta' },
-    { value: 3, label: 'Terza scelta' },
+    { value: 1, label: 'First choice' },
+    { value: 2, label: 'Second choice' },
+    { value: 3, label: 'Third choice' },
   ];
 
   protected readonly rows = [
-    { name: 'Alpha S.r.l.', city: 'Milano', status: 'Attivo', hours: 12.5 },
-    { name: 'Beta S.p.A.', city: 'Monza', status: 'Sospeso', hours: 3 },
-    { name: 'Gamma S.n.c.', city: 'Varese', status: 'Attivo', hours: 27.25 },
+    { name: 'Alpha S.r.l.', city: 'Milano', status: 'Active', hours: 12.5 },
+    { name: 'Beta S.p.A.', city: 'Monza', status: 'Suspended', hours: 3 },
+    { name: 'Gamma S.n.c.', city: 'Varese', status: 'Active', hours: 27.25 },
   ];
 
   protected readonly logDetail = {
     action: 'update',
     info: 'Alpha S.r.l.',
     changes: [
-      { field: 'city', label: 'Città', old: 'Como', new: 'Milano' },
-      { field: 'phone', label: 'Telefono', old: null, new: '+39 02 1234567' },
+      { field: 'city', label: 'City', old: 'Como', new: 'Milano' },
+      { field: 'phone', label: 'Phone', old: null, new: '+39 02 1234567' },
     ],
   };
 

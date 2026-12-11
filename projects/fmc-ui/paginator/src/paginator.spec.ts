@@ -39,10 +39,8 @@ describe('FmcPaginator', () => {
   });
 
   it('is a named navigation with the report of the list', () => {
-    expect(el.querySelector('nav')!.getAttribute('aria-label')).toBe('Paginazione');
-    expect(el.querySelector('.fmc-paginator-report')!.textContent).toBe(
-      'Pagina 1 di 2 · 86 elementi',
-    );
+    expect(el.querySelector('nav')!.getAttribute('aria-label')).toBe('Pagination');
+    expect(el.querySelector('.fmc-paginator-report')!.textContent).toBe('Page 1 of 2 · 86 items');
   });
 
   it('marks the current page and names every page button', () => {
@@ -51,7 +49,7 @@ describe('FmcPaginator', () => {
     expect(pages.map((b) => b.textContent!.trim())).toEqual(['1', '2']);
     expect(pages[0].getAttribute('aria-current')).toBe('page');
     expect(pages[1].hasAttribute('aria-current')).toBe(false);
-    expect(pages[1].getAttribute('aria-label')).toBe('Pagina 2');
+    expect(pages[1].getAttribute('aria-label')).toBe('Page 2');
   });
 
   it('marks first and previous on the first page, next and last on the last, without losing the focus', async () => {
@@ -63,7 +61,7 @@ describe('FmcPaginator', () => {
     expect(off('.fmc-paginator-next')).toBe(true);
     expect(off('.fmc-paginator-last')).toBe(true);
     expect(button('.fmc-paginator-last').disabled).toBe(false);
-    expect(button('.fmc-paginator-first').getAttribute('aria-label')).toBe('Prima pagina');
+    expect(button('.fmc-paginator-first').getAttribute('aria-label')).toBe('First page');
   });
 
   it('ignores clicks that would leave the range or stay on the same page', async () => {
@@ -97,7 +95,7 @@ describe('FmcPaginator', () => {
   it('goes back to the first page when the page size changes', async () => {
     await set({ page: 2 });
     const select = el.querySelector<HTMLSelectElement>('select')!;
-    expect(el.querySelector(`label[for="${select.id}"]`)!.textContent).toBe('Righe per pagina');
+    expect(el.querySelector(`label[for="${select.id}"]`)!.textContent).toBe('Rows per page');
     select.value = '100';
     select.dispatchEvent(new Event('change'));
     expect(changes).toEqual([{ page: 1, pageSize: 100 }]);

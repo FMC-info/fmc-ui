@@ -72,7 +72,7 @@ describe('@fmc/ui/catalog', () => {
       value: text.some((i) => i.value === 'Mario Rossi'),
     };
     expect(seen).toEqual({ error: true, disabled: true, readOnly: true, value: true });
-    expect(host.textContent).toContain('Messaggio di errore del campo.');
+    expect(host.textContent).toContain('Field error message.');
   });
 
   it('shows buttons, tags, messages, table, dialog, stat cards, chart and log detail', async () => {

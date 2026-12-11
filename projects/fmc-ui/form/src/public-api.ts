@@ -8,6 +8,7 @@
  * chi compone il form (messaggio di validazione o errore del server sul campo).
  */
 
+export * from './form-texts';
 export * from './field-base';
 export * from './field-frame';
 export * from './text-field';

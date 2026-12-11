@@ -1,12 +1,12 @@
 <main class="fmc-catalog">
-  <h1>Catalogo dei componenti</h1>
+  <h1>Component catalog</h1>
   <p>
-    Ogni componente di <code>&#64;fmc/ui</code> in ogni stato, con i token del sito. Pagina statica:
-    i grafici si disegnano solo nell'app.
+    Every <code>&#64;fmc/ui</code> component in every state, with the site's tokens. Static page:
+    charts are drawn only in the app.
   </p>
 
   <section aria-labelledby="fmc-catalog-fields">
-    <h2 id="fmc-catalog-fields">Campi del form (&#64;fmc/ui/form)</h2>
+    <h2 id="fmc-catalog-fields">Form fields (&#64;fmc/ui/form)</h2>
     @for (k of kinds; track k.kind) {
       <h3>{{ k.title }}</h3>
       <div class="fmc-catalog-grid">
@@ -17,7 +17,7 @@
               @case ('textarea') {
                 <fmc-textarea-field
                   [label]="k.title"
-                  placeholder="Segnaposto"
+                  placeholder="Placeholder"
                   [required]="!!s.required"
                   [help]="s.help"
                   [error]="s.error"
@@ -30,7 +30,7 @@
               @case ('password') {
                 <fmc-password-field
                   [label]="k.title"
-                  placeholder="Segnaposto"
+                  placeholder="Placeholder"
                   [required]="!!s.required"
                   [help]="s.help"
                   [error]="s.error"
@@ -88,7 +88,7 @@
               @case ('select') {
                 <fmc-select-field
                   [label]="k.title"
-                  emptyLabel="Scegli…"
+                  emptyLabel="Choose…"
                   [options]="options"
                   [required]="!!s.required"
                   [help]="s.help"
@@ -100,7 +100,7 @@
               }
               @case ('checkbox') {
                 <fmc-checkbox-field
-                  label="Accetto le condizioni"
+                  label="I accept the terms"
                   [required]="!!s.required"
                   [help]="s.help"
                   [error]="s.error"
@@ -151,7 +151,7 @@
                 <fmc-text-field
                   [type]="k.kind === 'email' || k.kind === 'tel' ? k.kind : 'text'"
                   [label]="k.title"
-                  placeholder="Segnaposto"
+                  placeholder="Placeholder"
                   [required]="!!s.required"
                   [help]="s.help"
                   [error]="s.error"
@@ -168,53 +168,53 @@
   </section>
 
   <section aria-labelledby="fmc-catalog-buttons">
-    <h2 id="fmc-catalog-buttons">Pulsanti (btn di DaisyUI)</h2>
+    <h2 id="fmc-catalog-buttons">Buttons (DaisyUI btn)</h2>
     <div class="fmc-catalog-row">
       <button type="button" class="btn btn-primary btn-sm">
-        <i class="bi bi-check-lg" aria-hidden="true"></i> Principale
+        <i class="bi bi-check-lg" aria-hidden="true"></i> Primary
       </button>
-      <button type="button" class="btn btn-outline btn-sm">Secondario</button>
+      <button type="button" class="btn btn-outline btn-sm">Secondary</button>
       <button type="button" class="btn btn-error btn-sm">
-        <i class="bi bi-trash" aria-hidden="true"></i> Pericolo
+        <i class="bi bi-trash" aria-hidden="true"></i> Danger
       </button>
-      <button type="button" class="btn btn-ghost btn-sm">Testo</button>
+      <button type="button" class="btn btn-ghost btn-sm">Text</button>
       <button type="button" class="btn btn-primary btn-sm" disabled>
-        <span class="loading loading-spinner loading-sm" aria-hidden="true"></span> In corso
+        <span class="loading loading-spinner loading-sm" aria-hidden="true"></span> Working
       </button>
-      <button type="button" class="btn btn-primary btn-sm" disabled>Disabilitato</button>
-      <button type="button" class="btn btn-ghost btn-sm btn-circle" aria-label="Modifica">
+      <button type="button" class="btn btn-primary btn-sm" disabled>Disabled</button>
+      <button type="button" class="btn btn-ghost btn-sm btn-circle" aria-label="Edit">
         <i class="bi bi-pencil" aria-hidden="true"></i>
       </button>
     </div>
   </section>
 
   <section aria-labelledby="fmc-catalog-states">
-    <h2 id="fmc-catalog-states">Etichette e messaggi (badge e alert di DaisyUI)</h2>
+    <h2 id="fmc-catalog-states">Badges and messages (DaisyUI badge and alert)</h2>
     <div class="fmc-catalog-row">
       <span class="badge badge-soft badge-info">Info</span>
-      <span class="badge badge-soft badge-success">Riuscito</span>
-      <span class="badge badge-soft badge-warning">Avviso</span>
-      <span class="badge badge-soft badge-error">Errore</span>
-      <span class="badge badge-soft badge-neutral">Neutro</span>
+      <span class="badge badge-soft badge-success">Success</span>
+      <span class="badge badge-soft badge-warning">Warning</span>
+      <span class="badge badge-soft badge-error">Error</span>
+      <span class="badge badge-soft badge-neutral">Neutral</span>
     </div>
     <div class="fmc-catalog-grid fmc-catalog-spaced">
-      <div class="alert alert-info alert-soft" role="status">Messaggio informativo.</div>
-      <div class="alert alert-success alert-soft" role="status">Operazione riuscita.</div>
-      <div class="alert alert-warning alert-soft" role="status">Attenzione a questo dato.</div>
-      <div class="alert alert-error alert-soft" role="alert">Qualcosa non è andato.</div>
+      <div class="alert alert-info alert-soft" role="status">Information message.</div>
+      <div class="alert alert-success alert-soft" role="status">Operation completed.</div>
+      <div class="alert alert-warning alert-soft" role="status">Check this value.</div>
+      <div class="alert alert-error alert-soft" role="alert">Something went wrong.</div>
     </div>
   </section>
 
   <section aria-labelledby="fmc-catalog-table">
-    <h2 id="fmc-catalog-table">Tabella (nativa)</h2>
+    <h2 id="fmc-catalog-table">Table (native)</h2>
     <div class="fmc-catalog-table">
       <table>
         <thead>
           <tr>
-            <th scope="col">Cliente</th>
-            <th scope="col">Città</th>
-            <th scope="col">Stato</th>
-            <th scope="col">Ore</th>
+            <th scope="col">Customer</th>
+            <th scope="col">City</th>
+            <th scope="col">Status</th>
+            <th scope="col">Hours</th>
           </tr>
         </thead>
         <tbody>
@@ -225,7 +225,7 @@
               <td>
                 <span
                   class="badge badge-soft"
-                  [class]="row.status === 'Attivo' ? 'badge-success' : 'badge-warning'"
+                  [class]="row.status === 'Active' ? 'badge-success' : 'badge-warning'"
                   >{{ row.status }}</span
                 >
               </td>
@@ -238,20 +238,20 @@
   </section>
 
   <section aria-labelledby="fmc-catalog-dialog">
-    <h2 id="fmc-catalog-dialog">Finestra con un form (&#64;fmc/ui/dialog)</h2>
+    <h2 id="fmc-catalog-dialog">Dialog with a form (&#64;fmc/ui/dialog)</h2>
     <div class="fmc-catalog-dialog">
       <fmc-form-dialog
         [visible]="true"
         inline
-        header="Modifica cliente"
+        header="Edit customer"
         width="min(560px, 92%)"
         (cancelled)="ignore()"
       >
-        <fmc-text-field label="Ragione sociale" [ngModel]="'Alpha S.r.l.'" required />
+        <fmc-text-field label="Company name" [ngModel]="'Alpha S.r.l.'" required />
         <div fmcDialogActions>
-          <button type="button" class="btn btn-outline btn-sm">Annulla</button>
+          <button type="button" class="btn btn-outline btn-sm">Cancel</button>
           <button type="button" class="btn btn-primary btn-sm">
-            <i class="bi bi-check-lg" aria-hidden="true"></i> Salva
+            <i class="bi bi-check-lg" aria-hidden="true"></i> Save
           </button>
         </div>
       </fmc-form-dialog>
@@ -259,36 +259,36 @@
   </section>
 
   <section aria-labelledby="fmc-catalog-paginator">
-    <h2 id="fmc-catalog-paginator">Paginatore (&#64;fmc/ui/paginator)</h2>
-    <h3>Pagina centrale</h3>
+    <h2 id="fmc-catalog-paginator">Paginator (&#64;fmc/ui/paginator)</h2>
+    <h3>Middle page</h3>
     <fmc-paginator [page]="5" [pageSize]="25" [total]="240" [pageSizeOptions]="[25, 50, 100]" />
-    <h3>Prima pagina</h3>
+    <h3>First page</h3>
     <fmc-paginator [page]="1" [pageSize]="50" [total]="86" [pageSizeOptions]="[25, 50, 100]" />
-    <h3>Ultima pagina, una sola misura</h3>
+    <h3>Last page, one size only</h3>
     <fmc-paginator [page]="2" [pageSize]="50" [total]="86" [pageSizeOptions]="[50]" />
   </section>
 
   <section aria-labelledby="fmc-catalog-toast">
-    <h2 id="fmc-catalog-toast">Esito delle operazioni (&#64;fmc/ui/feedback)</h2>
+    <h2 id="fmc-catalog-toast">Operation results (&#64;fmc/ui/feedback)</h2>
     <fmc-toast inline />
   </section>
 
   <section aria-labelledby="fmc-catalog-dashboard">
-    <h2 id="fmc-catalog-dashboard">Schede e grafici (&#64;fmc/ui/dashboard)</h2>
+    <h2 id="fmc-catalog-dashboard">Cards and charts (&#64;fmc/ui/dashboard)</h2>
     <div class="fmc-catalog-grid">
-      <fmc-stat-card label="Clienti" [value]="24" icon="bi bi-people" />
+      <fmc-stat-card label="Customers" [value]="24" icon="bi bi-people" />
       <fmc-stat-card
-        label="Ore del mese"
-        value="132,5 h"
+        label="Hours this month"
+        value="132.5 h"
         icon="bi bi-clock"
-        hint="+12% sul mese scorso"
+        hint="+12% on last month"
       />
-      <fmc-stat-card label="Preventivi aperti" [value]="5" icon="bi bi-file-earmark-text" />
+      <fmc-stat-card label="Open quotes" [value]="5" icon="bi bi-file-earmark-text" />
     </div>
-    <h3>Grafico (si disegna solo nell'app)</h3>
+    <h3>Chart (drawn only in the app)</h3>
     <fmc-chart
-      label="Ore per mese"
-      [labels]="['Gen', 'Feb', 'Mar']"
+      label="Hours per month"
+      [labels]="['Jan', 'Feb', 'Mar']"
       [series]="[
         { label: 'Alpha', data: [10, 12, 8] },
         { label: 'Beta', data: [4, 6, 9] },
@@ -298,12 +298,12 @@
   </section>
 
   <section aria-labelledby="fmc-catalog-log">
-    <h2 id="fmc-catalog-log">Dettaglio del log (&#64;fmc/ui/log)</h2>
+    <h2 id="fmc-catalog-log">Log detail (&#64;fmc/ui/log)</h2>
     <fmc-log-detail [detail]="logDetail" type="I" />
   </section>
 
   <section aria-labelledby="fmc-catalog-site">
-    <h2 id="fmc-catalog-site">Componenti del sito pubblico</h2>
+    <h2 id="fmc-catalog-site">Public site components</h2>
     <ng-content select="[fmcCatalogSite]" />
   </section>
 </main>

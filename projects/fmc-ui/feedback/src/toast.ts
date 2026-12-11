@@ -204,7 +204,7 @@ const TOKENS: Record<FmcToastSeverity, string> = {
 export class FmcToast {
   /** Distanza dall'alto (es. sotto una barra fissa). */
   readonly top = input('16px');
-  readonly closeLabel = input('Chiudi');
+  readonly closeLabel = input('Close');
   /** Nella pagina invece che fisso in alto a destra (catalogo statico). */
   readonly inline = input(false, { transform: booleanAttribute });
 

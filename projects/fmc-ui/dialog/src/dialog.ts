@@ -141,7 +141,7 @@ export class FmcDialog {
   /** Falso mentre la finestra è occupata: niente X, Esc e clic fuori non chiudono. */
   readonly closable = input(true, { transform: booleanAttribute });
   readonly closeOnBackdrop = input(true, { transform: booleanAttribute });
-  readonly closeLabel = input('Chiudi');
+  readonly closeLabel = input('Close');
   readonly inline = input(false, { transform: booleanAttribute });
   /** `start`: pannello sul lato sinistro, alto come lo schermo (fmc-drawer). */
   readonly placement = input<'center' | 'start'>('center');

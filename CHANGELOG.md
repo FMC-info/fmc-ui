@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0 (in preparazione)
+
+- Testi di default in inglese in tutti i componenti (form, finestre, toast, paginatore, log, doppia chiave, impostazioni) e nel catalogo. **Cambia il comportamento**: un progetto che contava sui default italiani deve passare i suoi testi.
+- Token `FMC_FORM_TEXTS` (tipo `FmcFormTexts`, default `FMC_FORM_TEXTS_EN`) per i testi propri dei campi; gli input dei singoli campi restano e, se passati, vincono sul token.
+
 ## 0.3.0 (2026-12-11)
 
 - Punto di ingresso `@fmc/ui/files`: `downloadBlob(blob, fileName)`, scaricamento di un file ricevuto dall'API o creato nel browser con il link nella pagina mentre si clicca (Firefox non scarica da un link staccato) e l'indirizzo del Blob liberato dopo 40 secondi (`DOWNLOAD_BLOB_REVOKE_MS`, come FileSaver.js). `fmc-mfa-backup-codes` la usa per il file `.txt` dei codici di riserva, al posto della sua copia.

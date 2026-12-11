@@ -12,7 +12,8 @@ export interface FmcGroupOption<V = string | number> extends FmcOption<V> {
  * Select multipla come gruppo di caselle (S10): il valore è l'elenco dei valori spuntati, nel
  * tipo delle opzioni. Un fieldset con la legenda al posto dell'etichetta; con `group` sulle
  * opzioni le sezioni sono richiudibili (details) con il conteggio e «seleziona tutti».
- * I testi (nessuna opzione, seleziona e deseleziona tutti) li passa il progetto, tradotti.
+ * I testi (nessuna opzione, seleziona e deseleziona tutti) vengono da FMC_FORM_TEXTS, o dagli
+ * input se passati.
  */
 @Component({
   selector: 'fmc-checkbox-group-field',
@@ -28,7 +29,7 @@ export interface FmcGroupOption<V = string | number> extends FmcOption<V> {
         }
       </legend>
       @if (!options().length) {
-        <p class="fmc-field-help">{{ emptyLabel() }}</p>
+        <p class="fmc-field-help">{{ emptyText() }}</p>
       }
       @for (group of groups(); track group.key) {
         @if (group.key) {
@@ -45,7 +46,7 @@ export interface FmcGroupOption<V = string | number> extends FmcOption<V> {
               [disabled]="isDisabled() || readonly()"
               (click)="toggleAll(group.options)"
             >
-              {{ allChecked(group.options) ? deselectAllLabel() : selectAllLabel() }}
+              {{ allChecked(group.options) ? deselectAllText() : selectAllText() }}
             </button>
             <ng-container
               [ngTemplateOutlet]="list"
@@ -95,9 +96,15 @@ export interface FmcGroupOption<V = string | number> extends FmcOption<V> {
 })
 export class FmcCheckboxGroupField<V = string | number> extends FmcFieldBase<V[]> {
   readonly options = input<readonly FmcGroupOption<V>[]>([]);
-  readonly emptyLabel = input('Nessuna opzione disponibile');
-  readonly selectAllLabel = input('Seleziona tutti');
-  readonly deselectAllLabel = input('Deseleziona tutti');
+  readonly emptyLabel = input<string | null | undefined>(null);
+  readonly selectAllLabel = input<string | null | undefined>(null);
+  readonly deselectAllLabel = input<string | null | undefined>(null);
+
+  protected readonly emptyText = computed(() => this.emptyLabel() ?? this.texts.noOptions);
+  protected readonly selectAllText = computed(() => this.selectAllLabel() ?? this.texts.selectAll);
+  protected readonly deselectAllText = computed(
+    () => this.deselectAllLabel() ?? this.texts.deselectAll,
+  );
 
   /** Sezioni nell'ordine delle opzioni; le opzioni senza `group` stanno in quella senza nome. */
   protected readonly groups = computed(() => {

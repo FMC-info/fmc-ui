@@ -45,10 +45,10 @@ describe('@fmc/ui/log', () => {
           { field: 'notes', old: null, new: '[REDACTED]' },
         ],
       },
-      { fieldLabel: 'Field', oldLabel: 'Before', newLabel: 'After' },
+      { fieldLabel: 'Campo', oldLabel: 'Prima', newLabel: 'Dopo' },
     );
     const heads = [...host.querySelectorAll('thead th')].map((t) => t.textContent);
-    expect(heads).toEqual(['Field', 'Before', 'After']);
+    expect(heads).toEqual(['Campo', 'Prima', 'Dopo']);
     const rows = [...host.querySelectorAll('tbody tr')].map((r) =>
       [...r.children].map((c) => c.textContent),
     );
@@ -57,7 +57,7 @@ describe('@fmc/ui/log', () => {
       ['notes', '—', '[REDACTED]'],
     ]);
     expect(host.querySelector('tbody th')?.getAttribute('scope')).toBe('row');
-    expect(host.querySelector('table')?.getAttribute('aria-label')).toBe('Modifiche');
+    expect(host.querySelector('table')?.getAttribute('aria-label')).toBe('Changes');
   });
 
   it('shows the snapshot as a list of keys and values', () => {

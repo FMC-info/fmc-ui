@@ -13,7 +13,7 @@ import { FmcDialog } from './dialog';
  * c'è nel form: `dirty` lo dice chi la usa. `cancelled` chiede alla pagina di chiuderla (mettere
  * `visible` a falso); `hidden` arriva a finestra chiusa, per riportare il focus al pulsante che
  * l'ha aperta. Dopo un salvataggio la pagina chiude da sé mettendo `visible` a falso, senza
- * conferma. I testi sono input con il default in italiano.
+ * conferma. I testi sono input con il default in inglese.
  */
 @Component({
   selector: 'fmc-form-dialog',
@@ -71,11 +71,11 @@ export class FmcFormDialog {
   readonly dirty = input(false, { transform: booleanAttribute });
   readonly width = input('min(960px, 96vw)');
   readonly inline = input(false, { transform: booleanAttribute });
-  readonly closeLabel = input('Chiudi');
-  readonly discardTitle = input('Chiudere senza salvare?');
-  readonly discardMessage = input('Le modifiche non salvate andranno perse.');
-  readonly discardLabel = input('Chiudi senza salvare');
-  readonly keepLabel = input('Continua a modificare');
+  readonly closeLabel = input('Close');
+  readonly discardTitle = input('Close without saving?');
+  readonly discardMessage = input('Unsaved changes will be lost.');
+  readonly discardLabel = input('Close without saving');
+  readonly keepLabel = input('Keep editing');
 
   /** L'utente vuole chiudere senza salvare (con o senza conferma): la pagina mette `visible` a falso. */
   readonly cancelled = output<void>();

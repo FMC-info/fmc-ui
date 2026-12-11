@@ -31,7 +31,7 @@ export class FmcDrawer {
   readonly visible = input(false, { transform: booleanAttribute });
   readonly header = input('');
   readonly width = input('min(300px, 85vw)');
-  readonly closeLabel = input('Chiudi');
+  readonly closeLabel = input('Close');
   readonly panelClass = input('');
 
   readonly closed = output<CloseTrigger>();

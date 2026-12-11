@@ -2,13 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 
 /**
  * Paginatore delle liste, senza PrimeNG, con l'aspetto del `p-paginator` di prima: resoconto
- * («Pagina 1 di 2 · 86 elementi»), prima, precedente, i numeri vicini alla pagina corrente,
+ * («Page 1 of 2 · 86 items»), prima, precedente, i numeri vicini alla pagina corrente,
  * successiva, ultima e la scelta delle righe per pagina. Pagine numerate da 1.
  *
  * Emette `pageChange` con pagina e righe: cambiando le righe per pagina si riparte dalla prima.
  * Prima, precedente, successiva e ultima non si disabilitano davvero (`aria-disabled` e clic
  * ignorato): con `disabled` il focus, arrivati all'ultima pagina, cadrebbe sul body.
- * I testi sono input con il default in italiano, da tradurre nel progetto; in `report` e
+ * I testi sono input con il default in inglese, da tradurre nel progetto; in `report` e
  * `pageLabel` i segnaposto `{page}`, `{pages}`, `{total}` li sostituisce il componente.
  */
 
@@ -162,14 +162,14 @@ export class FmcPaginator {
   readonly pageSize = input(50);
   readonly total = input(0);
   readonly pageSizeOptions = input<number[]>([]);
-  readonly report = input('Pagina {page} di {pages} · {total} elementi');
-  readonly navLabel = input('Paginazione');
-  readonly firstLabel = input('Prima pagina');
-  readonly prevLabel = input('Pagina precedente');
-  readonly nextLabel = input('Pagina successiva');
-  readonly lastLabel = input('Ultima pagina');
-  readonly pageLabel = input('Pagina {page}');
-  readonly sizeLabel = input('Righe per pagina');
+  readonly report = input('Page {page} of {pages} · {total} items');
+  readonly navLabel = input('Pagination');
+  readonly firstLabel = input('First page');
+  readonly prevLabel = input('Previous page');
+  readonly nextLabel = input('Next page');
+  readonly lastLabel = input('Last page');
+  readonly pageLabel = input('Page {page}');
+  readonly sizeLabel = input('Rows per page');
 
   readonly pageChange = output<FmcPageChange>();
 

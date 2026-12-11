@@ -62,7 +62,7 @@ describe('FmcFormDialog', () => {
     expect(formDialog().open).toBe(true);
     const title = el.querySelector(`#${formDialog().getAttribute('aria-labelledby')}`);
     expect(title?.textContent?.trim()).toBe('Modifica cliente');
-    expect(closeButton().getAttribute('aria-label')).toBe('Chiudi');
+    expect(closeButton().getAttribute('aria-label')).toBe('Close');
   });
 
   it('puts the focus on the first field, not on the X', () => {
@@ -106,7 +106,7 @@ describe('FmcFormDialog', () => {
     el.querySelector<HTMLButtonElement>('#cancel')!.click();
     await render();
     expect(host.cancelled).toBe(0);
-    expect(confirmText()).toContain('Chiudere senza salvare?');
+    expect(confirmText()).toContain('Close without saving?');
     expect(document.activeElement?.classList).toContain('fmc-form-dialog-keep');
   });
 

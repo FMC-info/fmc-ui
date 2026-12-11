@@ -136,7 +136,7 @@ describe('@fmc/ui/form extra fields', () => {
     q<HTMLButtonElement>('.fmc-check-all').click();
     fixture.detectChanges();
     expect(host.form.value.perms).toEqual([1, 2, 3]);
-    expect(q('.fmc-check-all').textContent?.trim()).toBe('Deseleziona tutti');
+    expect(q('.fmc-check-all').textContent?.trim()).toBe('Deselect all');
     q<HTMLButtonElement>('.fmc-check-all').click();
     expect(host.form.value.perms).toEqual([3]);
   });

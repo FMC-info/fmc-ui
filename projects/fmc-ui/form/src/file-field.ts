@@ -81,8 +81,8 @@ export class FmcFileField extends FmcFieldBase<File> implements Validator {
   readonly image = input(false, { transform: booleanAttribute });
   /** Indirizzo del file già salvato, per l'anteprima finché non se ne sceglie un altro. */
   readonly currentUrl = input<string | null | undefined>(null);
-  /** Messaggio del file troppo pesante, tradotto dal progetto; {max} diventa il limite. */
-  readonly tooLargeMessage = input('Il file è troppo grande: il limite è {max}.');
+  /** Messaggio del file troppo pesante, al posto di FMC_FORM_TEXTS; {max} diventa il limite. */
+  readonly tooLargeMessage = input<string | null | undefined>(null);
 
   private readonly locale = inject(LOCALE_ID);
   protected readonly chosen = signal<File | null>(null);
@@ -92,7 +92,10 @@ export class FmcFileField extends FmcFieldBase<File> implements Validator {
 
   protected readonly shownError = computed(() =>
     this.tooLarge()
-      ? this.tooLargeMessage().replace('{max}', this.size(this.maxSize() ?? 0))
+      ? (this.tooLargeMessage() ?? this.texts.fileTooLarge).replace(
+          '{max}',
+          this.size(this.maxSize() ?? 0),
+        )
       : this.error(),
   );
   // describedBy della base guarda solo error(): qui conta anche l'errore del peso

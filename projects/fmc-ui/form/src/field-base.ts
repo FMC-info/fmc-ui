@@ -4,6 +4,7 @@ import {
   booleanAttribute,
   computed,
   forwardRef,
+  inject,
   input,
   signal,
   type Provider,
@@ -11,6 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { NG_VALUE_ACCESSOR, type ControlValueAccessor } from '@angular/forms';
+import { FMC_FORM_TEXTS } from './form-texts';
 
 let nextId = 0;
 
@@ -36,6 +38,8 @@ export abstract class FmcFieldBase<T> implements ControlValueAccessor {
   readonly name = input<string | null | undefined>(null);
   readonly fieldId = input<string>(`fmc-field-${nextId++}`);
 
+  /** Testi del progetto (FMC_FORM_TEXTS), usati quando l'input del campo non è passato. */
+  protected readonly texts = inject(FMC_FORM_TEXTS);
   protected readonly value = signal<T | null>(null);
   protected readonly shown = signal<T | null>(null);
   private readonly control = viewChild<ElementRef<HTMLElement>>('control');

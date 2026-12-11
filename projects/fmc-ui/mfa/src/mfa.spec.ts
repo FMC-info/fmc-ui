@@ -101,10 +101,10 @@ describe('FmcMfaBackupCodes', () => {
     const writeText = vi.fn(async () => undefined);
     vi.stubGlobal('navigator', { clipboard: { writeText } });
     const fixture = await create();
-    button(fixture, 'Copia i codici').click();
+    button(fixture, 'Copy the codes').click();
     await settle(fixture);
     expect(writeText).toHaveBeenCalledWith('AAAA1111\nBBBB2222');
-    expect(el(fixture).querySelector('[role="status"]')!.textContent).toContain('copiati');
+    expect(el(fixture).querySelector('[role="status"]')!.textContent).toContain('copied');
     vi.unstubAllGlobals();
   });
 
@@ -122,11 +122,11 @@ describe('FmcMfaBackupCodes', () => {
       const fixture = await create();
       // L'indirizzo del Blob si libera dopo DOWNLOAD_BLOB_REVOKE_MS: timer finti dal clic in poi
       vi.useFakeTimers();
-      button(fixture, 'Scarica i codici').click();
+      button(fixture, 'Download the codes').click();
       const blob = (created.mock.calls[0] as unknown as [Blob])[0];
       expect(await blob.text()).toBe('AAAA1111\nBBBB2222\n');
       const link = click.mock.contexts[0] as HTMLAnchorElement;
-      expect(link.download).toBe('codici-di-riserva.txt');
+      expect(link.download).toBe('backup-codes.txt');
       expect(link.isConnected).toBe(false);
       vi.advanceTimersByTime(DOWNLOAD_BLOB_REVOKE_MS);
       expect(revoked).toHaveBeenCalledWith('blob:codes');
@@ -144,7 +144,7 @@ describe('FmcMfaBackupCodes', () => {
       clipboard: { writeText: vi.fn(async () => Promise.reject(new Error('denied'))) },
     });
     const fixture = await create();
-    button(fixture, 'Copia i codici').click();
+    button(fixture, 'Copy the codes').click();
     await settle(fixture);
     expect(el(fixture).querySelector('[role="status"]')!.textContent!.trim()).toBe('');
     expect(el(fixture).querySelectorAll('.fmc-mfa-codes li').length).toBe(2);
@@ -223,12 +223,12 @@ describe('FmcMfaVerify', () => {
   it('asks for the code when the field is empty, without calling the backend', async () => {
     await create(['totp']);
     await submit(fixture);
-    expect(el(fixture).textContent).toContain('Scrivi il codice.');
+    expect(el(fixture).textContent).toContain('Enter the code.');
   });
 
   it('switches to a backup code', async () => {
     await create(['totp']);
-    button(fixture, 'codice di riserva').click();
+    button(fixture, 'backup code').click();
     await fixture.whenStable();
     await type(fixture, 'fmc-mfa-backup', 'ABCD2345');
     await submit(fixture);
@@ -243,7 +243,7 @@ describe('FmcMfaVerify', () => {
     const done = vi.fn();
     fixture.componentInstance.done.subscribe(done);
     expect(el(fixture).querySelector('#fmc-mfa-code')).toBeNull();
-    button(fixture, 'Usa la passkey').click();
+    button(fixture, 'Use a passkey').click();
     await settle(fixture);
     http.expectOne(`${BASE}passkey/login-options/`).flush({ challenge: 'c' });
     await settle(fixture);
@@ -262,18 +262,18 @@ describe('FmcMfaVerify', () => {
   it('says so when the passkey request is cancelled', async () => {
     await create(['passkey']);
     webauthn.fail = true;
-    button(fixture, 'Usa la passkey').click();
+    button(fixture, 'Use a passkey').click();
     await settle(fixture);
     http.expectOne(`${BASE}passkey/login-options/`).flush({ challenge: 'c' });
     await settle(fixture);
-    expect(el(fixture).querySelector('[role="alert"]')!.textContent).toContain('non usata');
+    expect(el(fixture).querySelector('[role="alert"]')!.textContent).toContain('not used');
   });
 
   it('emits backToLogin from its button', async () => {
     await create(['totp']);
     const back = vi.fn();
     fixture.componentInstance.backToLogin.subscribe(back);
-    button(fixture, 'Torna all’accesso').click();
+    button(fixture, 'Back to sign in').click();
     expect(back).toHaveBeenCalledTimes(1);
   });
 });
@@ -295,7 +295,7 @@ describe('FmcMfaSetup', () => {
     await create('S1', ['totp', 'passkey']);
     const done = vi.fn();
     fixture.componentInstance.done.subscribe(done);
-    button(fixture, 'App di autenticazione').click();
+    button(fixture, 'Authenticator app').click();
     await settle(fixture);
     const start = http.expectOne(`${BASE}totp/setup/`);
     expect(start.request.body).toEqual({ ticket: 'S1' });
@@ -303,7 +303,7 @@ describe('FmcMfaSetup', () => {
     await settle(fixture);
     const qr = el(fixture).querySelector('svg.fmc-mfa-qr')!;
     expect(qr.getAttribute('viewBox')).toBe('0 0 4 4');
-    expect(qr.getAttribute('aria-label')).toContain('Codice QR');
+    expect(qr.getAttribute('aria-label')).toContain('QR code');
     expect(qr.querySelector('path')!.getAttribute('d')).toBe('M1 1h1v1h-1zM2 2h1v1h-1z');
     expect(el(fixture).textContent).toContain('JBSWY3DP');
 
@@ -315,7 +315,7 @@ describe('FmcMfaSetup', () => {
     await settle(fixture);
     expect(el(fixture).querySelectorAll('.fmc-mfa-codes li').length).toBe(2);
     expect(done).not.toHaveBeenCalled();
-    button(fixture, 'Ho salvato i codici').click();
+    button(fixture, 'I have saved the codes').click();
     expect(done).toHaveBeenCalledTimes(1);
   });
 
@@ -344,15 +344,15 @@ describe('FmcMfaSetup', () => {
     await create('S1', ['passkey']);
     const back = vi.fn();
     fixture.componentInstance.backToLogin.subscribe(back);
-    expect(el(fixture).textContent).toContain('Per il tuo account serve un secondo passaggio');
-    button(fixture, 'Torna all’accesso').click();
+    expect(el(fixture).textContent).toContain('Your account needs a second step');
+    button(fixture, 'Back to sign in').click();
     expect(back).toHaveBeenCalledTimes(1);
 
     fixture.componentRef.setInput('ticket', null);
     await fixture.whenStable();
     const cancelled = vi.fn();
     fixture.componentInstance.cancelled.subscribe(cancelled);
-    button(fixture, 'Indietro').click();
+    button(fixture, 'Back').click();
     expect(cancelled).toHaveBeenCalledTimes(1);
   });
 
@@ -364,9 +364,9 @@ describe('FmcMfaSetup', () => {
     fixture.componentRef.setInput('methods', ['passkey']);
     await settle(fixture);
     expect(el(fixture).querySelector('[role="alert"]')!.textContent).toContain(
-      'non supporta le passkey',
+      'does not support passkeys',
     );
-    expect(button(fixture, 'Torna all’accesso')).toBeTruthy();
+    expect(button(fixture, 'Back to sign in')).toBeTruthy();
   });
 
   it('says so when the browser refuses to create the passkey', async () => {
@@ -376,7 +376,7 @@ describe('FmcMfaSetup', () => {
     await settle(fixture);
     http.expectOne(`${BASE}passkey/register-options/`).flush({ challenge: 'r' });
     await settle(fixture);
-    expect(el(fixture).querySelector('[role="alert"]')!.textContent).toContain('non usata');
+    expect(el(fixture).querySelector('[role="alert"]')!.textContent).toContain('not used');
   });
 
   it('keeps the manual key when the QR cannot be drawn', async () => {
@@ -399,7 +399,7 @@ describe('FmcMfaSetup', () => {
     // Resta solo l'app: la scelta si salta e parte la configurazione
     http.expectOne(`${BASE}totp/setup/`).flush({ secret: 'S', uri: 'otpauth://x' });
     await settle(fixture);
-    expect(el(fixture).textContent).not.toContain('Crea la passkey');
+    expect(el(fixture).textContent).not.toContain('Create the passkey');
   });
 
   it('confirms the first app code by itself at the sixth digit', async () => {
@@ -458,20 +458,20 @@ describe('FmcMfaManage', () => {
   it('lists methods, passkeys and the backup codes left', async () => {
     await create();
     const text = el(fixture).textContent!;
-    expect(text).toContain('obbligatoria');
-    expect(text).toContain('Attiva.');
+    expect(text).toContain('required');
+    expect(text).toContain('Active.');
     expect(text).toContain('Portatile');
-    expect(text).toContain('Codici rimasti: 8.');
+    expect(text).toContain('Codes left: 8.');
   });
 
   it('removes a passkey after the confirmation and reloads', async () => {
     await create();
     const add = vi.spyOn(TestBed.inject(FmcToastService), 'add');
-    el(fixture).querySelector<HTMLButtonElement>('[aria-label="Rimuovi Portatile"]')!.click();
+    el(fixture).querySelector<HTMLButtonElement>('[aria-label="Remove Portatile"]')!.click();
     await fixture.whenStable();
     const dialog = el(fixture).querySelector('fmc-dialog')!;
     Array.from(dialog.querySelectorAll<HTMLButtonElement>('button'))
-      .find((b) => b.textContent!.trim() === 'Rimuovi')!
+      .find((b) => b.textContent!.trim() === 'Remove')!
       .click();
     await settle(fixture);
     const req = http.expectOne(`${BASE}passkeys/7/`);
@@ -481,16 +481,16 @@ describe('FmcMfaManage', () => {
     http.expectOne(BASE).flush({ ...STATUS, registered: ['totp'], passkeys: [] });
     await settle(fixture);
     expect(add).toHaveBeenCalledWith(expect.objectContaining({ severity: 'success' }));
-    expect(el(fixture).textContent).toContain('Nessuna passkey.');
+    expect(el(fixture).textContent).toContain('No passkeys.');
   });
 
   it('shows the refusal of the backend for the last method', async () => {
     await create({ ...STATUS, registered: ['totp'], passkeys: [] });
-    button(fixture, 'Rimuovi').click();
+    button(fixture, 'Remove').click();
     await fixture.whenStable();
     const dialog = el(fixture).querySelector('fmc-dialog')!;
     Array.from(dialog.querySelectorAll<HTMLButtonElement>('button'))
-      .find((b) => b.textContent!.trim() === 'Rimuovi')!
+      .find((b) => b.textContent!.trim() === 'Remove')!
       .click();
     await settle(fixture);
     http
@@ -502,15 +502,15 @@ describe('FmcMfaManage', () => {
 
   it('shows new backup codes once', async () => {
     await create();
-    button(fixture, 'Crea codici nuovi').click();
+    button(fixture, 'Create new codes').click();
     await settle(fixture);
     http.expectOne(`${BASE}backup-codes/`).flush({ backup_codes: ['C1', 'C2', 'C3'] });
     await settle(fixture);
     http.expectOne(BASE).flush({ ...STATUS, backup_codes_left: 3 });
     await settle(fixture);
     expect(el(fixture).querySelectorAll('.fmc-mfa-codes li').length).toBe(3);
-    button(fixture, 'Ho salvato i codici').click();
+    button(fixture, 'I have saved the codes').click();
     await fixture.whenStable();
-    expect(el(fixture).textContent).toContain('Codici rimasti: 3.');
+    expect(el(fixture).textContent).toContain('Codes left: 3.');
   });
 });

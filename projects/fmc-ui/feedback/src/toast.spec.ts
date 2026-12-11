@@ -138,7 +138,7 @@ describe('FmcToast', () => {
     service.add({ severity: 'success', summary: 'Salvato.' });
     await fixture.whenStable();
     const close = el.querySelector<HTMLButtonElement>('.fmc-toast-close')!;
-    expect(close.getAttribute('aria-label')).toBe('Chiudi');
+    expect(close.getAttribute('aria-label')).toBe('Close');
     close.click();
     await fixture.whenStable();
     expect(el.querySelector('.fmc-toast-item')).toBeNull();
