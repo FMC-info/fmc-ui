@@ -17,12 +17,25 @@ import { FmcFileField } from './file-field';
       [currentUrl]="currentUrl()"
       [formControl]="photo"
     />
+    <fmc-file-field fieldId="pic" label="Picture" accept="image/*" [formControl]="pic" />
+    <fmc-file-field
+      fieldId="scan"
+      label="Scan"
+      image
+      [maxSize]="1024"
+      [currentUrl]="currentUrl()"
+      [readonly]="locked()"
+      [formControl]="scan"
+    />
   `,
 })
 class Host {
   readonly doc = new FormControl<File | null>(null);
   readonly photo = new FormControl<File | null>(null);
+  readonly pic = new FormControl<File | null>(null);
+  readonly scan = new FormControl<File | null>(null);
   readonly currentUrl = signal<string | null>(null);
+  readonly locked = signal(false);
 }
 
 function choose(input: HTMLInputElement, ...files: File[]) {
@@ -92,6 +105,44 @@ describe('fmc-file-field as a button', () => {
     expect(field('photo').textContent).toContain(
       'No preview for IMG_0001.heic: the browser cannot show this image.',
     );
+  });
+
+  it('treats a field that accepts only images as an image field', () => {
+    expect(button('pic').textContent!.trim()).toBe('Choose image');
+  });
+
+  it('cannot be used when read-only: the real input is disabled', () => {
+    fixture.componentInstance.locked.set(true);
+    fixture.detectChanges();
+    expect(input('scan').disabled).toBe(true);
+  });
+
+  it('drops name and preview of a refused file', () => {
+    choose(input('scan'), new File(['x'.repeat(2048)], 'big.png', { type: 'image/png' }));
+    fixture.detectChanges();
+    expect(field('scan').querySelector('img')).toBeNull();
+    expect(field('scan').querySelector('.fmc-file-info')).toBeNull();
+  });
+
+  it('shows only the name of a document chosen in an image field, not the saved image', () => {
+    fixture.componentInstance.currentUrl.set('/media/old.jpg');
+    fixture.detectChanges();
+    choose(input('scan'), new File(['%PDF'], 'scan.pdf', { type: 'application/pdf' }));
+    fixture.detectChanges();
+    expect(field('scan').querySelector('img')).toBeNull();
+    expect(field('scan').querySelector('.fmc-file-info')!.textContent).toContain('scan.pdf');
+  });
+
+  it('hides a saved image that does not load, without a text, and tries a new address again', () => {
+    fixture.componentInstance.currentUrl.set('/media/gone.jpg');
+    fixture.detectChanges();
+    field('photo').querySelector('img')!.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(field('photo').querySelector('img')).toBeNull();
+    expect(field('photo').textContent).not.toContain('No preview');
+    fixture.componentInstance.currentUrl.set('/media/new.jpg');
+    fixture.detectChanges();
+    expect(field('photo').querySelector('img')!.getAttribute('src')).toBe('/media/new.jpg');
   });
 
   it('shows the saved image first, then the one chosen in its place', () => {

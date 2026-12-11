@@ -26,6 +26,7 @@
 5. **Test del progetto**: le asserzioni sui testi di default dei componenti vanno sui testi che il progetto ora fornisce.
 6. **Stili**: `form.css` usa ora anche `--brand-dark` (fondo del fumetto del tooltip); facoltativi `--brand-field-tip-bg` e `--brand-field-tip-text` (altrimenti `--brand-dark` e `--brand-field-bg`) e `--brand-field-required` (asterisco, altrimenti il colore del testo: chi lo vuole rosso lo mette a `var(--brand-field-error)`).
 7. **Campo file**: il DOM cambia (campo nativo nascosto, pulsante `label.fmc-file-button`): i test del progetto che cliccano il campo nativo o ne leggono l'aspetto vanno rivisti; un file non si trascina più sul campo. Un'immagine scelta ha l'anteprima anche senza `image`: con una CSP in vigore, `img-src` deve ammettere `blob:`.
+   Testi nuovi da tradurre in `FMC_FORM_TEXTS`: `chooseFile`, `chooseImage`, `changeFile`, `changeImage`, `previewUnavailable`.
 8. **Doppia chiave**: testo nuovo `unavailable` nei `texts` di `mfa`.
 
 ## 0.3.0 (2026-12-11)

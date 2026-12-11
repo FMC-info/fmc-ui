@@ -99,7 +99,7 @@ type Pending = { kind: 'totp' } | { kind: 'passkey'; passkey: FmcMfaPasskey };
           (cancelled)="backToList()"
         />
       } @else if (status(); as s) {
-        @if (s.required) {
+        @if (s.required && !unavailable(s)) {
           <p class="alert alert-info alert-soft">{{ t().requiredNotice }}</p>
         }
         <!-- Nessun metodo acceso sul sito e niente di registrato: lo si dice, invece di una pagina

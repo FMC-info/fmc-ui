@@ -465,7 +465,8 @@ describe('FmcMfaManage', () => {
   });
 
   it('says that two-step verification is not available when no method is on', async () => {
-    await create({ ...STATUS, required: false, allowed: [], registered: [], passkeys: [] });
+    // Anche con l'obbligo: si dice solo che non è disponibile, non che va tenuto un metodo
+    await create({ ...STATUS, required: true, allowed: [], registered: [], passkeys: [] });
     const host = el(fixture);
     expect(host.querySelector('.fmc-mfa-unavailable')!.textContent).toContain(
       'Two-step verification is not available on this site yet.',
@@ -474,6 +475,7 @@ describe('FmcMfaManage', () => {
     const actions = [...host.querySelectorAll('button')].filter((b) => !b.closest('fmc-dialog'));
     expect(actions).toHaveLength(0);
     expect(host.textContent).not.toContain('Backup codes');
+    expect(host.textContent).not.toContain('at least one method must stay active');
   });
 
   it('removes a passkey after the confirmation and reloads', async () => {

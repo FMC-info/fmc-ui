@@ -106,10 +106,11 @@ export function fileMatchesAccept(file: File, accept: string | null | undefined)
         <p class="fmc-file-info" [id]="infoId()">{{ file.name }} · {{ size(file.size) }}</p>
       }
       @if (previewSrc(); as src) {
-        @if (previewFailed()) {
+        @if (!previewFailed()) {
+          <img class="fmc-file-preview" [src]="src" alt="" (error)="failedSrc.set(src)" />
+        } @else if (chosen()) {
+          <!-- Solo per il file scelto: un'immagine salvata che non si carica non ha un testo -->
           <p class="fmc-file-info">{{ unavailableText() }}</p>
-        } @else {
-          <img class="fmc-file-preview" [src]="src" alt="" (error)="previewFailed.set(true)" />
         }
       }
     </fmc-field-frame>
@@ -128,8 +129,8 @@ export class FmcFileField extends FmcFieldBase<File> implements Validator {
 
   protected readonly chosen = signal<File | null>(null);
   protected readonly preview = signal<string | null>(null);
-  /** Il browser non sa disegnare l'immagine scelta (es. una foto HEIC): resta il testo. */
-  protected readonly previewFailed = signal(false);
+  /** Ultimo indirizzo che il browser non ha saputo disegnare (es. una foto HEIC, un file sparito). */
+  protected readonly failedSrc = signal<string | null>(null);
   /** Perché l'ultimo file scelto è stato rifiutato (prima il tipo, poi il peso). */
   private readonly rejected = signal<'type' | 'size' | null>(null);
 
@@ -147,6 +148,10 @@ export class FmcFileField extends FmcFieldBase<File> implements Validator {
     if (this.isImage()) return change ? this.texts.changeImage : this.texts.chooseImage;
     return change ? this.texts.changeFile : this.texts.chooseFile;
   });
+  /** Vale solo per l'indirizzo che ha fallito: un indirizzo nuovo si riprova da sé. */
+  protected readonly previewFailed = computed(
+    () => !!this.previewSrc() && this.failedSrc() === this.previewSrc(),
+  );
   protected readonly unavailableText = computed(() =>
     this.texts.previewUnavailable.replace('{name}', this.chosen()?.name ?? ''),
   );
@@ -243,6 +248,5 @@ export class FmcFileField extends FmcFieldBase<File> implements Validator {
     const old = this.preview();
     if (old) URL.revokeObjectURL(old);
     this.preview.set(url);
-    this.previewFailed.set(false);
   }
 }

@@ -322,7 +322,7 @@
       box-shadow 0.15s;
   }
 
-  :where(.fmc-file-button:hover) {
+  :where(.fmc-file-input:not(:disabled) + .fmc-file-button:hover) {
     border-color: var(--brand-field-focus);
   }
 
