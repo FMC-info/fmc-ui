@@ -9,6 +9,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { downloadBlob } from '@fmc/ui/files';
 import { FMC_MFA_BASE_STYLES } from './mfa-styles';
 import { FmcMfaTexts, fmcMfaTexts } from './mfa-texts';
 
@@ -87,17 +88,7 @@ export class FmcMfaBackupCodes {
   /** File .txt con un codice per riga (decisione 25), creato nel browser: niente richieste. */
   protected download(): void {
     const blob = new Blob([this.codes().join('\n') + '\n'], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = this.t().backupFileName;
-    link.hidden = true;
-    // Nel documento per i browser che non scaricano da un link staccato; l'indirizzo del Blob si
-    // libera al giro dopo, quando lo scaricamento è partito
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url));
+    downloadBlob(blob, this.t().backupFileName);
   }
 
   protected async copy(): Promise<void> {

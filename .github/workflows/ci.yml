@@ -70,6 +70,7 @@ jobs:
           sed -i "1i import { FMC_API_BASE } from '@fmc/ui/http';\nexport const FMC_HTTP_CHECK = FMC_API_BASE;" "$app"
           sed -i "1i import { FmcMfaManage } from '@fmc/ui/mfa';\nexport const FMC_MFA_CHECK = FmcMfaManage;" "$app"
           sed -i "1i import { FmcAppSettings } from '@fmc/ui/settings';\nexport const FMC_SETTINGS_CHECK = FmcAppSettings;" "$app"
+          sed -i "1i import { downloadBlob } from '@fmc/ui/files';\nexport const FMC_FILES_CHECK = downloadBlob;" "$app"
           echo "@import '@fmc/ui/styles/dashboard.css';" >> src/styles.css
           echo "@import '@fmc/ui/styles/log.css';" >> src/styles.css
       - name: Build the app

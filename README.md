@@ -204,6 +204,18 @@ Le passkey usano le funzioni WebAuthn del browser (`PublicKeyCredential.parse*Op
 
 I componenti di `mfa` e `settings` usano classi di DaisyUI e Tailwind nei template (`alert`, `btn`, `card`, `loading`, `sr-only`): il progetto le genera solo se legge i file del pacchetto, con `@source "../node_modules/@fmc/ui/fesm2022/fmc-ui-mfa.mjs";` (e `fmc-ui-settings.mjs`) nel suo CSS. Token usati: `--brand-bg`, `--brand-border`, `--brand-dark`, `--brand-primary`, `--brand-surface`, `--brand-text-muted`, `--brand-font-heading`, `--brand-font-mono`.
 
+## File (`@fmc/ui/files`)
+
+`downloadBlob(blob, fileName)` scarica un file ricevuto dall'API (PDF, report) o creato nel browser:
+
+```ts
+this.http
+  .get(url, { responseType: 'blob' })
+  .subscribe((blob) => downloadBlob(blob, 'report-2026.pdf'));
+```
+
+Il link resta nella pagina mentre si clicca (Firefox non scarica da un link staccato) e l'indirizzo del Blob si libera dopo 40 secondi (`DOWNLOAD_BLOB_REVOKE_MS`, come FileSaver.js): liberato subito, alcuni browser interrompono lo scaricamento di un file grande. Usa `document` e `URL`: si chiama solo da un gestore di eventi, mai durante il prerender. La usano anche i codici di riserva di `@fmc/ui/mfa`.
+
 ## Impostazioni (`@fmc/ui/settings`)
 
 `fmc-app-settings`: pagina dello staff su `api/manage/system/settings/` (GET e PATCH), con posta in uscita e destinatari delle notifiche dei contatti. Invia solo i campi cambiati; la password non si rilegge mai (`mail_password_set` dice se c'è) e lasciata vuota resta quella salvata. Errori sotto il campo, `detail` in cima, esito con `FmcToastService`. Testi nell'input `texts` (`FMC_APP_SETTINGS_TEXTS`).

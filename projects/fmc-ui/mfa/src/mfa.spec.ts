@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FmcToastService } from '@fmc/ui/feedback';
+import { DOWNLOAD_BLOB_REVOKE_MS } from '@fmc/ui/files';
 import { FMC_API_BASE } from '@fmc/ui/http';
 import { FmcMfaStatus, isFmcMfaLoginStep } from './mfa-api';
 import { FmcMfaManage } from './mfa-manage';
@@ -119,16 +120,19 @@ describe('FmcMfaBackupCodes', () => {
       .mockImplementation(() => undefined);
     try {
       const fixture = await create();
+      // L'indirizzo del Blob si libera dopo DOWNLOAD_BLOB_REVOKE_MS: timer finti dal clic in poi
+      vi.useFakeTimers();
       button(fixture, 'Scarica i codici').click();
       const blob = (created.mock.calls[0] as unknown as [Blob])[0];
       expect(await blob.text()).toBe('AAAA1111\nBBBB2222\n');
       const link = click.mock.contexts[0] as HTMLAnchorElement;
       expect(link.download).toBe('codici-di-riserva.txt');
       expect(link.isConnected).toBe(false);
-      await new Promise((resolve) => setTimeout(resolve));
+      vi.advanceTimersByTime(DOWNLOAD_BLOB_REVOKE_MS);
       expect(revoked).toHaveBeenCalledWith('blob:codes');
     } finally {
-      // Anche se un'asserzione fallisce, gli altri test ritrovano URL e link originali
+      // Anche se un'asserzione fallisce, gli altri test ritrovano timer, URL e link originali
+      vi.useRealTimers();
       click.mockRestore();
       URL.createObjectURL = original.create;
       URL.revokeObjectURL = original.revoke;

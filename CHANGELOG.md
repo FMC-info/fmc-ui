@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+- Punto di ingresso `@fmc/ui/files`: `downloadBlob(blob, fileName)`, scaricamento di un file ricevuto dall'API o creato nel browser con il link nella pagina mentre si clicca (Firefox non scarica da un link staccato) e l'indirizzo del Blob liberato dopo 40 secondi (`DOWNLOAD_BLOB_REVOKE_MS`, come FileSaver.js). `fmc-mfa-backup-codes` la usa per il file `.txt` dei codici di riserva, al posto della sua copia.
+
 ## 0.2.1 (2026-12-10)
 
 - `@fmc/ui/mfa`: il codice dell'app parte da solo alla sesta cifra, nel secondo passo e nella prima configurazione; un invio mentre il precedente è in corso si ignora. Codici di riserva anche come file `.txt` (testi nuovi `backupDownload`, `backupFileName`).
