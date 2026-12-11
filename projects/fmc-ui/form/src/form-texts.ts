@@ -21,6 +21,9 @@ export interface FmcFormTexts {
   selectPlaceholder: string;
   /** Voce in fondo alla select facoltativa con default, per svuotarla. */
   clearOption: string;
+  /** Data in «anno e mese»: voce vuota e nome di ciascuna delle due select. */
+  month: string;
+  year: string;
   // Errori: `{min}` e `{max}` sono il limite, scritto nella lingua della pagina
   required: string;
   requiredSelect: string;
@@ -50,6 +53,8 @@ export const FMC_FORM_TEXTS_EN: FmcFormTexts = {
   moreInfo: 'More information about {label}',
   selectPlaceholder: 'Select…',
   clearOption: '—',
+  month: 'Month',
+  year: 'Year',
   required: 'This field is required.',
   requiredSelect: 'Choose an option.',
   requiredCheckbox: 'Check this box to continue.',

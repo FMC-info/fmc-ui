@@ -17,6 +17,7 @@ export * from './field-frame';
 export * from './text-field';
 export * from './textarea-field';
 export * from './number-field';
+export * from './date-parts';
 export * from './date-field';
 export * from './select-field';
 export * from './checkbox-field';

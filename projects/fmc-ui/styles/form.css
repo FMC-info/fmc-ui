@@ -270,6 +270,20 @@
     opacity: 0.75;
   }
 
+  /* Data in «anno e mese»: mese e anno affiancati, il mese più largo */
+  :where(.fmc-date-parts) {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  :where(.fmc-date-parts > .fmc-input:first-child) {
+    flex: 3 1 0;
+  }
+
+  :where(.fmc-date-parts > .fmc-input:last-child) {
+    flex: 2 1 0;
+  }
+
   /* File: il pulsante nativo resta, dentro la cornice del campo */
   :where(.fmc-file-input) {
     padding: 0.4rem 0.5rem;
