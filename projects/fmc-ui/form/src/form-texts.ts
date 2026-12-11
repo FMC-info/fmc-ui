@@ -15,6 +15,13 @@ export interface FmcFormTexts {
   fileTooLarge: string;
   /** `{types}` diventa l'elenco dei formati ammessi (`accept`). */
   fileWrongType: string;
+  // Pulsante del campo file: prima della scelta e dopo (o con un file già salvato)
+  chooseFile: string;
+  chooseImage: string;
+  changeFile: string;
+  changeImage: string;
+  /** Il browser non sa disegnare l'immagine scelta; `{name}` è il nome del file. */
+  previewUnavailable: string;
   /** Nome del pallino del tooltip per i lettori di schermo; `{label}` è l'etichetta del campo. */
   moreInfo: string;
   /** Voce vuota in cima alla select senza default. */
@@ -50,6 +57,11 @@ export const FMC_FORM_TEXTS_EN: FmcFormTexts = {
   deselectAll: 'Deselect all',
   fileTooLarge: 'The file is too large: the limit is {max}.',
   fileWrongType: 'This type of file is not accepted. Choose one of: {types}.',
+  chooseFile: 'Choose file',
+  chooseImage: 'Choose image',
+  changeFile: 'Change file',
+  changeImage: 'Change image',
+  previewUnavailable: 'No preview for {name}: the browser cannot show this image.',
   moreInfo: 'More information about {label}',
   selectPlaceholder: 'Select…',
   clearOption: '—',

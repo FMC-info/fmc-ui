@@ -48,8 +48,12 @@ export function fileMatchesAccept(file: File, accept: string | null | undefined)
  * con {max}) e il controllo resta non valido (`fileType`, `fileTooLarge`) finché non si sceglie
  * un altro file: il form non si salva senza il file credendo di averlo caricato. Il server lo
  * controlla comunque.
- * Con `image` mostra l'anteprima (del file scelto o di `currentUrl`, quello già salvato); per
- * gli altri file nome e peso. Le anteprime si liberano quando cambiano e quando il campo sparisce.
+ * Si vede come un pulsante («Choose image» / «Change file»…, FMC_FORM_TEXTS), non come il campo
+ * nativo, che resta nella pagina per tastiera e lettori di schermo; il trascinamento di un file
+ * sul campo non c'è più. Sotto: nome e peso del file scelto e, se è un'immagine, l'anteprima (o un
+ * testo, se il browser non sa disegnarla); con `image`, prima della scelta, l'anteprima di
+ * `currentUrl`, il file già salvato. Le anteprime si liberano quando cambiano e quando il campo
+ * sparisce.
  */
 @Component({
   selector: 'fmc-file-field',
@@ -70,26 +74,43 @@ export function fileMatchesAccept(file: File, accept: string | null | undefined)
       [tipId]="tipId()"
       [tipLabel]="tipLabel()"
     >
-      <input
-        #control
-        class="fmc-input fmc-file-input"
-        type="file"
-        [id]="fieldId()"
-        [attr.name]="name()"
-        [attr.accept]="accept()"
-        [disabled]="isDisabled() || readonly()"
-        [required]="required() && !currentUrl()"
-        [attr.aria-required]="required() || null"
-        [attr.aria-invalid]="fieldError() ? true : null"
-        [attr.aria-describedby]="describedBy()"
-        (change)="selectFile($any($event.target))"
-        (blur)="onTouched()"
-      />
-      @if (image() && (preview() ?? currentUrl()); as src) {
-        <img class="fmc-file-preview" [src]="src" alt="" />
-      }
+      <!-- Il campo vero resta nella pagina, invisibile ma raggiungibile da tastiera (Spazio o
+           Invio aprono la scelta); il pulsante che si vede è una seconda etichetta del campo -->
+      <div class="fmc-file-pick">
+        <input
+          #control
+          class="fmc-file-input"
+          type="file"
+          [id]="fieldId()"
+          [attr.name]="name()"
+          [attr.accept]="accept()"
+          [disabled]="isDisabled() || readonly()"
+          [required]="required() && !currentUrl()"
+          [attr.aria-required]="required() || null"
+          [attr.aria-invalid]="fieldError() ? true : null"
+          [attr.aria-describedby]="fileDescribedBy()"
+          (change)="selectFile($any($event.target))"
+          (blur)="onTouched()"
+        />
+        <label class="fmc-file-button" [attr.for]="fieldId()">
+          <i
+            class="bi"
+            [class.bi-image]="isImage()"
+            [class.bi-paperclip]="!isImage()"
+            aria-hidden="true"
+          ></i>
+          <span>{{ buttonText() }}</span>
+        </label>
+      </div>
       @if (chosen(); as file) {
-        <p class="fmc-file-info">{{ file.name }} · {{ size(file.size) }}</p>
+        <p class="fmc-file-info" [id]="infoId()">{{ file.name }} · {{ size(file.size) }}</p>
+      }
+      @if (previewSrc(); as src) {
+        @if (previewFailed()) {
+          <p class="fmc-file-info">{{ unavailableText() }}</p>
+        } @else {
+          <img class="fmc-file-preview" [src]="src" alt="" (error)="previewFailed.set(true)" />
+        }
       }
     </fmc-field-frame>
   `,
@@ -107,8 +128,33 @@ export class FmcFileField extends FmcFieldBase<File> implements Validator {
 
   protected readonly chosen = signal<File | null>(null);
   protected readonly preview = signal<string | null>(null);
+  /** Il browser non sa disegnare l'immagine scelta (es. una foto HEIC): resta il testo. */
+  protected readonly previewFailed = signal(false);
   /** Perché l'ultimo file scelto è stato rifiutato (prima il tipo, poi il peso). */
   private readonly rejected = signal<'type' | 'size' | null>(null);
+
+  /** Campo per immagini: dichiarato con `image` o con `accept` di sole immagini. */
+  protected readonly isImage = computed(
+    () => this.image() || /^\s*image\/\*\s*$/i.test(this.accept() ?? ''),
+  );
+  protected readonly infoId = computed(() => `${this.fieldId()}-file`);
+  /** Anteprima del file scelto se è un'immagine; altrimenti, con `image`, quella già salvata. */
+  protected readonly previewSrc = computed(() =>
+    this.chosen() ? this.preview() : this.image() ? (this.currentUrl() ?? null) : null,
+  );
+  protected readonly buttonText = computed(() => {
+    const change = !!(this.chosen() || this.currentUrl());
+    if (this.isImage()) return change ? this.texts.changeImage : this.texts.chooseImage;
+    return change ? this.texts.changeFile : this.texts.chooseFile;
+  });
+  protected readonly unavailableText = computed(() =>
+    this.texts.previewUnavailable.replace('{name}', this.chosen()?.name ?? ''),
+  );
+  /** Aiuto, tooltip ed errore della base, più nome e peso del file scelto. */
+  protected readonly fileDescribedBy = computed(
+    () =>
+      [this.describedBy(), this.chosen() ? this.infoId() : ''].filter(Boolean).join(' ') || null,
+  );
 
   /**
    * Il file appena rifiutato si dice subito, anche prima di un errore del progetto: riguarda la
@@ -174,7 +220,9 @@ export class FmcFileField extends FmcFieldBase<File> implements Validator {
     const accepted = this.rejected() ? null : file;
     if (!accepted) element.value = '';
     this.chosen.set(accepted);
-    this.setPreview(accepted && this.image() ? URL.createObjectURL(accepted) : null);
+    // Anteprima per ogni immagine scelta, anche in un campo file generico
+    const isImageFile = !!accepted && (accepted.type || '').toLowerCase().startsWith('image/');
+    this.setPreview(isImageFile ? URL.createObjectURL(accepted) : null);
     this.updateValue(accepted);
     this.onTouched();
   }
@@ -195,5 +243,6 @@ export class FmcFileField extends FmcFieldBase<File> implements Validator {
     const old = this.preview();
     if (old) URL.revokeObjectURL(old);
     this.preview.set(url);
+    this.previewFailed.set(false);
   }
 }

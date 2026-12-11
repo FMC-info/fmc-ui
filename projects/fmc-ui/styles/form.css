@@ -286,10 +286,61 @@
     flex: 2 1 0;
   }
 
-  /* File: il pulsante nativo resta, dentro la cornice del campo */
+  /* File: il campo nativo resta nella pagina, fuori dalla vista ma raggiungibile da tastiera
+     (mai display:none); si vede il pulsante, la sua seconda etichetta */
+  :where(.fmc-file-pick) {
+    position: relative;
+    display: flex;
+  }
+
   :where(.fmc-file-input) {
-    padding: 0.4rem 0.5rem;
+    position: absolute;
+    inset-inline-start: 0;
+    top: 0;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    overflow: hidden;
+  }
+
+  :where(.fmc-file-button) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    font: inherit;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--brand-field-text);
+    background: var(--brand-field-bg);
+    border: 1px solid var(--brand-field-border);
+    border-radius: var(--brand-field-radius);
     cursor: pointer;
+    transition:
+      border-color 0.15s,
+      box-shadow 0.15s;
+  }
+
+  :where(.fmc-file-button:hover) {
+    border-color: var(--brand-field-focus);
+  }
+
+  :where(.fmc-file-input:focus-visible + .fmc-file-button) {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    border-color: var(--brand-field-focus);
+    box-shadow: 0 0 0 3px var(--brand-field-ring);
+  }
+
+  :where(.fmc-file-input[aria-invalid='true'] + .fmc-file-button) {
+    border-color: var(--brand-field-error);
+  }
+
+  :where(.fmc-file-input:disabled + .fmc-file-button) {
+    background: var(--brand-field-disabled-bg);
+    cursor: not-allowed;
+    opacity: 0.75;
   }
 
   :where(.fmc-file-preview) {
