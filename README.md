@@ -236,13 +236,13 @@ Nel file statico non gira JavaScript: i grafici restano vuoti.
 
 ## Compatibilità (K09)
 
-La libreria si costruisce con la versione principale di Angular più vecchia ancora usata da un progetto e vale fino a 2 versioni più avanti. La CI prova un'app per ogni versione della tabella.
+La libreria si costruisce con la versione principale di Angular più vecchia ancora usata da un progetto e vale fino a 2 versioni più avanti. La CI prova un'app per ogni versione della tabella e lancia test e build della libreria anche con la versione più nuova provata (Angular 22 e TypeScript 6, job `library-angular-22`).
 
 | @fmc/ui | Costruita con | Progetti Angular                 |
 | ------- | ------------- | -------------------------------- |
 | 0.x     | Angular 21    | 21, 22 (dichiarato fino alla 23) |
 
-Quando nessun progetto usa più la versione più vecchia: si alza Angular qui (`ng update`), si aggiornano `peerDependencies`, la matrice di `ci.yml` e questa tabella, e si esce con una versione MAJOR.
+Quando nessun progetto usa più la versione più vecchia: si alza Angular qui (`ng update`), si aggiornano `peerDependencies`, la matrice di `ci.yml` (e il job `library-angular-22`, se cambia la versione più nuova) e questa tabella, e si esce con una versione MAJOR.
 
 ## Struttura
 

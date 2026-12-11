@@ -1,6 +1,8 @@
-# Format check, tests and build of @fmc/ui on every push and pull request.
+# Format check, tests and build of @fmc/ui on every push and pull request, with the Angular it is
+# built with (library) and with the newest declared major (library-angular-22).
 # The compat job builds a fresh Angular app for each major in the matrix, installs the packed
-# library and builds the app (K09): keep the matrix equal to the compatibility table in README.md.
+# library and builds the app (K09): keep the matrix, and the major of library-angular-22 (the
+# newest one), equal to the compatibility table in README.md.
 name: CI
 
 on:
@@ -31,6 +33,27 @@ jobs:
         with:
           name: package
           path: '*.tgz'
+
+  # The library is built with the oldest Angular still used (21, K09): this job runs its tests and
+  # build also with the newest declared major, so a change that breaks only there shows up here.
+  library-angular-22:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - run: npm install -g npm@11
+      - run: npm ci
+      - name: Angular 22 and TypeScript 6, without changing package.json
+        run: >-
+          npm install --no-save
+          @angular/common@22 @angular/compiler@22 @angular/core@22 @angular/forms@22
+          @angular/platform-browser@22 @angular/router@22
+          @angular/build@22 @angular/cli@22 @angular/compiler-cli@22
+          ng-packagr@22 typescript@~6.0
+      - run: npm test
+      - run: npm run build
 
   compat:
     needs: library
