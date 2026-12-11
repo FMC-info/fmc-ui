@@ -22,7 +22,11 @@ export interface FmcGroupOption<V = string | number> extends FmcOption<V> {
   providers: [provideFieldAccessor(() => FmcCheckboxGroupField)],
   host: { class: 'fmc-field' },
   template: `
-    <fieldset class="fmc-check-fieldset" [attr.aria-describedby]="describedBy()">
+    <fieldset
+      class="fmc-check-fieldset"
+      [attr.aria-describedby]="describedBy()"
+      (focusout)="leaveGroup($event)"
+    >
       <legend class="fmc-field-label fmc-field-label-row">
         {{ label() }}
         @if (required()) {
@@ -88,7 +92,6 @@ export interface FmcGroupOption<V = string | number> extends FmcOption<V> {
               [attr.aria-readonly]="readonly() || null"
               (click)="blockIfReadonly($event)"
               (change)="toggle(option.value)"
-              (blur)="onTouched()"
             />
             <span>{{ option.label }}</span>
           </label>

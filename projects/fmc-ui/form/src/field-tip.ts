@@ -1,9 +1,11 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
   ElementRef,
   computed,
+  effect,
   inject,
   input,
   signal,
@@ -19,8 +21,8 @@ export const FMC_FIELD_TIP_CLOSE_MS = 150;
  * il lettore di schermo lo legge con il campo anche a fumetto chiuso.
  *
  * Si apre con il puntatore sopra, con il focus da tastiera e con il tocco; si chiude con Esc
- * (anche se il focus è nel campo), uscendo con il puntatore o il focus, o toccando di nuovo il
- * pallino. Il fumetto resta aperto con il puntatore sopra (WCAG 1.4.13, contenuto al passaggio:
+ * (anche se il focus è nel campo, e dentro una finestra chiude solo il fumetto), uscendo con il
+ * puntatore o il focus, o toccando di nuovo il pallino. Il fumetto resta aperto con il puntatore sopra (WCAG 1.4.13, contenuto al passaggio:
  * richiudibile, raggiungibile col puntatore, persistente).
  * Il fumetto è posizionato rispetto alla riga dell'etichetta (il genitore con position:relative),
  * così non esce dal campo; la freccia va sopra il pallino (`--fmc-tip-x`).
@@ -28,10 +30,7 @@ export const FMC_FIELD_TIP_CLOSE_MS = 150;
 @Component({
   selector: 'fmc-field-tip',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: {
-    class: 'fmc-field-tip',
-    '(document:keydown.escape)': 'dismiss($event)',
-  },
+  host: { class: 'fmc-field-tip' },
   template: `
     <button
       #button
@@ -43,7 +42,7 @@ export const FMC_FIELD_TIP_CLOSE_MS = 150;
       (mouseleave)="leave('hover')"
       (focus)="enter('focus')"
       (blur)="leave('focus')"
-      (pointerdown)="wasShown = shown()"
+      (pointerdown)="pointerDown($event)"
       (click)="toggle()"
     >
       <span class="fmc-field-tip-dot" aria-hidden="true">?</span>
@@ -75,10 +74,20 @@ export class FmcFieldTip {
   protected readonly shown = computed(
     () => (this.hovered() || this.focused()) && !this.dismissed(),
   );
-  protected wasShown = false;
+  private wasShown = false;
+  private pointerType = '';
   private closeTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
+    const doc = inject(DOCUMENT);
+    // Esc ascoltato in cattura sul documento, solo a fumetto aperto: arriva prima del <dialog>
+    // intorno (fmc-dialog chiude su keydown.escape), che vedendolo già gestito resta aperto
+    const onKey = (event: KeyboardEvent) => this.dismiss(event);
+    effect((onCleanup) => {
+      if (!this.shown()) return;
+      doc.addEventListener('keydown', onKey, true);
+      onCleanup(() => doc.removeEventListener('keydown', onKey, true));
+    });
     inject(DestroyRef).onDestroy(() => clearTimeout(this.closeTimer));
   }
 
@@ -102,20 +111,30 @@ export class FmcFieldTip {
     this.closeTimer = setTimeout(() => this.hovered.set(false), FMC_FIELD_TIP_CLOSE_MS);
   }
 
-  /** Tocco o clic: apre se era chiuso, chiude se era già aperto prima del tocco. */
+  protected pointerDown(event: PointerEvent): void {
+    this.wasShown = this.shown();
+    this.pointerType = event.pointerType ?? '';
+  }
+
+  /**
+   * Tocco: apre se era chiuso, chiude se era già aperto prima del tocco. Mouse (aperto già dal
+   * passaggio) e tastiera: il clic lo tiene aperto, si chiude uscendo o con Esc.
+   */
   protected toggle(): void {
-    if (this.wasShown) {
+    const touch = this.pointerType === 'touch' || this.pointerType === 'pen';
+    if (touch && this.wasShown) {
       this.dismissed.set(true);
     } else {
       this.dismissed.set(false);
       this.focused.set(true);
     }
     this.wasShown = false;
+    this.pointerType = '';
   }
 
   /** Esc chiude solo il fumetto: dentro una finestra, la finestra resta aperta. */
-  protected dismiss(event: Event): void {
-    if (!this.shown()) return;
+  private dismiss(event: KeyboardEvent): void {
+    if (event.key !== 'Escape' || !this.shown()) return;
     this.dismissed.set(true);
     event.preventDefault();
   }

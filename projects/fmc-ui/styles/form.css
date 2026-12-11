@@ -6,8 +6,8 @@
  *   lo stile di un componente lo corregge senza !important.
  * - Colori e misure solo dai token del sito (S04), elencati nel README del pacchetto:
  *   --brand-field-text, -bg, -border, -placeholder, -radius, -focus, -ring, -error,
- *   -disabled-bg, -readonly-border; facoltativi -tip-bg e -tip-text (fumetto del tooltip,
- *   altrimenti --brand-dark e bianco).
+ *   -disabled-bg, -readonly-border, più --brand-dark; facoltativi -tip-bg e -tip-text (fumetto
+ *   del tooltip, altrimenti --brand-dark e il fondo dei campi).
  * - Bordo e sfondo sempre visibili, segnaposto di colore diverso dal testo, focus con anello,
  *   errore con bordo e testo (mai solo il colore: c'è anche l'icona), sola lettura riconoscibile.
  */
@@ -107,10 +107,10 @@
     font-size: 0.85rem;
     font-weight: 400;
     line-height: 1.4;
-    color: var(--brand-field-tip-text, #fff);
-    background: var(--brand-field-tip-bg, var(--brand-dark, #151515));
+    color: var(--brand-field-tip-text, var(--brand-field-bg));
+    background: var(--brand-field-tip-bg, var(--brand-dark));
     border-radius: var(--brand-field-radius);
-    box-shadow: 0 4px 12px rgb(0 0 0 / 0.2);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--brand-dark) 20%, transparent);
     white-space: normal;
   }
 
@@ -124,7 +124,7 @@
     top: 100%;
     inset-inline-start: calc(var(--fmc-tip-x, 16px) - 6px);
     border: 6px solid transparent;
-    border-top-color: var(--brand-field-tip-bg, var(--brand-dark, #151515));
+    border-top-color: var(--brand-field-tip-bg, var(--brand-dark));
   }
 
   /* Ponte invisibile fra fumetto e pallino: il puntatore ci passa senza chiuderlo */

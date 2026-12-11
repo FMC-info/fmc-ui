@@ -16,10 +16,12 @@
 
 1. **Testi dei campi**: fornire `FMC_FORM_TEXTS` con un oggetto `FmcFormTexts` completo nella lingua del progetto (il tipo completo fa fallire la compilazione se un testo manca). Gli input dei campi già passati (`showLabel`, `emptyLabel`…) continuano a vincere.
 2. **Altri testi**: chi contava sui default italiani passa i suoi testi a `fmc-dialog`, `fmc-drawer`, `fmc-form-dialog` (`closeLabel`, `discardTitle`, `discardMessage`, `discardLabel`, `keepLabel`), `fmc-toast` (`closeLabel`), `fmc-paginator` (tutti i testi, anche i nuovi `gotoLabel`, `gotoButton`, `gotoError`), `fmc-log-detail` (`changesLabel`, `fieldLabel`, `oldLabel`, `newLabel`), `texts` di `mfa` e `settings`. Il file dei codici di riserva ora si chiama `backup-codes.txt` se `backupFileName` non è passato.
-3. **Errori**: i messaggi per `required`, `email`, `minlength`, `maxlength`, `min`, `max` li sceglie ora il campo, a campo toccato. Si toglie dal progetto il codice che li calcolava e si passa con `error` solo l'errore del server o quello delle chiavi proprie del progetto (es. requisiti della password); un `error` passato vince sempre. All'invio, `markAllAsTouched()` mostra tutti gli errori.
+3. **Errori**: i messaggi per `required`, `email`, `minlength`, `maxlength`, `min`, `max` li sceglie ora il campo, a campo toccato. Si toglie dal progetto il codice che li calcolava e si passa con `error` solo l'errore del server o quello delle chiavi proprie del progetto (es. requisiti della password); un `error` passato vince sempre. All'invio, `markAllAsTouched()` mostra tutti gli errori. Anche i campi di `mfa` con `required` mostrano al blur il messaggio di `FMC_FORM_TEXTS`: senza il token esce in inglese.
+   - `fmc-date-field` con `min` e `max` ora rende il controllo **non valido** fuori intervallo (`minDate`, `maxDate`), non solo un attributo del calendario: un form con una data fuori limite non si invia più. Un limite di sola data vale per tutto il giorno anche con `withTime`.
+   - `FmcFieldBase` ha un `ngAfterViewInit`: un campo del progetto che la estende e lo ridefinisce chiama `super.ngAfterViewInit()`.
 4. **Select**: senza `emptyLabel` la voce in cima dice `selectPlaceholder` («Select…»), non più vuota. Per un campo con default si passa `defaultValue` (e il valore iniziale al form).
 5. **Test del progetto**: le asserzioni sui testi di default dei componenti vanno sui testi che il progetto ora fornisce.
-6. **Stili**: nessun token obbligatorio nuovo; facoltativi `--brand-field-tip-bg` e `--brand-field-tip-text` per il fumetto (altrimenti `--brand-dark` e bianco).
+6. **Stili**: `form.css` usa ora anche `--brand-dark` (fondo del fumetto del tooltip); facoltativi `--brand-field-tip-bg` e `--brand-field-tip-text` (altrimenti `--brand-dark` e `--brand-field-bg`).
 
 ## 0.3.0 (2026-12-11)
 

@@ -110,7 +110,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
           </select>
         }
         @case ('year-month') {
-          <div class="fmc-date-parts">
+          <div class="fmc-date-parts" (focusout)="leaveGroup($event)">
             <select
               class="fmc-input"
               [id]="fieldId()"
@@ -123,7 +123,6 @@ const pad = (n: number) => String(n).padStart(2, '0');
               [attr.aria-describedby]="describedBy()"
               [attr.aria-readonly]="readonly() || null"
               (change)="chooseMonth($any($event.target).value)"
-              (blur)="leave()"
             >
               <option value="" [selected]="month() == null">{{ texts.month }}</option>
               @for (name of months(); track $index) {
@@ -144,7 +143,6 @@ const pad = (n: number) => String(n).padStart(2, '0');
               [attr.aria-describedby]="describedBy()"
               [attr.aria-readonly]="readonly() || null"
               (change)="chooseYear($any($event.target).value)"
-              (blur)="leave()"
             >
               <option value="" [selected]="year() == null">{{ texts.year }}</option>
               @for (y of years(); track y) {
@@ -200,8 +198,10 @@ export class FmcDateField extends FmcFieldBase<string | number> implements Valid
     const value = control.value as string | null;
     const min = this.min() == null ? null : String(this.min());
     const max = this.max() == null ? null : String(this.max());
-    if (value && min && value < min) return { minDate: { min } };
-    if (value && max && value > max) return { maxDate: { max } };
+    // Un limite di sola data vale per tutto il giorno: con withTime si confronta la sola data
+    const cut = (bound: string) => (value && !bound.includes('T') ? value.slice(0, 10) : value);
+    if (value && min && cut(min)! < min) return { minDate: { min } };
+    if (value && max && cut(max)! > max) return { maxDate: { max } };
     return null;
   }
 

@@ -28,7 +28,8 @@ interface Entry<V> {
  * Voce vuota (`allowEmpty`, di default sì):
  * - senza `defaultValue`: «Select…» in cima, come invito a scegliere;
  * - con `defaultValue`: il default va in cima e la voce in cima sparisce (si parte già da una
- *   scelta); se il campo non è obbligatorio resta «—» in fondo, per svuotarlo.
+ *   scelta); se il campo non è obbligatorio resta «—» in fondo, per svuotarlo. Se il form non
+ *   ha ancora un valore, «Select…» torna in cima: si vede quello che il form invierà.
  */
 @Component({
   selector: 'fmc-select-field',
@@ -101,7 +102,9 @@ export class FmcSelectField<V = string | number> extends FmcFieldBase<V> {
       option,
     }));
     if (!this.allowEmpty()) return rows;
-    if (!first) {
+    // Senza default, o con il default ma nessun valore nel form: «Select…» in cima, altrimenti il
+    // browser mostrerebbe il default come scelto mentre il form vale null
+    if (!first || this.value() == null) {
       const label = this.emptyLabel() ?? this.texts.selectPlaceholder;
       return [{ key: '', label, option: null }, ...rows];
     }

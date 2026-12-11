@@ -63,7 +63,7 @@ L'aspetto sta in un foglio da importare nel CSS globale del progetto, dopo i tok
 @import '@fmc/ui/styles/form.css';
 ```
 
-Token che il progetto deve definire: `--brand-field-text`, `--brand-field-bg`, `--brand-field-border`, `--brand-field-placeholder`, `--brand-field-radius`, `--brand-field-focus`, `--brand-field-ring`, `--brand-field-error`, `--brand-field-disabled-bg`, `--brand-field-readonly-border`. Le icone dell'errore sono di Bootstrap Icons, che il progetto importa già (C06).
+Token che il progetto deve definire: `--brand-field-text`, `--brand-field-bg`, `--brand-field-border`, `--brand-field-placeholder`, `--brand-field-radius`, `--brand-field-focus`, `--brand-field-ring`, `--brand-field-error`, `--brand-field-disabled-bg`, `--brand-field-readonly-border` e, per il fumetto del tooltip, `--brand-dark`. Le icone dell'errore sono di Bootstrap Icons, che il progetto importa già (C06).
 
 I campi non usano i componenti di DaisyUI: il loro aspetto viene tutto da `form.css`. Un progetto può quindi spegnere `checkbox`, `select` e `textarea` di DaisyUI (fmcinfo lo fa: i nomi dei tipi di campo nel template del form generato facevano generare a Tailwind il CSS di quei componenti). **Finché un progetto li tiene spenti, i campi di `@fmc/ui/form` non devono usare le classi `checkbox`, `select` e `textarea` di DaisyUI**: resterebbero senza stile.
 

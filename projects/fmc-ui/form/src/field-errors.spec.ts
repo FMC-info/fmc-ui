@@ -81,6 +81,14 @@ describe('fmcErrorMessage', () => {
         max="2026-12-31"
         formControlName="day"
       />
+      <fmc-date-field
+        fieldId="at"
+        label="At"
+        withTime
+        min="2026-01-01"
+        max="2026-12-31"
+        formControlName="withTime"
+      />
       <fmc-select-field
         fieldId="kind"
         label="Kind"
@@ -106,6 +114,7 @@ class Host {
     pwd: new FormControl('', (c) => (c.value ? null : { passwordTooShort: true })),
     qty: new FormControl<number | null>(null, [Validators.min(1), Validators.max(9)]),
     day: new FormControl<string | null>(null),
+    withTime: new FormControl<string | null>(null),
     kind: new FormControl<number | null>(null, Validators.required),
     ok: new FormControl(false, Validators.requiredTrue),
     tags: new FormControl<number[]>([], Validators.required),
@@ -184,6 +193,17 @@ describe('errors shown by the fields', () => {
     host.form.controls.day.setValue('2027-01-01');
     await fixture.whenStable();
     expect(error('day')).toContain('Enter a date up to');
+  });
+
+  it('accepts any time of the last and first day when the limits are dates only', async () => {
+    const at = host.form.controls.withTime;
+    at.setValue('2026-12-31T23:30');
+    await fixture.whenStable();
+    expect(at.errors).toBeNull();
+    at.setValue('2026-01-01T00:00');
+    expect(at.errors).toBeNull();
+    at.setValue('2027-01-01T00:00');
+    expect(at.errors).toEqual({ maxDate: { max: '2026-12-31' } });
   });
 
   it('says when a date is half written, checked again on leaving the field', async () => {

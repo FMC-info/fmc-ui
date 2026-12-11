@@ -193,10 +193,16 @@ let nextId = 0;
             [id]="gotoId"
             [attr.aria-invalid]="gotoInvalid() || null"
             [attr.aria-describedby]="gotoInvalid() ? gotoErrorId : null"
-            (keydown.enter)="jump(gotoInput)"
+            (keydown.enter)="$event.preventDefault(); jump(gotoInput)"
             (input)="gotoInvalid.set(false)"
           />
-          <button type="button" class="fmc-paginator-goto-button" (click)="jump(gotoInput)">
+          <!-- Nome completo per i lettori di schermo: «Go» da solo non dice dove va -->
+          <button
+            type="button"
+            class="fmc-paginator-goto-button"
+            [attr.aria-label]="gotoLabel()"
+            (click)="jump(gotoInput)"
+          >
             {{ gotoButton() }}
           </button>
           @if (gotoInvalid()) {

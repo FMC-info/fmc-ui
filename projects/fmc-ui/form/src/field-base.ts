@@ -152,6 +152,18 @@ export abstract class FmcFieldBase<T> implements ControlValueAccessor, AfterView
     this.onTouched();
   }
 
+  /**
+   * Uscita da un campo fatto di più controlli (mese e anno, gruppo di caselle): conta solo quando
+   * il focus esce da tutto il gruppo, non passando da un controllo all'altro. Senza, l'errore
+   * («incompleto», «almeno un'opzione») comparirebbe mentre si sta ancora compilando.
+   */
+  protected leaveGroup(event: FocusEvent): void {
+    const group = event.currentTarget as HTMLElement | null;
+    const next = event.relatedTarget as Node | null;
+    if (group && next && group.contains(next)) return;
+    this.leave();
+  }
+
   /** Chiede al form di rifare i controlli del campo (è cambiato qualcosa che il valore non dice). */
   protected revalidate(): void {
     this.validatorChange();

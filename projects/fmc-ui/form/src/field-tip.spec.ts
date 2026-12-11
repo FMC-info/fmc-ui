@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { FmcFormDialog } from '@fmc/ui/dialog';
 import { FmcCheckboxGroupField } from './checkbox-group-field';
 import { FMC_FIELD_TIP_CLOSE_MS } from './field-tip';
 import { FmcTextField } from './text-field';
@@ -31,6 +32,20 @@ class Host {
   readonly perms = new FormControl<number[] | null>([]);
 }
 
+// Un campo con tooltip dentro una finestra con un form: Esc sul campo deve chiudere il fumetto
+@Component({
+  imports: [ReactiveFormsModule, FmcTextField, FmcFormDialog],
+  template: `
+    <fmc-form-dialog [visible]="true" header="Edit" (cancelled)="cancelled()">
+      <fmc-text-field fieldId="inner" label="Inner" tooltip="Some help." [formControl]="inner" />
+    </fmc-form-dialog>
+  `,
+})
+class DialogHost {
+  readonly inner = new FormControl<string | null>(null);
+  cancelled: () => void = () => undefined;
+}
+
 describe('fmc-field-tip', () => {
   let fixture: ComponentFixture<Host>;
   let el: HTMLElement;
@@ -40,6 +55,14 @@ describe('fmc-field-tip', () => {
   const open = (id = 'mail') => bubble(id).classList.contains('fmc-field-tip-open');
   const fire = async (target: Element, type: string) => {
     target.dispatchEvent(new Event(type));
+    await fixture.whenStable();
+  };
+  // pointerdown con il tipo di puntatore (jsdom non ha PointerEvent), poi il clic
+  const press = async (target: HTMLElement, pointerType: string) => {
+    const down = new Event('pointerdown');
+    Object.defineProperty(down, 'pointerType', { value: pointerType });
+    target.dispatchEvent(down);
+    target.click();
     await fixture.whenStable();
   };
 
@@ -108,14 +131,42 @@ describe('fmc-field-tip', () => {
   });
 
   it('opens with a tap and closes with a second tap', async () => {
-    await fire(button(), 'pointerdown');
-    button().click();
-    await fixture.whenStable();
+    await press(button(), 'touch');
     expect(open()).toBe(true);
-    await fire(button(), 'pointerdown');
-    button().click();
-    await fixture.whenStable();
+    await press(button(), 'touch');
     expect(open()).toBe(false);
+  });
+
+  it('stays open when the mouse clicks the dot it is already over', async () => {
+    await fire(button(), 'mouseenter');
+    expect(open()).toBe(true);
+    await press(button(), 'mouse');
+    expect(open()).toBe(true);
+  });
+
+  it('closes only the bubble with Esc inside a form dialog', async () => {
+    TestBed.resetTestingModule();
+    const dialogFixture = TestBed.createComponent(DialogHost);
+    await dialogFixture.whenStable();
+    const root = dialogFixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+    const cancelled = vi.fn();
+    dialogFixture.componentInstance.cancelled = cancelled;
+    const tip = root.querySelector<HTMLButtonElement>('.fmc-field-tip-button')!;
+    tip.dispatchEvent(new Event('focus'));
+    await dialogFixture.whenStable();
+    const input = root.querySelector<HTMLInputElement>('#inner')!;
+    const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    input.dispatchEvent(esc);
+    await dialogFixture.whenStable();
+    expect(esc.defaultPrevented).toBe(true);
+    expect(root.querySelector('.fmc-field-tip-open')).toBeNull();
+    expect(cancelled).not.toHaveBeenCalled();
+    // Fumetto chiuso: il prossimo Esc torna alla finestra
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await dialogFixture.whenStable();
+    expect(cancelled).toHaveBeenCalledTimes(1);
+    root.remove();
   });
 
   it('works on a checkbox group too, in the legend', async () => {

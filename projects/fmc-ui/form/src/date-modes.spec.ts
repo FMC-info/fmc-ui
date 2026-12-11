@@ -106,6 +106,20 @@ describe('fmc-date-field modes', () => {
     expect(select('ym-year').value).toBe('');
   });
 
+  it('marks year-month touched only when the focus leaves both selects', async () => {
+    const focusout = (from: Element, to: Element | null) => {
+      const event = new FocusEvent('focusout', { bubbles: true, relatedTarget: to });
+      from.dispatchEvent(event);
+    };
+    host.ym.reset();
+    await choose('ym', '4');
+    focusout(select('ym'), select('ym-year'));
+    expect(host.ym.touched).toBe(false);
+    focusout(select('ym-year'), document.body);
+    expect(host.ym.touched).toBe(true);
+    expect(host.ym.errors).toEqual({ incomplete: true });
+  });
+
   it('chooses only the month, 1 to 12', async () => {
     expect(texts('m')).toHaveLength(13);
     await choose('m', '12');

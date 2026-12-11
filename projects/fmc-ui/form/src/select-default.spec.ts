@@ -77,6 +77,17 @@ describe('fmc-select-field with and without a default', () => {
     expect(select('required').selectedIndex).toBe(1);
   });
 
+  it('shows «Select…» on top when the form has no value yet, even with a default', async () => {
+    fixture.componentInstance.mandatory.setValue(null);
+    await fixture.whenStable();
+    expect(labels('required')).toEqual(['Select…', 'Gamma', 'Alpha', 'Beta']);
+    expect(select('required').selectedIndex).toBe(0);
+    pick('required', 'Gamma');
+    await fixture.whenStable();
+    expect(fixture.componentInstance.mandatory.value).toBe(3);
+    expect(labels('required')).toEqual(['Gamma', 'Alpha', 'Beta']);
+  });
+
   it('falls back to «Select…» when the default is not among the options', async () => {
     fixture.componentInstance.defaultValue.set(99);
     await fixture.whenStable();
