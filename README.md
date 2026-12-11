@@ -253,19 +253,20 @@ Nel file statico non gira JavaScript: i grafici restano vuoti.
 
 ## Compatibilità (K09)
 
-La libreria si costruisce con la versione principale di Angular più vecchia ancora usata da un progetto e vale fino a 2 versioni più avanti. La CI prova un'app per ogni versione della tabella e lancia test e build della libreria anche con la versione più nuova provata (Angular 22 e TypeScript 6, job `library-angular-22`).
+La libreria si costruisce con la versione principale di Angular più vecchia ancora usata da un progetto e vale fino a 2 versioni più avanti. La CI fa test e build con la versione con cui la libreria è costruita (job `library`) e prova un'app nuova per ogni versione della tabella già uscita (job `compat`).
 
-| @fmc/ui | Costruita con | Progetti Angular                 |
-| ------- | ------------- | -------------------------------- |
-| 0.x     | Angular 21    | 21, 22 (dichiarato fino alla 23) |
+| @fmc/ui      | Costruita con              | Progetti Angular                         |
+| ------------ | -------------------------- | ---------------------------------------- |
+| 0.4.0 e dopo | Angular 22, TypeScript 6   | 22 (dichiarato fino alla 24: `>=22 <25`) |
+| 0.2.x-0.3.x  | Angular 21, TypeScript 5.9 | 21, 22 (dichiarato fino alla 23)         |
 
-Quando nessun progetto usa più la versione più vecchia: si alza Angular qui (`ng update`), si aggiornano `peerDependencies`, la matrice di `ci.yml` (e il job `library-angular-22`, se cambia la versione più nuova) e questa tabella, e si esce con una versione MAJOR.
+Quando esce una versione nuova di Angular dentro l'intervallo, si aggiunge alla matrice di `compat` in `ci.yml`. Quando nessun progetto usa più la versione più vecchia: si alza Angular qui (`ng update`), si aggiornano `peerDependencies`, `scripts/check-version.mjs`, la matrice di `ci.yml` e questa tabella, e si esce con una versione che lo dice nel CHANGELOG («Per aggiornare»). Node: quello che chiede Angular 22 (`^22.22.3 || ^24.15.0 || >=26`).
 
 ## Struttura
 
 - `projects/fmc-ui/src/`: punto di ingresso principale, quasi vuoto.
 - `projects/fmc-ui/<parte>/`: un punto di ingresso per parte (`format`, poi `core`, `crud`, `table`, `form`, `dialog`...), ognuno con `ng-package.json` e `src/public-api.ts`.
-- Grafica solo con i token `--brand-*` e le classi `fmc-`; testi con `$localize` e id `@@fmc.<parte>.<chiave>`.
+- Grafica solo con i token `--brand-*` e le classi `fmc-`; testi di default in inglese, senza `$localize`: il progetto li traduce (input, `texts`, `FMC_FORM_TEXTS`).
 
 ## Sviluppo
 

@@ -2,6 +2,7 @@
 
 ## 0.4.0 (in preparazione)
 
+- **Costruita con Angular 22 e TypeScript 6** (K09): `peerDependencies` di `@angular/common`, `core` e `forms` a `>=22.0.0 <25.0.0`; Angular 21 non è più ammesso. CI: test e build con Angular 22, prova di un'app Angular 22 (via il job con Angular 21 e quello separato per la 22).
 - Testi di default in inglese in tutti i componenti (form, finestre, toast, paginatore, log, doppia chiave, impostazioni) e nel catalogo. **Cambia il comportamento**: un progetto che contava sui default italiani deve passare i suoi testi.
 - Token `FMC_FORM_TEXTS` (tipo `FmcFormTexts`, default `FMC_FORM_TEXTS_EN`) per i testi propri dei campi; gli input dei singoli campi restano e, se passati, vincono sul token.
 - Input `tooltip` su tutti i campi: pallino «?» accanto all'etichetta (fuori dal `<label>`, area di 44 px) con il fumetto sopra il campo, testo legato con `aria-describedby`; si apre con puntatore, focus e tocco, si chiude con Esc, resta aperto con il puntatore sopra (WCAG 1.4.13). Componente `fmc-field-tip`, testo nuovo `moreInfo`, stili in `form.css`.
@@ -17,6 +18,7 @@
 
 ### Per aggiornare
 
+0. **Angular 22**: il progetto deve essere su Angular 22 o successivo (fino alla 24) con TypeScript 6 e Node `^22.22.3 || ^24.15.0 || >=26`; un progetto ancora su Angular 21 resta sulla 0.3.0 e prima fa `ng update` ad Angular 22.
 1. **Testi dei campi**: fornire `FMC_FORM_TEXTS` con un oggetto `FmcFormTexts` completo nella lingua del progetto (il tipo completo fa fallire la compilazione se un testo manca). Gli input dei campi già passati (`showLabel`, `emptyLabel`…) continuano a vincere.
 2. **Altri testi**: chi contava sui default italiani passa i suoi testi a `fmc-dialog`, `fmc-drawer`, `fmc-form-dialog` (`closeLabel`, `discardTitle`, `discardMessage`, `discardLabel`, `keepLabel`), `fmc-toast` (`closeLabel`), `fmc-paginator` (tutti i testi, anche i nuovi `gotoLabel`, `gotoButton`, `gotoError`), `fmc-log-detail` (`changesLabel`, `fieldLabel`, `oldLabel`, `newLabel`), `texts` di `mfa` e `settings`. Il file dei codici di riserva ora si chiama `backup-codes.txt` se `backupFileName` non è passato.
 3. **Errori**: i messaggi per `required`, `email`, `minlength`, `maxlength`, `min`, `max` li sceglie ora il campo, a campo toccato. Si toglie dal progetto il codice che li calcolava e si passa con `error` solo l'errore del server o quello delle chiavi proprie del progetto (es. requisiti della password); un `error` passato vince sempre. All'invio, `markAllAsTouched()` mostra tutti gli errori. Anche i campi di `mfa` con `required` mostrano al blur il messaggio di `FMC_FORM_TEXTS`: senza il token esce in inglese.

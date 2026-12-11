@@ -2,7 +2,7 @@
 // and that the peer dependencies are the range of the compatibility table in README.md (K09).
 import { readFileSync } from 'node:fs';
 
-const PEER_RANGE = '>=21.0.0 <24.0.0';
+const PEER_RANGE = '>=22.0.0 <25.0.0';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const pkg = JSON.parse(read('projects/fmc-ui/package.json'));
