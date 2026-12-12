@@ -416,6 +416,53 @@
     <fmc-paginator [page]="2" [pageSize]="50" [total]="86" [pageSizeOptions]="[50]" />
   </section>
 
+  <section aria-labelledby="fmc-catalog-tabs">
+    <h2 id="fmc-catalog-tabs">Tabs (&#64;fmc/ui/tabs)</h2>
+    @for (variant of tabVariants; track variant) {
+      <h3>Variant «{{ variant }}»: navigation between pages</h3>
+      <nav fmcTabs [variant]="variant" label="Customer sections">
+        @for (page of tabPages.slice(0, 4); track page.id) {
+          <a
+            fmcTab
+            href="#"
+            [attr.aria-current]="tabPage() === page.id ? 'page' : null"
+            (click)="pickTabPage($event, page.id)"
+            >{{ page.label }}</a
+          >
+        }
+      </nav>
+      <div fmcTabsPanel [variant]="variant">Page content: {{ tabPage() }}.</div>
+
+      <h3>Variant «{{ variant }}»: local tabs</h3>
+      <fmc-tab-group [variant]="variant" label="Customer details">
+        <fmc-tab label="Summary">Content of the first tab.</fmc-tab>
+        <fmc-tab label="Contracts">Content of the second tab.</fmc-tab>
+        <fmc-tab label="Hours">Content of the third tab.</fmc-tab>
+      </fmc-tab-group>
+    }
+
+    <h3>On a phone (360 px wide): the tabs scroll sideways, the open one stays in view</h3>
+    <div class="fmc-catalog-grid">
+      @for (variant of tabVariants; track variant) {
+        <div class="fmc-catalog-phone">
+          <p class="fmc-catalog-state">{{ variant }}</p>
+          <nav fmcTabs [variant]="variant" label="Customer sections, narrow">
+            @for (page of tabPages; track page.id) {
+              <a
+                fmcTab
+                href="#"
+                [attr.aria-current]="tabPage() === page.id ? 'page' : null"
+                (click)="pickTabPage($event, page.id)"
+                >{{ page.label }}</a
+              >
+            }
+          </nav>
+          <div fmcTabsPanel [variant]="variant">Page content: {{ tabPage() }}.</div>
+        </div>
+      }
+    </div>
+  </section>
+
   <section aria-labelledby="fmc-catalog-toast">
     <h2 id="fmc-catalog-toast">Operation results (&#64;fmc/ui/feedback)</h2>
     <fmc-toast inline />

@@ -1,4 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject, ViewEncapsulation } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  signal,
+  ViewEncapsulation,
+} from '@angular/core';
 import {
   FormControl,
   FormGroup,
@@ -10,6 +16,7 @@ import { FmcChart, FmcStatCard } from '@fmc/ui/dashboard';
 import { FmcFormDialog } from '@fmc/ui/dialog';
 import { FmcToastService, FmcToast } from '@fmc/ui/feedback';
 import { FmcPaginator } from '@fmc/ui/paginator';
+import { FmcTab, FmcTabGroup, FmcTabLink, FmcTabs, FmcTabsPanel } from '@fmc/ui/tabs';
 import {
   FmcCheckboxField,
   FmcCheckboxGroupField,
@@ -96,6 +103,11 @@ const EMPTY: Record<FieldKind, unknown> = {
     FmcFormDialog,
     FmcToast,
     FmcPaginator,
+    FmcTab,
+    FmcTabGroup,
+    FmcTabLink,
+    FmcTabs,
+    FmcTabsPanel,
     FmcLogDetail,
     FmcCheckboxField,
     FmcCheckboxGroupField,
@@ -168,6 +180,24 @@ export class FmcCatalog {
     { name: 'Beta S.p.A.', city: 'Monza', status: 'Suspended', hours: 3 },
     { name: 'Gamma S.n.c.', city: 'Varese', status: 'Active', hours: 27.25 },
   ];
+
+  /** Pagine finte per le schede di navigazione: l'attiva si tiene qui, senza router. */
+  protected readonly tabVariants = ['lift', 'menu'] as const;
+  protected readonly tabPages = [
+    { id: 'summary', label: 'Summary' },
+    { id: 'contracts', label: 'Contracts' },
+    { id: 'hours', label: 'Hours' },
+    { id: 'quotes', label: 'Quotes' },
+    { id: 'documents', label: 'Documents' },
+    { id: 'contacts', label: 'Contacts' },
+    { id: 'history', label: 'History' },
+  ];
+  protected readonly tabPage = signal('summary');
+
+  protected pickTabPage(event: Event, id: string): void {
+    event.preventDefault();
+    this.tabPage.set(id);
+  }
 
   protected readonly logDetail = {
     action: 'update',

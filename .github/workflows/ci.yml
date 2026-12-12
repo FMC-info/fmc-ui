@@ -68,6 +68,7 @@ jobs:
           sed -i "1i import { FmcCatalog } from '@fmc/ui/catalog';\nexport const FMC_CATALOG_CHECK = FmcCatalog;" "$app"
           sed -i "1i import { FmcToast } from '@fmc/ui/feedback';\nexport const FMC_FEEDBACK_CHECK = FmcToast;" "$app"
           sed -i "1i import { FmcPaginator } from '@fmc/ui/paginator';\nexport const FMC_PAGINATOR_CHECK = FmcPaginator;" "$app"
+          sed -i "1i import { FmcTabs } from '@fmc/ui/tabs';\nexport const FMC_TABS_CHECK = FmcTabs;" "$app"
           sed -i "1i import { stubNativeDialog } from '@fmc/ui/testing';\nexport const FMC_TESTING_CHECK = stubNativeDialog;" "$app"
           sed -i "1i import { FMC_API_BASE } from '@fmc/ui/http';\nexport const FMC_HTTP_CHECK = FMC_API_BASE;" "$app"
           sed -i "1i import { FmcMfaManage } from '@fmc/ui/mfa';\nexport const FMC_MFA_CHECK = FmcMfaManage;" "$app"
@@ -75,6 +76,7 @@ jobs:
           sed -i "1i import { downloadBlob } from '@fmc/ui/files';\nexport const FMC_FILES_CHECK = downloadBlob;" "$app"
           echo "@import '@fmc/ui/styles/dashboard.css';" >> src/styles.css
           echo "@import '@fmc/ui/styles/log.css';" >> src/styles.css
+          echo "@import '@fmc/ui/styles/tabs.css';" >> src/styles.css
       - name: Build the app
         working-directory: compat
         run: npx ng build

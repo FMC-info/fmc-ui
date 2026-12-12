@@ -108,6 +108,17 @@ describe('@fmc/ui/catalog', () => {
     expect(page.querySelector('.fmc-paginator-goto-input')).not.toBeNull();
   });
 
+  it('shows both tab variants, as navigation and as local tabs, and a narrow example', async () => {
+    const page = await render();
+    const host = page.querySelector('[aria-labelledby="fmc-catalog-tabs"]')!;
+    expect(host.querySelectorAll('nav.tabs-lift').length).toBe(2);
+    expect(host.querySelectorAll('nav.tabs-border').length).toBe(2);
+    expect(host.querySelectorAll('[role="tablist"].tabs-lift').length).toBe(1);
+    expect(host.querySelectorAll('[role="tablist"].tabs-border').length).toBe(1);
+    expect(host.querySelectorAll('nav [aria-current="page"]').length).toBe(4);
+    expect(host.querySelector('.fmc-catalog-phone nav')).not.toBeNull();
+  });
+
   it('shows buttons, tags, messages, table, dialog, stat cards, chart and log detail', async () => {
     const host = await render();
     for (const selector of [

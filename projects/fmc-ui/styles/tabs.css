@@ -1,0 +1,95 @@
+/*
+ * Aspetto di @fmc/ui/tabs (S05). Il progetto lo importa nel suo foglio globale, dopo i token:
+ *   @import '@fmc/ui/styles/tabs.css';
+ *
+ * - In @layer utilities e a specificità zero con :where(): DaisyUI scrive `.tab` in sotto-layer di
+ *   `utilities`, e le regole scritte direttamente in `utilities` vincono sui suoi sotto-layer;
+ *   una utility del progetto o lo stile di un componente le corregge senza !important.
+ * - Colori solo dai token del sito: --brand-bg, --brand-border, --brand-text, --brand-text-muted;
+ *   facoltativo --brand-field-radius.
+ * - La scheda attiva è quella con aria-current="page" (navigazione) o aria-selected="true"
+ *   (schede locali): lo stile non sa niente del router.
+ * - Il progetto non mette `tab` e `tabs` nell'exclude di DaisyUI e fa leggere a Tailwind il codice
+ *   del pacchetto, dove le classi sono scritte per intero (@source di fmc-ui-tabs.mjs).
+ * - La sfumatura (1.75rem) è la stessa che scroll.ts tiene come margine attorno alla scheda attiva.
+ */
+
+@layer utilities {
+  :where(fmc-tab-group) {
+    display: block;
+  }
+
+  :where(fmc-tab:not([hidden])) {
+    display: block;
+  }
+
+  :where(.fmc-tabs, .fmc-tab-list) {
+    --tab-height: 2.75rem;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    box-shadow: inset 0 -1px 0 var(--brand-border);
+  }
+
+  :where(.fmc-tabs, .fmc-tab-list) > :where(.tab) {
+    flex: none;
+    min-width: 2.75rem;
+    white-space: nowrap;
+    color: var(--brand-text-muted);
+    --tab-bg: var(--brand-bg);
+    --tab-border-color: var(--brand-border);
+  }
+
+  /* Menu: le schede non attive non hanno barra sotto; la sottolineatura è solo dell'attiva
+     (Daisy le dà currentColor sul suo :before) */
+  :where(.fmc-tabs-menu) > :where(.tab) {
+    --tab-border-color: transparent;
+  }
+
+  :where(.fmc-tabs, .fmc-tab-list) > :where(.tab:hover) {
+    color: var(--brand-text);
+  }
+
+  :where(.fmc-tabs, .fmc-tab-list) > :where(.tab[aria-current='page'], .tab[aria-selected='true']) {
+    color: var(--brand-text);
+  }
+
+  /* Sfumatura ai bordi, solo dalla parte dove c'è altro da scorrere (le classi le mette scroll.ts) */
+  :where(.fmc-tabs-fade-start) {
+    --fmc-tabs-fade-start: 1.75rem;
+  }
+
+  :where(.fmc-tabs-fade-end) {
+    --fmc-tabs-fade-end: 1.75rem;
+  }
+
+  :where(.fmc-tabs-fade-start, .fmc-tabs-fade-end) {
+    mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      #000 var(--fmc-tabs-fade-start, 0px),
+      #000 calc(100% - var(--fmc-tabs-fade-end, 0px)),
+      transparent 100%
+    );
+  }
+
+  /* Riquadro del contenuto: nella variante lift continua la scheda attiva (stesso sfondo e
+     bordo, senza il bordo in alto, che è la linea sotto le schede) */
+  :where(.fmc-tabs-panel) {
+    padding: 1rem;
+    background: var(--brand-bg);
+    color: var(--brand-text);
+  }
+
+  :where(.fmc-tabs-panel-lift) {
+    border: 1px solid var(--brand-border);
+    border-top: 0;
+    border-radius: 0 0 var(--brand-field-radius, 0.5rem) var(--brand-field-radius, 0.5rem);
+  }
+
+  :where(.fmc-tabs-panel-menu) {
+    padding-top: 1.25rem;
+  }
+}

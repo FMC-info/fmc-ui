@@ -201,6 +201,44 @@ Il contenitore non sta nel top layer: un toast mandato mentre una finestra modal
 
 `pageChange` porta pagina e righe; cambiando le righe si riparte dalla prima. Testi da tradurre nel progetto: `report`, `pageLabel` (segnaposto `{page}`, `{pages}`, `{total}`), `navLabel`, `firstLabel`, `prevLabel`, `nextLabel`, `lastLabel`, `sizeLabel`, `gotoLabel`, `gotoButton`, `gotoError` (segnaposto `{pages}`). Token: `--brand-bg`, `--brand-surface`, `--brand-text`, `--brand-text-muted`, `--brand-primary-soft`, `--brand-field-*` (facoltativi).
 
+## Schede (`@fmc/ui/tabs`)
+
+Due varianti, scelte con `variant`: `lift` (schede attaccate al contenuto, `tabs-lift` di DaisyUI: la scheda attiva ha lo stesso sfondo e bordo del riquadro sotto, che la continua) e `menu` (voci in fila, l'attiva sottolineata, contenuto separato sotto, `tabs-border`). Due modi d'uso. Il pacchetto non dipende da `@angular/router`.
+
+Navigazione fra pagine: il progetto proietta i link e ci mette il router; lo stile della scheda attiva si aggancia a `aria-current="page"`.
+
+```html
+<nav fmcTabs variant="lift" label="Customer sections">
+  <a fmcTab routerLink="info" routerLinkActive ariaCurrentWhenActive="page">Info</a>
+  <a fmcTab routerLink="hours" routerLinkActive ariaCurrentWhenActive="page">Hours</a>
+</nav>
+<div fmcTabsPanel variant="lift"><router-outlet /></div>
+```
+
+- `nav[fmcTabs]` (`variant`, `label` obbligatoria): `nav` con `aria-label` e `aria-current`, **non** `role="tablist"` (sono link a pagine). `a[fmcTab]` o `button[fmcTab]` è la scheda; `[fmcTabsPanel]` (`variant`) il riquadro del contenuto con l'aspetto della variante.
+
+Schede locali (il contenuto sta nella stessa pagina):
+
+```html
+<fmc-tab-group variant="menu" label="Customer" [(selectedIndex)]="index">
+  <fmc-tab label="Info">...</fmc-tab>
+  <fmc-tab label="Hours">...</fmc-tab>
+</fmc-tab-group>
+```
+
+- `fmc-tab-group`: `variant`, `label` (nome del `tablist`), `selectedIndex` (da 0, `model`: indice iniziale e output `selectedIndexChange`; fuori intervallo si ferma ai bordi e emette l'indice vero; se una scheda si toglie o si aggiunge prima di quella aperta, resta aperta la stessa scheda). `label` è obbligatoria. `fmc-tab`: `label` obbligatoria, il contenuto è il pannello; le `fmc-tab` sono **solo figli diretti** del gruppo (anche dentro `@if` e `@for`), così due gruppi uno dentro l'altro non si confondono. Le combinazioni con Alt, Ctrl, Cmd o Maiusc non sono intercettate.
+- ARIA completo: `tablist`, `tab`, `tabpanel`, `aria-selected`, `aria-controls` e `aria-labelledby`, una sola scheda nel Tab (`tabindex` mobile). Frecce sinistra e destra (con giro), Home e Fine. **Attivazione automatica** col focus: i pannelli sono già nella pagina, non c'è niente da aspettare; clic, Invio e Spazio aprono la scheda come sempre. I pannelli non attivi restano con `hidden`, così i campi tengono i valori.
+
+Telefono: le schede non vanno a capo ma scorrono in orizzontale, l'area di tocco è di almeno 44 px, la scheda attiva si porta in vista dopo il rendering (solo nel browser e solo se le schede sono più larghe del contenitore) con `scrollTo` sul contenitore, calcolato a mano, senza `scrollIntoView` che sposterebbe anche la pagina; l'attiva resta fuori dalla sfumatura (margine di 32 px). Una sfumatura sul bordo compare solo dalla parte dove c'è altro da scorrere e segue schede aggiunte, tolte o rinominate e i font caricati dopo. Niente `select`. **Solo da sinistra a destra**: scorrimento e sfumature non gestiscono l'RTL.
+
+Stile: un foglio da importare nel CSS globale del progetto, dopo i token (come `form.css`), in `@layer utilities` e a specificità zero con `:where()` (le regole scritte direttamente in `utilities` vincono sui sotto-layer di DaisyUI, dove sta `.tab`):
+
+```css
+@import '@fmc/ui/styles/tabs.css';
+```
+
+Token: `--brand-bg`, `--brand-border`, `--brand-text`, `--brand-text-muted`, facoltativo `--brand-field-radius`. Il progetto fa leggere a Tailwind il codice del pacchetto, dove `tabs`, `tab`, `tabs-lift` e `tabs-border` sono scritti per intero: `@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-tabs.mjs';`, e **non mette `tab` e `tabs` nell'exclude di DaisyUI**. Un esempio per variante e modo d'uso sta nel catalogo.
+
 ## Indirizzo delle API (`@fmc/ui/http`)
 
 I componenti che chiamano il backend (`@fmc/ui/mfa`, `@fmc/ui/settings`) usano indirizzi relativi (`api/...`). Se il progetto ha la lingua nel percorso delle API, o un `<base href>` diverso dal percorso delle API (in sviluppo è spesso `/`), dà il prefisso con il token:
@@ -239,7 +277,7 @@ Il link resta nella pagina mentre si clicca (Firefox non scarica da un link stac
 
 ## Pagina-catalogo (`@fmc/ui/catalog`)
 
-`fmc-catalog` mostra ogni componente del pacchetto in ogni stato con i token del sito (S11): ogni tipo di campo in sei stati (normale, compilato, obbligatorio con aiuto, errore, disabilitato, sola lettura), pulsanti, etichette, messaggi, tabella, finestra con un form, paginatore, toast, schede numeriche, grafico e dettaglio del log. È una pagina per chi sviluppa: testi in inglese, mai servita ai visitatori.
+`fmc-catalog` mostra ogni componente del pacchetto in ogni stato con i token del sito (S11): ogni tipo di campo in sei stati (normale, compilato, obbligatorio con aiuto, errore, disabilitato, sola lettura), pulsanti, etichette, messaggi, tabella, finestra con un form, paginatore, schede (`tabs`, le due varianti), toast, schede numeriche, grafico e dettaglio del log. È una pagina per chi sviluppa: testi in inglese, mai servita ai visitatori.
 
 Il progetto la monta in un'app di sola build (in fmcinfo `angular/catalog/`) con i suoi stili e DaisyUI; `prestart` ne fa il prerender in `design/preview/`, da aprire dal PC come file. I componenti del sito pubblico (DaisyUI) li mette il progetto:
 
@@ -265,7 +303,7 @@ Quando esce una versione nuova di Angular dentro l'intervallo, si aggiunge alla 
 ## Struttura
 
 - `projects/fmc-ui/src/`: punto di ingresso principale, quasi vuoto.
-- `projects/fmc-ui/<parte>/`: un punto di ingresso per parte (`format`, poi `core`, `crud`, `table`, `form`, `dialog`...), ognuno con `ng-package.json` e `src/public-api.ts`.
+- `projects/fmc-ui/<parte>/`: un punto di ingresso per parte (`format`, `form`, `dialog`, `paginator`, `tabs`, `feedback`, `dashboard`, `log`, `mfa`, `settings`, `files`, `http`, `testing`, `catalog`), ognuno con `ng-package.json` e `src/public-api.ts`.
 - Grafica solo con i token `--brand-*` e le classi `fmc-`; testi di default in inglese, senza `$localize`: il progetto li traduce (input, `texts`, `FMC_FORM_TEXTS`).
 
 ## Sviluppo

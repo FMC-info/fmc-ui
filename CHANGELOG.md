@@ -1,5 +1,14 @@
 # Changelog
 
+## Non rilasciata (0.5.0)
+
+- Punto di ingresso `@fmc/ui/tabs`, schede in due varianti (`lift`, schede attaccate al contenuto su `tabs-lift` di DaisyUI; `menu`, voci in fila con sottolineatura su `tabs-border`) e due modi d'uso. Navigazione: `nav[fmcTabs]` (`variant`, `label`) con `a[fmcTab]` proiettati e il riquadro `[fmcTabsPanel]`; la scheda attiva è quella con `aria-current="page"` e il pacchetto non dipende da `@angular/router`. Schede locali: `fmc-tab-group` (`variant`, `label` obbligatoria, `selectedIndex` in `model`, che segue la scheda aperta se ne cambia l'elenco; `fmc-tab` solo figli diretti) con `fmc-tab` (`label`), ARIA completo, frecce, Home e Fine, attivazione automatica col focus. Sul telefono scorrono in orizzontale, area di tocco di 44 px, scheda attiva portata in vista con `scrollTo` sul contenitore (non `scrollIntoView`) e fuori dalla sfumatura, sfumatura ai bordi solo dove c'è altro da scorrere. Stile nel foglio `@fmc/ui/styles/tabs.css`. **Solo da sinistra a destra** (niente RTL).
+- Catalogo: sezione «Tabs» con le due varianti nei due modi d'uso e un esempio largo 360 px.
+
+### Per aggiornare
+
+1. **Schede**: chi vuole usarle importa il foglio nel CSS globale (`@import '@fmc/ui/styles/tabs.css';`, in `@layer utilities`), fa leggere a Tailwind il codice del punto di ingresso (`@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-tabs.mjs';`), non mette `tab` e `tabs` nell'exclude di DaisyUI e ha i token `--brand-bg`, `--brand-border`, `--brand-text`, `--brand-text-muted`. Niente cambia per chi non le usa.
+
 ## 0.4.0 (2026-12-11)
 
 - **Costruita con Angular 22 e TypeScript 6** (K09): `peerDependencies` di `@angular/common`, `core` e `forms` a `>=22.0.0 <25.0.0`; Angular 21 non è più ammesso. CI: test e build con Angular 22, prova di un'app Angular 22 (via il job con Angular 21 e quello separato per la 22).

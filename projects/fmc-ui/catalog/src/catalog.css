@@ -63,6 +63,11 @@
 .fmc-catalog-tip-open .fmc-field-tip-bubble::after {
   inset-inline-start: 84px;
 }
+/* Larghezza di un telefono, per vedere lo scorrimento delle schede */
+.fmc-catalog-phone {
+  width: 360px;
+  max-width: 100%;
+}
 .fmc-catalog-actions {
   justify-content: flex-end;
 }
