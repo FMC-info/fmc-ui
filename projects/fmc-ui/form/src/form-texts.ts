@@ -20,6 +20,16 @@ export interface FmcFormTexts {
   chooseImage: string;
   changeFile: string;
   changeImage: string;
+  // Campo file `clearable`, con un file salvato: «Rimuovi» e, a rimozione fatta, «Annulla»
+  removeFile: string;
+  undoRemoveFile: string;
+  /** Nome accessibile dei due pulsanti; `{label}` è l'etichetta del campo. */
+  removeFileLabel: string;
+  undoRemoveFileLabel: string;
+  /** Testo sotto il campo (e annuncio) quando il file è segnato da togliere. */
+  fileWillBeRemoved: string;
+  /** Annuncio ai lettori di schermo quando si annulla la rimozione. */
+  fileRemovalCancelled: string;
   /** Il browser non sa disegnare l'immagine scelta; `{name}` è il nome del file. */
   previewUnavailable: string;
   /** Nome del pallino del tooltip per i lettori di schermo; `{label}` è l'etichetta del campo. */
@@ -61,6 +71,12 @@ export const FMC_FORM_TEXTS_EN: FmcFormTexts = {
   chooseImage: 'Choose image',
   changeFile: 'Change file',
   changeImage: 'Change image',
+  removeFile: 'Remove',
+  undoRemoveFile: 'Cancel',
+  removeFileLabel: 'Remove {label}',
+  undoRemoveFileLabel: 'Cancel removal of {label}',
+  fileWillBeRemoved: 'The file will be removed when you save.',
+  fileRemovalCancelled: 'Removal cancelled.',
   previewUnavailable: 'No preview for {name}: the browser cannot show this image.',
   moreInfo: 'More information about {label}',
   selectPlaceholder: 'Select…',

@@ -14,6 +14,7 @@ export * from './field-errors';
 export * from './field-base';
 export * from './field-tip';
 export * from './field-frame';
+export * from './field-group';
 export * from './text-field';
 export * from './textarea-field';
 export * from './number-field';

@@ -41,6 +41,12 @@
   letter-spacing: 0.05em;
   opacity: 0.7;
 }
+/* Contenuto di un gruppo di campi con la sua griglia: il gruppo non la decide */
+.fmc-catalog-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 1rem;
+}
 .fmc-catalog-row {
   display: flex;
   flex-wrap: wrap;

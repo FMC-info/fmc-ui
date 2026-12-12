@@ -291,6 +291,39 @@
   :where(.fmc-file-pick) {
     position: relative;
     display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  /* «Rimuovi» e «Annulla» (campo clearable): pulsante tenue accanto a quello di scelta, area di
+     tocco di 44 px */
+  :where(.fmc-file-remove) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    font: inherit;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--brand-field-text);
+    background: transparent;
+    border: 1px solid var(--brand-field-border);
+    border-radius: var(--brand-field-radius);
+    cursor: pointer;
+  }
+
+  :where(.fmc-file-remove:hover) {
+    border-color: var(--brand-field-focus);
+  }
+
+  :where(.fmc-file-remove:focus-visible) {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    border-color: var(--brand-field-focus);
+    box-shadow: 0 0 0 3px var(--brand-field-ring);
   }
 
   :where(.fmc-file-input) {
@@ -357,6 +390,41 @@
     font-size: 0.85rem;
     color: var(--brand-field-text);
     overflow-wrap: anywhere;
+  }
+
+  /* Gruppo di campi (fmc-field-group): fieldset con titolo e un riquadro leggero. Il contenuto
+     decide la sua griglia: il fieldset non è né flex né grid, e min-width: 0 evita che il
+     contenuto largo lo allarghi oltre la pagina (default del fieldset: min-content) */
+  :where(fmc-field-group) {
+    display: block;
+    min-width: 0;
+  }
+
+  /* Spazio fra i figli diretti (dal secondo in poi, dopo la legend): una griglia del contenuto
+     resta quella del contenuto */
+  :where(.fmc-field-group > legend ~ * ~ *) {
+    margin-top: 1rem;
+  }
+
+  :where(.fmc-field-group) {
+    min-width: 0;
+    margin: 0;
+    padding: 1rem;
+    border: 1px solid var(--brand-field-border);
+    border-radius: var(--brand-field-radius);
+  }
+
+  :where(.fmc-field-group-legend) {
+    padding: 0 0.5rem;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--brand-field-text);
+  }
+
+  @media (min-width: 640px) {
+    :where(.fmc-field-group) {
+      padding: 1.25rem;
+    }
   }
 
   /* Gruppo di caselle */

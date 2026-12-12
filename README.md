@@ -52,6 +52,8 @@ Da sapere:
 - La select in sola lettura si mostra disabilitata (il controllo nativo non ha una sola lettura).
 - `fmc-file-field` si vede come un pulsante tenue («Choose image», «Change file»… da `FMC_FORM_TEXTS`), che è una seconda etichetta del campo nativo: il campo resta nella pagina, fuori dalla vista ma raggiungibile da tastiera (Spazio o Invio aprono la scelta). Non accetta più un file trascinato sopra. Sotto il pulsante: nome e peso del file scelto (in `aria-describedby`) e, per ogni immagine scelta, l'anteprima, o il testo `previewUnavailable` se il browser non sa disegnarla (es. HEIC). Con `image`, prima della scelta, l'anteprima di `currentUrl`.
 - `fmc-file-field` ha come valore il `File` scelto (o `null`): un file di un tipo che non rispetta `accept` (estensioni, tipi MIME, famiglie come `image/*`; funzione `fileMatchesAccept`) o oltre `maxSize` (byte) non entra nel form, mostra subito il suo errore (`fileWrongType` con `{types}`, `fileTooLarge` con `{max}`, o gli input `wrongTypeMessage` e `tooLargeMessage`) e lascia il controllo non valido (`fileType`, `fileTooLarge`) finché non se ne sceglie un altro. La finestra del browser filtra già con `accept`, ma «Tutti i file» la salta. Con `currentUrl` mostra il file già salvato e `required` non vale più. Limiti e formati li legge il progetto dai metadati del backend. Con `aspectRatio` (e `cropMaxSize`, default 1024) l'immagine scelta passa dalla finestra di ritaglio di `@fmc/ui/crop`, se il progetto la registra: vedi la sezione «Ritaglio delle immagini».
+- `fmc-file-field clearable`: con un file salvato (`currentUrl`) compare «Remove»; premuto, il valore del controllo diventa `''` (= da togliere al salvataggio), l'anteprima sparisce, un testo lo dice e il pulsante diventa «Cancel», che rimette `null` (= invariato). Un file scelto dopo «Remove» vince; senza file salvato, con un file appena scelto, disabilitato o in sola lettura non c'è pulsante. Se `currentUrl` si svuota con la rimozione pendente, il valore torna `null` senza segnare il form come modificato. Il valore è quindi `File | '' | null`. Testi: `removeFile`, `undoRemoveFile`, `removeFileLabel`, `undoRemoveFileLabel` (`{label}`), `fileWillBeRemoved`, `fileRemovalCancelled`.
+- `fmc-field-group` (`label`): `fieldset` con `legend` e il contenuto proiettato in un riquadro leggero (token `--brand-field-border`, `--brand-field-text`, `--brand-field-radius`). Non è flex né grid: la griglia dei campi (anche una sottogriglia) resta al contenuto, e `min-width: 0` evita che un contenuto largo allarghi la pagina.
 - I testi propri dei campi (mostra/nascondi password, «seleziona tutti», file troppo grande, errori) hanno il default in inglese (`FMC_FORM_TEXTS_EN`). Il progetto li traduce una volta sola fornendo il token `FMC_FORM_TEXTS` con un oggetto `FmcFormTexts` completo: un testo nuovo del pacchetto diventa un errore di compilazione finché il progetto non lo traduce. Gli input dei singoli campi (`showLabel`, `hideLabel`, `emptyLabel`, `selectAllLabel`, `deselectAllLabel`, `tooLargeMessage`) restano e, se passati, vincono sul token.
 
 ```ts
@@ -205,7 +207,7 @@ Il contenitore non sta nel top layer: un toast mandato mentre una finestra modal
 
 ## Schede (`@fmc/ui/tabs`)
 
-Due varianti, scelte con `variant`: `lift` (schede attaccate al contenuto, `tabs-lift` di DaisyUI: la scheda attiva ha lo stesso sfondo e bordo del riquadro sotto, che la continua) e `menu` (voci in fila, l'attiva sottolineata, contenuto separato sotto, `tabs-border`). Due modi d'uso. Il pacchetto non dipende da `@angular/router`.
+Due varianti, scelte con `variant`: `lift` (schede attaccate al contenuto, `tabs-lift` di DaisyUI: la scheda attiva ha colori pieni e il riquadro sotto ha il suo bordo) e `menu` (voci in fila, l'attiva sottolineata, contenuto separato sotto, `tabs-border`). Due modi d'uso. Il pacchetto non dipende da `@angular/router`.
 
 Navigazione fra pagine: il progetto proietta i link e ci mette il router; lo stile della scheda attiva si aggancia a `aria-current="page"`.
 
@@ -239,7 +241,9 @@ Stile: un foglio da importare nel CSS globale del progetto, dopo i token (come `
 @import '@fmc/ui/styles/tabs.css';
 ```
 
-Token: `--brand-bg`, `--brand-border`, `--brand-text`, `--brand-text-muted`, facoltativo `--brand-field-radius`. Il progetto fa leggere a Tailwind il codice del pacchetto, dove `tabs`, `tab`, `tabs-lift` e `tabs-border` sono scritti per intero: `@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-tabs.mjs';`, e **non mette `tab` e `tabs` nell'exclude di DaisyUI**. Un esempio per variante e modo d'uso sta nel catalogo.
+Nella variante `lift` la scheda attiva ha fondo `--brand-primary`, testo `--brand-on-primary` e una barra di 3 px in alto dello stesso colore del testo; col giallo `#ffc451` e il nero `#151515` il contrasto è 11,5:1.
+
+Token: `--brand-bg`, `--brand-border`, `--brand-text`, `--brand-text-muted`, `--brand-primary`, `--brand-on-primary`, facoltativo `--brand-field-radius`. Il progetto fa leggere a Tailwind il codice del pacchetto, dove `tabs`, `tab`, `tabs-lift` e `tabs-border` sono scritti per intero: `@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-tabs.mjs';`, e **non mette `tab` e `tabs` nell'exclude di DaisyUI**. Un esempio per variante e modo d'uso sta nel catalogo.
 
 ## Riordino delle righe (`@fmc/ui/reorder`)
 

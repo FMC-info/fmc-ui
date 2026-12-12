@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Injector,
   booleanAttribute,
   computed,
   inject,
@@ -9,8 +10,16 @@ import {
   effect,
   isDevMode,
   signal,
+  untracked,
 } from '@angular/core';
-import type { ValidationErrors, Validator } from '@angular/forms';
+import {
+  FormControl,
+  FormControlDirective,
+  FormControlName,
+  NgControl,
+  type ValidationErrors,
+  type Validator,
+} from '@angular/forms';
 import { FmcFieldBase, provideFieldAccessor, provideFieldValidator } from './field-base';
 import { FmcFieldFrame } from './field-frame';
 import { FMC_IMAGE_CROPPER, type FmcImageCropper, type FmcImageCropResult } from './image-cropper';
@@ -68,7 +77,8 @@ export function fileMatchesAccept(file: File, accept: string | null | undefined)
 /**
  * File e immagine (U17): un solo campo. Formati (`accept`) e peso massimo (`maxSize`, in byte)
  * li passa chi compone il form, letti dai metadati del backend: mai scritti nel frontend.
- * Il valore è il File scelto, o null. Un file di un tipo non ammesso o più pesante del limite
+ * Il valore è il File scelto, `null` (invariato) o `''` (togliere il file salvato, solo con
+ * `clearable`: vedi l'input). Un file di un tipo non ammesso o più pesante del limite
  * non entra nel form: il campo lo dice subito (`wrongTypeMessage` con {types}, `tooLargeMessage`
  * con {max}) e il controllo resta non valido (`fileType`, `fileTooLarge`) finché non si sceglie
  * un altro file: il form non si salva senza il file credendo di averlo caricato. Il server lo
@@ -118,7 +128,7 @@ export function fileMatchesAccept(file: File, accept: string | null | undefined)
           [attr.name]="name()"
           [attr.accept]="accept()"
           [disabled]="isDisabled() || readonly()"
-          [required]="required() && !currentUrl()"
+          [required]="required() && (!currentUrl() || removed())"
           [attr.aria-required]="required() || null"
           [attr.aria-invalid]="fieldError() ? true : null"
           [attr.aria-describedby]="fileDescribedBy()"
@@ -134,7 +144,35 @@ export function fileMatchesAccept(file: File, accept: string | null | undefined)
           ></i>
           <span>{{ buttonText() }}</span>
         </label>
+        <!-- Un solo pulsante che cambia testo: il focus resta dov'è. Il nome accessibile
+             comincia con il testo visibile e ha l'etichetta del campo -->
+        @if (canRemove()) {
+          <button
+            type="button"
+            class="fmc-file-remove"
+            [attr.aria-label]="removeAriaLabel()"
+            (click)="toggleRemoval()"
+          >
+            <i
+              class="bi"
+              [class.bi-trash]="!removed()"
+              [class.bi-arrow-counterclockwise]="removed()"
+              aria-hidden="true"
+            ></i>
+            <span>{{ removeText() }}</span>
+          </button>
+        }
       </div>
+      @if (removed()) {
+        <p class="fmc-file-info" [id]="removedId()">{{ texts.fileWillBeRemoved }}</p>
+      }
+      <!-- Annuncio ai lettori di schermo: l'elemento c'è sempre (nei campi clearable), solo il
+           testo cambia -->
+      @if (clearable()) {
+        <span class="fmc-field-label-hidden" role="status" aria-live="polite">{{
+          announcement()
+        }}</span>
+      }
       @if (chosen(); as file) {
         <p class="fmc-file-info" [id]="infoId()">{{ file.name }} · {{ size(file.size) }}</p>
       }
@@ -149,7 +187,7 @@ export function fileMatchesAccept(file: File, accept: string | null | undefined)
     </fmc-field-frame>
   `,
 })
-export class FmcFileField extends FmcFieldBase<File> implements Validator {
+export class FmcFileField extends FmcFieldBase<File | ''> implements Validator {
   readonly accept = input<string | null | undefined>(null);
   readonly maxSize = input<number | null | undefined>(null);
   readonly image = input(false, { transform: booleanAttribute });
@@ -163,6 +201,13 @@ export class FmcFileField extends FmcFieldBase<File> implements Validator {
   readonly aspectRatio = input<number | null, number | string | null | undefined>(null, {
     transform: toAspectRatio,
   });
+  /**
+   * Con un file già salvato (`currentUrl`) compare «Rimuovi»: il valore diventa `''` (da togliere
+   * al salvataggio), l'anteprima sparisce e il pulsante diventa «Annulla», che rimette `null`
+   * (invariato). Scegliere un file dopo «Rimuovi» vince. Niente pulsante senza file salvato, con
+   * un file appena scelto, disabilitato o in sola lettura.
+   */
+  readonly clearable = input(false, { transform: booleanAttribute });
   /** Lato maggiore massimo, in pixel, dell'immagine ritagliata. */
   readonly cropMaxSize = input<number, number | string | null | undefined>(
     FMC_CROP_DEFAULT_MAX_SIZE,
@@ -193,10 +238,41 @@ export class FmcFileField extends FmcFieldBase<File> implements Validator {
   protected readonly infoId = computed(() => `${this.fieldId()}-file`);
   /** Anteprima del file scelto se è un'immagine; altrimenti, con `image`, quella già salvata. */
   protected readonly previewSrc = computed(() =>
-    this.chosen() ? this.preview() : this.image() ? (this.currentUrl() ?? null) : null,
+    this.chosen()
+      ? this.preview()
+      : this.image() && !this.removed()
+        ? (this.currentUrl() ?? null)
+        : null,
+  );
+  /** Il file salvato è segnato da togliere: il valore del controllo è `''`. */
+  protected readonly removed = computed(() => this.clearable() && this.value() === '');
+  /**
+   * L'utente ha premuto «Remove» e non «Cancel»: dura anche se poi sceglie un file e riapre il
+   * selettore annullando, e allora il valore torna `''` invece di perdere la rimozione in silenzio.
+   */
+  private readonly removalPending = signal(false);
+  protected readonly removedId = computed(() => `${this.fieldId()}-removed`);
+  /** Testo detto ai lettori di schermo a ogni cambio di stato (regione sempre presente). */
+  protected readonly announcement = signal('');
+  /** «Rimuovi» solo con un file salvato e nessun file nuovo; «Annulla» finché è da togliere. */
+  protected readonly canRemove = computed(
+    () =>
+      this.clearable() &&
+      !this.isDisabled() &&
+      !this.readonly() &&
+      (this.removed() || (!!this.currentUrl() && !this.chosen())),
+  );
+  protected readonly removeText = computed(() =>
+    this.removed() ? this.texts.undoRemoveFile : this.texts.removeFile,
+  );
+  protected readonly removeAriaLabel = computed(() =>
+    (this.removed() ? this.texts.undoRemoveFileLabel : this.texts.removeFileLabel).replace(
+      '{label}',
+      this.label(),
+    ),
   );
   protected readonly buttonText = computed(() => {
-    const change = !!(this.chosen() || this.currentUrl());
+    const change = !!(this.chosen() || (this.currentUrl() && !this.removed()));
     if (this.isImage()) return change ? this.texts.changeImage : this.texts.chooseImage;
     return change ? this.texts.changeFile : this.texts.chooseFile;
   });
@@ -210,7 +286,13 @@ export class FmcFileField extends FmcFieldBase<File> implements Validator {
   /** Aiuto, tooltip ed errore della base, più nome e peso del file scelto. */
   protected readonly fileDescribedBy = computed(
     () =>
-      [this.describedBy(), this.chosen() ? this.infoId() : ''].filter(Boolean).join(' ') || null,
+      [
+        this.describedBy(),
+        this.chosen() ? this.infoId() : '',
+        this.removed() ? this.removedId() : '',
+      ]
+        .filter(Boolean)
+        .join(' ') || null,
   );
 
   /**
@@ -236,8 +318,35 @@ export class FmcFileField extends FmcFieldBase<File> implements Validator {
     }
   });
 
+  /** Ultimo indirizzo visto di `currentUrl` (null: nessun file salvato). */
+  private lastUrl: string | null = null;
+  private readonly selfInjector = inject(Injector);
+
   constructor() {
     super();
+    // Il file salvato sparisce (dopo il salvataggio la rimozione è stata eseguita): `''` non deve
+    // restare nel controllo e rispedirsi al prossimo invio. Un indirizzo che cambia soltanto (stesso
+    // file, altra query) non annulla la rimozione
+    effect(() => {
+      const url = this.currentUrl() || null;
+      untracked(() => {
+        if (this.lastUrl && !url && this.removed()) this.clearRemoval();
+        // Un file nuovo è stato salvato: la rimozione chiesta prima è superata, e riaprire il
+        // selettore annullando non deve più togliere il file appena salvato
+        else if (url !== this.lastUrl && this.value() instanceof File) {
+          this.removalPending.set(false);
+        }
+        this.lastUrl = url;
+      });
+    });
+    // Senza `clearable` un `''` non ha più senso (il campo non sa più mostrarlo né annullarlo)
+    effect(() => {
+      if (this.clearable()) return;
+      untracked(() => {
+        if (this.value() === '') this.clearRemoval();
+        else this.removalPending.set(false);
+      });
+    });
     inject(DestroyRef).onDestroy(() => {
       this.cropAbort?.abort();
       this.setPreview(null);
@@ -382,6 +491,57 @@ export class FmcFileField extends FmcFieldBase<File> implements Validator {
     );
   }
 
+  /**
+   * «Rimuovi» e «Annulla»: `''` dice al progetto di togliere il file salvato, `null` che non
+   * cambia niente. Un file rifiutato, scelto prima, non c'è più: l'errore sparisce con lui.
+   */
+  protected toggleRemoval(): void {
+    const undo = this.removed();
+    this.cropAbort?.abort();
+    this.cropAbort = null;
+    // In entrambi i versi un file rifiutato di prima non c'è più: via anche il suo errore
+    if (this.rejected()) {
+      this.rejected.set(null);
+      this.revalidate();
+    }
+    this.removalPending.set(!undo);
+    this.announcement.set(undo ? this.texts.fileRemovalCancelled : this.texts.fileWillBeRemoved);
+    this.updateValue(undo ? null : '');
+    this.onTouched();
+  }
+
+  /**
+   * Lo stato da togliere finisce (il file salvato non c'è più, o `clearable` si è spento).
+   * Con un `FormControl` vero, legato con `formControl` o `formControlName`, il valore si scrive
+   * con `setValue` senza passare da `onChange`, che segnerebbe il form come modificato
+   * (`valueChanges` vede un solo `null`). Con `ngModel` o i signal forms `setValue` non
+   * aggiornerebbe il modello del progetto (o non esiste): si passa da `onChange` e il campo
+   * risulta modificato.
+   */
+  private clearRemoval(): void {
+    this.removalPending.set(false);
+    this.announcement.set('');
+    if (this.rejected()) {
+      this.rejected.set(null);
+      this.revalidate();
+    }
+    const ngControl = this.selfInjector.get(NgControl, null, { self: true, optional: true });
+    if (
+      (ngControl instanceof FormControlDirective || ngControl instanceof FormControlName) &&
+      ngControl.control instanceof FormControl
+    ) {
+      this.value.set(null);
+      ngControl.control.setValue(null, { emitModelToViewChange: false });
+    } else {
+      this.updateValue(null);
+    }
+  }
+
+  override writeValue(value: File | '' | null): void {
+    this.removalPending.set(value === '');
+    super.writeValue(value);
+  }
+
   /** Il file scelto entra nel campo (o, se è null, il campo si svuota). */
   private apply(accepted: File | null, element: HTMLInputElement): void {
     // Annullare la scelta svuota il campo: anche il file scelto prima esce dal form
@@ -390,16 +550,23 @@ export class FmcFileField extends FmcFieldBase<File> implements Validator {
     // Anteprima per ogni immagine scelta, anche in un campo file generico
     const isImageFile = !!accepted && (accepted.type || '').toLowerCase().startsWith('image/');
     this.setPreview(isImageFile ? URL.createObjectURL(accepted) : null);
-    this.updateValue(accepted);
+    // Una scelta vuota o rifiutata non annulla una rimozione chiesta prima, nemmeno se nel
+    // frattempo c'era un file nuovo: il valore torna `''` (solo «Cancel» la toglie)
+    this.updateValue(accepted ?? (this.clearable() && this.removalPending() ? '' : null));
+    this.announcement.set('');
     this.onTouched();
   }
 
-  /** Il form può solo svuotare il campo (reset): un file non si scrive in un input. */
-  protected override writeControl(element: HTMLElement, value: File | null): void {
+  /**
+   * Il form può solo svuotare il campo (reset, `''` incluso): un file non si scrive in un input.
+   * `''` lo ha già messo `writeValue` nel valore: qui si toglie ciò che l'utente aveva scelto.
+   */
+  protected override writeControl(element: HTMLElement, value: File | '' | null): void {
     if (value) return;
     this.cropAbort?.abort();
     this.cropAbort = null;
     (element as HTMLInputElement).value = '';
+    this.announcement.set('');
     this.chosen.set(null);
     this.setPreview(null);
     if (this.rejected()) {

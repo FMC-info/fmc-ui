@@ -5,7 +5,8 @@
  * - In @layer utilities e a specificità zero con :where(): DaisyUI scrive `.tab` in sotto-layer di
  *   `utilities`, e le regole scritte direttamente in `utilities` vincono sui suoi sotto-layer;
  *   una utility del progetto o lo stile di un componente le corregge senza !important.
- * - Colori solo dai token del sito: --brand-bg, --brand-border, --brand-text, --brand-text-muted;
+ * - Colori solo dai token del sito: --brand-bg, --brand-border, --brand-text, --brand-text-muted,
+ *   più --brand-primary e --brand-on-primary per la scheda attiva della variante lift;
  *   facoltativo --brand-field-radius.
  * - La scheda attiva è quella con aria-current="page" (navigazione) o aria-selected="true"
  *   (schede locali): lo stile non sa niente del router.
@@ -69,6 +70,38 @@
     color: var(--brand-text);
   }
 
+  /* Solo variante lift: la scheda attiva ha colori pieni, fondo --brand-primary e testo
+     --brand-on-primary, più una barra di 3px in alto dello stesso colore del testo, così lo stato
+     non sta solo nel colore (il giallo sul bianco fa 1,6:1). --tab-bg colora anche i raccordi
+     ai piedi della scheda (::before di Daisy), che quindi restano dello stesso colore. Una
+     scheda disabilitata non è mai «attiva»: resta com'è, tenue ma leggibile. Il focus non ha una
+     regola qui: l'anello di Daisy (2px, currentColor) prende già il colore del testo. */
+  :where(.fmc-tabs-lift)
+    > :where(
+      .tab[aria-current='page']:not([disabled]),
+      .tab[aria-selected='true']:not([disabled])
+    ) {
+    --tab-bg: var(--brand-primary, var(--brand-bg));
+    color: var(--brand-on-primary, var(--brand-text));
+    box-shadow: inset 0 3px 0 var(--brand-on-primary, var(--brand-text));
+  }
+
+  /* Colori forzati (Windows alto contrasto): senza ombre né sfondi, l'attiva si riconosce dal
+     colore di selezione di sistema e dalla barra, che qui è un bordo */
+  @media (forced-colors: active) {
+    :where(.fmc-tabs-lift)
+      > :where(
+        .tab[aria-current='page']:not([disabled]),
+        .tab[aria-selected='true']:not([disabled])
+      ) {
+      forced-color-adjust: none;
+      --tab-bg: Highlight;
+      background-color: Highlight;
+      color: HighlightText;
+      border-top: 3px solid HighlightText;
+    }
+  }
+
   /* Sfumatura ai bordi, solo dalla parte dove c'è altro da scorrere (le classi le mette scroll.ts) */
   :where(.fmc-tabs-fade-start) {
     --fmc-tabs-fade-start: 1.75rem;
@@ -88,8 +121,8 @@
     );
   }
 
-  /* Riquadro del contenuto: nella variante lift continua la scheda attiva (stesso sfondo e
-     bordo, senza il bordo in alto, che è la linea sotto le schede) */
+  /* Riquadro del contenuto: nella variante lift sta sotto le schede con lo stesso bordo, senza il
+     bordo in alto, che è la linea sotto le schede */
   :where(.fmc-tabs-panel) {
     padding: 1rem;
     background: var(--brand-bg);

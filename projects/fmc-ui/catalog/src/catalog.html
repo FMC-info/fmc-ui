@@ -259,6 +259,28 @@
         />
       </div>
       <div>
+        <p class="fmc-catalog-state">Clearable, saved image (Remove)</p>
+        <fmc-file-field
+          label="Dark logo"
+          image
+          clearable
+          accept="image/*"
+          [currentUrl]="savedImage"
+          formControlName="photoClearable"
+        />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Clearable, marked for removal (Cancel)</p>
+        <fmc-file-field
+          label="Dark logo"
+          image
+          clearable
+          accept="image/*"
+          [currentUrl]="savedImage"
+          formControlName="photoRemoved"
+        />
+      </div>
+      <div>
         <p class="fmc-catalog-state">Error from the server wins</p>
         <fmc-text-field
           label="Email"
@@ -267,6 +289,20 @@
           formControlName="email"
         />
       </div>
+    </div>
+
+    <h3>Field group</h3>
+    <div class="fmc-catalog-grid">
+      <fmc-field-group label="Contacts">
+        <fmc-text-field label="Phone" type="tel" formControlName="groupPhone" />
+        <fmc-text-field label="Email" type="email" formControlName="groupEmail" />
+      </fmc-field-group>
+      <fmc-field-group label="Address (two columns)">
+        <div class="fmc-catalog-pair">
+          <fmc-text-field label="Street" formControlName="groupStreet" />
+          <fmc-text-field label="City" formControlName="groupCity" />
+        </div>
+      </fmc-field-group>
     </div>
 
     <h3>Select</h3>
