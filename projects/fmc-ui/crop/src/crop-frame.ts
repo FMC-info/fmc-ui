@@ -59,6 +59,43 @@ export function fmcCropZoomFrame(
   return { x1, y1, x2: x1 + width, y2: y1 + height };
 }
 
+/** Un'area in pixel dell'immagine vera (non di quella in vista). */
+export interface FmcCropRegion {
+  sx: number;
+  sy: number;
+  sw: number;
+  sh: number;
+}
+
+/**
+ * Il riquadro (in pixel dell'immagine in vista, grande `area`) come area dell'immagine vera
+ * (`image`, di cui si disegna). La proporzione della regione è esattamente `aspectRatio`: si parte
+ * dalla larghezza e l'altezza ne segue, così gli arrotondamenti del riquadro non la sporcano. La
+ * regione sta sempre dentro l'immagine: se esce di un pixel per un arrotondamento si sposta, se è
+ * più grande si riduce.
+ */
+export function fmcCropSourceArea(
+  frame: FmcCropBox,
+  area: FmcCropSize,
+  image: FmcCropSize,
+  aspectRatio: number,
+): FmcCropRegion {
+  const scaleX = image.width / area.width;
+  const scaleY = image.height / area.height;
+  let sw = Math.min((frame.x2 - frame.x1) * scaleX, image.width);
+  let sh = sw / aspectRatio;
+  if (sh > image.height) {
+    sh = image.height;
+    sw = sh * aspectRatio;
+  }
+  return {
+    sx: clamp(frame.x1 * scaleX, 0, Math.max(0, image.width - sw)),
+    sy: clamp(frame.y1 * scaleY, 0, Math.max(0, image.height - sh)),
+    sw,
+    sh,
+  };
+}
+
 /** Il riquadro dopo che l'immagine in vista ha cambiato misura (schermo ruotato, finestra). */
 export function fmcCropRescaleFrame(
   frame: FmcCropBox,

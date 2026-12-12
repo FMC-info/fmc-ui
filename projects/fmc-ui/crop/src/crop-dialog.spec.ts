@@ -131,12 +131,12 @@ describe('fmc-crop-dialog', () => {
       expect(cropper.imageFile()!.name).toBe('me.jpg');
       expect(cropper.maintainAspectRatio()).toBe(true);
       expect(cropper.aspectRatio()).toBe(1);
-      // Niente ritaglio a ogni spostamento, niente maniglie da 6 px, lato già ridotto a maxSize
+      // Niente ritaglio a ogni spostamento, niente maniglie da 6 px; la libreria non ridimensiona
+      // niente: il ritaglio lo fa la finestra
       expect(cropper.autoCrop()).toBe(false);
       expect(cropper.hideResizeSquares()).toBe(true);
-      expect(cropper.resizeToWidth()).toBe(1024);
-      expect(cropper.resizeToHeight()).toBe(1024);
-      expect(cropper.onlyScaleDown()).toBe(true);
+      expect(cropper.resizeToWidth()).toBeUndefined();
+      expect(cropper.resizeToHeight()).toBeUndefined();
       expect(cropper.cropperFrameAriaLabel()).toBe(FMC_CROP_TEXTS_EN.frameLabel);
     });
 
@@ -263,32 +263,51 @@ describe('fmc-crop-dialog', () => {
     });
 
     describe('use this area', () => {
-      let drawn: { width: number; height: number }[];
-      let revoked: string[];
+      // L'immagine vera (ridotta, con l'EXIF applicato) che la libreria dice con imageLoaded
+      const transformed = { tag: 'the transformed image' };
+      let draws: { args: unknown[]; canvas: { width: number; height: number } }[];
+      /** Il `toBlob` in sospeso, se un test vuole tenere la finestra al lavoro. */
+      let pendingBlob: (() => void) | null;
+      let holdBlob: boolean;
+
+      const ready = async () => {
+        cropper.imageLoaded.emit({
+          original: { objectUrl: 'blob:o' },
+          transformed: {
+            objectUrl: 'blob:o',
+            image: transformed,
+            size: { width: 4000, height: 3000 },
+          },
+        });
+        await makeReady();
+      };
 
       beforeEach(() => {
-        drawn = [];
-        revoked = [];
-        vi.spyOn(URL, 'revokeObjectURL').mockImplementation((url) => void revoked.push(url));
+        draws = [];
+        pendingBlob = null;
+        holdBlob = false;
         vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (
           this: HTMLCanvasElement,
         ) {
           return {
             fillRect: () => undefined,
-            drawImage: () => drawn.push({ width: this.width, height: this.height }),
+            canvas: this,
+            drawImage: (...args: unknown[]) =>
+              draws.push({ args, canvas: { width: this.width, height: this.height } }),
           } as unknown as CanvasRenderingContext2D;
         } as never);
         vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (
           callback: BlobCallback,
           type?: string,
         ) {
-          callback(new Blob(['pixels'], { type }));
+          const done = () => callback(new Blob(['pixels'], { type }));
+          if (holdBlob) pendingBlob = done;
+          else done();
         } as never);
       });
 
-      it('gives a File of the exact size with the original name, and frees the address', async () => {
-        cropper.crop.mockResolvedValue({ objectUrl: 'blob:cropped', width: 790, height: 789 });
-        await makeReady();
+      it('draws the chosen area straight from the image, never asking the library to crop', async () => {
+        await ready();
         button('Use this area').click();
         await vi.waitFor(() => expect(results).toHaveLength(1));
         const result = results[0];
@@ -296,15 +315,39 @@ describe('fmc-crop-dialog', () => {
         const file = (result as { file: File }).file;
         expect(file.name).toBe('me.jpg');
         expect(file.type).toBe('image/jpeg');
-        expect(drawn).toEqual([{ width: 800, height: 800 }]);
-        expect(cropper.crop).toHaveBeenCalledWith('blob');
-        expect(revoked).toContain('blob:cropped');
+        // Riquadro intero (300 × 300 su 400 × 300 in vista) = area 3000 × 3000 dall'immagine
+        // 4000 × 3000, a partire da x 500; 3000 → 1024 passa per una metà (1500)
+        expect(draws[0].args).toEqual([transformed, 500, 0, 3000, 3000, 0, 0, 1500, 1500]);
+        expect(draws.at(-1)!.canvas).toEqual({ width: 1024, height: 1024 });
+        expect(cropper.crop).not.toHaveBeenCalled();
+      });
+
+      it('follows the zoom and the movement of the frame', async () => {
+        await ready();
+        button('Zoom in').click();
+        await flush();
+        slider().value = '2';
+        slider().dispatchEvent(new Event('input'));
+        await flush();
+        button('Use this area').click();
+        await vi.waitFor(() => expect(results).toHaveLength(1));
+        // Zoom 2: riquadro 150 × 150 attorno al centro (200, 150) = area 1500 × 1500 da (1250, 750)
+        expect(draws[0].args).toEqual([transformed, 1250, 750, 1500, 1500, 0, 0, 1024, 1024]);
+        expect(draws).toHaveLength(1);
+      });
+
+      it('uses the frame the library moved last (arrow keys, finger)', async () => {
+        await ready();
+        cropper.cropperChange.emit({ x1: 0, y1: 0, x2: 150, y2: 150 });
+        await flush();
+        button('Use this area').click();
+        await vi.waitFor(() => expect(results).toHaveLength(1));
+        expect(draws[0].args).toEqual([transformed, 0, 0, 1500, 1500, 0, 0, 1024, 1024]);
       });
 
       it('is busy while it works: no second click, no closing, focus kept, state announced', async () => {
-        let finish!: (v: unknown) => void;
-        cropper.crop.mockReturnValue(new Promise((resolve) => (finish = resolve)));
-        await makeReady();
+        holdBlob = true;
+        await ready();
         const apply = button('Use this area');
         apply.focus();
         apply.click();
@@ -326,14 +369,15 @@ describe('fmc-crop-dialog', () => {
           .querySelector('dialog')!
           .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         expect(results).toEqual([]);
-        expect(cropper.crop).toHaveBeenCalledTimes(1);
-        finish({ objectUrl: 'blob:cropped' });
+        // Un solo disegno finale in corso: il secondo clic non ne fa partire un altro
+        expect(draws).toHaveLength(2);
+        pendingBlob!();
         await vi.waitFor(() => expect(results).toHaveLength(1));
       });
 
       it('does not change the zoom with the slider while busy: the handle goes back', async () => {
-        cropper.crop.mockReturnValue(new Promise(() => undefined));
-        await makeReady();
+        holdBlob = true;
+        await ready();
         button('Use this area').click();
         await flush();
         slider().value = '3';
@@ -341,19 +385,12 @@ describe('fmc-crop-dialog', () => {
         await flush();
         expect(slider().value).toBe('1');
         expect(cropper.cropper()).toEqual(full);
-      });
-
-      it('lets go of the cropped image at the end', async () => {
-        cropper.crop.mockResolvedValue({ objectUrl: 'blob:cropped' });
-        await makeReady();
-        button('Use this area').click();
+        pendingBlob!();
         await vi.waitFor(() => expect(results).toHaveLength(1));
-        expect(FakeImage.sources.at(-1)).toBe('');
       });
 
-      it('refuses with the failure text when the library gives nothing', async () => {
+      it('refuses with the failure text when the library never gave the image', async () => {
         vi.spyOn(console, 'error').mockImplementation(() => undefined);
-        cropper.crop.mockResolvedValue({ objectUrl: null });
         await makeReady();
         button('Use this area').click();
         await vi.waitFor(() => expect(results).toHaveLength(1));
@@ -364,12 +401,10 @@ describe('fmc-crop-dialog', () => {
         vi.spyOn(console, 'error').mockImplementation(() => undefined);
         vi.mocked(HTMLCanvasElement.prototype.toBlob).mockImplementation(((cb: BlobCallback) =>
           cb(null)) as never);
-        cropper.crop.mockResolvedValue({ objectUrl: 'blob:cropped' });
-        await makeReady();
+        await ready();
         button('Use this area').click();
         await vi.waitFor(() => expect(results).toHaveLength(1));
         expect(results[0]).toEqual({ status: 'refused', message: FMC_CROP_TEXTS_EN.failed });
-        expect(revoked).toContain('blob:cropped');
       });
     });
 

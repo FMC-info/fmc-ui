@@ -22,17 +22,13 @@ import {
   FMC_CROP_ZOOM_MIN,
   FMC_CROP_ZOOM_STEP,
   fmcCropRescaleFrame,
+  fmcCropSourceArea,
   fmcCropZoomFrame,
   fmcCropZoomOf,
   type FmcCropBox,
   type FmcCropSize,
 } from './crop-frame';
-import {
-  FmcCropError,
-  fmcCropLoadImage,
-  fmcCropPrepareSource,
-  fmcCropRenderFile,
-} from './crop-output';
+import { FmcCropError, fmcCropPrepareSource, fmcCropRenderArea } from './crop-output';
 import { FMC_CROP_TEXTS, type FmcCropTexts } from './crop-texts';
 
 let nextId = 0;
@@ -51,9 +47,9 @@ let nextId = 0;
  *   zoom è la misura del riquadro (vedi crop-frame.ts), non un ingrandimento dell'immagine.
  * - Le maniglie di ridimensionamento della libreria sono spente: sono quadrati di 6 px, inutili
  *   col dito, e lo zoom fa la stessa cosa.
- * - Il ritaglio non parte a ogni spostamento (`autoCrop` spento): solo su «Use this area», che
- *   chiede alla libreria un'immagine PNG col lato maggiore già ridotto a `maxSize`, poi
- *   `fmcCropRenderFile` la porta alla misura esatta e al tipo dell'originale.
+ * - La libreria serve solo a mostrare l'immagine e a muovere il riquadro (`autoCrop` spento, mai
+ *   `crop()`): su «Use this area» l'area si calcola dal riquadro (`fmcCropSourceArea`) e
+ *   `fmcCropRenderArea` la disegna direttamente sul canvas della misura esatta.
  * - La libreria crea indirizzi `blob:` per l'immagine, non li libera e li dice solo con
  *   `imageLoaded`: si liberano alla distruzione della finestra. Per questo chi la crea la nasconde
  *   alla chiusura e la distrugge quando `isReleasable()` è vero (`released` lo annuncia), o dopo
@@ -90,9 +86,6 @@ let nextId = 0;
             [autoCrop]="false"
             [hideResizeSquares]="true"
             [format]="'png'"
-            [resizeToWidth]="maxSize()"
-            [resizeToHeight]="maxSize()"
-            [onlyScaleDown]="true"
             [initialStepSize]="10"
             [cropperFrameAriaLabel]="texts.frameLabel"
             [cropper]="frame()"
@@ -201,7 +194,6 @@ export class FmcCropDialog implements OnInit {
       `${new Intl.NumberFormat(this.locale, { maximumFractionDigits: 2 }).format(this.zoom())}×`,
   );
 
-  private readonly cropper = viewChild(ImageCropperComponent);
   private readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
   private readonly cancelButton = viewChild.required<ElementRef<HTMLButtonElement>>('cancelButton');
   private readonly injector = inject(Injector);
@@ -328,23 +320,31 @@ export class FmcCropDialog implements OnInit {
 
   /** «Use this area»: il file ritagliato, della proporzione esatta e senza dati EXIF. */
   protected async apply(): Promise<void> {
-    const cropper = this.cropper();
-    if (!cropper || !this.ready() || this.busy()) return;
+    if (!this.ready() || this.busy()) return;
     this.busy.set(true);
-    let url: string | null = null;
-    let image: HTMLImageElement | null = null;
     try {
-      const event = await cropper.crop('blob');
-      url = event?.objectUrl ?? null;
-      if (!url) throw new FmcCropError('failed');
-      image = await fmcCropLoadImage(url);
-      const file = await fmcCropRenderFile(image, this.file(), this.aspectRatio(), this.maxSize());
+      // La libreria non ritaglia: ha già dato l'immagine (ridotta, con l'EXIF applicato) e il
+      // riquadro. L'area si calcola in pixel di quell'immagine e si disegna direttamente sul
+      // canvas finale: niente PNG intermedio, niente ridimensionamento in JavaScript
+      const loaded = this.loaded;
+      const frame = this.frame();
+      if (!loaded || !frame || !this.area) throw new FmcCropError('failed');
+      const region = fmcCropSourceArea(
+        frame,
+        this.area,
+        loaded.transformed.size,
+        this.aspectRatio(),
+      );
+      const file = await fmcCropRenderArea(
+        loaded.transformed.image,
+        region,
+        this.file(),
+        this.aspectRatio(),
+        this.maxSize(),
+      );
       this.finish({ status: 'done', file });
     } catch (error) {
       this.fail(error);
-    } finally {
-      if (url) URL.revokeObjectURL(url);
-      if (image) image.src = '';
     }
   }
 

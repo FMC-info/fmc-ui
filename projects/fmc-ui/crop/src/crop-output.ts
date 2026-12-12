@@ -7,6 +7,8 @@
  * vuoto: si caricherebbe un quadrato bianco senza errore.
  */
 
+import type { FmcCropRegion } from './crop-frame';
+
 /** Tipi che escono com'erano; gli altri (bmp, avif…) escono in PNG, senza perdita. */
 const KEEP_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const EXTENSIONS: Record<string, string[]> = {
@@ -229,40 +231,59 @@ export async function fmcCropPrepareSource(
 }
 
 /**
- * Disegna `source` (l'area già ritagliata, di proporzione quasi giusta) su un canvas della misura
- * esatta e ne fa un File col nome e il tipo dell'originale. Un JPEG non ha trasparenza: lo sfondo
- * è bianco, non nero. Tipo ed estensione sono quelli che il browser ha davvero prodotto
- * (`blob.type`: Safari dà un PNG se non sa fare WebP). Errori: `tooSmall` se nessuna misura
- * intera rispetta la proporzione, `failed` per il resto.
+ * Disegna l'area `region` di `source` (l'immagine, già ridotta e con l'EXIF applicato) su un
+ * canvas della misura esatta e ne fa un File col nome e il tipo dell'originale: un solo
+ * `drawImage` dall'immagine, un solo `toBlob`, niente PNG intermedio. Se la riduzione supera 2×
+ * si passa per canvas a metà misura (un solo salto grande dà bordi seghettati anche con
+ * `imageSmoothingQuality: 'high'`). Un JPEG non ha trasparenza: lo sfondo è bianco, non nero. Tipo
+ * ed estensione sono quelli che il browser ha davvero prodotto (`blob.type`: Safari dà un PNG se
+ * non sa fare WebP). Errori: `tooSmall` se nessuna misura intera rispetta la proporzione, `failed`
+ * per il resto.
  */
-export async function fmcCropRenderFile(
-  source: HTMLImageElement,
+export async function fmcCropRenderArea(
+  source: CanvasImageSource,
+  region: FmcCropRegion,
   original: File,
   aspectRatio: number,
   maxSize: number,
 ): Promise<File> {
   const wanted = fmcCropOutputType(original.type);
-  const size = fmcCropOutputSize(
-    source.naturalWidth || source.width,
-    source.naturalHeight || source.height,
-    aspectRatio,
-    maxSize,
-  );
+  const size = fmcCropOutputSize(region.sw, region.sh, aspectRatio, maxSize);
   if (!size) throw new FmcCropError('tooSmall');
   const { width, height } = size;
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  try {
+  const canvases: HTMLCanvasElement[] = [];
+  const newCanvas = (w: number, h: number): CanvasRenderingContext2D => {
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    canvases.push(canvas);
     const context = canvas.getContext('2d');
     if (!context) throw new FmcCropError('failed');
+    context.imageSmoothingQuality = 'high';
+    return context;
+  };
+  try {
+    let current = source;
+    let { sx, sy, sw, sh } = region;
+    // Mezza misura alla volta finché manca più di un fattore 2 alla misura finale
+    while (sw / width > 2 && sh / height > 2) {
+      const w = Math.max(width, Math.ceil(sw / 2));
+      const h = Math.max(height, Math.ceil(sh / 2));
+      const half = newCanvas(w, h);
+      half.drawImage(current, sx, sy, sw, sh, 0, 0, w, h);
+      current = half.canvas;
+      sx = 0;
+      sy = 0;
+      sw = w;
+      sh = h;
+    }
+    const context = newCanvas(width, height);
     if (wanted === 'image/jpeg') {
       context.fillStyle = '#ffffff';
       context.fillRect(0, 0, width, height);
     }
-    context.imageSmoothingQuality = 'high';
-    context.drawImage(source, 0, 0, width, height);
-    const blob = await canvasToBlob(canvas, wanted, FMC_CROP_QUALITY);
+    context.drawImage(current, sx, sy, sw, sh, 0, 0, width, height);
+    const blob = await canvasToBlob(context.canvas, wanted, FMC_CROP_QUALITY);
     if (!blob) throw new FmcCropError('failed');
     const actual = (blob.type || wanted).toLowerCase();
     return new File([blob], fmcCropOutputName(original.name, actual), {
@@ -270,7 +291,10 @@ export async function fmcCropRenderFile(
       lastModified: Date.now(),
     });
   } finally {
-    canvas.width = 0;
-    canvas.height = 0;
+    // Libera subito la memoria dei canvas (su telefono pesa)
+    for (const canvas of canvases) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
   }
 }

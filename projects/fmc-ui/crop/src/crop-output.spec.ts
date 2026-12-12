@@ -4,7 +4,7 @@ import {
   fmcCropOutputSize,
   fmcCropOutputType,
   fmcCropPrepareSource,
-  fmcCropRenderFile,
+  fmcCropRenderArea,
   fmcCropSourceScale,
   fmcCropSupport,
 } from './crop-output';
@@ -339,33 +339,45 @@ describe('preparing the photo for the cropper', () => {
   });
 });
 
-describe('drawing the file', () => {
+describe('drawing the file from the chosen area', () => {
+  interface Draw {
+    args: unknown[];
+    /** Misura del canvas su cui si disegna, presa al momento del disegno. */
+    canvas: { width: number; height: number };
+  }
   interface FakeContext {
     fillStyle: string;
     imageSmoothingQuality: string;
     fillRect: ReturnType<typeof vi.fn>;
-    drawImage: ReturnType<typeof vi.fn>;
+    drawImage: (...args: unknown[]) => void;
+    canvas: HTMLCanvasElement;
   }
-  let context: FakeContext;
-  let sizes: { width: number; height: number }[];
-  let toBlobArgs: [string | undefined, number | undefined] | null;
+  let contexts: FakeContext[];
+  let draws: Draw[];
+  let canvases: HTMLCanvasElement[];
+  let toBlobCalls: [string | undefined, number | undefined][];
+  const source = { name: 'the reduced image' } as unknown as CanvasImageSource;
+  const region = (sw: number, sh = sw, sx = 0, sy = 0) => ({ sx, sy, sw, sh });
+  const jpeg = () => new File(['x'], 'me.jpg', { type: 'image/jpeg' });
 
   beforeEach(() => {
-    context = {
-      fillStyle: '',
-      imageSmoothingQuality: '',
-      fillRect: vi.fn(),
-      drawImage: vi.fn(),
-    };
-    sizes = [];
-    toBlobArgs = null;
+    contexts = [];
+    draws = [];
+    canvases = [];
+    toBlobCalls = [];
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (
       this: HTMLCanvasElement,
     ) {
-      // Misura il canvas quando si disegna: poi viene azzerato per liberare la memoria
-      context.drawImage.mockImplementation(() =>
-        sizes.push({ width: this.width, height: this.height }),
-      );
+      canvases.push(this);
+      const context: FakeContext = {
+        fillStyle: '',
+        imageSmoothingQuality: '',
+        fillRect: vi.fn(),
+        canvas: this,
+        drawImage: (...args: unknown[]) =>
+          draws.push({ args, canvas: { width: this.width, height: this.height } }),
+      };
+      contexts.push(context);
       return context as unknown as CanvasRenderingContext2D;
     } as never);
     vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (
@@ -373,79 +385,126 @@ describe('drawing the file', () => {
       type?: string,
       quality?: number,
     ) {
-      toBlobArgs = [type, quality];
+      toBlobCalls.push([type, quality]);
       callback(new Blob(['pixels'], { type }));
     } as never);
   });
 
   afterEach(() => vi.restoreAllMocks());
 
-  const image = (width: number, height: number) =>
-    ({ naturalWidth: width, naturalHeight: height, width, height }) as HTMLImageElement;
-
-  it('returns a File with the original name and type, in the exact size', async () => {
-    const original = new File(['x'], 'me.jpg', { type: 'image/jpeg' });
-    const file = await fmcCropRenderFile(image(2000, 2001), original, 1, 1024);
+  it('draws the area straight from the image in one pass, in the exact size, with one blob', async () => {
+    const file = await fmcCropRenderArea(source, region(1500, 1500, 100, 50), jpeg(), 1, 1024);
     expect(file).toBeInstanceOf(File);
     expect(file.name).toBe('me.jpg');
     expect(file.type).toBe('image/jpeg');
-    expect(sizes).toEqual([{ width: 1024, height: 1024 }]);
-    expect(toBlobArgs).toEqual(['image/jpeg', FMC_CROP_QUALITY]);
-    // Disegna l'immagine ritagliata intera su tutto il canvas
-    expect(context.drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 1024, 1024);
+    // 1500 → 1024 non arriva a un fattore 2: un solo disegno, da quell'area dell'immagine
+    expect(draws).toEqual([
+      {
+        args: [source, 100, 50, 1500, 1500, 0, 0, 1024, 1024],
+        canvas: { width: 1024, height: 1024 },
+      },
+    ]);
+    expect(toBlobCalls).toEqual([['image/jpeg', FMC_CROP_QUALITY]]);
+    expect(contexts.every((c) => c.imageSmoothingQuality === 'high')).toBe(true);
   });
 
-  it('paints a white background under a JPEG, which has no transparency', async () => {
-    await fmcCropRenderFile(
-      image(500, 500),
-      new File(['x'], 'a.jpg', { type: 'image/jpeg' }),
-      1,
-      1024,
-    );
-    expect(context.fillStyle).toBe('#ffffff');
-    expect(context.fillRect).toHaveBeenCalledWith(0, 0, 500, 500);
+  it('keeps the exact proportion in whole pixels from a region that is not whole', async () => {
+    await fmcCropRenderArea(source, region(1503.7, 1503.7, 12.3, 4.4), jpeg(), 1, 1024);
+    expect(draws[0].canvas).toEqual({ width: 1024, height: 1024 });
+    await fmcCropRenderArea(source, region(1200.4, 900.3), jpeg(), 4 / 3, 1024);
+    expect(draws[1].canvas).toEqual({ width: 1024, height: 768 });
+  });
+
+  it('never enlarges: a small area gives a small file', async () => {
+    await fmcCropRenderArea(source, region(300, 300), jpeg(), 1, 1024);
+    expect(draws.at(-1)!.canvas).toEqual({ width: 300, height: 300 });
+  });
+
+  it('goes through half sizes when the reduction is more than 2×, never by one big jump', async () => {
+    const original = new File(['x'], 'big.png', { type: 'image/png' });
+    await fmcCropRenderArea(source, region(4000), original, 1, 1024);
+    // 4000 / 1024 = 3,9 → una metà (2000, 1,95×) poi la misura finale
+    expect(draws.map((d) => d.canvas)).toEqual([
+      { width: 2000, height: 2000 },
+      { width: 1024, height: 1024 },
+    ]);
+    expect(draws[0].args).toEqual([source, 0, 0, 4000, 4000, 0, 0, 2000, 2000]);
+    // Il secondo disegno parte dal canvas a metà, per intero
+    expect(draws[1].args[0]).toBe(canvases[0]);
+    expect(draws[1].args.slice(1)).toEqual([0, 0, 2000, 2000, 0, 0, 1024, 1024]);
+    expect(toBlobCalls).toHaveLength(1);
+  });
+
+  it('halves as many times as needed, and every step is at most 2× the next', async () => {
+    await fmcCropRenderArea(source, region(9000), jpeg(), 1, 1024);
+    expect(draws.map((d) => d.canvas.width)).toEqual([4500, 2250, 1125, 1024]);
+    expect(toBlobCalls).toHaveLength(1);
+  });
+
+  it('keeps the offset of the area only for the first step', async () => {
+    await fmcCropRenderArea(source, region(3000, 3000, 700, 200), jpeg(), 1, 1024);
+    expect(draws[0].args).toEqual([source, 700, 200, 3000, 3000, 0, 0, 1500, 1500]);
+    expect(draws[1].args.slice(1, 5)).toEqual([0, 0, 1500, 1500]);
+  });
+
+  it('frees every canvas it made, the half ones too', async () => {
+    await fmcCropRenderArea(source, region(9000), jpeg(), 1, 1024);
+    expect(canvases).toHaveLength(4);
+    for (const canvas of canvases) expect(canvas.width).toBe(0);
+  });
+
+  it('paints a white background under a JPEG, only on the final canvas', async () => {
+    await fmcCropRenderArea(source, region(4000), jpeg(), 1, 1024);
+    expect(contexts.map((c) => c.fillRect.mock.calls.length)).toEqual([0, 1]);
+    expect(contexts[1].fillStyle).toBe('#ffffff');
+    expect(contexts[1].fillRect).toHaveBeenCalledWith(0, 0, 1024, 1024);
   });
 
   it('leaves a PNG transparent and renames what is not JPEG, PNG or WebP', async () => {
-    const file = await fmcCropRenderFile(
-      image(800, 600),
+    const file = await fmcCropRenderArea(
+      source,
+      region(800, 600),
       new File(['x'], 'scan.bmp', { type: 'image/bmp' }),
       4 / 3,
       1024,
     );
-    expect(context.fillRect).not.toHaveBeenCalled();
+    expect(contexts.every((c) => c.fillRect.mock.calls.length === 0)).toBe(true);
     expect(file.name).toBe('scan.png');
     expect(file.type).toBe('image/png');
-    expect(sizes).toEqual([{ width: 800, height: 600 }]);
+    expect(draws[0].canvas).toEqual({ width: 800, height: 600 });
   });
 
   it('fails when the canvas cannot be used or gives nothing', async () => {
-    vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue(null as never);
     const original = new File(['x'], 'a.png', { type: 'image/png' });
-    await expect(fmcCropRenderFile(image(10, 10), original, 1, 1024)).rejects.toMatchObject({
+    vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue(null as never);
+    await expect(fmcCropRenderArea(source, region(10), original, 1, 1024)).rejects.toMatchObject({
       reason: 'failed',
     });
-    vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue(context as never);
+    vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue({
+      drawImage: () => undefined,
+      canvas: document.createElement('canvas'),
+    } as never);
     vi.mocked(HTMLCanvasElement.prototype.toBlob).mockImplementation(((cb: BlobCallback) =>
       cb(null)) as never);
-    await expect(fmcCropRenderFile(image(10, 10), original, 1, 1024)).rejects.toMatchObject({
+    await expect(fmcCropRenderArea(source, region(10), original, 1, 1024)).rejects.toMatchObject({
       reason: 'failed',
     });
   });
 
   it('says tooSmall when no whole-pixel size has the proportion', async () => {
     const original = new File(['x'], 'a.png', { type: 'image/png' });
-    await expect(fmcCropRenderFile(image(3, 2), original, 1.91, 1024)).rejects.toMatchObject({
-      reason: 'tooSmall',
-    });
-    expect(context.drawImage).not.toHaveBeenCalled();
+    await expect(
+      fmcCropRenderArea(source, region(3, 2), original, 1.91, 1024),
+    ).rejects.toMatchObject({ reason: 'tooSmall' });
+    expect(draws).toEqual([]);
   });
 
   it('takes type and extension from what the browser really made (Safari gives PNG for WebP)', async () => {
     vi.mocked(HTMLCanvasElement.prototype.toBlob).mockImplementation(((cb: BlobCallback) =>
       cb(new Blob(['png'], { type: 'image/png' }))) as never);
-    const file = await fmcCropRenderFile(
-      image(600, 600),
+    const file = await fmcCropRenderArea(
+      source,
+      region(600),
       new File(['x'], 'me.webp', { type: 'image/webp' }),
       1,
       1024,
@@ -457,12 +516,7 @@ describe('drawing the file', () => {
   it('keeps the wanted type when the browser reports none', async () => {
     vi.mocked(HTMLCanvasElement.prototype.toBlob).mockImplementation(((cb: BlobCallback) =>
       cb(new Blob(['x']))) as never);
-    const file = await fmcCropRenderFile(
-      image(600, 600),
-      new File(['x'], 'me.jpg', { type: 'image/jpeg' }),
-      1,
-      1024,
-    );
+    const file = await fmcCropRenderArea(source, region(600), jpeg(), 1, 1024);
     expect(file.type).toBe('image/jpeg');
   });
 });
