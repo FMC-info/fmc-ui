@@ -51,7 +51,7 @@ Da sapere:
 - `fmc-date-field mode`: `date` (default, controllo nativo), `year` (una select, valore numero), `year-month` (due select, mese e anno, valore `YYYY-MM`; non `input type=month`, che Firefox e Safari mostrano come testo libero) e `month` (una select, valore da 1 a 12). Mesi nella lingua della pagina (`LOCALE_ID`) con `Intl` e l'iniziale maiuscola; anni da `min` e `max` (anche `"2020"` o una data intera), altrimenti quest'anno −10…+10, dal più recente. In `year-month` con una sola parte scelta il form riceve `null` e il campo ha l'errore `incomplete`. Testi `month`, `year` e `selectPlaceholder` di `FMC_FORM_TEXTS`; funzioni `monthNames` e `yearRange`.
 - La select in sola lettura si mostra disabilitata (il controllo nativo non ha una sola lettura).
 - `fmc-file-field` si vede come un pulsante tenue («Choose image», «Change file»… da `FMC_FORM_TEXTS`), che è una seconda etichetta del campo nativo: il campo resta nella pagina, fuori dalla vista ma raggiungibile da tastiera (Spazio o Invio aprono la scelta). Non accetta più un file trascinato sopra. Sotto il pulsante: nome e peso del file scelto (in `aria-describedby`) e, per ogni immagine scelta, l'anteprima, o il testo `previewUnavailable` se il browser non sa disegnarla (es. HEIC). Con `image`, prima della scelta, l'anteprima di `currentUrl`.
-- `fmc-file-field` ha come valore il `File` scelto (o `null`): un file di un tipo che non rispetta `accept` (estensioni, tipi MIME, famiglie come `image/*`; funzione `fileMatchesAccept`) o oltre `maxSize` (byte) non entra nel form, mostra subito il suo errore (`fileWrongType` con `{types}`, `fileTooLarge` con `{max}`, o gli input `wrongTypeMessage` e `tooLargeMessage`) e lascia il controllo non valido (`fileType`, `fileTooLarge`) finché non se ne sceglie un altro. La finestra del browser filtra già con `accept`, ma «Tutti i file» la salta. Con `currentUrl` mostra il file già salvato e `required` non vale più. Limiti e formati li legge il progetto dai metadati del backend.
+- `fmc-file-field` ha come valore il `File` scelto (o `null`): un file di un tipo che non rispetta `accept` (estensioni, tipi MIME, famiglie come `image/*`; funzione `fileMatchesAccept`) o oltre `maxSize` (byte) non entra nel form, mostra subito il suo errore (`fileWrongType` con `{types}`, `fileTooLarge` con `{max}`, o gli input `wrongTypeMessage` e `tooLargeMessage`) e lascia il controllo non valido (`fileType`, `fileTooLarge`) finché non se ne sceglie un altro. La finestra del browser filtra già con `accept`, ma «Tutti i file» la salta. Con `currentUrl` mostra il file già salvato e `required` non vale più. Limiti e formati li legge il progetto dai metadati del backend. Con `aspectRatio` (e `cropMaxSize`, default 1024) l'immagine scelta passa dalla finestra di ritaglio di `@fmc/ui/crop`, se il progetto la registra: vedi la sezione «Ritaglio delle immagini».
 - I testi propri dei campi (mostra/nascondi password, «seleziona tutti», file troppo grande, errori) hanno il default in inglese (`FMC_FORM_TEXTS_EN`). Il progetto li traduce una volta sola fornendo il token `FMC_FORM_TEXTS` con un oggetto `FmcFormTexts` completo: un testo nuovo del pacchetto diventa un errore di compilazione finché il progetto non lo traduce. Gli input dei singoli campi (`showLabel`, `hideLabel`, `emptyLabel`, `selectAllLabel`, `deselectAllLabel`, `tooLargeMessage`) restano e, se passati, vincono sul token.
 
 ```ts
@@ -108,6 +108,7 @@ Dettaglio di una riga del log di fmc-django (`Log.detail`): azione su `badge` di
 <fmc-log-detail
   [detail]="row.detail"
   [type]="row.type"
+  [message]="row.message"
   changesLabel="Changes"
   fieldLabel="Field"
   oldLabel="Before"
@@ -115,6 +116,7 @@ Dettaglio di una riga del log di fmc-django (`Log.detail`): azione su `badge` di
 />
 ```
 
+- `message` (facoltativo, dalla 0.5.0): il testo della riga (`message` di fmc-django 0.4.0 e dopo), in cima come testo semplice; senza, o vuoto, non compare niente. Non conta per `hasFmcLogDetail`: la riga si apre solo se ci sono modifiche o istantanea.
 - `hasFmcLogDetail(detail)` dice se c'è qualcosa da aprire (modifiche o istantanea), per mostrare il pulsante di espansione solo lì.
 - `FMC_LOG_SEVERITY` dà il colore del `badge` (`info`, `warning`, `error`, `neutral`) per ogni gravità (`I`, `W`, `E`, `S`, `F`; `C` nelle righe vecchie).
 - I valori arrivano già oscurati dal backend: il componente non filtra niente.
@@ -281,11 +283,11 @@ protected reorder(event: FmcReorderEvent): void {
 - `[fmcReorderRow]="id"` sulla riga (`tr`, `li`): `id` unico, lo stesso di `items`. Gli id si confrontano con `===`: tutti numeri o tutte stringhe, mai misti (`1` e `'1'` sono righe diverse).
 - Partenza e arrivo si ricavano dagli id delle righe nel DOM, non dagli indici del CDK. Se le righe nella pagina non sono quelle di `items` (stessi id, stesso ordine: per esempio una riga senza `[fmcReorderRow]` o un filtro applicato solo a una delle due), non esce nessuna proposta e in sviluppo la console dice perché (`console.error`).
 - Clic ripetuti: dopo un clic sui pulsanti ogni altro clic si ignora fino al rendering successivo (non c'è un tempo): due clic nello stesso ciclo danno una sola proposta, e dopo un rifiuto si può riprovare subito. Il trascinamento non ha questo blocco. Non si cambia `items` durante un trascinamento.
-- `[disabled]` durante il salvataggio è l'uso previsto: spegne pulsanti e trascinamento e toglie ogni limite di tempo, così un salvataggio di 15 secondi annuncia e rimette il focus lo stesso. Senza `disabled`, una proposta non ancora applicata si collega a un cambio di `items` per 10 secondi; dopo che l'ordine è stato applicato non c'è limite, e una rilettura con lo stesso ordine non la chiude (il rollback successivo annuncia ancora «not moved»).
+- `[disabled]` durante il salvataggio è l'uso previsto: spegne pulsanti e trascinamento. Una proposta si collega a un cambio di `items` per 10 secondi (dalla proposta, dalla sua applicazione e dalla fine del salvataggio); con l'elenco spento (`[disabled]`) non c'è limite, e la finestra riparte quando si riaccende. Passata la finestra, un cambio di `items` non collegato non annuncia e non muove il focus.
 - L'annuncio dell'errore di salvataggio («Order not saved») lo fa il progetto (toast o simili); la libreria annuncia solo che la riga è tornata al suo posto.
 - `fmc-reorder-buttons` in una cella della riga: maniglia di trascinamento, «Su» e «Giù».
 - `fmcMoveItem(items, from, to)`: funzione pura che sposta un elemento e restituisce un elenco nuovo (`to` si ferma ai bordi, `from` fuori dall'elenco lascia tutto com'è).
-- Accessibilità: la tastiera usa i pulsanti (`type="button"`, nome «Move up: {name}»); la maniglia è `aria-hidden` e fuori dal Tab. Sulla prima e sull'ultima riga, e a elenco disabilitato, i pulsanti restano nel Tab con `aria-disabled="true"` (non `disabled`: un pulsante che ha il focus e si disabilita lo fa perdere) e il clic non fa niente. Dopo uno spostamento coi pulsanti il focus torna sullo stesso pulsante della stessa riga, anche se il progetto ridisegna tutte le righe o applica l'ordine dopo il salvataggio; solo se il focus era su quel pulsante o si è perso sul `body` (il pulsante è stato tolto o spostato nella pagina) e l'utente non ha toccato o cliccato altrove dopo il clic: se è su un altro elemento, anche della stessa tabella, o ha cliccato un'area vuota, non glielo si toglie. Lo spostamento si annuncia in una regione `aria-live="polite"` («{name}: position {position} of {total}», anche dopo un trascinamento) **quando `items` ha davvero l'ordine proposto**, non al clic; se poi il progetto rimette l'ordine di prima («{name}: not moved, position {position} of {total}») il focus torna anche in quel secondo cambio. Se `items` non cambia (ordine rifiutato) non si annuncia niente. Aree di tocco di 44 px; `touch-action: none` solo sulla maniglia, quindi sul telefono la pagina scorre dappertutto tranne che lì. Con `prefers-reduced-motion: reduce` niente animazioni. I pulsanti spenti sono attenuati nel colore (non con `opacity`), l'anello del focus resta pieno e ha il colore del testo.
+- Accessibilità: la tastiera usa i pulsanti (`type="button"`, nome «Move up: {name}»); la maniglia è `aria-hidden` e fuori dal Tab. Sulla prima e sull'ultima riga, e a elenco disabilitato, i pulsanti restano nel Tab con `aria-disabled="true"` (non `disabled`: un pulsante che ha il focus e si disabilita lo fa perdere) e il clic non fa niente. Dopo uno spostamento coi pulsanti il focus torna sullo stesso pulsante della stessa riga, anche se il progetto ridisegna tutte le righe o applica l'ordine dopo il salvataggio; solo se il focus era su quel pulsante o si è perso sul `body` (il pulsante è stato tolto o spostato nella pagina) e l'utente non ha toccato o cliccato altrove dopo il clic: se è su un altro elemento, anche della stessa tabella, o ha cliccato un'area vuota, non glielo si toglie. Lo spostamento si annuncia in una regione `aria-live="polite"` («{name}: position {position} of {total}», anche dopo un trascinamento) **quando `items` ha davvero l'ordine proposto**, non al clic; se poi il progetto rimette l'ordine di prima («{name}: not moved, position {position} of {total}») il focus torna anche in quel secondo cambio. Se `items` non cambia (ordine rifiutato) non si annuncia niente. Il focus non si rimette se l'utente ha cliccato o toccato altrove dopo il clic sul pulsante. Aree di tocco di 44 px; `touch-action: none` solo sulla maniglia, quindi sul telefono la pagina scorre dappertutto tranne che lì. Con `prefers-reduced-motion: reduce` niente animazioni. I pulsanti spenti sono attenuati nel colore (non con `opacity`), l'anello del focus resta pieno e ha il colore del testo.
 - Testi (`moveUp`, `moveDown`, `moved`, `notMoved`, segnaposto `{name}`, `{position}`, `{total}`) in inglese, da tradurre con il token `FMC_REORDER_TEXTS` (tipo `FmcReorderTexts`, default `FMC_REORDER_TEXTS_EN`).
 - **Peer facoltativa**: `@angular/cdk` (`>=22 <25`, la versione abbinata ad Angular) serve solo a chi importa `@fmc/ui/reorder`; gli altri punti di ingresso, catalogo compreso, non lo importano. Chi lo usa lo installa (`npm install @angular/cdk`). Licenza del CDK: MIT.
 - L'anteprima del trascinamento di una riga di tabella è la riga stessa, con le larghezze delle celle conservate (il CDK la copia fuori dalla tabella e le celle altrimenti collasserebbero). Solo da sinistra a destra (niente RTL).
@@ -299,6 +301,53 @@ Stile: un foglio da importare nel CSS globale dopo i token, in `@layer component
 Token: `--brand-bg`, `--brand-border`, `--brand-text`, `--brand-text-muted`, facoltativo `--brand-field-radius`.
 
 Catalogo: la sezione «Row reorder» sta in `FmcReorderCatalog` (`fmc-reorder-catalog`), che il progetto mette nello slot `[fmcCatalogReorder]` di `fmc-catalog` solo se usa il riordino: così il catalogo non importa il CDK.
+
+## Ritaglio delle immagini (`@fmc/ui/crop`)
+
+Per le immagini che il backend vuole con una proporzione fissa (la foto di un dipendente, quadrata). Il campo `fmc-file-field` ha l'input `aspectRatio` (larghezza diviso altezza, per esempio `1`; dai metadati del backend arriva come `aspect_ratio`): quando c'è e l'utente sceglie un'immagine, si apre la finestra di ritaglio, e il valore del campo è il file ritagliato. Usa **ngx-image-cropper** (MIT) solo dentro la finestra.
+
+```ts
+// app.config.ts, o i provider della rotta lazy dei form con immagini
+import { provideFmcImageCropper } from '@fmc/ui/crop';
+providers: [provideFmcImageCropper()];
+```
+
+```html
+<fmc-file-field
+  fieldId="photo"
+  label="Photo"
+  image
+  accept="image/*"
+  [maxSize]="meta.max_size"
+  [aspectRatio]="meta.aspect_ratio"
+  [cropMaxSize]="1024"
+  [formControl]="photo"
+/>
+```
+
+- **Un fornitore, non un import**: `@fmc/ui/form` non importa `@fmc/ui/crop` (richiederebbe la peer a tutti): il campo cerca il token `FMC_IMAGE_CROPPER` (`FmcImageCropper`, tipi `FmcImageCropRequest` e `FmcImageCropResult`), che `provideFmcImageCropper()` registra. Senza fornitore il campo con `aspectRatio` funziona come prima (il file va com'è) e in sviluppo lo dice con `console.warn`, una volta. Il codice della finestra e la libreria si caricano con `import()` alla prima immagine scelta: un pezzo a parte, mai nel pacchetto iniziale; `provideFmcImageCropper()` da solo non carica niente.
+- **La finestra** è `fmc-dialog` (focus dentro, Esc, focus che torna al campo; il clic fuori non la chiude). Il riquadro ha la proporzione del campo. Si sposta trascinandolo (mouse e dito) o con le frecce quando ha il focus (cifre 1-9 cambiano il passo; Maiusc + frecce lo ridimensionano); il pizzico con due dita lo ridimensiona. **Lo zoom è la misura del riquadro**: il cursore (da 1× a 4×, usabile da tastiera) e i pulsanti + e − lo rimpiccioliscono attorno al suo centro; l'immagine non si ingrandisce, così ogni punto resta raggiungibile e il file ha la risoluzione dell'originale. Le maniglie di ridimensionamento della libreria sono spente (6 px, inutili col dito). «Cancel», Esc e la X chiudono senza cambiare niente: restano il file e l'anteprima di prima. «Use this area» è spento finché l'immagine non è pronta (i testi sono quelli di `FMC_CROP_TEXTS`, in inglese di default).
+- **Si apre sempre**, anche se l'immagine ha già la proporzione giusta: il file che esce è comunque nuovo (lato maggiore al massimo `cropMaxSize`, senza dati EXIF, quindi senza la posizione GPS della foto) e l'utente può voler inquadrare meglio. Saltare la finestra sarebbe più comodo solo nel caso raro di un quadrato già pulito.
+- **Il file in uscita**: un `File` con il nome originale (l'estensione si corregge se non è quella del tipo); stesso tipo se è JPEG, PNG o WebP, altrimenti PNG; lato maggiore al massimo `cropMaxSize` (default 1024, mai ingrandito; un valore vuoto, zero, negativo o non numerico vale il default); **proporzione in pixel interi entro l'1 %** (per 1:1 i lati sono uguali; per le altre si cerca la coppia di interi che rispetta la tolleranza del backend, accorciando se serve il lato lungo; se nessuna la rispetta, l'immagine è troppo piccola e il campo lo dice); orientamento EXIF già applicato e metadati tolti; sfondo bianco sotto un JPEG. Qualità 0,92 per JPEG e WebP.
+- **Controlli**: con il ritaglio attivo, sul file scelto (prima della finestra) valgono il tipo (`accept`) e un tetto di sicurezza di 50 MB (`FMC_CROP_MAX_INPUT_SIZE`), **non** `maxSize`: una foto da telefono pesa 3-12 MB e dopo il ritaglio ne pesa 200 KB, quindi il limite del backend è sul file ritagliato (insieme al tipo); un ritaglio che pesa troppo esce dal form con il messaggio del peso. Senza fornitore, `maxSize` vale sul file scelto come sempre. Un file che il browser non decodifica (o non è un'immagine) dà un errore sul campo (`fileCrop`, testo `unreadable`), non una finestra vuota; un'immagine con un lato di meno di 2 pixel, o troppo piccola perché esista una misura intera con la proporzione entro l'1 %, dà `tooSmall`; se il pezzo di codice della finestra non si carica (rete, sito aggiornato) dà `loadFailed`, che invita a ricaricare la pagina.
+- **Foto grandi**: prima di darla alla libreria, l'immagine si riduce (`createImageBitmap` con `imageOrientation: 'from-image'`, o l'elemento `img` su un canvas) al lato che conserva `cropMaxSize` con lo zoom più spinto (`cropMaxSize` × 4), non oltre 4096 px e con meno di 16 milioni di pixel: una foto da 48 MP ritagliata a piena risoluzione blocca la pagina e su iOS, oltre circa 16,7 MP, il canvas resta vuoto e si caricherebbe un quadrato bianco. L'immagine ridotta ha già l'EXIF applicato; una già piccola non si ricomprime (resta il file scelto), una grande resta JPEG se era JPEG e altrimenti PNG (la trasparenza resta). Se la riduzione non riesce o il canvas esce vuoto, errore `failed` sul campo, mai un file bianco. **GIF e SVG non si ritagliano** (una GIF animata perderebbe l'animazione, un SVG i vettori): il campo li rifiuta con il testo `unsupported`; un progetto che vuole ammetterli li lascia fuori da `aspectRatio` o li toglie da `accept`. PNG e WebP animati si ritagliano sul primo fotogramma.
+- **Memoria**: la libreria di ritaglio crea indirizzi `blob:` per l'immagine, non li libera e li comunica solo con l'evento `imageLoaded`. Non si tocca niente di globale (`URL.createObjectURL` resta quella del browser): la finestra libera gli indirizzi di `imageLoaded` quando viene distrutta, e quello del ritaglio finito subito dopo l'uso. Alla chiusura il risultato torna subito al campo e il focus torna al campo; la finestra sparisce dallo schermo (`<dialog>` chiuso, elemento `hidden`, `inert` e `aria-hidden`: né Tab né lettori di schermo lo raggiungono), ma il componente con la libreria si distrugge solo quando arriva `imageLoaded` o `loadImageFailed`, o dopo 10 secondi (`FMC_CROP_RELEASE_MS`): distrutto prima, l'indirizzo non si conoscerebbe mai. Se l'immagine non è ancora stata data alla libreria (riduzione in corso) non c'è niente da aspettare. **Limite**: se la libreria non riesce a caricare, o non risponde entro i 10 secondi, resta l'indirizzo `blob:` della copia (già ridotta) data alla libreria, fino alla chiusura della pagina.
+- **Il file in uscita** prende tipo ed estensione da ciò che il browser ha davvero prodotto (`blob.type`: Safari dà un PNG se non sa fare WebP), non da quello richiesto.
+- **Accessibilità** della finestra: il riquadro ha `role="group"`, il nome e le istruzioni (`aria-describedby`); il cursore dice il valore («1.5×», `aria-valuetext`); durante il lavoro i pulsanti e il cursore restano nel Tab con `aria-disabled` (non `disabled`: il focus non si perde) e «Preparing the image…» è annunciato in una regione `role="status"`.
+- Un campo che si disabilita (o va in sola lettura) a finestra aperta la fa chiudere; annullare dopo un errore di una scelta di prima toglie quell'errore.
+- Testi (`title`, `hint`, `frameLabel`, `zoom`, `zoomIn`, `zoomOut`, `apply`, `cancel`, `loading`, `working`, `unreadable`, `unsupported`, `failed`, `tooSmall`, `loadFailed`) in inglese, da tradurre con il token `FMC_CROP_TEXTS` (tipo `FmcCropTexts`, default `FMC_CROP_TEXTS_EN`).
+- **CSP**: serve `img-src blob:` (la libreria disegna l'immagine da un indirizzo `blob:`, come l'anteprima del campo file dalla 0.4.0); **non** serve `data:`, perché il ritaglio passa da `blob:`. Né `script-src` né `connect-src` cambiano; gli stili della libreria sono quelli dei componenti Angular, come per gli altri.
+- **Peer facoltativa**: `ngx-image-cropper` (`>=9.1.7 <10`, licenza MIT, dipende solo da `tslib`) serve solo a chi importa `@fmc/ui/crop`; gli altri punti di ingresso, form e catalogo compresi, non la importano. Chi lo usa la installa (`npm install ngx-image-cropper`). È scritta per Angular 17 (compilata in modalità parziale, componente standalone, `OnPush`, segnali): il linker di Angular 22 la compila, e funziona senza zone.js. Solo da sinistra a destra (niente RTL).
+
+Stile: un foglio da importare nel CSS globale dopo i token, in `@layer components` e a specificità zero; non serve nessun `@source` (il pacchetto non ha classi di DaisyUI nel template):
+
+```css
+@import '@fmc/ui/styles/crop.css';
+```
+
+Token: `--brand-bg`, `--brand-border`, `--brand-text`, `--brand-text-muted`, `--brand-primary`, `--brand-on-primary`, facoltativo `--brand-field-radius`. Il riquadro e la zona scura attorno hanno i colori del sito (variabili `--cropper-*` della libreria); aree di tocco di 44 px; la finestra sta in 390 px; transizioni solo senza `prefers-reduced-motion`. Un solo `!important`, sull'altezza massima dell'immagine, perché lo stile della libreria è fuori dai livelli.
+
+Catalogo: la sezione «Image crop» (il disegno della finestra e un campo per provarla) sta in `FmcCropCatalog` (`fmc-crop-catalog`), da mettere nello slot `[fmcCatalogCrop]` solo se il progetto usa il ritaglio.
 
 ## Indirizzo delle API (`@fmc/ui/http`)
 
@@ -338,7 +387,7 @@ Il link resta nella pagina mentre si clicca (Firefox non scarica da un link stac
 
 ## Pagina-catalogo (`@fmc/ui/catalog`)
 
-`fmc-catalog` mostra ogni componente del pacchetto in ogni stato con i token del sito (S11): ogni tipo di campo in sei stati (normale, compilato, obbligatorio con aiuto, errore, disabilitato, sola lettura), pulsanti, etichette, messaggi, tabella, finestra con un form, paginatore, schede (`tabs`, le due varianti), riordino delle righe (`reorder`, sezione da proiettare), toast, schede numeriche, grafico e dettaglio del log. È una pagina per chi sviluppa: testi in inglese, mai servita ai visitatori.
+`fmc-catalog` mostra ogni componente del pacchetto in ogni stato con i token del sito (S11): ogni tipo di campo in sei stati (normale, compilato, obbligatorio con aiuto, errore, disabilitato, sola lettura), pulsanti, etichette, messaggi, tabella, finestra con un form, paginatore, schede (`tabs`, le due varianti), riordino delle righe (`reorder`, sezione da proiettare), ritaglio delle immagini (`crop`, sezione da proiettare), toast, schede numeriche, grafico e dettaglio del log. È una pagina per chi sviluppa: testi in inglese, mai servita ai visitatori.
 
 Il progetto la monta in un'app di sola build (in fmcinfo `angular/catalog/`) con i suoi stili e DaisyUI; `prestart` ne fa il prerender in `design/preview/`, da aprire dal PC come file. I componenti del sito pubblico (DaisyUI) li mette il progetto:
 
@@ -347,6 +396,8 @@ Il progetto la monta in un'app di sola build (in fmcinfo `angular/catalog/`) con
   <div fmcCatalogSite><!-- schede, avvisi, pulsanti del sito --></div>
   <!-- solo se il progetto usa @fmc/ui/reorder -->
   <fmc-reorder-catalog fmcCatalogReorder />
+  <!-- solo se il progetto usa @fmc/ui/crop -->
+  <fmc-crop-catalog fmcCatalogCrop />
 </fmc-catalog>
 ```
 
@@ -358,17 +409,20 @@ La libreria si costruisce con la versione principale di Angular più vecchia anc
 
 | @fmc/ui      | Costruita con              | Progetti Angular                         |
 | ------------ | -------------------------- | ---------------------------------------- |
-| 0.4.0 e dopo | Angular 22, TypeScript 6   | 22 (dichiarato fino alla 24: `>=22 <25`) |
+| 0.5.0 e dopo | Angular 22, TypeScript 6   | 22 (dichiarato fino alla 24: `>=22 <25`) |
+| 0.4.x        | Angular 22, TypeScript 6   | 22 (dichiarato fino alla 24: `>=22 <25`) |
 | 0.2.x-0.3.x  | Angular 21, TypeScript 5.9 | 21, 22 (dichiarato fino alla 23)         |
 
 `@angular/cdk` (peer facoltativa, solo per `@fmc/ui/reorder`) ha lo stesso intervallo di Angular e la versione abbinata a quella dell'app; il job `compat` costruisce l'app prima senza il CDK (tutto il resto) e poi con il CDK e `reorder`.
+
+`ngx-image-cropper` (peer facoltativa, solo per `@fmc/ui/crop`) ha un intervallo suo, `>=9.1.7 <10` (la versione con cui il ritaglio è stato scritto e provato fino alla prossima MAJOR: è una libreria di terzi, non segue Angular); il job `compat` prova l'app senza la libreria e poi con la libreria e `crop`.
 
 Quando esce una versione nuova di Angular dentro l'intervallo, si aggiunge alla matrice di `compat` in `ci.yml`. Quando nessun progetto usa più la versione più vecchia: si alza Angular qui (`ng update`), si aggiornano `peerDependencies`, `scripts/check-version.mjs`, la matrice di `ci.yml` e questa tabella, e si esce con una versione che lo dice nel CHANGELOG («Per aggiornare»). Node: quello che chiede Angular 22 (`^22.22.3 || ^24.15.0 || >=26`).
 
 ## Struttura
 
 - `projects/fmc-ui/src/`: punto di ingresso principale, quasi vuoto.
-- `projects/fmc-ui/<parte>/`: un punto di ingresso per parte (`format`, `form`, `dialog`, `paginator`, `tabs`, `reorder`, `feedback`, `dashboard`, `log`, `mfa`, `settings`, `files`, `http`, `testing`, `catalog`), ognuno con `ng-package.json` e `src/public-api.ts`.
+- `projects/fmc-ui/<parte>/`: un punto di ingresso per parte (`format`, `form`, `dialog`, `paginator`, `tabs`, `reorder`, `crop`, `feedback`, `dashboard`, `log`, `mfa`, `settings`, `files`, `http`, `testing`, `catalog`), ognuno con `ng-package.json` e `src/public-api.ts`.
 - Grafica solo con i token `--brand-*` e le classi `fmc-`; testi di default in inglese, senza `$localize`: il progetto li traduce (input, `texts`, `FMC_FORM_TEXTS`).
 
 ## Sviluppo

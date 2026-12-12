@@ -24,4 +24,5 @@ export * from './checkbox-field';
 export * from './checkbox-group-field';
 export * from './password-field';
 export * from './time-field';
+export * from './image-cropper';
 export * from './file-field';

@@ -51,6 +51,9 @@ export function hasFmcLogDetail(detail: FmcLogDetailData | null | undefined): bo
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="fmc-log-detail">
+      @if (message()) {
+        <p class="fmc-log-message">{{ message() }}</p>
+      }
       @if (detail().action || detail().info) {
         <div class="fmc-log-head">
           @if (detail().action) {
@@ -102,6 +105,11 @@ export class FmcLogDetail {
   readonly detail = input.required<FmcLogDetailData>();
   /** Gravità della riga (I, W, E, S, F; C nelle righe vecchie): colore dell'azione. */
   readonly type = input('');
+  /**
+   * Il testo della riga (`message` del log di fmc-django 0.4.0 e dopo), in cima come testo.
+   * Facoltativo: senza, o vuoto, non compare niente e il resto è come prima.
+   */
+  readonly message = input<string | null | undefined>(null);
   /** Nome della tabella delle modifiche per i lettori di schermo. */
   readonly changesLabel = input('Changes');
   readonly fieldLabel = input('Field');

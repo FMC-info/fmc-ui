@@ -18,6 +18,29 @@ describe('@fmc/ui/log', () => {
     expect(host.querySelector('.fmc-log-info')?.textContent).toBe('Contratto #4');
   });
 
+  it('shows the message of the row at the top as plain text, above everything else', () => {
+    const host = render(
+      { action: 'update', info: 'Contratto #4', changes: [{ field: 'a', old: 1, new: 2 }] },
+      { message: 'Contract updated by <b>Mario</b>' },
+    );
+    const message = host.querySelector('.fmc-log-message')!;
+    expect(message.textContent).toBe('Contract updated by <b>Mario</b>');
+    expect(message.querySelector('b')).toBeNull();
+    const all = Array.from(host.querySelector('.fmc-log-detail')!.children);
+    expect(all[0]).toBe(message);
+    // Niente di ciò che c'era viene tolto
+    expect(host.querySelector('.fmc-log-action')).not.toBeNull();
+    expect(host.querySelector('.fmc-log-info')).not.toBeNull();
+    expect(host.querySelector('.fmc-log-changes')).not.toBeNull();
+  });
+
+  it('shows nothing extra without a message, or with an empty one', () => {
+    for (const inputs of [{}, { message: null }, { message: '' }]) {
+      const host = render({ action: 'create' }, inputs);
+      expect(host.querySelector('.fmc-log-message')).toBeNull();
+    }
+  });
+
   it('gives every severity its badge, info for an unknown or missing one', () => {
     const expected: Record<string, string> = {
       I: 'badge-info',

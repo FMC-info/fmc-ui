@@ -54,7 +54,8 @@ jobs:
       - name: Install the packed library
         working-directory: compat
         # chart.js is an optional peer, used only by @fmc/ui/dashboard (no PrimeNG since 0.2.0);
-        # @angular/cdk (reorder) is installed in a later step, to prove the rest builds without it.
+        # @angular/cdk (reorder) and ngx-image-cropper (crop) are installed in later steps, to prove
+        # the rest builds without them.
         run: npm install ../fmc-ui-*.tgz "chart.js@^4" "qrcode@^1.5"
       - name: Use every entry point
         working-directory: compat
@@ -78,12 +79,14 @@ jobs:
           echo "@import '@fmc/ui/styles/dashboard.css';" >> src/styles.css
           echo "@import '@fmc/ui/styles/log.css';" >> src/styles.css
           echo "@import '@fmc/ui/styles/tabs.css';" >> src/styles.css
-      - name: Build the app without Angular CDK
+      - name: Build the app without Angular CDK and without ngx-image-cropper
         working-directory: compat
-        # @angular/cdk is an optional peer, needed only by @fmc/ui/reorder: every other entry point
-        # (the catalog too) must build in an app that does not have it.
+        # @angular/cdk is an optional peer, needed only by @fmc/ui/reorder, and ngx-image-cropper
+        # only by @fmc/ui/crop: every other entry point (the catalog too) must build in an app
+        # that has neither.
         run: |
           test ! -d node_modules/@angular/cdk
+          test ! -d node_modules/ngx-image-cropper
           npx ng build
       - name: Install Angular CDK and use @fmc/ui/reorder
         working-directory: compat
@@ -96,3 +99,30 @@ jobs:
       - name: Build the app with Angular CDK
         working-directory: compat
         run: npx ng build
+      - name: Install ngx-image-cropper and use @fmc/ui/crop
+        working-directory: compat
+        # The range is the peer one of @fmc/ui (>=9.1.7 <10): the build proves the library, compiled
+        # for Angular 17, links in an app of the Angular version under test. The window is a lazy
+        # chunk, so the check also fails if the library ends up in the initial bundle.
+        run: |
+          npm install "ngx-image-cropper@>=9.1.7 <10"
+          # The provider goes in the real providers of the app: an unused export would be dropped
+          # by the build before the lazy chunk of the window is made
+          config=src/app/app.config.ts
+          grep -q "providers: \[" "$config"
+          sed -i "1i import { provideFmcImageCropper } from '@fmc/ui/crop';" "$config"
+          sed -i "s/providers: \[/providers: [provideFmcImageCropper(), /" "$config"
+          echo "@import '@fmc/ui/styles/crop.css';" >> src/styles.css
+      - name: Build the app with ngx-image-cropper
+        working-directory: compat
+        run: |
+          npx ng build
+          # The window and the library are in a lazy chunk, never in the initial bundle (C07).
+          # First prove that the files are where the check looks: a grep on a pattern that
+          # matches nothing would pass by itself
+          ls dist/compat/browser/main-*.js dist/compat/browser/chunk-*.js
+          if grep -l "ngx-ic-cropper" dist/compat/browser/main-*.js; then
+            echo "ngx-image-cropper is in the initial bundle"
+            exit 1
+          fi
+          grep -l "ngx-ic-cropper" dist/compat/browser/chunk-*.js

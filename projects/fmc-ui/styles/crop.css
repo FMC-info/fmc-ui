@@ -1,0 +1,197 @@
+/*
+ * Aspetto di @fmc/ui/crop (S05). Il progetto lo importa nel suo foglio globale, dopo i token:
+ *   @import '@fmc/ui/styles/crop.css';
+ *
+ * - In @layer components e a specificità zero con :where(), come form.css e reorder.css: tutte
+ *   classi `fmc-` nuove, nessuna classe di DaisyUI nel template del pacchetto (niente @source).
+ *   La finestra stessa (`fmc-dialog`) ha il suo stile.
+ * - Colori solo dai token del sito: --brand-bg, --brand-border, --brand-text, --brand-text-muted,
+ *   --brand-primary e --brand-on-primary; facoltativo --brand-field-radius. Gli stati attenuati
+ *   si ottengono con color-mix e non con opacity, che attenuerebbe anche l'anello del focus.
+ * - Il riquadro e la zona scura attorno sono di ngx-image-cropper, che li disegna con variabili
+ *   `--cropper-*`: qui prendono i colori del sito. Solo l'altezza dell'immagine non si corregge
+ *   con una variabile e il suo stile è fuori dai livelli: per questo, e solo per questo,
+ *   `max-height` ha `!important` (un `!important` in un livello batte lo stile senza livello).
+ * - Aree di tocco di 44 px (2.75rem) per pulsanti e cursore; la finestra sta in 390 px.
+ * - Le transizioni ci sono solo senza `prefers-reduced-motion`.
+ */
+
+@layer components {
+  :where(.fmc-crop-hint) {
+    margin: 0 0 0.75rem;
+    color: var(--brand-text-muted);
+    font-size: 0.875rem;
+    line-height: 1.4;
+  }
+
+  :where(.fmc-crop-stage) {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    min-height: 8rem;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--brand-text) 8%, var(--brand-bg));
+    border-radius: var(--brand-field-radius, 0.5rem);
+  }
+
+  :where(.fmc-crop-stage image-cropper) {
+    --cropper-overlay-color: var(--brand-bg);
+    --cropper-outline-color: color-mix(in srgb, var(--brand-text) 60%, transparent);
+    --cropper-color: var(--brand-bg);
+    --cropper-border: 2px solid var(--brand-bg);
+    --cropper-hover-border: 2px solid var(--brand-bg);
+    /* Più spesso, non solo di un altro colore: il focus si vede anche senza distinguere i colori */
+    --cropper-focus-border: 4px solid var(--brand-bg);
+    padding: 0;
+  }
+
+  :where(.fmc-crop-stage) .ngx-ic-source-image {
+    max-height: min(50dvh, 26rem) !important;
+  }
+
+  :where(.fmc-crop-status) {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    padding: 1rem;
+    color: var(--brand-text-muted);
+    text-align: center;
+  }
+
+  :where(.fmc-crop-zoom) {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 1rem;
+  }
+
+  :where(.fmc-crop-slider) {
+    flex: 1;
+    min-width: 0;
+    min-height: 2.75rem;
+    margin: 0;
+    accent-color: var(--brand-primary, var(--brand-text));
+    cursor: pointer;
+  }
+
+  :where(.fmc-crop-slider:disabled) {
+    cursor: not-allowed;
+  }
+
+  :where(.fmc-crop-slider:focus-visible) {
+    outline: 2px solid var(--brand-text);
+    outline-offset: 2px;
+  }
+
+  :where(.fmc-crop-icon-button, .fmc-crop-button) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0;
+    border: 1px solid var(--brand-border);
+    border-radius: var(--brand-field-radius, 0.5rem);
+    background: var(--brand-bg);
+    color: var(--brand-text);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  :where(.fmc-crop-button) {
+    padding: 0 1.25rem;
+  }
+
+  :where(.fmc-crop-icon-button:hover, .fmc-crop-button:hover) {
+    background: var(--brand-border);
+  }
+
+  :where(.fmc-crop-icon-button:focus-visible, .fmc-crop-button:focus-visible) {
+    outline: 2px solid var(--brand-text);
+    outline-offset: 2px;
+  }
+
+  :where(.fmc-crop-button-primary) {
+    border-color: var(--brand-primary, var(--brand-text));
+    background: var(--brand-primary, var(--brand-text));
+    color: var(--brand-on-primary, var(--brand-bg));
+  }
+
+  :where(.fmc-crop-button-primary:hover) {
+    background: color-mix(in srgb, var(--brand-primary, var(--brand-text)) 85%, var(--brand-text));
+  }
+
+  /* Spenti con `disabled` (immagine non pronta) o con aria-disabled (al lavoro, o a fine corsa):
+     in questo caso restano nel Tab, perché un elemento che ha il focus e si spegne lo perde */
+  :where(
+    .fmc-crop-icon-button:disabled,
+    .fmc-crop-button:disabled,
+    .fmc-crop-icon-button[aria-disabled='true'],
+    .fmc-crop-button[aria-disabled='true']
+  ) {
+    border-color: var(--brand-border);
+    background: transparent;
+    color: color-mix(in srgb, var(--brand-text) 40%, var(--brand-bg));
+    cursor: not-allowed;
+  }
+
+  /* Solo per i lettori di schermo: l'annuncio «Preparing the image…» */
+  :where(.fmc-crop-live) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Disegno fisso della finestra nel catalogo: stesse classi, nessun comportamento */
+  :where(.fmc-crop-sample) {
+    max-width: 24rem;
+    margin-bottom: 1rem;
+    padding: 1rem;
+    border: 1px solid var(--brand-border);
+    border-radius: var(--brand-field-radius, 0.5rem);
+  }
+
+  :where(.fmc-crop-sample-stage) {
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 4 / 3;
+    border-radius: var(--brand-field-radius, 0.5rem);
+    background: linear-gradient(
+      135deg,
+      var(--brand-border),
+      color-mix(in srgb, var(--brand-text) 35%, var(--brand-bg))
+    );
+  }
+
+  :where(.fmc-crop-sample-frame) {
+    position: absolute;
+    top: 12%;
+    left: 30%;
+    height: 76%;
+    aspect-ratio: 1;
+    border: 2px solid var(--brand-bg);
+    outline: 100vmax solid color-mix(in srgb, var(--brand-text) 60%, transparent);
+  }
+
+  :where(.fmc-crop-sample-actions) {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 1rem;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :where(.fmc-crop-icon-button, .fmc-crop-button) {
+      transition: background-color 150ms ease;
+    }
+  }
+}

@@ -1,12 +1,13 @@
 {
   "name": "@fmc/ui",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "peerDependencies": {
     "@angular/common": ">=22.0.0 <25.0.0",
     "@angular/core": ">=22.0.0 <25.0.0",
     "@angular/forms": ">=22.0.0 <25.0.0",
     "@angular/cdk": ">=22.0.0 <25.0.0",
     "chart.js": "^4.4.0",
+    "ngx-image-cropper": ">=9.1.7 <10",
     "qrcode": "^1.5.4"
   },
   "peerDependenciesMeta": {
@@ -14,6 +15,9 @@
       "optional": true
     },
     "chart.js": {
+      "optional": true
+    },
+    "ngx-image-cropper": {
       "optional": true
     },
     "qrcode": {

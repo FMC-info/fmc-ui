@@ -6,11 +6,36 @@ import {
   computed,
   inject,
   input,
+  effect,
+  isDevMode,
   signal,
 } from '@angular/core';
 import type { ValidationErrors, Validator } from '@angular/forms';
 import { FmcFieldBase, provideFieldAccessor, provideFieldValidator } from './field-base';
 import { FmcFieldFrame } from './field-frame';
+import { FMC_IMAGE_CROPPER, type FmcImageCropper, type FmcImageCropResult } from './image-cropper';
+
+/** Lato maggiore massimo (px) dell'immagine ritagliata, se il progetto non dice altro. */
+export const FMC_CROP_DEFAULT_MAX_SIZE = 1024;
+
+/**
+ * Con il ritaglio attivo, il peso massimo (byte) del file scelto: un tetto di sicurezza, non il
+ * `maxSize` del campo. Una foto da telefono pesa 3-12 MB e dopo il ritaglio ne pesa 200 KB: il
+ * limite del backend vale sul file ritagliato. Il tetto evita solo di decodificare file enormi.
+ */
+export const FMC_CROP_MAX_INPUT_SIZE = 50 * 1024 * 1024;
+
+/** `cropMaxSize` come numero positivo; null, NaN, zero o negativo valgono il default. */
+function toCropMaxSize(value: number | string | null | undefined): number {
+  const size = value === null || value === undefined || value === '' ? NaN : Number(value);
+  return Number.isFinite(size) && size > 0 ? size : FMC_CROP_DEFAULT_MAX_SIZE;
+}
+
+/** `aspectRatio` come numero positivo (arriva dai metadati o da un attributo): altrimenti null. */
+function toAspectRatio(value: number | string | null | undefined): number | null {
+  const ratio = value === null || value === undefined || value === '' ? NaN : Number(value);
+  return Number.isFinite(ratio) && ratio > 0 ? ratio : null;
+}
 
 /** Peso leggibile di un file: «820 B», «120 KB», «1,5 MB» (cifre nella lingua della pagina). */
 export function formatFileSize(bytes: number, locale = 'it'): string {
@@ -54,6 +79,14 @@ export function fileMatchesAccept(file: File, accept: string | null | undefined)
  * testo, se il browser non sa disegnarla); con `image`, prima della scelta, l'anteprima di
  * `currentUrl`, il file già salvato. Le anteprime si liberano quando cambiano e quando il campo
  * sparisce.
+ *
+ * Con `aspectRatio` (larghezza diviso altezza, dai metadati del backend) l'immagine scelta passa
+ * da una finestra di ritaglio con quella proporzione, se il progetto ha registrato
+ * `provideFmcImageCropper()` di `@fmc/ui/crop` (token `FMC_IMAGE_CROPPER`, così questo pacchetto
+ * non richiede la libreria di ritaglio). Il valore del campo è il file ritagliato, di lato
+ * maggiore al massimo `cropMaxSize`; tipo e peso si controllano sul file scelto e su quello
+ * ritagliato. «Annulla» lascia tutto com'era. Senza fornitore il campo funziona come prima e, in
+ * sviluppo, lo dice con `console.warn`.
  */
 @Component({
   selector: 'fmc-file-field',
@@ -126,13 +159,32 @@ export class FmcFileField extends FmcFieldBase<File> implements Validator {
   readonly tooLargeMessage = input<string | null | undefined>(null);
   /** Messaggio del tipo non ammesso, al posto di FMC_FORM_TEXTS; {types} diventa `accept`. */
   readonly wrongTypeMessage = input<string | null | undefined>(null);
+  /** Proporzione (larghezza / altezza) imposta dal backend: ritaglio dell'immagine scelta. */
+  readonly aspectRatio = input<number | null, number | string | null | undefined>(null, {
+    transform: toAspectRatio,
+  });
+  /** Lato maggiore massimo, in pixel, dell'immagine ritagliata. */
+  readonly cropMaxSize = input<number, number | string | null | undefined>(
+    FMC_CROP_DEFAULT_MAX_SIZE,
+    { transform: toCropMaxSize },
+  );
 
   protected readonly chosen = signal<File | null>(null);
   protected readonly preview = signal<string | null>(null);
   /** Ultimo indirizzo che il browser non ha saputo disegnare (es. una foto HEIC, un file sparito). */
   protected readonly failedSrc = signal<string | null>(null);
-  /** Perché l'ultimo file scelto è stato rifiutato (prima il tipo, poi il peso). */
-  private readonly rejected = signal<'type' | 'size' | null>(null);
+  /** Perché l'ultimo file scelto è stato rifiutato (prima il tipo, poi il peso, poi il ritaglio). */
+  private readonly rejected = signal<'type' | 'size' | 'crop' | null>(null);
+  /** Testo del ritaglio rifiutato, scelto dal fornitore nella lingua del progetto. */
+  private readonly cropMessage = signal('');
+  /** Il limite di peso che ha rifiutato l'ultimo file: `maxSize`, o il tetto del ritaglio. */
+  private readonly rejectedLimit = signal(0);
+  private readonly imageCropper: FmcImageCropper | null = inject(FMC_IMAGE_CROPPER, {
+    optional: true,
+  });
+  /** Il ritaglio aperto adesso: si annulla se il campo sparisce o si sceglie un altro file. */
+  private cropAbort: AbortController | null = null;
+  private warnedNoCropper = false;
 
   /** Campo per immagini: dichiarato con `image` o con `accept` di sole immagini. */
   protected readonly isImage = computed(
@@ -175,8 +227,10 @@ export class FmcFileField extends FmcFieldBase<File> implements Validator {
       case 'size':
         return (this.tooLargeMessage() ?? this.texts.fileTooLarge).replace(
           '{max}',
-          this.size(this.maxSize() ?? 0),
+          this.size(this.rejectedLimit() || (this.maxSize() ?? 0)),
         );
+      case 'crop':
+        return this.cropMessage();
       default:
         return this.error() || this.autoError();
     }
@@ -184,7 +238,17 @@ export class FmcFileField extends FmcFieldBase<File> implements Validator {
 
   constructor() {
     super();
-    inject(DestroyRef).onDestroy(() => this.setPreview(null));
+    inject(DestroyRef).onDestroy(() => {
+      this.cropAbort?.abort();
+      this.setPreview(null);
+    });
+    // Un campo che si spegne (disabilitato o in sola lettura) a finestra aperta la fa chiudere
+    effect(() => {
+      if (this.isDisabled() || this.readonly()) {
+        this.cropAbort?.abort();
+        this.cropAbort = null;
+      }
+    });
   }
 
   validate(): ValidationErrors | null {
@@ -192,7 +256,9 @@ export class FmcFileField extends FmcFieldBase<File> implements Validator {
       case 'type':
         return { fileType: { accept: this.accept() } };
       case 'size':
-        return { fileTooLarge: { max: this.maxSize() } };
+        return { fileTooLarge: { max: this.rejectedLimit() || this.maxSize() } };
+      case 'crop':
+        return { fileCrop: true };
       default:
         return null;
     }
@@ -215,14 +281,110 @@ export class FmcFileField extends FmcFieldBase<File> implements Validator {
     return formatFileSize(bytes, this.locale);
   }
 
+  /**
+   * Tipo contro `accept` e peso contro `limit` (di norma `maxSize`): il motivo del rifiuto, o null.
+   * Il limite che ha rifiutato si ricorda per il messaggio.
+   */
+  private verdict(file: File | null, limit = this.maxSize()): 'type' | 'size' | null {
+    if (file && !fileMatchesAccept(file, this.accept())) return 'type';
+    if (file && limit && file.size > limit) {
+      this.rejectedLimit.set(limit);
+      return 'size';
+    }
+    return null;
+  }
+
   protected selectFile(element: HTMLInputElement): void {
+    // Una scelta nuova chiude il ritaglio ancora aperto del file di prima
+    this.cropAbort?.abort();
+    this.cropAbort = null;
     const file = element.files?.[0] ?? null;
-    const limit = this.maxSize();
-    if (file && !fileMatchesAccept(file, this.accept())) this.rejected.set('type');
-    else if (file && limit && file.size > limit) this.rejected.set('size');
-    else this.rejected.set(null);
+    const ratio = this.aspectRatio();
+    if (file && ratio && this.imageCropper) {
+      // Col ritaglio il peso non si guarda sul file scelto (una foto da telefono pesa 3-12 MB e
+      // dopo il ritaglio molto meno): solo il tipo e un tetto di sicurezza; `maxSize` vale sul
+      // file ritagliato
+      const reason = this.verdict(file, FMC_CROP_MAX_INPUT_SIZE);
+      if (!reason) {
+        void this.cropAndApply(file, element, ratio, this.imageCropper);
+        return;
+      }
+      this.rejected.set(reason);
+      this.apply(null, element);
+      return;
+    }
+    if (file && ratio) this.warnNoCropper();
+    this.rejected.set(this.verdict(file));
+    this.apply(this.rejected() ? null : file, element);
+  }
+
+  /**
+   * Il file passa dalla finestra di ritaglio; il valore cambia solo alla fine. Annullando non
+   * cambia niente (restano il file e l'anteprima di prima); un file che il fornitore rifiuta, o
+   * che dopo il ritaglio non rispetta più tipo e peso, esce dal form con il suo messaggio.
+   */
+  private async cropAndApply(
+    file: File,
+    element: HTMLInputElement,
+    aspectRatio: number,
+    cropper: FmcImageCropper,
+  ): Promise<void> {
+    const abort = new AbortController();
+    this.cropAbort = abort;
+    let result: FmcImageCropResult;
+    try {
+      result = await cropper.crop({
+        file,
+        aspectRatio,
+        maxSize: this.cropMaxSize(),
+        returnFocusTo: element,
+        signal: abort.signal,
+      });
+    } catch (error) {
+      // Il fornitore non dovrebbe mai rifiutare: come un annullo, ma lo dice a chi sviluppa
+      console.error('fmc-file-field: the image cropper failed', error);
+      result = { status: 'cancelled' };
+    }
+    // Scelta superata da un'altra, o campo sparito: l'esito non conta più
+    if (abort.signal.aborted) {
+      // Anche qui il campo nativo si svuota: riscegliere lo stesso file deve far scattare `change`
+      element.value = '';
+      return;
+    }
+    this.cropAbort = null;
+    // Il campo nativo si svuota in ogni esito: scegliere di nuovo lo stesso file farebbe scattare
+    // `change` solo così. Il valore del form non dipende da lui
+    element.value = '';
+    if (result.status === 'cancelled') {
+      // Un errore di una scelta di prima non ha più motivo di restare: il file è andato
+      if (this.rejected()) {
+        this.rejected.set(null);
+        this.revalidate();
+      }
+      return;
+    }
+    if (result.status === 'refused') {
+      this.cropMessage.set(result.message);
+      this.rejected.set('crop');
+      this.apply(null, element);
+      return;
+    }
+    this.rejected.set(this.verdict(result.file));
+    this.apply(this.rejected() ? null : result.file, element);
+  }
+
+  private warnNoCropper(): void {
+    if (!isDevMode() || this.warnedNoCropper) return;
+    this.warnedNoCropper = true;
+    console.warn(
+      `fmc-file-field "${this.fieldId()}" has an aspectRatio but no image cropper is provided: ` +
+        'add provideFmcImageCropper() from @fmc/ui/crop. The image is used without cropping.',
+    );
+  }
+
+  /** Il file scelto entra nel campo (o, se è null, il campo si svuota). */
+  private apply(accepted: File | null, element: HTMLInputElement): void {
     // Annullare la scelta svuota il campo: anche il file scelto prima esce dal form
-    const accepted = this.rejected() ? null : file;
     if (!accepted) element.value = '';
     this.chosen.set(accepted);
     // Anteprima per ogni immagine scelta, anche in un campo file generico
@@ -235,6 +397,8 @@ export class FmcFileField extends FmcFieldBase<File> implements Validator {
   /** Il form può solo svuotare il campo (reset): un file non si scrive in un input. */
   protected override writeControl(element: HTMLElement, value: File | null): void {
     if (value) return;
+    this.cropAbort?.abort();
+    this.cropAbort = null;
     (element as HTMLInputElement).value = '';
     this.chosen.set(null);
     this.setPreview(null);

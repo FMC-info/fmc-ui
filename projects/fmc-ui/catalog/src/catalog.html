@@ -503,11 +503,14 @@
 
   <section aria-labelledby="fmc-catalog-log">
     <h2 id="fmc-catalog-log">Log detail (&#64;fmc/ui/log)</h2>
-    <fmc-log-detail [detail]="logDetail" type="I" />
+    <fmc-log-detail [detail]="logDetail" type="I" message="Contract updated: the price changed." />
   </section>
 
   <!-- Sezione di @fmc/ui/reorder: la mette il progetto che lo usa, perché richiede il CDK -->
   <ng-content select="[fmcCatalogReorder]" />
+
+  <!-- Sezione di @fmc/ui/crop: la mette il progetto che lo usa, perché richiede ngx-image-cropper -->
+  <ng-content select="[fmcCatalogCrop]" />
 
   <section aria-labelledby="fmc-catalog-site">
     <h2 id="fmc-catalog-site">Public site components</h2>

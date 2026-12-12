@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 
 const PEER_RANGE = '>=22.0.0 <25.0.0';
+const CROPPER_PEER_RANGE = '>=9.1.7 <10';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const pkg = JSON.parse(read('projects/fmc-ui/package.json'));
@@ -22,6 +23,15 @@ for (const name of ['@angular/core', '@angular/common', '@angular/cdk']) {
 }
 if (pkg.peerDependenciesMeta?.['@angular/cdk']?.optional !== true) {
   errors.push('@angular/cdk peer is not optional (peerDependenciesMeta)');
+}
+
+// ngx-image-cropper is the peer of @fmc/ui/crop only: optional, from the version the entry point
+// was written and tried against up to the next major (its own range, not Angular's)
+if (pkg.peerDependencies?.['ngx-image-cropper'] !== CROPPER_PEER_RANGE) {
+  errors.push(`ngx-image-cropper peer range is not "${CROPPER_PEER_RANGE}"`);
+}
+if (pkg.peerDependenciesMeta?.['ngx-image-cropper']?.optional !== true) {
+  errors.push('ngx-image-cropper peer is not optional (peerDependenciesMeta)');
 }
 
 if (errors.length) {

@@ -29,6 +29,11 @@
     font-weight: 600;
   }
 
+  :where(.fmc-log-message) {
+    margin: 0 0 0.5rem;
+    overflow-wrap: anywhere;
+  }
+
   :where(.fmc-log-changes) {
     width: 100%;
     border-collapse: collapse;
