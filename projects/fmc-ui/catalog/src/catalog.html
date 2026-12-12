@@ -506,6 +506,9 @@
     <fmc-log-detail [detail]="logDetail" type="I" />
   </section>
 
+  <!-- Sezione di @fmc/ui/reorder: la mette il progetto che lo usa, perché richiede il CDK -->
+  <ng-content select="[fmcCatalogReorder]" />
+
   <section aria-labelledby="fmc-catalog-site">
     <h2 id="fmc-catalog-site">Public site components</h2>
     <ng-content select="[fmcCatalogSite]" />

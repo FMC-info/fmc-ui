@@ -53,7 +53,8 @@ jobs:
         run: npx -y "@angular/cli@${{ matrix.angular }}" new compat --minimal --skip-git --defaults --style css
       - name: Install the packed library
         working-directory: compat
-        # chart.js is an optional peer, used only by @fmc/ui/dashboard (no PrimeNG since 0.2.0).
+        # chart.js is an optional peer, used only by @fmc/ui/dashboard (no PrimeNG since 0.2.0);
+        # @angular/cdk (reorder) is installed in a later step, to prove the rest builds without it.
         run: npm install ../fmc-ui-*.tgz "chart.js@^4" "qrcode@^1.5"
       - name: Use every entry point
         working-directory: compat
@@ -77,6 +78,21 @@ jobs:
           echo "@import '@fmc/ui/styles/dashboard.css';" >> src/styles.css
           echo "@import '@fmc/ui/styles/log.css';" >> src/styles.css
           echo "@import '@fmc/ui/styles/tabs.css';" >> src/styles.css
-      - name: Build the app
+      - name: Build the app without Angular CDK
+        working-directory: compat
+        # @angular/cdk is an optional peer, needed only by @fmc/ui/reorder: every other entry point
+        # (the catalog too) must build in an app that does not have it.
+        run: |
+          test ! -d node_modules/@angular/cdk
+          npx ng build
+      - name: Install Angular CDK and use @fmc/ui/reorder
+        working-directory: compat
+        # The CDK is released together with Angular, so the matching major is the one of the app.
+        run: |
+          npm install "@angular/cdk@${{ matrix.angular }}"
+          app=$(ls src/app/app.ts src/app/app.component.ts 2>/dev/null | head -1)
+          sed -i "1i import { FmcReorderList, fmcMoveItem } from '@fmc/ui/reorder';\nexport const FMC_REORDER_CHECK = [FmcReorderList, fmcMoveItem];" "$app"
+          echo "@import '@fmc/ui/styles/reorder.css';" >> src/styles.css
+      - name: Build the app with Angular CDK
         working-directory: compat
         run: npx ng build

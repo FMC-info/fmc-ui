@@ -1,0 +1,130 @@
+/*
+ * Aspetto di @fmc/ui/reorder (S05). Il progetto lo importa nel suo foglio globale, dopo i token:
+ *   @import '@fmc/ui/styles/reorder.css';
+ *
+ * - In @layer components e a specificità zero con :where(), come form.css, dashboard.css e
+ *   log.css: tutte classi `fmc-` nuove, nessuna classe di DaisyUI da correggere. Dove una regola
+ *   di `.table` di DaisyUI (livello utilities) vince, è solo sul filo sotto la riga trascinata.
+ * - Colori solo dai token del sito: --brand-bg, --brand-border, --brand-text, --brand-text-muted;
+ *   facoltativo --brand-field-radius. Gli stati attenuati si ottengono con color-mix e non con
+ *   opacity, che attenuerebbe anche l'anello del focus (contrasto sul fondo ≥ 3:1: è il colore
+ *   del testo).
+ * - Il pacchetto non ha classi di DaisyUI nel template: non serve un @source.
+ * - Il CDK mette da sé le classi cdk-drag-placeholder (segnaposto), cdk-drag-animating e
+ *   cdk-drop-list-dragging; l'anteprima ha la classe fmc-reorder-preview.
+ */
+
+@layer components {
+  :where(.fmc-reorder-buttons) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.125rem;
+    white-space: nowrap;
+  }
+
+  /* Maniglia: area di tocco di 44 px. touch-action solo qui, così il resto della riga e della
+     pagina scorre col dito e il trascinamento parte dalla maniglia */
+  :where(.fmc-reorder-handle) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    color: var(--brand-text-muted);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  :where(.fmc-reorder-handle:active) {
+    cursor: grabbing;
+  }
+
+  :where(.fmc-reorder-button) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--brand-field-radius, 0.5rem);
+    background: transparent;
+    color: var(--brand-text);
+    cursor: pointer;
+  }
+
+  :where(.fmc-reorder-button:hover) {
+    background: var(--brand-border);
+  }
+
+  :where(.fmc-reorder-button:focus-visible) {
+    outline: 2px solid var(--brand-text);
+    outline-offset: -2px;
+  }
+
+  /* Prima e ultima riga, o elenco spento: il pulsante resta nel Tab (aria-disabled), solo
+     attenuato nel colore (non con opacity: l'anello del focus resta pieno) */
+  :where(.fmc-reorder-button[aria-disabled='true']) {
+    color: color-mix(in srgb, var(--brand-text) 40%, var(--brand-bg));
+    cursor: not-allowed;
+  }
+
+  :where(.fmc-reorder-button[aria-disabled='true']:hover) {
+    background: transparent;
+  }
+
+  :where(.fmc-reorder-list-disabled .fmc-reorder-handle) {
+    color: color-mix(in srgb, var(--brand-text-muted) 50%, var(--brand-bg));
+    cursor: not-allowed;
+  }
+
+  /* Segnaposto: la riga che si sta spostando lascia un vuoto leggero dov'era */
+  :where(.fmc-reorder-row.cdk-drag-placeholder) {
+    background: var(--brand-border);
+  }
+
+  :where(.fmc-reorder-row.cdk-drag-placeholder) > :where(*) {
+    visibility: hidden;
+  }
+
+  /* Anteprima di una riga di tabella: il CDK la copia fuori dal layout a tabella e le celle
+     collasserebbero. Qui diventa una riga flessibile; le larghezze delle celle le copia
+     FmcReorderRow dal segnaposto all'avvio del trascinamento */
+  :where(.fmc-reorder-preview) {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    padding: 0;
+    background: var(--brand-bg);
+    color: var(--brand-text);
+    border: 1px solid var(--brand-border);
+    border-radius: var(--brand-field-radius, 0.5rem);
+    box-shadow: 0 0.5rem 1.25rem color-mix(in srgb, var(--brand-text) 25%, transparent);
+    cursor: grabbing;
+  }
+
+  :where(.fmc-reorder-preview) > :where(*) {
+    display: block;
+    flex: none;
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+
+  /* Animazioni solo se l'utente non ha chiesto di ridurle: senza, le righe saltano al posto
+     (e il CDK, vedendo durata zero, chiude subito il rilascio) */
+  @media (prefers-reduced-motion: no-preference) {
+    :where(.fmc-reorder-row.cdk-drag-animating) {
+      transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
+    }
+
+    :where(.fmc-reorder-list.cdk-drop-list-dragging .fmc-reorder-row:not(.cdk-drag-placeholder)) {
+      transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
+    }
+
+    :where(.fmc-reorder-preview.cdk-drag-animating) {
+      transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
+    }
+  }
+}

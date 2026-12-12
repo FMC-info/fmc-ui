@@ -239,6 +239,67 @@ Stile: un foglio da importare nel CSS globale del progetto, dopo i token (come `
 
 Token: `--brand-bg`, `--brand-border`, `--brand-text`, `--brand-text-muted`, facoltativo `--brand-field-radius`. Il progetto fa leggere a Tailwind il codice del pacchetto, dove `tabs`, `tab`, `tabs-lift` e `tabs-border` sono scritti per intero: `@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-tabs.mjs';`, e **non mette `tab` e `tabs` nell'exclude di DaisyUI**. Un esempio per variante e modo d'uso sta nel catalogo.
 
+## Riordino delle righe (`@fmc/ui/reorder`)
+
+Per cambiare l'ordine delle righe di una tabella (o di un elenco) con il trascinamento e con i pulsanti Su e Giù. Usa il drag-drop di **Angular CDK**, ma il progetto non lo conosce: usa solo tre elementi del pacchetto.
+
+```html
+<tbody fmcReorderList [items]="items()" [disabled]="saving()" (reordered)="reorder($event)">
+  @for (row of rows(); track row.id) {
+  <tr [fmcReorderRow]="row.id">
+    <td><fmc-reorder-buttons /></td>
+    <td>{{ row.name }}</td>
+  </tr>
+  }
+</tbody>
+```
+
+```ts
+protected readonly saving = signal(false);
+protected readonly items = computed(() => this.rows().map((r) => ({ id: r.id, name: r.name })));
+
+protected reorder(event: FmcReorderEvent): void {
+  const previous = this.rows();
+  // Subito, così la tabella risponde; durante il salvataggio l'elenco è spento
+  this.rows.set(event.ids.map((id) => previous.find((r) => r.id === id)!));
+  this.saving.set(true);
+  this.api
+    .reorder(event.ids)
+    .pipe(finalize(() => this.saving.set(false)))
+    .subscribe({
+      // Salvataggio fallito: si rimette l'ordine di prima; la libreria annuncia che la riga non
+      // si è spostata e rimette il focus; l'errore lo dice il progetto
+      error: () => {
+        this.rows.set(previous);
+        this.toasts.add({ severity: 'error', summary: 'Order not saved.' });
+      },
+    });
+}
+```
+
+- `[fmcReorderList]` (sul contenitore: `tbody`, `ul`): `items` (obbligatorio, `{ id, name }[]` nell'ordine attuale: `name` è quello letto ai lettori di schermo), `disabled`, output `reordered` con `{ ids, previousIndex, currentIndex, id }` (`ids` è l'ordine nuovo; indici da 0). **La libreria non salva niente**: propone l'ordine, il progetto lo applica (e rimette il vecchio se il salvataggio fallisce). `items` va passato come elenco nuovo a ogni cambio, mai modificato sul posto. Un `name` vuoto si legge come il numero della riga.
+- `[fmcReorderRow]="id"` sulla riga (`tr`, `li`): `id` unico, lo stesso di `items`. Gli id si confrontano con `===`: tutti numeri o tutte stringhe, mai misti (`1` e `'1'` sono righe diverse).
+- Partenza e arrivo si ricavano dagli id delle righe nel DOM, non dagli indici del CDK. Se le righe nella pagina non sono quelle di `items` (stessi id, stesso ordine: per esempio una riga senza `[fmcReorderRow]` o un filtro applicato solo a una delle due), non esce nessuna proposta e in sviluppo la console dice perché (`console.error`).
+- Clic ripetuti: dopo un clic sui pulsanti ogni altro clic si ignora fino al rendering successivo (non c'è un tempo): due clic nello stesso ciclo danno una sola proposta, e dopo un rifiuto si può riprovare subito. Il trascinamento non ha questo blocco. Non si cambia `items` durante un trascinamento.
+- `[disabled]` durante il salvataggio è l'uso previsto: spegne pulsanti e trascinamento e toglie ogni limite di tempo, così un salvataggio di 15 secondi annuncia e rimette il focus lo stesso. Senza `disabled`, una proposta non ancora applicata si collega a un cambio di `items` per 10 secondi; dopo che l'ordine è stato applicato non c'è limite, e una rilettura con lo stesso ordine non la chiude (il rollback successivo annuncia ancora «not moved»).
+- L'annuncio dell'errore di salvataggio («Order not saved») lo fa il progetto (toast o simili); la libreria annuncia solo che la riga è tornata al suo posto.
+- `fmc-reorder-buttons` in una cella della riga: maniglia di trascinamento, «Su» e «Giù».
+- `fmcMoveItem(items, from, to)`: funzione pura che sposta un elemento e restituisce un elenco nuovo (`to` si ferma ai bordi, `from` fuori dall'elenco lascia tutto com'è).
+- Accessibilità: la tastiera usa i pulsanti (`type="button"`, nome «Move up: {name}»); la maniglia è `aria-hidden` e fuori dal Tab. Sulla prima e sull'ultima riga, e a elenco disabilitato, i pulsanti restano nel Tab con `aria-disabled="true"` (non `disabled`: un pulsante che ha il focus e si disabilita lo fa perdere) e il clic non fa niente. Dopo uno spostamento coi pulsanti il focus torna sullo stesso pulsante della stessa riga, anche se il progetto ridisegna tutte le righe o applica l'ordine dopo il salvataggio; solo se il focus era su quel pulsante o si è perso sul `body` (il pulsante è stato tolto o spostato nella pagina) e l'utente non ha toccato o cliccato altrove dopo il clic: se è su un altro elemento, anche della stessa tabella, o ha cliccato un'area vuota, non glielo si toglie. Lo spostamento si annuncia in una regione `aria-live="polite"` («{name}: position {position} of {total}», anche dopo un trascinamento) **quando `items` ha davvero l'ordine proposto**, non al clic; se poi il progetto rimette l'ordine di prima («{name}: not moved, position {position} of {total}») il focus torna anche in quel secondo cambio. Se `items` non cambia (ordine rifiutato) non si annuncia niente. Aree di tocco di 44 px; `touch-action: none` solo sulla maniglia, quindi sul telefono la pagina scorre dappertutto tranne che lì. Con `prefers-reduced-motion: reduce` niente animazioni. I pulsanti spenti sono attenuati nel colore (non con `opacity`), l'anello del focus resta pieno e ha il colore del testo.
+- Testi (`moveUp`, `moveDown`, `moved`, `notMoved`, segnaposto `{name}`, `{position}`, `{total}`) in inglese, da tradurre con il token `FMC_REORDER_TEXTS` (tipo `FmcReorderTexts`, default `FMC_REORDER_TEXTS_EN`).
+- **Peer facoltativa**: `@angular/cdk` (`>=22 <25`, la versione abbinata ad Angular) serve solo a chi importa `@fmc/ui/reorder`; gli altri punti di ingresso, catalogo compreso, non lo importano. Chi lo usa lo installa (`npm install @angular/cdk`). Licenza del CDK: MIT.
+- L'anteprima del trascinamento di una riga di tabella è la riga stessa, con le larghezze delle celle conservate (il CDK la copia fuori dalla tabella e le celle altrimenti collasserebbero). Solo da sinistra a destra (niente RTL).
+
+Stile: un foglio da importare nel CSS globale dopo i token, in `@layer components` e a specificità zero (come `form.css`); non serve nessun `@source`:
+
+```css
+@import '@fmc/ui/styles/reorder.css';
+```
+
+Token: `--brand-bg`, `--brand-border`, `--brand-text`, `--brand-text-muted`, facoltativo `--brand-field-radius`.
+
+Catalogo: la sezione «Row reorder» sta in `FmcReorderCatalog` (`fmc-reorder-catalog`), che il progetto mette nello slot `[fmcCatalogReorder]` di `fmc-catalog` solo se usa il riordino: così il catalogo non importa il CDK.
+
 ## Indirizzo delle API (`@fmc/ui/http`)
 
 I componenti che chiamano il backend (`@fmc/ui/mfa`, `@fmc/ui/settings`) usano indirizzi relativi (`api/...`). Se il progetto ha la lingua nel percorso delle API, o un `<base href>` diverso dal percorso delle API (in sviluppo è spesso `/`), dà il prefisso con il token:
@@ -277,13 +338,15 @@ Il link resta nella pagina mentre si clicca (Firefox non scarica da un link stac
 
 ## Pagina-catalogo (`@fmc/ui/catalog`)
 
-`fmc-catalog` mostra ogni componente del pacchetto in ogni stato con i token del sito (S11): ogni tipo di campo in sei stati (normale, compilato, obbligatorio con aiuto, errore, disabilitato, sola lettura), pulsanti, etichette, messaggi, tabella, finestra con un form, paginatore, schede (`tabs`, le due varianti), toast, schede numeriche, grafico e dettaglio del log. È una pagina per chi sviluppa: testi in inglese, mai servita ai visitatori.
+`fmc-catalog` mostra ogni componente del pacchetto in ogni stato con i token del sito (S11): ogni tipo di campo in sei stati (normale, compilato, obbligatorio con aiuto, errore, disabilitato, sola lettura), pulsanti, etichette, messaggi, tabella, finestra con un form, paginatore, schede (`tabs`, le due varianti), riordino delle righe (`reorder`, sezione da proiettare), toast, schede numeriche, grafico e dettaglio del log. È una pagina per chi sviluppa: testi in inglese, mai servita ai visitatori.
 
 Il progetto la monta in un'app di sola build (in fmcinfo `angular/catalog/`) con i suoi stili e DaisyUI; `prestart` ne fa il prerender in `design/preview/`, da aprire dal PC come file. I componenti del sito pubblico (DaisyUI) li mette il progetto:
 
 ```html
 <fmc-catalog>
   <div fmcCatalogSite><!-- schede, avvisi, pulsanti del sito --></div>
+  <!-- solo se il progetto usa @fmc/ui/reorder -->
+  <fmc-reorder-catalog fmcCatalogReorder />
 </fmc-catalog>
 ```
 
@@ -298,12 +361,14 @@ La libreria si costruisce con la versione principale di Angular più vecchia anc
 | 0.4.0 e dopo | Angular 22, TypeScript 6   | 22 (dichiarato fino alla 24: `>=22 <25`) |
 | 0.2.x-0.3.x  | Angular 21, TypeScript 5.9 | 21, 22 (dichiarato fino alla 23)         |
 
+`@angular/cdk` (peer facoltativa, solo per `@fmc/ui/reorder`) ha lo stesso intervallo di Angular e la versione abbinata a quella dell'app; il job `compat` costruisce l'app prima senza il CDK (tutto il resto) e poi con il CDK e `reorder`.
+
 Quando esce una versione nuova di Angular dentro l'intervallo, si aggiunge alla matrice di `compat` in `ci.yml`. Quando nessun progetto usa più la versione più vecchia: si alza Angular qui (`ng update`), si aggiornano `peerDependencies`, `scripts/check-version.mjs`, la matrice di `ci.yml` e questa tabella, e si esce con una versione che lo dice nel CHANGELOG («Per aggiornare»). Node: quello che chiede Angular 22 (`^22.22.3 || ^24.15.0 || >=26`).
 
 ## Struttura
 
 - `projects/fmc-ui/src/`: punto di ingresso principale, quasi vuoto.
-- `projects/fmc-ui/<parte>/`: un punto di ingresso per parte (`format`, `form`, `dialog`, `paginator`, `tabs`, `feedback`, `dashboard`, `log`, `mfa`, `settings`, `files`, `http`, `testing`, `catalog`), ognuno con `ng-package.json` e `src/public-api.ts`.
+- `projects/fmc-ui/<parte>/`: un punto di ingresso per parte (`format`, `form`, `dialog`, `paginator`, `tabs`, `reorder`, `feedback`, `dashboard`, `log`, `mfa`, `settings`, `files`, `http`, `testing`, `catalog`), ognuno con `ng-package.json` e `src/public-api.ts`.
 - Grafica solo con i token `--brand-*` e le classi `fmc-`; testi di default in inglese, senza `$localize`: il progetto li traduce (input, `texts`, `FMC_FORM_TEXTS`).
 
 ## Sviluppo

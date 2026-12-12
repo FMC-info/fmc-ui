@@ -13,10 +13,15 @@ if (!/^\d+\.\d+\.\d+$/.test(pkg.version))
 if (!new RegExp(`^## ${pkg.version.replaceAll('.', '\\.')}\\b`, 'm').test(read('CHANGELOG.md'))) {
   errors.push(`CHANGELOG.md has no "## ${pkg.version}" section`);
 }
-for (const name of ['@angular/core', '@angular/common']) {
+// @angular/cdk is the peer of @fmc/ui/reorder only: same range as Angular, and optional, so that
+// a project that does not use that entry point does not have to install it
+for (const name of ['@angular/core', '@angular/common', '@angular/cdk']) {
   if (pkg.peerDependencies?.[name] !== PEER_RANGE) {
     errors.push(`${name} peer range is not "${PEER_RANGE}" (README table)`);
   }
+}
+if (pkg.peerDependenciesMeta?.['@angular/cdk']?.optional !== true) {
+  errors.push('@angular/cdk peer is not optional (peerDependenciesMeta)');
 }
 
 if (errors.length) {
