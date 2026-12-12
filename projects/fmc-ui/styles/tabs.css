@@ -29,14 +29,22 @@
     overflow-x: auto;
     overflow-y: hidden;
     overscroll-behavior-x: contain;
-    scrollbar-width: thin;
+    /* Niente barra grigia sotto le schede: si scorre col dito e la sfumatura dice che c'è altro */
+    scrollbar-width: none;
     box-shadow: inset 0 -1px 0 var(--brand-border);
+  }
+
+  :where(.fmc-tabs, .fmc-tab-list)::-webkit-scrollbar {
+    display: none;
   }
 
   :where(.fmc-tabs, .fmc-tab-list) > :where(.tab) {
     flex: none;
     min-width: 2.75rem;
     white-space: nowrap;
+    /* Le schede-link non sono sottolineate, nemmeno quando il sito sottolinea i link (anche in
+       hover e a fuoco: l'attiva si vede da bordo e sfondo, il focus dall'anello) */
+    text-decoration: none;
     color: var(--brand-text-muted);
     --tab-bg: var(--brand-bg);
     --tab-border-color: var(--brand-border);
@@ -50,6 +58,11 @@
 
   :where(.fmc-tabs, .fmc-tab-list) > :where(.tab:hover) {
     color: var(--brand-text);
+    text-decoration: none;
+  }
+
+  :where(.fmc-tabs, .fmc-tab-list) > :where(.tab:focus-visible, .tab:active) {
+    text-decoration: none;
   }
 
   :where(.fmc-tabs, .fmc-tab-list) > :where(.tab[aria-current='page'], .tab[aria-selected='true']) {

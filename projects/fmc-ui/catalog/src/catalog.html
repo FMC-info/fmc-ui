@@ -442,11 +442,20 @@
     }
 
     <h3>On a phone (360 px wide): the tabs scroll sideways, the open one stays in view</h3>
+    <p>
+      The fade at the right edge is set by hand here: the static page runs no JavaScript, so the
+      calculated fade (only where there is more to scroll) starts only in the app.
+    </p>
     <div class="fmc-catalog-grid">
       @for (variant of tabVariants; track variant) {
         <div class="fmc-catalog-phone">
           <p class="fmc-catalog-state">{{ variant }}</p>
-          <nav fmcTabs [variant]="variant" label="Customer sections, narrow">
+          <nav
+            fmcTabs
+            class="fmc-tabs-fade-end"
+            [variant]="variant"
+            label="Customer sections, narrow"
+          >
             @for (page of tabPages; track page.id) {
               <a
                 fmcTab
