@@ -1,0 +1,355 @@
+/*
+ * Aspetto di @fmc/ui/opening-hours (S05, S06). Il progetto lo importa nel suo foglio globale,
+ * dopo i token e dopo form.css (il campo riusa .fmc-input, .fmc-checkbox, gli errori e l'aiuto):
+ *   @import '@fmc/ui/styles/opening-hours.css';
+ *
+ * - In @layer components e a specificità zero con :where(), come form.css.
+ * - Colori e misure solo dai token del campo: --brand-field-text, -bg, -border, -focus, -ring,
+ *   -radius (nessun token nuovo).
+ * - Il layout segue la larghezza del campo, non quella della finestra del browser (container
+ *   query): dentro una finestra stretta resta a una colonna, su un campo largo il giorno sta a
+ *   sinistra e gli intervalli a destra. Aree di tocco di almeno 44 px.
+ * - Colori forzati: l'interruttore si riconosce dalla posizione della maniglia e dal testo
+ *   «Open»/«Closed», non dal colore.
+ */
+
+@layer components {
+  /* container-type: inline-size toglie al campo la larghezza «del contenuto»: gli serve una larghezza
+     che venga dal contenitore (qui il 100 %); in una riga flex va messo in una colonna sua */
+  :where(.fmc-hours-host) {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    container-type: inline-size;
+  }
+
+  :where(.fmc-hours, .fmc-hours-day, .fmc-hours-copy) {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  /* Un giorno: nome (legend) e corpo. Da campo largo il nome sta a sinistra e il corpo a destra */
+  :where(.fmc-hours-day) {
+    display: flow-root;
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--brand-field-border);
+  }
+
+  :where(.fmc-hours-day-name) {
+    float: left;
+    width: 100%;
+    margin: 0;
+    padding: 0 0 0.25rem;
+    font-weight: 600;
+    color: var(--brand-field-text);
+  }
+
+  :where(.fmc-hours-day-body) {
+    clear: both;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  @container (min-width: 34rem) {
+    :where(.fmc-hours-day-name) {
+      width: 8rem;
+      padding-top: 0.6rem;
+    }
+
+    :where(.fmc-hours-day-body) {
+      clear: none;
+      margin-inline-start: 8.5rem;
+    }
+  }
+
+  :where(
+    .fmc-hours-day-head,
+    .fmc-hours-actions,
+    .fmc-hours-copy-presets,
+    .fmc-hours-copy-actions
+  ) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+  }
+
+  /* Interruttore aperto/chiuso: un pulsante con role="switch", binario e maniglia, testo accanto */
+  :where(.fmc-hours-switch) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 2.75rem;
+    padding: 0 0.25rem;
+    font: inherit;
+    font-weight: 600;
+    color: var(--brand-field-text);
+    background: none;
+    border: 0;
+    border-radius: var(--brand-field-radius);
+    cursor: pointer;
+  }
+
+  :where(.fmc-hours-switch-track) {
+    position: relative;
+    flex: none;
+    width: 2.75rem;
+    height: 1.5rem;
+    background: var(--brand-field-border);
+    border: 1px solid var(--brand-field-border);
+    border-radius: 999px;
+  }
+
+  :where(.fmc-hours-switch-thumb) {
+    position: absolute;
+    top: 50%;
+    inset-inline-start: 0.15rem;
+    width: 1.1rem;
+    height: 1.1rem;
+    background: var(--brand-field-bg);
+    border: 1px solid var(--brand-field-text);
+    border-radius: 50%;
+    transform: translateY(-50%);
+  }
+
+  :where(.fmc-hours-switch[aria-checked='true'] .fmc-hours-switch-track) {
+    background: var(--brand-field-focus);
+    border-color: var(--brand-field-focus);
+  }
+
+  :where(.fmc-hours-switch[aria-checked='true'] .fmc-hours-switch-thumb) {
+    inset-inline-start: calc(100% - 1.25rem);
+  }
+
+  :where(.fmc-hours-switch:disabled, .fmc-hours-action:disabled, .fmc-hours-remove:disabled) {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :where(.fmc-hours-switch-track, .fmc-hours-switch-thumb) {
+      transition:
+        background-color 0.15s,
+        inset-inline-start 0.15s;
+    }
+  }
+
+  :where(.fmc-hours-all-day, .fmc-hours-copy-day) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    color: var(--brand-field-text);
+    cursor: pointer;
+  }
+
+  /* Intervalli */
+  :where(.fmc-hours-intervals) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  :where(.fmc-hours-times) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  /* 6.5rem bastano per «08:00 PM» (orologio a 12 ore) senza l'icona dell'orologio; se non c'è posto
+     per tutto i campi vanno a capo (flex-wrap), non si accorciano */
+  :where(.fmc-hours-time) {
+    flex: 1 1 6.5rem;
+    min-width: 6.5rem;
+    max-width: 9rem;
+    min-height: 2.75rem;
+  }
+
+  :where(.fmc-hours-dash) {
+    color: var(--brand-field-text);
+  }
+
+  :where(.fmc-hours-note) {
+    font-size: 0.85rem;
+    color: var(--brand-field-text);
+  }
+
+  /* Campo stretto (anche una finestra): «(next day)» sulla sua riga sotto i campi, senza icona
+     dell'orologio e con meno spazio ai lati, così l'ora si legge intera */
+  @container (max-width: 33.99rem) {
+    :where(.fmc-hours-note) {
+      order: 1;
+      flex-basis: 100%;
+    }
+
+    :where(.fmc-hours-time) {
+      padding-inline: 0.5rem;
+    }
+
+    :where(.fmc-hours-time)::-webkit-calendar-picker-indicator {
+      display: none;
+    }
+  }
+
+  /* Pulsanti: «Togli» con la sola icona, le azioni con icona e testo, i link del riquadro copia */
+  :where(.fmc-hours-remove) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    color: var(--brand-field-text);
+    background: none;
+    border: 1px solid var(--brand-field-border);
+    border-radius: var(--brand-field-radius);
+    cursor: pointer;
+  }
+
+  :where(.fmc-hours-action) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    font: inherit;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--brand-field-text);
+    background: var(--brand-field-bg);
+    border: 1px solid var(--brand-field-border);
+    border-radius: var(--brand-field-radius);
+    cursor: pointer;
+  }
+
+  :where(.fmc-hours-link) {
+    min-height: 2.75rem;
+    padding: 0 0.25rem;
+    font: inherit;
+    font-weight: 600;
+    color: var(--brand-field-text);
+    text-decoration: underline;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+
+  :where(.fmc-hours-action:hover, .fmc-hours-remove:hover) {
+    border-color: var(--brand-field-focus);
+  }
+
+  :where(
+    .fmc-hours-switch:focus-visible,
+    .fmc-hours-action:focus-visible,
+    .fmc-hours-remove:focus-visible,
+    .fmc-hours-link:focus-visible
+  ) {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    border-color: var(--brand-field-focus);
+    box-shadow: 0 0 0 3px var(--brand-field-ring);
+  }
+
+  /* Riquadro «Copia su altri giorni» */
+  :where(.fmc-hours-copy) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.75rem;
+    border: 1px solid var(--brand-field-border);
+    border-radius: var(--brand-field-radius);
+  }
+
+  :where(.fmc-hours-copy-title) {
+    padding: 0 0.25rem;
+    font-weight: 600;
+    color: var(--brand-field-text);
+  }
+
+  :where(.fmc-hours-copy-days) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1rem;
+  }
+
+  /* Errori accanto all'intervallo o al giorno: le regole del testo sono quelle di form.css */
+  :where(.fmc-hours-errors) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  /* Annunci per i lettori di schermo: fuori dalla vista, non dal lettore */
+  :where(.fmc-hours-live) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Sola lettura: elenco dei giorni con gli orari */
+  :where(.fmc-hours-list) {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    color: var(--brand-field-text);
+  }
+
+  :where(.fmc-hours-list-row) {
+    display: flex;
+    flex-direction: column;
+    padding: 0.5rem 0;
+    border-top: 1px solid var(--brand-field-border);
+  }
+
+  :where(.fmc-hours-list-row dt) {
+    font-weight: 600;
+  }
+
+  :where(.fmc-hours-list-row dd) {
+    margin: 0;
+  }
+
+  @container (min-width: 34rem) {
+    :where(.fmc-hours-list-row) {
+      flex-direction: row;
+      gap: 0.5rem;
+    }
+
+    :where(.fmc-hours-list-row dt) {
+      flex: none;
+      width: 8.5rem;
+    }
+  }
+
+  @media (forced-colors: active) {
+    :where(.fmc-hours-switch-track) {
+      background: Canvas;
+      border-color: ButtonText;
+    }
+
+    :where(.fmc-hours-switch-thumb) {
+      background: ButtonText;
+      border-color: ButtonText;
+    }
+
+    :where(.fmc-hours-switch[aria-checked='true'] .fmc-hours-switch-track) {
+      background: Highlight;
+      border-color: ButtonText;
+    }
+  }
+}

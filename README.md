@@ -245,6 +245,47 @@ Nella variante `lift` la scheda attiva ha fondo `--brand-primary`, testo `--bran
 
 Token: `--brand-bg`, `--brand-border`, `--brand-text`, `--brand-text-muted`, `--brand-primary`, `--brand-on-primary`, facoltativo `--brand-field-radius`. Il progetto fa leggere a Tailwind il codice del pacchetto, dove `tabs`, `tab`, `tabs-lift` e `tabs-border` sono scritti per intero: `@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-tabs.mjs';`, e **non mette `tab` e `tabs` nell'exclude di DaisyUI**. Un esempio per variante e modo d'uso sta nel catalogo.
 
+## Orari di apertura (`@fmc/ui/opening-hours`)
+
+Campo `fmc-opening-hours-field` per gli orari settimanali, come nelle schede di Google Business. Estende `FmcFieldBase` (`label`, `help`, `tooltip`, `required`, `readonly`, `error`, disabilitato dal form) e si usa con i form reattivi. Nessuna peer nuova.
+
+```html
+<fmc-opening-hours-field
+  formControlName="weekly_hours"
+  label="Opening hours"
+  [serverErrors]="serverErrors().weekly_hours"
+/>
+```
+
+Valore, identico in lettura e in scrittura (contratto con il backend): sempre i sette giorni, dal lunedì.
+
+```ts
+{ monday: { all_day: false, intervals: [{ opens: '09:00', closes: '13:00' }, { opens: '14:00', closes: '18:00' }] },
+  tuesday: { all_day: true, intervals: [] },       // aperto 24 ore
+  wednesday: { all_day: false, intervals: [] },    // chiuso
+  … sunday }
+```
+
+`null`, un valore incompleto o un giorno mancante valgono giorni chiusi. Un intervallo con `closes` prima di `opens` passa la mezzanotte (finisce il giorno dopo); `00:00` come chiusura è la fine della giornata; `opens` uguale a `closes` non è valido. Il campo emette a ogni modifica anche un valore incompleto (un'ora vuota `''`), e il controllo resta non valido finché c'è un errore.
+
+- Per ogni giorno: interruttore `role="switch"` (nome accessibile = il giorno, stato in `aria-checked`) con il testo visibile «Open»/«Closed», «Open 24 hours», uno o più intervalli con due campi `type="time"` (passo di 5 minuti, valori liberi ammessi), «Add interval», pulsante con la sola icona per toglierlo, «(next day)» quando passa la mezzanotte e «Copy to other days» (riquadro con le caselle dei giorni, «All days», «Monday to Friday», «Copy», «Cancel»). Aprendo un giorno chiuso compare 09:00-18:00; richiuderlo e riaprirlo nella stessa sessione restituisce gli intervalli di prima (anche le 24 ore); togliere l'ultimo intervallo chiude il giorno.
+- Controlli immediati, gli stessi del piano (il backend deve fare gli stessi), accanto all'intervallo o al giorno: ora mancante, apertura uguale a chiusura, sovrapposizione fra intervalli dello stesso giorno e con ciò che sfora dal giorno prima (settimana circolare: domenica → lunedì; un giorno 24 ore si sovrappone a ciò che sfora dal giorno prima; intervalli che si toccano vanno bene). Le chiavi di errore del controllo sono `openingHours` (errori locali) e `openingHoursServer`. La logica è in funzioni pure (`hours-logic.ts`); il punto d'ingresso esporta solo `FMC_WEEKDAYS`, `emptyWeek`, `normalizeWeek`, `validateWeek`, `intervalSpan`, `crossesMidnight`, `copyDay`, `copyPreset`, `normalizeServerErrors`, `weekdayName`, i tipi (`FmcWeeklyHours`, `FmcDayHours`, `FmcHoursInterval`, `FmcWeekday`, `FmcHoursError`, `FmcHoursErrorCode`, `FmcHoursServerErrors`, `FmcDayServerErrors`), il componente e il token dei testi.
+- `serverErrors`: per giorno una lista di testi (`{ friday: ['…'] }`) oppure un oggetto indice → lista (`{ tuesday: { '1': ['…'] } }`, indice **da 0**, come gli elementi di `intervals`). Si mostrano sul giorno e sull'intervallo giusto (un indice che non c'è finisce sul giorno: un errore non si perde) e spariscono quando l'utente modifica quel giorno; il controllo è non valido finché ce n'è uno visibile. Un nuovo valore di `serverErrors` li mostra di nuovo; quando il form scrive un valore (`reset`, `setValue`) spariscono, perché riguardavano il valore di prima (la prima scrittura, quella iniziale, no). Le ore si leggono a ogni `input` e a `change` (come `fmc-time-field`, per iOS); un'ora scritta a metà non si azzera mentre si scrive, e uscendo dal campo così vale «ora mancante».
+- Accessibilità: un `fieldset` con `legend` per giorno; campi ora con nome «Tuesday, interval 2, opening time»; `aria-invalid` e `aria-describedby` sull'errore; il focus va al nuovo campo apertura dopo «Add interval», al campo dell'intervallo vicino (o all'interruttore se il giorno si chiude) dopo averne tolto uno, al pulsante «Copy…» dopo la copia (annunciata in una sola regione `aria-live`). Tastiera completa (Esc chiude il riquadro della copia senza chiudere una finestra intorno), aree di tocco di 44 px, nessuno scorrimento laterale a 390 px né in una finestra di circa 300 px; il layout segue la larghezza del campo (container query): da 34rem il giorno sta a sinistra e gli intervalli a destra. `prefers-reduced-motion` e `forced-colors` rispettati (la maniglia dell'interruttore cambia posizione, non solo colore).
+- Sola lettura: un elenco leggibile dei giorni con gli orari. Zoneless, `OnPush`, senza API del browser fuori dagli eventi (SSR).
+- Giorni della settimana da `Intl` con `LOCALE_ID` (lingua della pagina, iniziale maiuscola); gli altri testi dal token `FMC_OPENING_HOURS_TEXTS` (`FmcOpeningHoursTexts`, default in inglese `FMC_OPENING_HOURS_TEXTS_EN`, tipo completo): `open`, `closed`, `open24`, `openingLabel`, `closingLabel`, `nextDay`, `addInterval`, `addIntervalLabel`, `removeIntervalLabel`, `copy`, `copyLabel`, `copyTitle`, `copyAll`, `copyWeekdays`, `copyConfirm`, `copyCancel`, `copied`, `intervalRemoved`, `errorMissing`, `errorEqual`, `errorOverlap`, `errorOverlapPrevious` (segnaposto `{day}`, `{n}`, `{days}`).
+
+Larghezza: l'host del campo ha `container-type: inline-size` (il layout segue la larghezza del campo, non quella della pagina), quindi vuole una larghezza definita dal contenitore. Il foglio gli dà `width: 100%`; in una riga flex o in una cella che si adatta al contenuto va messo in una colonna con la sua larghezza, altrimenti si restringe.
+
+Stile: foglio da importare dopo `form.css` (riusa `.fmc-input`, `.fmc-checkbox`, errori e aiuto), in `@layer components` e a specificità zero:
+
+```css
+@import '@fmc/ui/styles/form.css';
+@import '@fmc/ui/styles/opening-hours.css';
+```
+
+Token: quelli dei campi (`--brand-field-text`, `-bg`, `-border`, `-focus`, `-ring`, `-radius`), nessuno nuovo. Il catalogo ha un esempio per ogni caso (vuoto, compilato, 24 ore, oltre la mezzanotte, errori locali e del server, disabilitato, sola lettura).
+
 ## Riordino delle righe (`@fmc/ui/reorder`)
 
 Per cambiare l'ordine delle righe di una tabella (o di un elenco) con il trascinamento e con i pulsanti Su e Giù. Usa il drag-drop di **Angular CDK**, ma il progetto non lo conosce: usa solo tre elementi del pacchetto.
@@ -427,7 +468,7 @@ Quando esce una versione nuova di Angular dentro l'intervallo, si aggiunge alla 
 ## Struttura
 
 - `projects/fmc-ui/src/`: punto di ingresso principale, quasi vuoto.
-- `projects/fmc-ui/<parte>/`: un punto di ingresso per parte (`format`, `form`, `dialog`, `paginator`, `tabs`, `reorder`, `crop`, `feedback`, `dashboard`, `log`, `mfa`, `settings`, `files`, `http`, `testing`, `catalog`), ognuno con `ng-package.json` e `src/public-api.ts`.
+- `projects/fmc-ui/<parte>/`: un punto di ingresso per parte (`format`, `form`, `dialog`, `paginator`, `tabs`, `opening-hours`, `reorder`, `crop`, `feedback`, `dashboard`, `log`, `mfa`, `settings`, `files`, `http`, `testing`, `catalog`), ognuno con `ng-package.json` e `src/public-api.ts`.
 - Grafica solo con i token `--brand-*` e le classi `fmc-`; testi di default in inglese, senza `$localize`: il progetto li traduce (input, `texts`, `FMC_FORM_TEXTS`).
 
 ## Sviluppo

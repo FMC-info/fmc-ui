@@ -31,6 +31,7 @@ import {
   FmcTimeField,
 } from '@fmc/ui/form';
 import { FmcLogDetail } from '@fmc/ui/log';
+import { FmcOpeningHoursField, type FmcWeeklyHours } from '@fmc/ui/opening-hours';
 
 /**
  * Pagina-catalogo (S11): ogni componente del pacchetto in ogni stato, con i token del sito che la
@@ -94,6 +95,16 @@ const EMPTY: Record<FieldKind, unknown> = {
   group: [],
 };
 
+const day = (...intervals: [string, string][]) => ({
+  all_day: false,
+  intervals: intervals.map(([opens, closes]) => ({ opens, closes })),
+});
+
+/** Settimana di esempio del campo orari: i giorni non nominati sono chiusi. */
+function hoursWeek(days: Record<string, unknown>): FmcWeeklyHours {
+  return { ...days } as unknown as FmcWeeklyHours;
+}
+
 @Component({
   selector: 'fmc-catalog',
   imports: [
@@ -110,6 +121,7 @@ const EMPTY: Record<FieldKind, unknown> = {
     FmcTabs,
     FmcTabsPanel,
     FmcLogDetail,
+    FmcOpeningHoursField,
     FmcCheckboxField,
     FmcCheckboxGroupField,
     FmcDateField,
@@ -236,10 +248,54 @@ export class FmcCatalog {
     noDefault: new FormControl<number | null>(null),
     optionalDefault: new FormControl<number | null>(2),
     requiredDefault: new FormControl<number | null>(2),
+    hoursEmpty: new FormControl<FmcWeeklyHours | null>(null),
+    hoursFilled: new FormControl<FmcWeeklyHours | null>(
+      hoursWeek({
+        monday: day(['09:00', '13:00'], ['14:00', '18:00']),
+        friday: day(['09:00', '13:00']),
+      }),
+    ),
+    hoursAllDay: new FormControl<FmcWeeklyHours | null>(
+      hoursWeek({
+        monday: { all_day: true, intervals: [] },
+        sunday: { all_day: true, intervals: [] },
+      }),
+    ),
+    hoursMidnight: new FormControl<FmcWeeklyHours | null>(
+      hoursWeek({ friday: day(['20:00', '02:00']), saturday: day(['20:00', '03:00']) }),
+    ),
+    hoursLocalError: new FormControl<FmcWeeklyHours | null>(
+      hoursWeek({
+        monday: day(['09:00', '09:00']),
+        tuesday: day(['09:00', '13:00'], ['12:00', '18:00']),
+      }),
+    ),
+    hoursServerError: new FormControl<FmcWeeklyHours | null>(
+      hoursWeek({
+        tuesday: day(['09:00', '13:00'], ['14:00', '18:00']),
+        friday: day(['09:00', '18:00']),
+      }),
+    ),
+    hoursDisabled: new FormControl<FmcWeeklyHours | null>({
+      value: hoursWeek({ monday: day(['09:00', '18:00']) }),
+      disabled: true,
+    }),
+    hoursReadonly: new FormControl<FmcWeeklyHours | null>(
+      hoursWeek({
+        monday: day(['09:00', '13:00'], ['14:00', '18:00']),
+        sunday: { all_day: true, intervals: [] },
+      }),
+    ),
     year: new FormControl<number | null>(new Date().getFullYear()),
     yearMonth: new FormControl<string | null>('2026-03'),
     month: new FormControl<number | null>(12),
   });
+
+  /** Errori del server di esempio per il campo orari: sul secondo intervallo e su un giorno. */
+  protected readonly hoursServerErrors = {
+    tuesday: { '1': ['The second interval is not accepted.'] },
+    friday: ['This day cannot be saved.'],
+  };
 
   /** Immagine già salvata di esempio, scritta nella pagina: il file statico non carica altro. */
   protected readonly savedImage =

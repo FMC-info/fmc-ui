@@ -41,6 +41,13 @@
   letter-spacing: 0.05em;
   opacity: 0.7;
 }
+/* Campi larghi (orari): una colonna, non la griglia a 240 px */
+.fmc-catalog-wide {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+  max-width: 44rem;
+}
 /* Contenuto di un gruppo di campi con la sua griglia: il gruppo non la decide */
 .fmc-catalog-pair {
   display: grid;

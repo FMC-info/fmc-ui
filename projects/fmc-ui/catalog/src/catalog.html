@@ -305,6 +305,50 @@
       </fmc-field-group>
     </div>
 
+    <h3>Opening hours (&#64;fmc/ui/opening-hours)</h3>
+    <div class="fmc-catalog-wide">
+      <div>
+        <p class="fmc-catalog-state">Empty (all days closed)</p>
+        <fmc-opening-hours-field label="Opening hours" formControlName="hoursEmpty" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Filled, with two intervals on Monday</p>
+        <fmc-opening-hours-field
+          label="Opening hours"
+          help="Times in the local time of the shop."
+          formControlName="hoursFilled"
+        />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Open 24 hours</p>
+        <fmc-opening-hours-field label="Opening hours" formControlName="hoursAllDay" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Past midnight</p>
+        <fmc-opening-hours-field label="Opening hours" formControlName="hoursMidnight" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Local errors (same times, overlap)</p>
+        <fmc-opening-hours-field label="Opening hours" formControlName="hoursLocalError" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Errors from the server</p>
+        <fmc-opening-hours-field
+          label="Opening hours"
+          [serverErrors]="hoursServerErrors"
+          formControlName="hoursServerError"
+        />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Disabled</p>
+        <fmc-opening-hours-field label="Opening hours" formControlName="hoursDisabled" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Read-only</p>
+        <fmc-opening-hours-field label="Opening hours" readonly formControlName="hoursReadonly" />
+      </div>
+    </div>
+
     <h3>Select</h3>
     <div class="fmc-catalog-grid">
       <div>

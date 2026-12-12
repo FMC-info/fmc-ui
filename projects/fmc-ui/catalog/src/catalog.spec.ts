@@ -108,6 +108,26 @@ describe('@fmc/ui/catalog', () => {
     expect(page.querySelector('.fmc-paginator-goto-input')).not.toBeNull();
   });
 
+  it('shows the opening hours field in its eight cases', async () => {
+    const page = await render();
+    const host = page.querySelector('[aria-labelledby="fmc-catalog-cases"]')!;
+    const fields = host.querySelectorAll('fmc-opening-hours-field');
+    expect(fields).toHaveLength(8);
+    const text = (i: number) => fields[i].textContent!;
+    expect(fields[0].querySelectorAll('[aria-checked="true"]')).toHaveLength(0);
+    expect(fields[1].querySelectorAll('input[type=time]')).toHaveLength(6);
+    expect(text(2)).toContain('Open 24 hours');
+    expect(text(3)).toContain('(next day)');
+    expect(text(4)).toContain('Opening and closing times must be different.');
+    expect(text(4)).toContain('overlaps another interval');
+    expect(text(5)).toContain('The second interval is not accepted.');
+    expect(text(5)).toContain('This day cannot be saved.');
+    expect(
+      [...fields[6].querySelectorAll<HTMLButtonElement>('button')].every((b) => b.disabled),
+    ).toBe(true);
+    expect(fields[7].querySelector('.fmc-hours-list')).not.toBeNull();
+  });
+
   it('shows both tab variants, as navigation and as local tabs, and a narrow example', async () => {
     const page = await render();
     const host = page.querySelector('[aria-labelledby="fmc-catalog-tabs"]')!;
