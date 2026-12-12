@@ -84,15 +84,26 @@ describe('FmcAppSettings', () => {
   it('says whether a password is saved', async () => {
     await load();
     expect(el.querySelector('#fmc-settings-password-help')!.textContent).toContain(
-      'A password is saved',
+      'Saved. Leave empty',
     );
   });
 
   it('says when no password is saved', async () => {
     await load({ ...DATA, mail_password_set: false });
     expect(el.querySelector('#fmc-settings-password-help')!.textContent).toContain(
-      'No password saved',
+      'Not saved. Leave empty',
     );
+  });
+
+  it('keeps the simulated sending notice visible while the mode is on', async () => {
+    await load({ ...DATA, simulate_send: true });
+    const status = el.querySelector('#fmc-settings-simulate-status')!;
+    expect(status.textContent).toContain('only to the sender');
+    expect(el.querySelector('#fmc-settings-simulate-tip')).toBeNull();
+    const box = field('simulate') as HTMLInputElement;
+    box.click();
+    await fixture.whenStable();
+    expect(el.querySelector('#fmc-settings-simulate-status')).toBeNull();
   });
 
   it('sends only the changed fields, without an empty password', async () => {

@@ -23,11 +23,11 @@ import { FmcFieldFrame } from './field-frame';
       [label]="label()"
       [labelTemplate]="labelTemplate()"
       [required]="required()"
-      [help]="help()"
+      [help]="helpBelow()"
       [error]="fieldError()"
       [helpId]="helpId()"
       [errorId]="errorId()"
-      [tooltip]="tooltip()"
+      [tooltip]="tipText()"
       [tipId]="tipId()"
       [tipLabel]="tipLabel()"
     >

@@ -128,6 +128,28 @@ describe('@fmc/ui/catalog', () => {
     expect(fields[7].querySelector('.fmc-hours-list')).not.toBeNull();
   });
 
+  it('shows the help text cases: short, 40, 41, long, tooltip with help, no copy', async () => {
+    const page = await render();
+    const host = page.querySelector('[aria-labelledby="fmc-catalog-help"]')!;
+    const fields = [...host.querySelectorAll('.fmc-catalog-grid fmc-text-field')];
+    const under = (i: number) => fields[i].querySelector('.fmc-field-help')?.textContent;
+    const dot = (i: number) => fields[i].querySelector('.fmc-field-tip-button');
+    expect(under(0)).toBe('At least 20 characters');
+    // Il testo di 40 caratteri sta sotto, quello di 41 nel fumetto
+    expect(under(1)).toHaveLength(40);
+    expect(dot(1)).toBeNull();
+    expect(under(2)).toBeUndefined();
+    expect(fields[2].querySelector('.fmc-field-tip-bubble')!.textContent).toHaveLength(41);
+    expect(dot(3)).not.toBeNull();
+    expect(fields[4].querySelector('.fmc-field-tip-bubble')!.textContent).toContain(
+      'Only the staff reads this message.\n',
+    );
+    expect(host.querySelectorAll('fmc-checkbox-field .fmc-field-tip-button')).toHaveLength(1);
+    const hours = host.querySelector('fmc-opening-hours-field')!;
+    expect(hours.querySelectorAll('input[type=time]').length).toBeGreaterThan(0);
+    expect(hours.querySelector('.fmc-hours-copy-trigger')).toBeNull();
+  });
+
   it('shows both tab variants, as navigation and as local tabs, and a narrow example', async () => {
     const page = await render();
     const host = page.querySelector('[aria-labelledby="fmc-catalog-tabs"]')!;

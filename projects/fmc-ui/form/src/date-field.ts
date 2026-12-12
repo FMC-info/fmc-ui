@@ -40,11 +40,11 @@ const pad = (n: number) => String(n).padStart(2, '0');
       [label]="label()"
       [labelHidden]="labelHidden()"
       [required]="required()"
-      [help]="help()"
+      [help]="helpBelow()"
       [error]="fieldError()"
       [helpId]="helpId()"
       [errorId]="errorId()"
-      [tooltip]="tooltip()"
+      [tooltip]="tipText()"
       [tipId]="tipId()"
       [tipLabel]="tipLabel()"
     >

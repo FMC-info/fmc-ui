@@ -393,6 +393,62 @@
     </div>
   </section>
 
+  <section aria-labelledby="fmc-catalog-help" [formGroup]="cases">
+    <h2 id="fmc-catalog-help">Help text (&#64;fmc/ui/form)</h2>
+    <p class="fmc-catalog-state">
+      Up to 40 characters the help goes under the field; longer, it goes in the bubble of the
+      &laquo;?&raquo; dot (the component decides, from the text in the page language).
+    </p>
+
+    <div class="fmc-catalog-grid">
+      <div>
+        <p class="fmc-catalog-state">Short help (22 characters), under the field</p>
+        <fmc-text-field label="Message" [help]="helpTexts.short" formControlName="message" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Help of exactly 40 characters, under the field</p>
+        <fmc-text-field label="Message" [help]="helpTexts.forty" formControlName="message" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Help of 41 characters, in the bubble</p>
+        <fmc-text-field label="Message" [help]="helpTexts.fortyOne" formControlName="message" />
+      </div>
+      <div class="fmc-catalog-tip-open fmc-catalog-tip-long">
+        <p class="fmc-catalog-state">Long help (open bubble)</p>
+        <fmc-text-field label="Message" [help]="helpTexts.long" formControlName="message" />
+      </div>
+      <div class="fmc-catalog-tip-open fmc-catalog-tip-long">
+        <p class="fmc-catalog-state">Tooltip and long help, one dot with both texts</p>
+        <fmc-text-field
+          label="Message"
+          tooltip="Only the staff reads this message."
+          [help]="helpTexts.long"
+          formControlName="message"
+        />
+      </div>
+      <div class="fmc-catalog-tip-open fmc-catalog-tip-long">
+        <p class="fmc-catalog-state">Long text without spaces (address)</p>
+        <fmc-text-field label="Message" [help]="helpTexts.unbroken" formControlName="message" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Checkbox with long help</p>
+        <fmc-checkbox-field label="Send me a copy" [help]="helpTexts.long" formControlName="copy" />
+      </div>
+      <fmc-field-group label="Long help in a group">
+        <fmc-text-field label="Street" [help]="helpTexts.long" formControlName="groupStreet" />
+      </fmc-field-group>
+    </div>
+
+    <h3>Opening hours without &laquo;Copy to other days&raquo; (allowCopy off)</h3>
+    <div class="fmc-catalog-wide">
+      <fmc-opening-hours-field
+        label="Opening hours"
+        [allowCopy]="false"
+        formControlName="hoursNoCopy"
+      />
+    </div>
+  </section>
+
   <section aria-labelledby="fmc-catalog-buttons">
     <h2 id="fmc-catalog-buttons">Buttons (DaisyUI btn)</h2>
     <div class="fmc-catalog-row">

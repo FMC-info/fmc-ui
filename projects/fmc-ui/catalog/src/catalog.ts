@@ -276,6 +276,12 @@ export class FmcCatalog {
         friday: day(['09:00', '18:00']),
       }),
     ),
+    hoursNoCopy: new FormControl<FmcWeeklyHours | null>(
+      hoursWeek({
+        monday: day(['09:00', '13:00'], ['14:00', '18:00']),
+        friday: day(['09:00', '13:00']),
+      }),
+    ),
     hoursDisabled: new FormControl<FmcWeeklyHours | null>({
       value: hoursWeek({ monday: day(['09:00', '18:00']) }),
       disabled: true,
@@ -290,6 +296,23 @@ export class FmcCatalog {
     yearMonth: new FormControl<string | null>('2026-03'),
     month: new FormControl<number | null>(12),
   });
+
+  /**
+   * Aiuti di esempio per i casi del testo d'aiuto: sotto il campo fino a FMC_FIELD_HELP_MAX_LENGTH
+   * caratteri (40), oltre nel fumetto del pallino «?».
+   */
+  protected readonly helpTexts = {
+    short: 'At least 20 characters',
+    forty: 'This help text has exactly 40 characters',
+    fortyOne: 'This help text has exactly 41 characters.',
+    long:
+      'Write the full address of the main office: street, number, postal code and city, as it ' +
+      'appears in the company register. Example: Via Alessandro Manzoni 123/B, 20121 Milano. ' +
+      'Documents are sent to this address, so check it twice before saving.',
+    unbroken:
+      'Copy it from https://www.example.com/a/very/long/address/without/any/space/that/must/' +
+      'stay/readable/and/inside/the/screen/even/on/a/small/phone/in/a/narrow/window',
+  };
 
   /** Errori del server di esempio per il campo orari: sul secondo intervallo e su un giorno. */
   protected readonly hoursServerErrors = {

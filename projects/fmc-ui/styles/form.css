@@ -103,7 +103,10 @@
     display: none;
     box-sizing: border-box;
     width: max-content;
-    max-width: min(280px, 100%);
+    /* Mai più stretto del necessario: nelle legend (gruppi di caselle, orari) la riga dell'etichetta
+       è larga quanto il suo testo e il 100% darebbe un fumetto di poche parole per riga. Il
+       componente lo sposta e restringe se l'area visibile è più stretta */
+    max-width: min(280px, calc(100vw - 2rem));
     padding: 0.5rem 0.75rem;
     font-size: 0.85rem;
     font-weight: 400;
@@ -112,7 +115,16 @@
     background: var(--brand-field-tip-bg, var(--brand-dark));
     border-radius: var(--brand-field-radius);
     box-shadow: 0 4px 12px color-mix(in srgb, var(--brand-dark) 20%, transparent);
-    white-space: normal;
+    /* Testi uniti (tooltip e aiuto lungo) vanno a capo; un indirizzo senza spazi si spezza */
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+    text-align: start;
+  }
+
+  /* Sopra non c'è posto (primo campo di una finestra che scorre): il fumetto si apre sotto */
+  :where(.fmc-field-tip-bubble.fmc-field-tip-below) {
+    top: calc(100% + 8px);
+    bottom: auto;
   }
 
   :where(.fmc-field-tip-bubble.fmc-field-tip-open) {
@@ -128,6 +140,13 @@
     border-top-color: var(--brand-field-tip-bg, var(--brand-dark));
   }
 
+  :where(.fmc-field-tip-bubble.fmc-field-tip-below)::after {
+    top: auto;
+    bottom: 100%;
+    border-top-color: transparent;
+    border-bottom-color: var(--brand-field-tip-bg, var(--brand-dark));
+  }
+
   /* Ponte invisibile fra fumetto e pallino: il puntatore ci passa senza chiuderlo */
   :where(.fmc-field-tip-bubble)::before {
     content: '';
@@ -135,6 +154,11 @@
     inset-inline: 0;
     top: 100%;
     height: 10px;
+  }
+
+  :where(.fmc-field-tip-bubble.fmc-field-tip-below)::before {
+    top: auto;
+    bottom: 100%;
   }
 
   /* Asterisco del colore del testo: il rosso lo tiene l'errore, così non si confondono */
@@ -213,6 +237,7 @@
 
   :where(.fmc-field-help) {
     margin: 0;
+    overflow-wrap: anywhere;
     font-size: 0.85rem;
     color: var(--brand-field-placeholder);
   }

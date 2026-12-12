@@ -71,6 +71,10 @@
 .fmc-catalog-tip-open > .fmc-catalog-state {
   margin-bottom: 5.5rem;
 }
+/* Fumetto lungo (200-300 caratteri): più righe, più spazio sopra */
+.fmc-catalog-tip-open.fmc-catalog-tip-long > .fmc-catalog-state {
+  margin-bottom: 12rem;
+}
 /* Nell'app la freccia va sopra il pallino calcolandone la posizione all'apertura; nel file
    statico si mette a mano sopra il pallino dell'etichetta «Message» */
 .fmc-catalog-tip-open .fmc-field-tip-bubble::after {

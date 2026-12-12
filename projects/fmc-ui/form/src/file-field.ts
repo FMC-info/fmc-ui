@@ -109,11 +109,11 @@ export function fileMatchesAccept(file: File, accept: string | null | undefined)
       [label]="label()"
       [labelHidden]="labelHidden()"
       [required]="required()"
-      [help]="help()"
+      [help]="helpBelow()"
       [error]="fieldError()"
       [helpId]="helpId()"
       [errorId]="errorId()"
-      [tooltip]="tooltip()"
+      [tooltip]="tipText()"
       [tipId]="tipId()"
       [tipLabel]="tipLabel()"
     >
@@ -163,6 +163,9 @@ export function fileMatchesAccept(file: File, accept: string | null | undefined)
           </button>
         }
       </div>
+      @if (limitText(); as limit) {
+        <p class="fmc-file-info" [id]="limitId()">{{ limit }}</p>
+      }
       @if (removed()) {
         <p class="fmc-file-info" [id]="removedId()">{{ texts.fileWillBeRemoved }}</p>
       }
@@ -235,6 +238,12 @@ export class FmcFileField extends FmcFieldBase<File | ''> implements Validator {
   protected readonly isImage = computed(
     () => this.image() || /^\s*image\/\*\s*$/i.test(this.accept() ?? ''),
   );
+  /**
+   * Limiti di peso e formati («Massimo 5 MB»): sempre sotto il pulsante, qualunque lunghezza abbia,
+   * a differenza di `help` che oltre 40 caratteri va nel fumetto del pallino «?».
+   */
+  readonly limitText = input<string | null | undefined>(null);
+  protected readonly limitId = computed(() => `${this.fieldId()}-limit`);
   protected readonly infoId = computed(() => `${this.fieldId()}-file`);
   /** Anteprima del file scelto se è un'immagine; altrimenti, con `image`, quella già salvata. */
   protected readonly previewSrc = computed(() =>
@@ -288,6 +297,7 @@ export class FmcFileField extends FmcFieldBase<File | ''> implements Validator {
     () =>
       [
         this.describedBy(),
+        this.limitText() ? this.limitId() : '',
         this.chosen() ? this.infoId() : '',
         this.removed() ? this.removedId() : '',
       ]

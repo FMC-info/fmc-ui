@@ -4,6 +4,7 @@ import {
   ElementRef,
   Injector,
   afterNextRender,
+  booleanAttribute,
   computed,
   effect,
   inject,
@@ -98,15 +99,19 @@ interface DayView {
   template: `
     <fieldset
       class="fmc-hours"
+      [attr.aria-labelledby]="labelId()"
       [attr.aria-describedby]="describedBy()"
       (focusout)="leaveGroup($event)"
     >
       <legend class="fmc-field-label fmc-field-label-row">
-        {{ label() }}
-        @if (required()) {
-          <span class="fmc-field-required">*</span>
-        }
-        @if (tooltip(); as text) {
+        <!-- Il nome del gruppo è solo questo testo: il pallino «?» accanto non ne fa parte -->
+        <span [id]="labelId()"
+          >{{ label() }}
+          @if (required()) {
+            <span class="fmc-field-required">*</span>
+          }
+        </span>
+        @if (tipText(); as text) {
           <fmc-field-tip [tipId]="tipId()" [text]="text" [buttonLabel]="tipLabel()" />
         }
       </legend>
@@ -246,18 +251,20 @@ interface DayView {
                       <span>{{ hoursTexts.addInterval }}</span>
                     </button>
                   }
-                  <button
-                    type="button"
-                    class="fmc-hours-action"
-                    [id]="day.copyButtonId"
-                    [attr.aria-label]="day.copyLabel"
-                    [attr.aria-expanded]="day.copyOpen"
-                    [disabled]="isDisabled()"
-                    (click)="openCopy(day.key)"
-                  >
-                    <i class="bi bi-files" aria-hidden="true"></i>
-                    <span>{{ hoursTexts.copy }}</span>
-                  </button>
+                  @if (allowCopy()) {
+                    <button
+                      type="button"
+                      class="fmc-hours-action fmc-hours-copy-trigger"
+                      [id]="day.copyButtonId"
+                      [attr.aria-label]="day.copyLabel"
+                      [attr.aria-expanded]="day.copyOpen"
+                      [disabled]="isDisabled()"
+                      (click)="openCopy(day.key)"
+                    >
+                      <i class="bi bi-files" aria-hidden="true"></i>
+                      <span>{{ hoursTexts.copy }}</span>
+                    </button>
+                  }
                 </div>
               }
 
@@ -305,8 +312,8 @@ interface DayView {
         }
       }
     </fieldset>
-    @if (help()) {
-      <p class="fmc-field-help" [id]="helpId()">{{ help() }}</p>
+    @if (helpBelow(); as text) {
+      <p class="fmc-field-help" [id]="helpId()">{{ text }}</p>
     }
     @if (fieldError(); as message) {
       <p class="fmc-field-error" [id]="errorId()">
@@ -321,6 +328,11 @@ interface DayView {
 export class FmcOpeningHoursField extends FmcFieldBase<FmcWeeklyHours> implements Validator {
   /** Errori del server per giorno: lista di testi, oppure oggetto indice (da 0) → lista. */
   readonly serverErrors = input<FmcHoursServerErrors | null | undefined>(null);
+  /**
+   * «Copia su altri giorni» (pulsante e riquadro). Spento, non c'è né l'uno né l'altro; se si
+   * spegne a riquadro aperto, il riquadro si chiude e il focus passa all'interruttore del giorno.
+   */
+  readonly allowCopy = input(true, { transform: booleanAttribute });
 
   protected readonly hoursTexts = inject(FMC_OPENING_HOURS_TEXTS);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -444,7 +456,7 @@ export class FmcOpeningHoursField extends FmcFieldBase<FmcWeeklyHours> implement
         copyButtonId: `${id}-${key}-copy`,
         addLabel: fmcHoursFormat(t.addIntervalLabel, { day: name }),
         copyLabel: fmcHoursFormat(t.copyLabel, { day: name }),
-        copyOpen: this.copyFrom() === key,
+        copyOpen: this.allowCopy() && this.copyFrom() === key,
         copyTitle: fmcHoursFormat(t.copyTitle, { day: name }),
         summary,
       };
@@ -472,6 +484,27 @@ export class FmcOpeningHoursField extends FmcFieldBase<FmcWeeklyHours> implement
           this.copyTargets.set(new Set());
         });
       }
+    });
+    // Copia spenta: via riquadro e scelte. Se il focus era nel riquadro o su un pulsante «Copia»
+    // (che spariscono), passa all'interruttore di quel giorno invece di perdersi sul body.
+    // L'effetto gira prima del disegno: il focus è ancora dov'era
+    effect(() => {
+      if (this.allowCopy()) return;
+      untracked(() => {
+        const active = this.host.nativeElement.ownerDocument.activeElement;
+        const lost = active?.closest('.fmc-hours-copy, .fmc-hours-copy-trigger');
+        const from = this.copyFrom();
+        if (lost && this.host.nativeElement.contains(lost)) {
+          const switchId = lost.matches('.fmc-hours-copy-trigger')
+            ? lost.id.replace(/-copy$/, '-switch')
+            : `${this.fieldId()}-${from}-switch`;
+          this.focusLater(switchId);
+        }
+        if (from) {
+          this.copyFrom.set(null);
+          this.copyTargets.set(new Set());
+        }
+      });
     });
   }
 
@@ -676,6 +709,7 @@ export class FmcOpeningHoursField extends FmcFieldBase<FmcWeeklyHours> implement
   // ---- Copia su altri giorni ----
 
   protected openCopy(day: FmcWeekday): void {
+    if (!this.allowCopy()) return;
     if (this.copyFrom() === day) {
       this.closeCopy();
       return;

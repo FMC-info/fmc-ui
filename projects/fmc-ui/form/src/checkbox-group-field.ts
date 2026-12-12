@@ -24,15 +24,19 @@ export interface FmcGroupOption<V = string | number> extends FmcOption<V> {
   template: `
     <fieldset
       class="fmc-check-fieldset"
+      [attr.aria-labelledby]="labelId()"
       [attr.aria-describedby]="describedBy()"
       (focusout)="leaveGroup($event)"
     >
       <legend class="fmc-field-label fmc-field-label-row">
-        {{ label() }}
-        @if (required()) {
-          <span class="fmc-field-required">*</span>
-        }
-        @if (tooltip(); as text) {
+        <!-- Il nome del gruppo è solo questo testo: il pallino «?» accanto non ne fa parte -->
+        <span [id]="labelId()"
+          >{{ label() }}
+          @if (required()) {
+            <span class="fmc-field-required">*</span>
+          }
+        </span>
+        @if (tipText(); as text) {
           <fmc-field-tip [tipId]="tipId()" [text]="text" [buttonLabel]="tipLabel()" />
         }
       </legend>
@@ -69,8 +73,8 @@ export interface FmcGroupOption<V = string | number> extends FmcOption<V> {
         }
       }
     </fieldset>
-    @if (help()) {
-      <p class="fmc-field-help" [id]="helpId()">{{ help() }}</p>
+    @if (helpBelow(); as text) {
+      <p class="fmc-field-help" [id]="helpId()">{{ text }}</p>
     }
     @if (fieldError(); as message) {
       <p class="fmc-field-error" [id]="errorId()">

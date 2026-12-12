@@ -94,8 +94,9 @@ export const FMC_APP_SETTINGS_TEXTS: FmcAppSettingsTexts = {
   port: 'Port',
   username: 'Username',
   password: 'Password',
-  passwordSet: 'A password is saved. Leave empty to keep it.',
-  passwordNotSet: 'No password saved. Leave empty to not set one.',
+  // Al massimo 40 caratteri: più lunghi andrebbero nel fumetto e lo stato non si vedrebbe
+  passwordSet: 'Saved. Leave empty to keep it.',
+  passwordNotSet: 'Not saved. Leave empty for no password.',
   useTls: 'Use TLS',
   useSsl: 'Use SSL',
   fromEmail: 'Sender address',
@@ -251,9 +252,16 @@ function toValues(data: FmcAppSettingsData): FormValues {
               formControlName="simulate_send"
               fieldId="fmc-settings-simulate"
               [label]="t().simulateSend"
-              [help]="t().simulateSendHelp"
+              [help]="simulating() ? null : t().simulateSendHelp"
               [error]="errors()['simulate_send']"
             />
+            <!-- Con il modo acceso l'avviso è uno stato, sempre visibile (non un aiuto, che se
+                 lungo andrebbe nel fumetto) -->
+            @if (simulating()) {
+              <p class="fmc-field-help" id="fmc-settings-simulate-status" role="status">
+                {{ t().simulateSendHelp }}
+              </p>
+            }
           </section>
 
           <section class="fmc-settings-group" aria-labelledby="fmc-settings-notify">
@@ -326,6 +334,7 @@ export class FmcAppSettings {
   protected readonly passwordHelp = computed(() =>
     this.passwordSet() ? this.t().passwordSet : this.t().passwordNotSet,
   );
+  protected readonly simulating = computed(() => !!this.current()?.simulate_send);
   protected readonly dirty = computed(() => this.changedFields().length > 0);
 
   constructor() {

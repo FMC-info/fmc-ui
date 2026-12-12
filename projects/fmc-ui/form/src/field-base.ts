@@ -29,6 +29,18 @@ import { FMC_FORM_TEXTS } from './form-texts';
 let nextId = 0;
 
 /**
+ * Lunghezza massima, in caratteri e senza gli spazi ai lati, di un aiuto (`help`) scritto sotto il
+ * campo. Uno più lungo va nel fumetto del pallino «?». Si conta il testo già tradotto, nella lingua
+ * della pagina: la scelta è del componente, non del progetto.
+ */
+export const FMC_FIELD_HELP_MAX_LENGTH = 40;
+
+/** Testo senza spazi ai lati; vuoto se manca. */
+function clean(text: string | null | undefined): string {
+  return (text ?? '').trim();
+}
+
+/**
  * Base comune dei campi: input condivisi, id collegati e ControlValueAccessor (form reattivi).
  *
  * `value` è il valore corrente (contatori, opzione scelta); `shown` è ciò che il form ha scritto
@@ -104,8 +116,31 @@ export abstract class FmcFieldBase<T> implements ControlValueAccessor, AfterView
    */
   protected readonly isDisabled = signal(false);
 
+  /**
+   * Aiuto sotto il campo: solo se è lungo al massimo FMC_FIELD_HELP_MAX_LENGTH caratteri. Si
+   * ricalcola da solo se il testo cambia (lingua, metadati). I template usano questo, mai `help`.
+   */
+  protected readonly helpBelow = computed(() => {
+    const text = clean(this.help());
+    return text && [...text].length <= FMC_FIELD_HELP_MAX_LENGTH ? text : null;
+  });
+
+  /**
+   * Testo del fumetto del pallino «?»: il `tooltip` e, se è lungo, anche l'aiuto, uno dopo l'altro
+   * (a capo) e senza ripetere due testi uguali. Senza testo niente pallino e niente id.
+   */
+  protected readonly tipText = computed(() => {
+    const help = clean(this.help());
+    const parts = [clean(this.tooltip())];
+    if (help && !this.helpBelow()) parts.push(help);
+    const unique = parts.filter((part, index) => part && parts.indexOf(part) === index);
+    return unique.length ? unique.join('\n') : null;
+  });
+
   protected readonly helpId = computed(() => `${this.fieldId()}-help`);
   protected readonly errorId = computed(() => `${this.fieldId()}-error`);
+  /** Testo dell'etichetta di un fieldset: nome del gruppo, senza il nome del pallino «?». */
+  protected readonly labelId = computed(() => `${this.fieldId()}-label`);
   protected readonly tipId = computed(() => `${this.fieldId()}-tip`);
   protected readonly tipLabel = computed(() =>
     this.texts.moreInfo.replace('{label}', this.label()),
@@ -124,11 +159,14 @@ export abstract class FmcFieldBase<T> implements ControlValueAccessor, AfterView
     control.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(sync);
   }
 
-  /** Aiuto, tooltip ed errore, nell'ordine in cui si vedono. */
+  /**
+   * Aiuto sotto il campo, fumetto ed errore, nell'ordine in cui si vedono. Il fumetto sta nel DOM
+   * anche chiuso: il lettore di schermo lo legge con il campo, aiuto lungo compreso.
+   */
   protected describe(error: string | null | undefined): string | null {
     const ids = [
-      this.help() ? this.helpId() : '',
-      this.tooltip() ? this.tipId() : '',
+      this.helpBelow() ? this.helpId() : '',
+      this.tipText() ? this.tipId() : '',
       error ? this.errorId() : '',
     ];
     return ids.filter(Boolean).join(' ') || null;

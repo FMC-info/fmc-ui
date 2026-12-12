@@ -4,6 +4,8 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -15,17 +17,27 @@ import {
 /** Attesa prima di chiudere quando il puntatore esce: il tempo di passare dal pallino al fumetto. */
 export const FMC_FIELD_TIP_CLOSE_MS = 150;
 
+/** Larghezza massima del fumetto, in pixel (la stessa del foglio form.css). */
+const BUBBLE_MAX_WIDTH = 280;
+/** Distanza minima del fumetto dal bordo dell'area visibile. */
+const EDGE = 8;
+
 /**
  * Pallino «?» accanto all'etichetta, fuori dal <label> (un clic non sposta il focus nel campo),
  * con il fumetto sopra. Il testo del fumetto ha `tipId` e il campo lo cita in aria-describedby:
- * il lettore di schermo lo legge con il campo anche a fumetto chiuso.
+ * il lettore di schermo lo legge con il campo anche a fumetto chiuso (il fumetto sta sempre nel
+ * DOM). Più testi (tooltip e aiuto lungo) arrivano già uniti con un a capo.
  *
  * Si apre con il puntatore sopra, con il focus da tastiera e con il tocco; si chiude con Esc
  * (anche se il focus è nel campo, e dentro una finestra chiude solo il fumetto), uscendo con il
- * puntatore o il focus, o toccando di nuovo il pallino. Il fumetto resta aperto con il puntatore sopra (WCAG 1.4.13, contenuto al passaggio:
- * richiudibile, raggiungibile col puntatore, persistente).
- * Il fumetto è posizionato rispetto alla riga dell'etichetta (il genitore con position:relative),
- * così non esce dal campo; la freccia va sopra il pallino (`--fmc-tip-x`).
+ * puntatore o il focus, toccando di nuovo il pallino o toccando fuori. Il fumetto resta aperto con
+ * il puntatore sopra (WCAG 1.4.13, contenuto al passaggio: richiudibile, raggiungibile col
+ * puntatore, persistente).
+ * Il fumetto è posizionato rispetto alla riga dell'etichetta (il genitore con position:relative);
+ * all'apertura, nel browser, si misura: lo si sposta dentro l'area visibile del contenitore che
+ * scorre (o dello schermo), lo si restringe se quell'area è stretta e lo si apre sotto se sopra
+ * non c'è posto (una finestra con lo scorrimento taglierebbe il fumetto del primo campo).
+ * La freccia va sopra il pallino (`--fmc-tip-x`).
  */
 @Component({
   selector: 'fmc-field-tip',
@@ -48,11 +60,14 @@ export const FMC_FIELD_TIP_CLOSE_MS = 150;
       <span class="fmc-field-tip-dot" aria-hidden="true">?</span>
     </button>
     <span
+      #bubble
       class="fmc-field-tip-bubble"
       role="tooltip"
       [id]="tipId()"
       [class.fmc-field-tip-open]="shown()"
+      [class.fmc-field-tip-below]="below()"
       [style.--fmc-tip-x.px]="arrowX()"
+      [style.translate]="shift() ? shift() + 'px' : null"
       (mouseenter)="enter('hover')"
       (mouseleave)="leave('hover')"
       >{{ text() }}</span
@@ -66,27 +81,41 @@ export class FmcFieldTip {
   readonly buttonLabel = input.required<string>();
 
   private readonly button = viewChild.required<ElementRef<HTMLButtonElement>>('button');
+  private readonly bubble = viewChild.required<ElementRef<HTMLElement>>('bubble');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  private readonly doc = inject(DOCUMENT);
   private readonly hovered = signal(false);
   private readonly focused = signal(false);
   /** Chiuso con Esc o con un secondo tocco: resta chiuso fino al prossimo passaggio o focus. */
   private readonly dismissed = signal(false);
   protected readonly arrowX = signal(0);
+  /** Spostamento orizzontale per tenere il fumetto nell'area visibile. */
+  protected readonly shift = signal(0);
+  /** Fumetto aperto sotto il pallino: sopra non c'è posto. */
+  protected readonly below = signal(false);
   protected readonly shown = computed(
     () => (this.hovered() || this.focused()) && !this.dismissed(),
   );
+  private anchorX = 0;
   private wasShown = false;
   private pointerType = '';
   private closeTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
-    const doc = inject(DOCUMENT);
     // Esc ascoltato in cattura sul documento, solo a fumetto aperto: arriva prima del <dialog>
-    // intorno (fmc-dialog chiude su keydown.escape), che vedendolo già gestito resta aperto
+    // intorno (fmc-dialog chiude su keydown.escape), che vedendolo già gestito resta aperto.
+    // Un tocco fuori lo chiude anche dove il browser non manda `mouseleave` (iOS)
     const onKey = (event: KeyboardEvent) => this.dismiss(event);
+    const onPointer = (event: Event) => this.outside(event);
     effect((onCleanup) => {
       if (!this.shown()) return;
-      doc.addEventListener('keydown', onKey, true);
-      onCleanup(() => doc.removeEventListener('keydown', onKey, true));
+      this.doc.addEventListener('keydown', onKey, true);
+      this.doc.addEventListener('pointerdown', onPointer, true);
+      onCleanup(() => {
+        this.doc.removeEventListener('keydown', onKey, true);
+        this.doc.removeEventListener('pointerdown', onPointer, true);
+      });
     });
     inject(DestroyRef).onDestroy(() => clearTimeout(this.closeTimer));
   }
@@ -97,9 +126,71 @@ export class FmcFieldTip {
       this.dismissed.set(false);
       // centro del pallino rispetto alla riga dell'etichetta, per la freccia
       const el = this.button().nativeElement;
-      this.arrowX.set(el.offsetLeft + el.offsetWidth / 2);
+      this.anchorX = el.offsetLeft + el.offsetWidth / 2;
+      this.arrowX.set(this.anchorX);
+      this.shift.set(0);
+      this.below.set(false);
+      this.bubble().nativeElement.style.maxWidth = '';
+      afterNextRender(() => this.place(), { injector: this.injector });
     }
     (source === 'hover' ? this.hovered : this.focused).set(true);
+  }
+
+  /**
+   * Con il fumetto già visibile (nella posizione di partenza: sopra, senza spostamento) lo porta
+   * dentro l'area visibile. Nel browser soltanto, dopo il disegno.
+   */
+  private place(): void {
+    if (!this.shown()) return;
+    const bubble = this.bubble().nativeElement;
+    const area = this.visibleArea();
+    const room = area.right - area.left - 2 * EDGE;
+    if (room > 0 && room < BUBBLE_MAX_WIDTH) bubble.style.maxWidth = `${room}px`;
+    const box = bubble.getBoundingClientRect();
+    // Senza disegno (prerender, test) non c'è niente da misurare
+    if (!box.width && !box.height) return;
+    let dx = 0;
+    if (box.right > area.right - EDGE) dx = area.right - EDGE - box.right;
+    if (box.left + dx < area.left + EDGE) dx = area.left + EDGE - box.left;
+    this.shift.set(Math.round(dx));
+    // La freccia resta sopra il pallino, ma dentro il fumetto (non sul suo angolo)
+    const arrow = Math.min(Math.max(this.anchorX - dx, 14), Math.max(box.width - 14, 14));
+    this.arrowX.set(arrow);
+    // Sopra se ci sta; altrimenti dove c'è più spazio, misurato dal pallino
+    const dotBox = this.button().nativeElement.getBoundingClientRect();
+    const above = dotBox.top - area.top;
+    const under = area.bottom - dotBox.bottom;
+    this.below.set(box.top < area.top + EDGE && under > above);
+  }
+
+  /**
+   * L'area dove il fumetto si vede: quella del primo genitore che scorre o taglia (una finestra,
+   * un pannello), altrimenti lo schermo. Mai più larga dello schermo.
+   */
+  private visibleArea(): { top: number; bottom: number; left: number; right: number } {
+    const view = this.doc.defaultView;
+    const area = {
+      top: 0,
+      bottom: view?.innerHeight || Infinity,
+      left: 0,
+      right: view?.innerWidth || Infinity,
+    };
+    for (
+      let node = this.host.nativeElement.parentElement;
+      node && node !== this.doc.body && view;
+      node = node.parentElement
+    ) {
+      const { overflowX, overflowY } = view.getComputedStyle(node);
+      if (/(auto|scroll|hidden|clip)/.test(overflowX + overflowY)) {
+        const box = node.getBoundingClientRect();
+        area.top = Math.max(area.top, box.top);
+        area.bottom = Math.min(area.bottom, box.bottom);
+        area.left = Math.max(area.left, box.left);
+        area.right = Math.min(area.right, box.right);
+        break;
+      }
+    }
+    return area;
   }
 
   protected leave(source: 'hover' | 'focus'): void {
@@ -125,8 +216,9 @@ export class FmcFieldTip {
     if (touch && this.wasShown) {
       this.dismissed.set(true);
     } else {
-      this.dismissed.set(false);
-      this.focused.set(true);
+      // Non basta accendere `focused`: dove un clic non dà il focus al pulsante (Safari) nessuno
+      // avrebbe misurato la posizione del fumetto e della freccia
+      this.enter('focus');
     }
     this.wasShown = false;
     this.pointerType = '';
@@ -137,5 +229,13 @@ export class FmcFieldTip {
     if (event.key !== 'Escape' || !this.shown()) return;
     this.dismissed.set(true);
     event.preventDefault();
+  }
+
+  /** Tocco o clic fuori dal pallino e dal fumetto: si chiude (il campo in cui si tocca prende il focus). */
+  private outside(event: Event): void {
+    if (this.host.nativeElement.contains(event.target as Node | null)) return;
+    clearTimeout(this.closeTimer);
+    this.hovered.set(false);
+    this.focused.set(false);
   }
 }
