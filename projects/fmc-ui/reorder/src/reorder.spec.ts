@@ -1,6 +1,6 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
-import { Component, signal } from '@angular/core';
+import { Component, ErrorHandler, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { fmcMoveItem } from './move-item';
@@ -52,8 +52,14 @@ class ByIdHost {
     return this.mismatch() ? this.rows().slice(0, 2) : this.rows();
   }
 
+  failNext = false;
+
   onReordered(event: FmcReorderEvent): void {
     this.events.push(event);
+    if (this.failNext) {
+      this.failNext = false;
+      throw new Error('boom');
+    }
     if (!this.apply) return;
     const byId = new Map(this.rows().map((row) => [row.id, row]));
     this.rows.set(event.ids.map((id) => byId.get(id as number)!));
@@ -80,8 +86,33 @@ class RecreatedHost {
   }
 }
 
+// Due liste nella stessa pagina, con gli stessi id
+@Component({
+  selector: 'fmc-two-lists-host',
+  imports: [FmcReorderList, FmcReorderRow, FmcReorderButtons],
+  template: `
+    <ul data-list="a" fmcReorderList [items]="a()" (reordered)="eventsA.push($event)">
+      @for (row of a(); track row.id) {
+        <li [fmcReorderRow]="row.id"><fmc-reorder-buttons /></li>
+      }
+    </ul>
+    <ul data-list="b" fmcReorderList [items]="b()" (reordered)="eventsB.push($event)">
+      @for (row of b(); track row.id) {
+        <li [fmcReorderRow]="row.id"><fmc-reorder-buttons /></li>
+      }
+    </ul>
+  `,
+})
+class TwoListsHost {
+  readonly a = signal<Row[]>(ROWS.slice(0, 2));
+  readonly b = signal<Row[]>(ROWS.slice(0, 2));
+  readonly eventsA: FmcReorderEvent[] = [];
+  readonly eventsB: FmcReorderEvent[] = [];
+}
+
 // Id stringa e nomi vuoti
 @Component({
+  selector: 'fmc-string-host',
   imports: [FmcReorderList, FmcReorderRow, FmcReorderButtons],
   template: `
     <ul fmcReorderList [items]="rows()" (reordered)="onReordered($event)">
@@ -483,6 +514,119 @@ describe('@fmc/ui/reorder', () => {
       expect(fixture.componentInstance.events).toEqual([]);
       expect(error).toHaveBeenCalledTimes(1);
       expect(String(error.mock.calls[0][0])).toContain('fmcReorderList');
+    });
+
+    it('removes the pointer listener when the list is destroyed with a proposal open', async () => {
+      const fixture = await render(ByIdHost);
+      fixture.componentInstance.apply = false;
+      const add = vi.spyOn(document, 'addEventListener');
+      const remove = vi.spyOn(document, 'removeEventListener');
+      button(rowsOf(fixture)[0], 'down').click();
+      const added = add.mock.calls.find((call) => call[0] === 'pointerdown');
+      expect(added).toBeDefined();
+      fixture.destroy();
+      expect(remove).toHaveBeenCalledWith('pointerdown', added![1], true);
+    });
+
+    it('closes the proposal by itself after the saving, so a later unrelated change is not announced', async () => {
+      const fixture = await render(ByIdHost);
+      const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce');
+      const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+      button(rowsOf(fixture)[0], 'down').click();
+      fixture.componentInstance.disabled.set(true);
+      await settle(fixture);
+      expect(announce).toHaveBeenCalledTimes(1);
+      now.mockReturnValue(1_001_000);
+      fixture.componentInstance.disabled.set(false);
+      await settle(fixture);
+      (document.activeElement as HTMLElement).blur();
+      // Passato il tempo, un cambio che torna per caso all'ordine di prima non dice e non muove niente
+      now.mockReturnValue(1_020_000);
+      fixture.componentInstance.rows.set(ROWS);
+      await settle(fixture);
+      expect(announce).toHaveBeenCalledTimes(1);
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it('still finds the rollback after the saving ended, if it comes soon (a re-read)', async () => {
+      const fixture = await render(ByIdHost);
+      const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce');
+      const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+      button(rowsOf(fixture)[0], 'down').click();
+      fixture.componentInstance.disabled.set(true);
+      await settle(fixture);
+      fixture.componentInstance.disabled.set(false);
+      await settle(fixture);
+      // Il pulsante è spostato dal ridisegno e il focus è sul body
+      (document.activeElement as HTMLElement | null)?.blur();
+      now.mockReturnValue(1_005_000);
+      fixture.componentInstance.rows.set(ROWS);
+      await settle(fixture);
+      expect(announce).toHaveBeenLastCalledWith('Alpha: not moved, position 1 of 3', 'polite');
+      expect(document.activeElement).toBe(button(rowsOf(fixture)[0], 'down'));
+    });
+
+    it('finds the rollback when items goes back in the same cycle the list is enabled', async () => {
+      const fixture = await render(ByIdHost);
+      const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce');
+      button(rowsOf(fixture)[0], 'down').click();
+      fixture.componentInstance.disabled.set(true);
+      await settle(fixture);
+      fixture.componentInstance.rows.set(ROWS);
+      fixture.componentInstance.disabled.set(false);
+      await settle(fixture);
+      expect(announce).toHaveBeenLastCalledWith('Alpha: not moved, position 1 of 3', 'polite');
+    });
+
+    it('after a refusal with the list disabled, an unrelated change later says nothing', async () => {
+      const fixture = await render(ByIdHost);
+      const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce');
+      const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+      fixture.componentInstance.apply = false;
+      button(rowsOf(fixture)[0], 'down').click();
+      fixture.componentInstance.disabled.set(true);
+      await settle(fixture);
+      fixture.componentInstance.disabled.set(false);
+      await settle(fixture);
+      now.mockReturnValue(1_020_000);
+      // Un cambio che per caso coincide con la proposta rifiutata, molto dopo: non è la sua
+      fixture.componentInstance.rows.set([ROWS[1], ROWS[0], ROWS[2]]);
+      await settle(fixture);
+      expect(announce).not.toHaveBeenCalled();
+    });
+
+    it('keeps two lists on the page apart', async () => {
+      const fixture = await render(TwoListsHost);
+      const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce');
+      const host = fixture.componentInstance;
+      const rowsIn = (id: string): HTMLElement[] =>
+        Array.from(fixture.nativeElement.querySelectorAll(`[data-list="${id}"] .fmc-reorder-row`));
+      const inA = rowsIn('a');
+      const inB = rowsIn('b');
+      button(inB[0], 'down').click();
+      // Un clic nello stesso ciclo, ma in un'altra lista: ha il suo blocco
+      button(inA[0], 'down').click();
+      expect(host.eventsB.length).toBe(1);
+      expect(host.eventsA.length).toBe(1);
+      host.b.set([ROWS[1], ROWS[0]]);
+      await settle(fixture);
+      expect(announce).toHaveBeenCalledExactlyOnceWith('Alpha: position 2 of 2', 'polite');
+    });
+
+    it('does not get stuck when a reordered handler throws', async () => {
+      const handleError = vi.fn();
+      TestBed.configureTestingModule({
+        providers: [{ provide: ErrorHandler, useValue: { handleError } }],
+      });
+      const fixture = await render(ByIdHost);
+      fixture.componentInstance.failNext = true;
+      button(rowsOf(fixture)[0], 'down').click();
+      await settle(fixture);
+      expect(handleError).toHaveBeenCalled();
+      button(rowsOf(fixture)[0], 'down').click();
+      expect(fixture.componentInstance.events.length).toBe(2);
+      await settle(fixture);
+      expect(names(fixture)).toEqual(['Beta', 'Alpha', 'Gamma']);
     });
   });
 

@@ -67,10 +67,10 @@ export interface FmcReorderEvent {
 
 type Direction = 'up' | 'down';
 
-// Una proposta non applicata, di chi non spegne l'elenco con `disabled` durante il salvataggio,
-// si collega a un cambio di `items` per questo tempo; dopo, un cambio senza relazione non annuncia
-// e non muove il focus. Con `disabled` (uso previsto) e dopo l'applicazione non c'è limite:
-// un salvataggio lungo annuncia e rimette il focus lo stesso
+// Una proposta si collega a un cambio di `items` per questo tempo (dalla proposta, dalla sua
+// applicazione o dalla fine del salvataggio); dopo, un cambio senza relazione non annuncia e non
+// muove il focus, e la proposta si chiude da sé. Finché l'elenco è spento con `disabled` (uso
+// previsto: un salvataggio lungo) non c'è limite, e la finestra riparte quando si riaccende
 const PENDING_MAX_MS = 10_000;
 
 // Valore di `compareDocumentPosition` quando l'altro nodo segue (`Node.DOCUMENT_POSITION_FOLLOWING`;
@@ -86,9 +86,9 @@ interface Pending {
   previousIds: FmcReorderId[];
   proposedIds: FmcReorderId[];
   applied: boolean;
-  at: number;
-  /** L'elenco è stato spento durante l'attesa: nessun limite di tempo. */
-  sawDisabled: boolean;
+  /** Fino a quando la proposta vale; `null` mentre l'elenco è spento (nessun limite). */
+  expiresAt: number | null;
+  timer: ReturnType<typeof setTimeout> | null;
   /** L'utente ha toccato altrove dopo il clic: il focus non si rimette. */
   cancelled: boolean;
   cleanup: (() => void) | null;
@@ -136,11 +136,7 @@ export class FmcReorderList {
     effect(() => {
       const disabled = this.disabled();
       dropList.disabled = disabled;
-      if (disabled) {
-        untracked(() => {
-          if (this.pending) this.pending.sawDisabled = true;
-        });
-      }
+      untracked(() => this.disabledChanged(disabled));
     });
     const subscription = dropList.dropped.subscribe((event: CdkDragDrop<unknown>) =>
       this.drop(event),
@@ -232,12 +228,13 @@ export class FmcReorderList {
       previousIds,
       proposedIds,
       applied: false,
-      at: Date.now(),
-      sawDisabled: false,
+      expiresAt: null,
+      timer: null,
       cancelled: false,
       cleanup: null,
     };
     this.pending = pending;
+    this.arm(pending);
     if (direction) {
       this.unsettled = true;
       afterNextRender(() => (this.unsettled = false), { injector: this.injector });
@@ -252,26 +249,70 @@ export class FmcReorderList {
   private watchPointer(pending: Pending): void {
     const document = this.document;
     const onPointerDown = (event: Event) => {
-      if (!pending.button?.contains(event.target as Node)) pending.cancelled = true;
+      const button = pending.button;
+      if (!button || !event.composedPath().includes(button)) pending.cancelled = true;
     };
     document.addEventListener('pointerdown', onPointerDown, true);
     pending.cleanup = () => document.removeEventListener('pointerdown', onPointerDown, true);
   }
 
+  // La proposta vale per PENDING_MAX_MS: il controllo vero è su `expiresAt` a ogni cambio di
+  // `items`; il timer serve solo a chiuderla (e togliere il listener) se `items` non cambia più
+  private arm(pending: Pending): void {
+    if (pending.timer) clearTimeout(pending.timer);
+    pending.expiresAt = Date.now() + PENDING_MAX_MS;
+    pending.timer = setTimeout(() => {
+      if (this.pending === pending) this.closePending();
+    }, PENDING_MAX_MS + 1);
+  }
+
+  private disarm(pending: Pending): void {
+    if (pending.timer) clearTimeout(pending.timer);
+    pending.timer = null;
+    pending.expiresAt = null;
+  }
+
   private closePending(): void {
-    this.pending?.cleanup?.();
+    const pending = this.pending;
+    if (!pending) return;
+    if (pending.timer) clearTimeout(pending.timer);
+    pending.cleanup?.();
     this.pending = null;
+  }
+
+  private disabledChanged(disabled: boolean): void {
+    const pending = this.pending;
+    if (!pending) return;
+    if (disabled) {
+      // Salvataggio in corso: nessun limite di tempo
+      this.disarm(pending);
+    } else if (pending.expiresAt === null) {
+      // Salvataggio finito. La finestra riparte nel rendering successivo, dopo che il cambio di
+      // `items` dello stesso ciclo ha potuto riconoscere «moved» o «notMoved»; se `items` torna
+      // com'era in un ciclo dopo (rilettura dal server) c'è ancora tempo per il rollback e per il
+      // focus. Poi la proposta si chiude da sola, con il suo listener
+      afterNextRender(
+        () => {
+          if (this.pending === pending && !this.disabled()) this.arm(pending);
+        },
+        { injector: this.injector },
+      );
+    }
   }
 
   private itemsChanged(items: readonly FmcReorderItem[]): void {
     const pending = this.pending;
     if (!pending) return;
+    if (pending.expiresAt !== null && Date.now() > pending.expiresAt) {
+      this.closePending();
+      return;
+    }
     const ids = items.map((item) => item.id);
     if (!pending.applied) {
-      if (!pending.sawDisabled && Date.now() - pending.at > PENDING_MAX_MS) {
-        this.closePending();
-      } else if (sameIds(ids, pending.proposedIds)) {
+      if (sameIds(ids, pending.proposedIds)) {
         pending.applied = true;
+        // La finestra per un eventuale rollback riparte dall'applicazione (se non è spento)
+        if (pending.expiresAt !== null) this.arm(pending);
         this.announce(this.texts.moved, pending.id, items);
         this.restoreFocusLater(pending);
       } else if (!sameIds(ids, pending.previousIds)) {
@@ -280,7 +321,7 @@ export class FmcReorderList {
       }
       return;
     }
-    // Applicata: una rilettura con lo stesso ordine non la chiude, e non ha limite di tempo
+    // Applicata: una rilettura con lo stesso ordine non la chiude
     if (sameIds(ids, pending.proposedIds)) return;
     this.closePending();
     if (sameIds(ids, pending.previousIds)) {
