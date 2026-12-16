@@ -9,7 +9,7 @@ import {
   type Type,
 } from '@angular/core';
 import { fileNameFromDisposition } from '@fmc/ui/files';
-import { map, type Observable } from 'rxjs';
+import { map, throwError, type Observable } from 'rxjs';
 import { FMC_API_BASE, fmcApiUrl } from './api-base';
 
 /*
@@ -104,14 +104,29 @@ export class FmcHttpCrudApi extends FmcCrudApi {
   private readonly base = inject(FMC_API_BASE);
   private readonly prefix = inject(FMC_CRUD_PREFIX);
 
-  // `id` e `name` entrano nel percorso come un solo tratto: un `/`, un `?` o un `#` dentro non
-  // devono cambiare l'indirizzo (`a/b` non è `a` poi `b`). Il `path` della risorsa lo scrive il
-  // progetto e ha le sue barre: non si codifica.
+  // `id` e `name` entrano nel percorso come un solo tratto (`fmcPathSegment`). Il `path` della
+  // risorsa lo scrive il progetto e ha le sue barre: non si codifica. Un tratto rifiutato dà un
+  // Observable in errore (`throwError`): nessuna richiesta parte.
   private url(path: string, ...rest: (FmcId | null)[]): string {
     const tail = rest
       .filter((part) => part !== null)
-      .map((part) => `${encodeURIComponent(String(part))}/`);
+      .map((part) => `${fmcPathSegment(part as FmcId)}/`);
     return fmcApiUrl(this.base, [this.prefix, path, ...tail].join(''));
+  }
+
+  /** Costruisce l'indirizzo e lancia la richiesta; se l'indirizzo è rifiutato, un errore e basta. */
+  private send<T>(
+    path: string,
+    rest: (FmcId | null)[],
+    request: (url: string) => Observable<T>,
+  ): Observable<T> {
+    let url: string;
+    try {
+      url = this.url(path, ...rest);
+    } catch (error) {
+      return throwError(() => error);
+    }
+    return request(url);
   }
 
   override list<T>(
@@ -119,35 +134,35 @@ export class FmcHttpCrudApi extends FmcCrudApi {
     params: FmcQueryParams = {},
     context?: HttpContext,
   ): Observable<FmcPage<T>> {
-    return this.http
-      .get<T[] | Partial<FmcPage<T>>>(this.url(path), { params: toHttpParams(params), context })
-      .pipe(
+    return this.send(path, [], (url) =>
+      this.http.get<T[] | Partial<FmcPage<T>>>(url, { params: toHttpParams(params), context }).pipe(
         map((body) => {
           if (Array.isArray(body)) return { count: body.length, results: body };
           const results = body.results ?? [];
           return { count: body.count ?? results.length, results };
         }),
-      );
+      ),
+    );
   }
 
   override options<T = unknown>(path: string, id?: FmcId, context?: HttpContext): Observable<T> {
-    return this.http.options<T>(this.url(path, id ?? null), { context });
+    return this.send(path, [id ?? null], (url) => this.http.options<T>(url, { context }));
   }
 
   override get<T>(path: string, id: FmcId, context?: HttpContext): Observable<T> {
-    return this.http.get<T>(this.url(path, id), { context });
+    return this.send(path, [id], (url) => this.http.get<T>(url, { context }));
   }
 
   override create<T>(path: string, body: unknown, context?: HttpContext): Observable<T> {
-    return this.http.post<T>(this.url(path), body, { context });
+    return this.send(path, [], (url) => this.http.post<T>(url, body, { context }));
   }
 
   override update<T>(path: string, id: FmcId, body: unknown, context?: HttpContext): Observable<T> {
-    return this.http.patch<T>(this.url(path, id), body, { context });
+    return this.send(path, [id], (url) => this.http.patch<T>(url, body, { context }));
   }
 
   override remove(path: string, id: FmcId, context?: HttpContext): Observable<void> {
-    return this.http.delete<void>(this.url(path, id), { context });
+    return this.send(path, [id], (url) => this.http.delete<void>(url, { context }));
   }
 
   override action<T>(
@@ -157,7 +172,7 @@ export class FmcHttpCrudApi extends FmcCrudApi {
     body: unknown = {},
     context?: HttpContext,
   ): Observable<T> {
-    return this.http.post<T>(this.url(path, id, name), body, { context });
+    return this.send(path, [id, name], (url) => this.http.post<T>(url, body, { context }));
   }
 
   override download(
@@ -165,20 +180,36 @@ export class FmcHttpCrudApi extends FmcCrudApi {
     params: FmcQueryParams = {},
     context?: HttpContext,
   ): Observable<FmcDownload> {
-    return this.http
-      .get(this.url(path), {
-        params: toHttpParams(params),
-        context,
-        observe: 'response',
-        responseType: 'blob',
-      })
-      .pipe(
-        map((response: HttpResponse<Blob>) => ({
-          blob: response.body as Blob,
-          filename: fileNameFromDisposition(response.headers.get('Content-Disposition')),
-        })),
-      );
+    return this.send(path, [], (url) =>
+      this.http
+        .get(url, {
+          params: toHttpParams(params),
+          context,
+          observe: 'response',
+          responseType: 'blob',
+        })
+        .pipe(
+          map((response: HttpResponse<Blob>) => ({
+            blob: response.body as Blob,
+            filename: fileNameFromDisposition(response.headers.get('Content-Disposition')),
+          })),
+        ),
+    );
   }
+}
+
+/**
+ * Un valore (id, nome di un'azione) come un solo tratto del percorso: un `/`, un `?` o un `#`
+ * dentro non cambiano l'indirizzo (`a/b` non è `a` poi `b`). `encodeURIComponent` lascia però `.` e
+ * `..` come sono e il browser li normalizza (`api/clients/../` diventa `api/`: un `DELETE` finirebbe
+ * sulla radice), quindi si rifiutano con un errore.
+ */
+export function fmcPathSegment(value: FmcId): string {
+  const text = String(value);
+  if (text === '.' || text === '..') {
+    throw new Error(`Invalid path segment: "${text}".`);
+  }
+  return encodeURIComponent(text);
 }
 
 /** Parametri di query senza i valori vuoti (`null`, `undefined`, `''`); un elenco ripete la chiave. */

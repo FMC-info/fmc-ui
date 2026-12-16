@@ -77,6 +77,31 @@ describe('FmcHttpCrudApi', () => {
       http.expectOne('api/invoices/a%2Fb/send%2Fnow/').flush({});
     });
 
+    it.each(['.', '..'])('refuses the id %s without sending any request', (id) => {
+      setup();
+      const errors: unknown[] = [];
+      const calls = [
+        api.get('clients/', id),
+        api.update('clients/', id, {}),
+        api.remove('clients/', id),
+        api.options('clients/', id),
+        api.action('clients/', id, 'send'),
+      ];
+      for (const call of calls) call.subscribe({ error: (e: unknown) => errors.push(e) });
+      expect(errors).toHaveLength(calls.length);
+      expect(String(errors[0])).toContain('Invalid path segment');
+      http.expectNone(() => true);
+    });
+
+    it.each(['.', '..'])('refuses the action named %s without sending any request', (name) => {
+      setup();
+      const errors: unknown[] = [];
+      api.action('clients/', 5, name).subscribe({ error: (e: unknown) => errors.push(e) });
+      api.action('clients/', null, name).subscribe({ error: (e: unknown) => errors.push(e) });
+      expect(errors).toHaveLength(2);
+      http.expectNone(() => true);
+    });
+
     it('leaves the slashes of the path of the resource as they are', () => {
       setup();
       api.get('registry/clients/', 7).subscribe();

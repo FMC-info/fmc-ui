@@ -1099,6 +1099,15 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       expect(toasts()).toEqual(['The file could not be downloaded.']);
     });
 
+    it('does not download a record whose id is `..`: it says so', async () => {
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+      const dots = { ...row(1, 'Punti'), id: '..' } as unknown as Row;
+      await open([dots]);
+      await click(bodyRows()[0].querySelector<HTMLButtonElement>('.fmc-cell-download')!);
+      http.expectNone((r) => r.method === 'GET' && r.url.includes('download'));
+      expect(toasts()).toEqual(['The file could not be downloaded.']);
+    });
+
     it('writes an id with a slash as one segment of the address', async () => {
       const odd = { ...row(1, 'Strano'), id: 'a/b' } as unknown as Row;
       await open([odd]);

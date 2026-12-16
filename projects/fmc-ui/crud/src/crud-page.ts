@@ -26,7 +26,7 @@ import { FmcConfirmDialog, FmcDialog, FmcFormDialog } from '@fmc/ui/dialog';
 import { FmcToastService } from '@fmc/ui/feedback';
 import { downloadBlob } from '@fmc/ui/files';
 import { FmcDateField, FmcSelectField, FmcTextField, type FmcOption } from '@fmc/ui/form';
-import { FmcCrudApi, type FmcId } from '@fmc/ui/http';
+import { FmcCrudApi, fmcPathSegment, type FmcId } from '@fmc/ui/http';
 import { FmcConflicts, FmcFormSection, FmcMetaForm } from '@fmc/ui/meta-form';
 import { FmcPaginator, type FmcPageChange } from '@fmc/ui/paginator';
 import {
@@ -668,7 +668,13 @@ export class FmcCrudPage<T extends object = object> {
         this.toasts.add({ severity: 'error', summary: this.texts.downloadError, life: TOAST_LIFE });
         return;
       }
-      path = `${config.path}${encodeURIComponent(String(id))}/download/`;
+      try {
+        path = `${config.path}${fmcPathSegment(id)}/download/`;
+      } catch {
+        // un id come `..` cambierebbe l'indirizzo: non si chiede niente
+        this.toasts.add({ severity: 'error', summary: this.texts.downloadError, life: TOAST_LIFE });
+        return;
+      }
     }
     if (!path) return;
     this.api
