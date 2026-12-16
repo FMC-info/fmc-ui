@@ -77,15 +77,23 @@ jobs:
           sed -i "1i import { FmcMfaManage } from '@fmc/ui/mfa';\nexport const FMC_MFA_CHECK = FmcMfaManage;" "$app"
           sed -i "1i import { FmcAppSettings } from '@fmc/ui/settings';\nexport const FMC_SETTINGS_CHECK = FmcAppSettings;" "$app"
           sed -i "1i import { downloadBlob } from '@fmc/ui/files';\nexport const FMC_FILES_CHECK = downloadBlob;" "$app"
+          # table, meta-form and crud need no new peer: they must build without the CDK
+          sed -i "1i import { FmcDataTable } from '@fmc/ui/table';\nexport const FMC_TABLE_CHECK = FmcDataTable;" "$app"
+          sed -i "1i import { FmcMetaForm } from '@fmc/ui/meta-form';\nexport const FMC_META_FORM_CHECK = FmcMetaForm;" "$app"
+          sed -i "1i import { FmcCrudPage } from '@fmc/ui/crud';\nexport const FMC_CRUD_CHECK = FmcCrudPage;" "$app"
           echo "@import '@fmc/ui/styles/dashboard.css';" >> src/styles.css
           echo "@import '@fmc/ui/styles/log.css';" >> src/styles.css
           echo "@import '@fmc/ui/styles/tabs.css';" >> src/styles.css
           echo "@import '@fmc/ui/styles/opening-hours.css';" >> src/styles.css
+          # crud.css goes after table.css and meta-form.css (README: «Pagina di gestione»)
+          echo "@import '@fmc/ui/styles/table.css';" >> src/styles.css
+          echo "@import '@fmc/ui/styles/meta-form.css';" >> src/styles.css
+          echo "@import '@fmc/ui/styles/crud.css';" >> src/styles.css
       - name: Build the app without Angular CDK and without ngx-image-cropper
         working-directory: compat
         # @angular/cdk is an optional peer, needed only by @fmc/ui/reorder, and ngx-image-cropper
-        # only by @fmc/ui/crop: every other entry point (the catalog too) must build in an app
-        # that has neither.
+        # only by @fmc/ui/crop: every other entry point (the catalog, table, meta-form and crud
+        # too) must build in an app that has neither.
         run: |
           test ! -d node_modules/@angular/cdk
           test ! -d node_modules/ngx-image-cropper

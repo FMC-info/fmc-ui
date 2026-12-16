@@ -88,6 +88,39 @@
 .fmc-catalog-actions {
   justify-content: flex-end;
 }
+/* Tabelle affiancate: una tabella ha le sue colonne e scorre, quindi celle più larghe di 240 px */
+.fmc-catalog-tables {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+}
+/* Cliente chiuso nella tabella dei dati: la riga è barrata (esempio di `rowClass`) */
+.fmc-catalog-struck td {
+  text-decoration: line-through;
+}
+/* Finestre di conferma di esempio: una per riquadro, abbastanza larghe per la finestra da 420 px */
+.fmc-catalog-dialogs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+  gap: 1.5rem;
+}
+/* Form dai metadati: la larghezza di una finestra, non della pagina intera */
+.fmc-catalog-form {
+  max-width: 48rem;
+}
+.fmc-catalog-body {
+  overflow-x: auto;
+  padding: 0.75rem;
+  border: 1px solid var(--brand-border);
+  font-size: 0.8125rem;
+}
+/* Pagine di gestione di esempio: ognuna nel suo riquadro, con lo spazio che prendono nel sito */
+.fmc-catalog-crud {
+  padding: 1rem;
+  border: 1px dashed var(--brand-border);
+}
+.fmc-catalog-durations table {
+  min-width: 0;
+  max-width: 32rem;
+}
 /* La finestra di esempio è inline (fmc-dialog-inline, position absolute): resta in questo riquadro */
 .fmc-catalog-dialog {
   position: relative;
