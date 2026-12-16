@@ -156,6 +156,15 @@ describe('table.css', () => {
       );
     });
 
+    it('hides the header of the cards for good: out of the Tab and of the accessibility tree', () => {
+      const head = rule(':where(.fmc-table-cards thead)');
+      expect(head?.body).toContain('visibility: hidden');
+      // dentro la media query dei 640 px: sul desktop l'intestazione resta
+      expect(css.indexOf(':where(.fmc-table-cards thead)')).toBeGreaterThan(
+        css.indexOf('@media (max-width: 639.98px)'),
+      );
+    });
+
     it('does not make the table scroll when it turns into cards', () => {
       expect(rule(':where(.fmc-table-cards)')?.body).toContain('min-width: 0');
     });

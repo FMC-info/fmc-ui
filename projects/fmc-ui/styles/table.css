@@ -400,8 +400,11 @@
   }
 
   /* Su telefono con `mobile: 'cards'`: ogni riga è una scheda e ogni cella una riga «etichetta:
-     valore» (l'etichetta è il `data-label` della cella). L'intestazione resta per i lettori di
-     schermo, fuori vista. Solo sotto i 640 px (639.98px: la stessa soglia del breakpoint `sm`) */
+     valore» (l'etichetta è il `data-label` della cella). L'intestazione si nasconde del tutto,
+     con `visibility: hidden`: il solo ritaglio la lascerebbe nel Tab (i pulsanti di ordinamento e
+     il «?» resterebbero raggiungibili ma invisibili) e nell'albero di accessibilità; i nomi delle
+     colonne li dà il `data-label` di ogni cella. Solo sotto i 640 px (639.98px: la stessa soglia
+     del breakpoint `sm`) */
   @media (max-width: 639.98px) {
     :where(.fmc-table-cards) {
       min-width: 0;
@@ -414,6 +417,7 @@
       overflow: hidden;
       clip-path: inset(50%);
       white-space: nowrap;
+      visibility: hidden;
     }
 
     :where(.fmc-table-cards, .fmc-table-cards tbody, .fmc-table-cards tr) {

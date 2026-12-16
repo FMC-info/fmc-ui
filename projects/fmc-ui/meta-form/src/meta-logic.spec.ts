@@ -12,6 +12,7 @@ import {
   fmcIsoToLocal,
   fmcSameValue,
   fmcSections,
+  fmcServerErrorBody,
   fmcSpan,
   fmcSplitServerErrors,
   fmcValidators,
@@ -229,6 +230,26 @@ describe('fmcBuildFields', () => {
     expect(notSaved.required).toBe(true);
     const [created] = fmcBuildFields({ metadata: secret, editing: false });
     expect(created.secretSet).toBeNull();
+  });
+
+  it('never fills a password field, with or without <field>_set (D38)', () => {
+    const password: FmcFormMetadata = {
+      actions: { POST: { token: meta({ input_type: 'password' }), password: meta() } },
+    };
+    const fields = fmcBuildFields({
+      metadata: password,
+      editing: true,
+      record: { token: 'leaked', password: 'hash' },
+    });
+    expect(fields.map((f) => [f.kind, f.secretSet, f.initial])).toEqual([
+      ['password', null, ''],
+      ['password', null, ''],
+    ]);
+    const created = fmcBuildFields({
+      metadata: { actions: { POST: { token: meta({ input_type: 'password', initial: 'x' }) } } },
+      editing: false,
+    });
+    expect(created[0].initial).toBe('');
   });
 
   it('does not require a file that is already saved, and gives its address', () => {
@@ -452,6 +473,22 @@ describe('fmcBuildBody', () => {
     expect(fmcBuildBody([secret], { mail_password: 'new' }).body).toEqual({ mail_password: 'new' });
   });
 
+  it('never sends an empty password, with or without <field>_set, and sends it when written', () => {
+    const password = field('token', { kind: 'password', secretSet: null });
+    expect(fmcBuildBody([password], { token: '' }).body).toEqual({});
+    expect(fmcBuildBody([password], { token: null }).body).toEqual({});
+    expect(fmcBuildBody([password], { token: 'new' }).body).toEqual({ token: 'new' });
+  });
+
+  it('writes no key for an empty list in FormData (a limit of DRF on a multipart PATCH)', () => {
+    const fields = [field('tags', { kind: 'multiselect' }), field('logo', { kind: 'file' })];
+    const file = new File(['x'], 'logo.png', { type: 'image/png' });
+    const { body } = fmcBuildBody(fields, { tags: [], logo: file });
+    expect((body as FormData).has('tags')).toBe(false);
+    // in JSON la lista vuota parte
+    expect(fmcBuildBody(fields, { tags: [], logo: null }).body).toEqual({ tags: [] });
+  });
+
   it('adds the day to a year-month on a date field', () => {
     const month = field('month', {
       kind: 'date',
@@ -567,6 +604,32 @@ describe('fmcSplitServerErrors', () => {
     expect(fmcSplitServerErrors('Server error', drawn).general).toEqual(['Server error']);
     expect(fmcSplitServerErrors(null, drawn).general).toEqual([]);
     expect(fmcSplitServerErrors(['a', 'b'], drawn).general).toEqual(['a b']);
+  });
+
+  describe('fmcServerErrorBody', () => {
+    it('gives the body of a 400 that is a plain object or a list of messages', () => {
+      expect(fmcServerErrorBody(400, { name: ['x'] })).toEqual({ name: ['x'] });
+      expect(fmcServerErrorBody(400, ['Not valid.'])).toEqual(['Not valid.']);
+      expect(fmcServerErrorBody(400, 'text')).toBeNull();
+      expect(fmcServerErrorBody(400, null)).toBeNull();
+    });
+
+    it('gives only the textual detail of the other 4xx', () => {
+      expect(fmcServerErrorBody(403, { detail: 'No.', name: ['x'] })).toEqual({ detail: 'No.' });
+      expect(fmcServerErrorBody(404, { detail: 'Not found.' })).toEqual({ detail: 'Not found.' });
+      expect(fmcServerErrorBody(403, { name: ['x'] })).toBeNull();
+      expect(fmcServerErrorBody(403, { detail: ['x'] })).toBeNull();
+      expect(fmcServerErrorBody(404, '<html>Not found</html>')).toBeNull();
+    });
+
+    it('never gives the body of a network failure, a 5xx or a success', () => {
+      expect(fmcServerErrorBody(0, new ProgressEvent('error'))).toBeNull();
+      expect(fmcServerErrorBody(400, new ProgressEvent('error'))).toBeNull();
+      expect(fmcServerErrorBody(502, '<html></html>')).toBeNull();
+      expect(fmcServerErrorBody(500, { detail: 'Traceback' })).toBeNull();
+      expect(fmcServerErrorBody(200, { name: ['x'] })).toBeNull();
+      expect(fmcServerErrorBody(undefined, { name: ['x'] })).toBeNull();
+    });
   });
 
   it('flattens lists and objects into a text', () => {

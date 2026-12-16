@@ -264,6 +264,10 @@ export class FmcCrudPage<T extends object = object> {
 
   private filterTimer: ReturnType<typeof setTimeout> | undefined;
 
+  // Chi ha chiesto la ricarica sa che il suo pulsante potrebbe sparire con le righe nuove: a elenco
+  // arrivato `settleFocus` controlla che il focus non sia finito sul corpo della pagina
+  private focusAfterLoad: 'retry' | 'restore' | null = null;
+
   // --- Form, conferme, dettaglio -------------------------------------------------------------
 
   protected readonly formState = signal<{
@@ -346,6 +350,7 @@ export class FmcCrudPage<T extends object = object> {
           this.rows.set([]);
           this.count.set(0);
           this.loadError.set(fmcListErrorText(err, this.filters(), this.texts.loadError));
+          this.settleFocus();
           return;
         }
         this.rows.set(result.results);
@@ -353,6 +358,7 @@ export class FmcCrudPage<T extends object = object> {
         // L'ultima riga dell'ultima pagina eliminata: si torna all'ultima che c'è
         const last = fmcLastPage(result.count, this.pageSize());
         if (this.config().paginated && this.page() > last) this.page.set(last);
+        else this.settleFocus();
       });
 
     effect(() => {
@@ -369,6 +375,12 @@ export class FmcCrudPage<T extends object = object> {
   /** Ricarica l'elenco com'è (stessi filtri, stessa pagina). */
   reload(): void {
     this.reloadTick.update((n) => n + 1);
+  }
+
+  /** «Riprova»: il pulsante sparisce al clic, a ricarica finita il focus lo riporta `settleFocus`. */
+  protected retry(): void {
+    this.focusAfterLoad = 'retry';
+    this.reload();
   }
 
   /** Toglie la scelta delle righe (dopo un'operazione di gruppo riuscita). */
@@ -488,15 +500,53 @@ export class FmcCrudPage<T extends object = object> {
     // La finestra si chiude prima del toast: un toast sotto una finestra modale non si leggerebbe
     this.closeForm();
     this.notify(this.texts.saved);
+    this.focusAfterLoad = 'restore';
     this.reload();
     this.saved.emit(response);
   }
 
-  /** Chiusa la finestra il focus torna a chi l'ha aperta; se non c'è più (la riga si è ridisegnata), a «Nuovo». */
+  /**
+   * Chiusa la finestra il focus torna a chi l'ha aperta (lo fa la finestra); se non c'è più (la riga
+   * si è ridisegnata o eliminata), a «Nuovo» o, senza, alla tabella: mai al corpo della pagina.
+   */
   protected restoreFocus(): void {
+    if (this.focusIsLost()) this.focusStart(true);
+  }
+
+  private focusIsLost(): boolean {
     const active = document.activeElement;
-    if (active && active !== document.body) return;
-    this.host.nativeElement.querySelector<HTMLElement>('.fmc-crud-new')?.focus();
+    return !active || active === document.body || !active.isConnected;
+  }
+
+  /** `error`: il riquadro dell'errore, se c'è; poi «Nuovo» (se `preferNew`) o la regione della tabella. */
+  private focusStart(preferNew: boolean, error = false): void {
+    const root = this.host.nativeElement;
+    const box = error ? root.querySelector<HTMLElement>('.fmc-crud-error') : null;
+    if (box) {
+      box.focus();
+      return;
+    }
+    const create = preferNew ? root.querySelector<HTMLElement>('.fmc-crud-new') : null;
+    if (create) create.focus();
+    else this.table()?.focus();
+  }
+
+  /**
+   * A elenco arrivato dopo «Riprova», un'eliminazione o un'azione: se il pulsante che l'ha
+   * lanciata non c'è più il focus non resta sul corpo della pagina (WCAG 2.4.3). Dopo un errore va
+   * al riquadro dell'errore; dopo «Riprova» riuscito alla tabella; negli altri casi a «Nuovo».
+   */
+  private settleFocus(): void {
+    const mode = this.focusAfterLoad;
+    if (!mode) return;
+    this.focusAfterLoad = null;
+    afterNextRender(
+      () => {
+        if (!this.focusIsLost()) return;
+        this.focusStart(mode === 'restore', this.loadError() !== '');
+      },
+      { injector: this.injector },
+    );
   }
 
   // --- Dettaglio -----------------------------------------------------------------------------
@@ -535,10 +585,18 @@ export class FmcCrudPage<T extends object = object> {
   protected confirm(): void {
     const pending = this.pending();
     if (!pending || this.busy()) return;
-    this.busy.set(true);
     this.confirmError.set('');
     const path = this.config().path;
     const id = this.idOf(pending.row);
+    // Una riga senza id (rowKey sbagliato, campo non serializzato) non ha un indirizzo: niente
+    // richiesta a `clients/undefined/`, l'errore resta nella finestra
+    if (id === null) {
+      this.confirmError.set(
+        pending.kind === 'delete' ? this.texts.deleteError : this.texts.actionError,
+      );
+      return;
+    }
+    this.busy.set(true);
     const context = this.context() ?? undefined;
     const call: Observable<unknown> =
       pending.kind === 'delete'
@@ -553,6 +611,7 @@ export class FmcCrudPage<T extends object = object> {
             ? this.texts.deleted
             : (pending.action.doneMessage ?? this.texts.actionDone),
         );
+        this.focusAfterLoad = 'restore';
         this.reload();
         if (pending.kind === 'delete') this.removed.emit(pending.row);
       },
@@ -569,20 +628,20 @@ export class FmcCrudPage<T extends object = object> {
   /** Un'azione senza conferma: parte subito, e l'esito è un toast (anche l'errore, non c'è una finestra). */
   private runAction(action: FmcCrudRowAction<T>, row: T): void {
     if (this.actionRunning()) return;
+    const id = this.idOf(row);
+    if (id === null) {
+      this.toasts.add({ severity: 'error', summary: this.texts.actionError, life: TOAST_LIFE });
+      return;
+    }
     this.actionRunning.set(true);
     this.api
-      .action<unknown>(
-        this.config().path,
-        this.idOf(row),
-        action.action ?? '',
-        {},
-        this.context() ?? undefined,
-      )
+      .action<unknown>(this.config().path, id, action.action ?? '', {}, this.context() ?? undefined)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           this.actionRunning.set(false);
           this.notify(action.doneMessage ?? this.texts.actionDone);
+          this.focusAfterLoad = 'restore';
           this.reload();
         },
         error: (err: unknown) => {
@@ -600,9 +659,17 @@ export class FmcCrudPage<T extends object = object> {
 
   protected download(event: FmcDownloadEvent<T>): void {
     const config = this.config();
-    const path = config.downloadPath
-      ? config.downloadPath(event)
-      : `${config.path}${this.idOf(event.row)}/download/`;
+    let path: string | null;
+    if (config.downloadPath) path = config.downloadPath(event);
+    else {
+      const id = this.idOf(event.row);
+      // Senza id non c'è un indirizzo da scaricare: lo si dice, invece di chiedere `clients/undefined/…`
+      if (id === null) {
+        this.toasts.add({ severity: 'error', summary: this.texts.downloadError, life: TOAST_LIFE });
+        return;
+      }
+      path = `${config.path}${encodeURIComponent(String(id))}/download/`;
+    }
     if (!path) return;
     this.api
       .download(path, {}, this.context() ?? undefined)
@@ -621,8 +688,11 @@ export class FmcCrudPage<T extends object = object> {
 
   // --- Aiuti ---------------------------------------------------------------------------------
 
-  private idOf(row: T): FmcId {
-    return fmcResolve(row, this.config().table?.rowKey ?? 'id') as FmcId;
+  /** L'id della riga, o `null` se non c'è: una richiesta senza id non parte (mai `…/undefined/`). */
+  private idOf(row: T): FmcId | null {
+    const id = fmcResolve(row, this.config().table?.rowKey ?? 'id');
+    if (typeof id === 'number') return Number.isFinite(id) ? id : null;
+    return typeof id === 'string' && id.trim() !== '' ? id : null;
   }
 
   private recordName(row: T): string {

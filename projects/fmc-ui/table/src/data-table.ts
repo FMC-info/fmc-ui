@@ -66,8 +66,9 @@ import type {
  * pagina (`LOCALE_ID`), con i formati di `FMC_TABLE_FORMATS`. La tabella non salva e non cancella
  * niente: emette `(edit)`, `(remove)`, `(view)`, `(copyRow)`, `(rowAction)`, `(download)` con la riga.
  *
- * Accessibilità: il contenitore che scorre è una regione con nome e `tabindex="0"` (si scorre da
- * tastiera, WCAG 2.1.1); l'espansione ha sempre un pulsante con `aria-expanded` (il clic sulla riga
+ * Accessibilità: il contenitore che scorre è una regione con nome (il nome sta solo lì, non anche
+ * sulla tabella) e `tabindex="0"` quando c'è davvero da scorrere (si scorre da tastiera, WCAG 2.1.1),
+ * `-1` altrimenti; l'espansione ha sempre un pulsante con `aria-expanded` (il clic sulla riga
  * è una comodità in più, mai l'unica strada); un'azione disabilitata dice il motivo in un
  * suggerimento sul contenitore (`tabindex="0"`) e in un testo `sr-only` collegato con
  * `aria-describedby`, oppure come testo visibile accanto (`reasonDisplay: 'text'`): mai solo `title`
@@ -270,17 +271,27 @@ export class FmcDataTable<T extends object = object> {
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
       const host = this.scroller()?.nativeElement;
-      if (!host || typeof ResizeObserver === 'undefined') return;
+      if (!host) return;
       const measure = () => {
         this.scrollWidth.set(host.scrollWidth);
         this.overflowing.set(host.scrollWidth > host.clientWidth + 1);
       };
+      // Una misura c'è sempre; senza ResizeObserver non si aggiorna più
       measure();
+      if (typeof ResizeObserver === 'undefined') return;
       const observer = new ResizeObserver(measure);
       observer.observe(host);
       if (host.firstElementChild) observer.observe(host.firstElementChild);
       destroyRef.onDestroy(() => observer.disconnect());
     });
+  }
+
+  /**
+   * Porta il focus sulla regione della tabella, per chi ospita la tabella e deve rimettere il
+   * focus dopo che il pulsante usato è sparito (riga eliminata, elenco ricaricato).
+   */
+  focus(): void {
+    this.scroller()?.nativeElement.focus();
   }
 
   /** Toglie la scelta di tutte le righe (dopo un'operazione di gruppo riuscita). */

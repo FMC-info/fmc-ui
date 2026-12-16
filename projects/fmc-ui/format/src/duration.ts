@@ -27,15 +27,24 @@ export function formatHours(hours: number | null | undefined): string {
 const DURATION_PATTERN = /^(-)?(?:(\d+)\s+)?(\d+):([0-5]\d)(?::[0-5]\d(?:\.\d+)?)?$/;
 
 /**
- * Legge una durata come la scrive il server (`DurationField` di Django in JSON): "HH:MM",
- * "HH:MM:SS" o "D HH:MM:SS", anche negativa ("-03:00"). Restituisce i minuti; i secondi si
- * scartano. Un testo vuoto o non valido dà `null`, mai 0: uno zero finto sembrerebbe un dato.
+ * Legge una durata come la scrive il server: "HH:MM" e "HH:MM:SS" (`HoursMinutesField`, o
+ * `DurationField` di Django con meno di un giorno) e "D HH:MM:SS" (`DurationField` con i giorni).
+ * Restituisce i minuti; i secondi si scartano. Un testo vuoto o non valido dà `null`, mai 0: uno
+ * zero finto sembrerebbe un dato.
+ *
+ * Il segno si legge come lo scrive chi ha generato il testo. Senza giorni ("-03:00") sta su tutta la
+ * durata. Con i giorni ("-1 21:00:00") è quello di Django (`duration_string`): i giorni hanno il
+ * segno e il resto dell'ora è sempre positivo, quindi -3 ore sono "-1 21:00:00", cioè -1440 + 1260.
  */
 export function parseDuration(text: string | null | undefined): number | null {
   const match = DURATION_PATTERN.exec((text ?? '').trim());
   if (!match) return null;
   const [, sign, days, hours, minutes] = match;
-  const total = (Number(days ?? 0) * 24 + Number(hours)) * 60 + Number(minutes);
+  const clock = Number(hours) * 60 + Number(minutes);
+  if (days !== undefined) {
+    const dayMinutes = Number(days) * 1440;
+    return sign ? clock - dayMinutes : dayMinutes + clock;
+  }
   // «-00:00» vale 0, non -0
-  return sign && total > 0 ? -total : total;
+  return sign && clock > 0 ? -clock : clock;
 }

@@ -31,9 +31,12 @@ function decodeExtended(value: string): string | null {
   return null;
 }
 
+// Senza i caratteri di controllo (C0, DEL, C1): un `\n` o un NUL nel nome non devono arrivare al
+// file system né a un'intestazione. `.` e `..` non sono nomi di file: sono voci di cartella.
 function baseName(name: string | null): string | null {
-  const last = name?.split(/[\\/]/).pop()?.trim();
-  return last ? last : null;
+  const clean = name?.replace(/\p{Cc}/gu, '');
+  const last = clean?.split(/[\\/]/).pop()?.trim();
+  return last && last !== '.' && last !== '..' ? last : null;
 }
 
 /**

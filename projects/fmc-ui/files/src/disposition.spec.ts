@@ -49,6 +49,34 @@ describe('fileNameFromDisposition', () => {
     expect(fileNameFromDisposition('attachment; filename=C:\\temp\\a.pdf')).toBe('a.pdf');
   });
 
+  it('gives null for a name that is only a folder entry: ., .. or a path ending with one', () => {
+    expect(fileNameFromDisposition('attachment; filename="."')).toBeNull();
+    expect(fileNameFromDisposition('attachment; filename=".."')).toBeNull();
+    expect(fileNameFromDisposition('attachment; filename="../.."')).toBeNull();
+    expect(fileNameFromDisposition('attachment; filename="a/.."')).toBeNull();
+    expect(fileNameFromDisposition('attachment; filename=" .. "')).toBeNull();
+    // un nome che solo comincia con un punto è un nome vero
+    expect(fileNameFromDisposition('attachment; filename=".htaccess"')).toBe('.htaccess');
+    expect(fileNameFromDisposition('attachment; filename="..a.pdf"')).toBe('..a.pdf');
+  });
+
+  it('falls back to filename when filename* is only a folder entry', () => {
+    expect(fileNameFromDisposition(`attachment; filename="a.pdf"; filename*=UTF-8''..`)).toBe(
+      'a.pdf',
+    );
+  });
+
+  it('drops the control characters of the name', () => {
+    expect(fileNameFromDisposition(`attachment; filename*=UTF-8''a%00b%0D%0Ac%7F.pdf`)).toBe(
+      'abc.pdf',
+    );
+    expect(fileNameFromDisposition(`attachment; filename*=ISO-8859-1''x%85y.pdf`)).toBe('xy.pdf');
+    // il segmento fatto di soli caratteri di controllo non è un nome
+    expect(fileNameFromDisposition(`attachment; filename*=UTF-8''%00%0A`)).toBeNull();
+    // un separatore nascosto dietro un carattere di controllo non passa: `.\0.` diventa `..`
+    expect(fileNameFromDisposition(`attachment; filename*=UTF-8''.%00.`)).toBeNull();
+  });
+
   it('returns null for a missing, empty or malformed header', () => {
     expect(fileNameFromDisposition(null)).toBeNull();
     expect(fileNameFromDisposition('')).toBeNull();

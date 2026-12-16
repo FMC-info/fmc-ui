@@ -1,11 +1,15 @@
 <!-- Il riquadro non ha overflow: un antenato che scorre diventerebbe il riferimento di `sticky` e la
      barra gemella resterebbe in fondo alla tabella invece che in fondo allo schermo -->
 <div class="fmc-table-wrap">
+  <!-- Il nome sta qui e non anche sulla tabella: la regione contiene solo lei, e due nomi uguali
+       si annuncerebbero due volte («Clienti, regione» e «Clienti, tabella»). La regione è nel Tab
+       (tabindex 0) solo se c'è davvero da scorrere (WCAG 2.1.1); altrimenti -1: non è una sosta
+       in più per chi usa la tastiera, ma il focus ci può arrivare da codice (`focus()`) -->
   <div
     #scroller
     class="fmc-table-scroll"
     role="region"
-    tabindex="0"
+    [attr.tabindex]="overflowing() ? 0 : -1"
     [attr.aria-label]="tableLabel()"
     [attr.aria-busy]="loading() ? 'true' : null"
     (scroll)="syncFromTable()"
@@ -13,7 +17,6 @@
     <table
       class="table table-sm fmc-table"
       [class.fmc-table-cards]="cards()"
-      [attr.aria-label]="tableLabel()"
       [style.--fmc-table-min]="minWidth() + 'px'"
     >
       <thead>

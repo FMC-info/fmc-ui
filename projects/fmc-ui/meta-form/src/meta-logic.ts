@@ -1,5 +1,5 @@
 import { Validators, type ValidatorFn } from '@angular/forms';
-import type { FmcAddressSuggestion, FmcDateMode } from '@fmc/ui/form';
+import { fmcFold, type FmcAddressSuggestion, type FmcDateMode } from '@fmc/ui/form';
 import type {
   FmcBuiltBody,
   FmcFieldChoice,
@@ -28,7 +28,13 @@ export const FMC_META_DEFAULT_SPAN = 6;
 export const FMC_META_MAIN_SECTION = 'main';
 /** Chiave della sezione, senza titolo, dei campi che nessun gruppo cita. */
 export const FMC_META_OTHER_SECTION = '_other';
-/** Il parametro con cui si rimanda il corpo dopo un `409` (`confirm` di fmc-django). */
+/**
+ * Il parametro con cui si rimanda il corpo dopo un `409`. Non è un contratto di fmc-django, che ha
+ * solo l'eccezione `ConfirmationRequired` (409 con `detail`): è la convenzione che il backend del
+ * progetto deve seguire. Il form legge `detail` e, facoltativo, `conflicts` dal corpo del 409 e,
+ * alla conferma, rimanda lo stesso corpo con `confirm` (JSON `true`, in `FormData` il testo
+ * `'true'`); il backend deve leggerlo e, se c'è, saltare il controllo che ha risposto 409.
+ */
 export const FMC_META_CONFIRM_FIELD = 'confirm';
 
 /** Tipo di input HTML di un campo: dichiarato dal backend, altrimenti ricavato dal tipo. */
@@ -129,8 +135,8 @@ function initialValue(
   src: Rec | null,
   secret: boolean,
 ): unknown {
-  // Un segreto non si precompila mai, qualunque cosa arrivi dal record
-  if (secret) return '';
+  // Un segreto o una password non si precompilano mai, qualunque cosa arrivi dal record (D38)
+  if (secret || kind === 'password') return '';
   let value: unknown = src ? src[name] : meta.initial;
   // FK: il record espone l'oggetto annidato (`team`), non `team_id`
   if (src && value == null && name.endsWith('_id')) {
@@ -397,8 +403,11 @@ function bodyValue(field: FmcFormField, raw: unknown): unknown {
       return raw;
     }
     default:
-      // Segreto lasciato vuoto: non si manda, così il valore salvato resta com'è
-      if (field.secretSet !== null && (raw == null || raw === '')) return OMIT;
+      // Password o segreto lasciati vuoti: non si mandano mai, così il valore salvato resta com'è
+      // (con o senza `<campo>_set`, D38)
+      if ((field.kind === 'password' || field.secretSet !== null) && (raw == null || raw === '')) {
+        return OMIT;
+      }
       return raw == null ? '' : raw;
   }
 }
@@ -408,6 +417,11 @@ function bodyValue(field: FmcFormField, raw: unknown): unknown {
  * backend. JSON, o `FormData` se c'è un file da caricare (D13): lì le liste ripetono la chiave, gli
  * oggetti (gli orari) vanno come testo JSON, `null` come testo vuoto (DRF lo legge come `null`) e il
  * file da togliere è `''`. `confirm` aggiunge la conferma che il backend ha chiesto con un `409`.
+ *
+ * Limite del multipart: una lista vuota non scrive nessuna chiave, e DRF su un PATCH multipart
+ * legge «chiave assente» come «campo non inviato» (`ManyRelatedField` e `MultipleChoiceField` non
+ * hanno un modo per dire «lista vuota» in un form HTML). Quindi una selezione multipla svuotata
+ * non si salva finché nello stesso invio c'è un file: in JSON sì.
  */
 export function fmcBuildBody(
   fields: readonly FmcFormField[],
@@ -461,11 +475,34 @@ export function fmcFlattenError(value: unknown): string {
   return String(value);
 }
 
+/** Un oggetto semplice, come lo dà `JSON.parse`: non un `ProgressEvent`, un `Blob` o un `Error`. */
+function isPlainObject(value: unknown): value is Rec {
+  if (value === null || typeof value !== 'object') return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+/**
+ * La parte della risposta di errore che si può mostrare all'utente, o `null` (allora vale il testo
+ * generico di «non si è potuto salvare»). Solo i 4xx hanno un corpo scritto per chi compila il form:
+ * un `400` di DRF (oggetto semplice `{ campo: [messaggi] }`, o la lista di messaggi di un
+ * `ValidationError` senza campo); per gli altri 4xx (403, 404...) solo il `detail` testuale.
+ * Stato 0 (rete: il corpo è un `ProgressEvent`) e 5xx (spesso HTML o testo del proxy) non mostrano
+ * mai il loro corpo. Il risultato si passa a `fmcSplitServerErrors`.
+ */
+export function fmcServerErrorBody(status: number | undefined, data: unknown): unknown {
+  if (status == null || status < 400 || status >= 500) return null;
+  if (status === 400) return isPlainObject(data) || Array.isArray(data) ? data : null;
+  const detail = isPlainObject(data) ? data['detail'] : null;
+  return typeof detail === 'string' && detail.trim() ? { detail } : null;
+}
+
 /**
  * Divide il corpo di un `400` di DRF (`{ campo: [messaggi] }`): chi ha un campo disegnato lo
  * mostra sotto di lui (U04); `detail`, `non_field_errors` e i campi non disegnati vanno nel
  * messaggio generale (questi ultimi con l'etichetta davanti). I campi in `nestedFields` (gli
- * orari) tengono l'oggetto così com'è.
+ * orari) tengono l'oggetto così com'è. Il corpo da dividere lo sceglie `fmcServerErrorBody`: questa
+ * funzione mostra tutto ciò che riceve, anche un testo.
  */
 export function fmcSplitServerErrors(
   data: unknown,
@@ -499,10 +536,6 @@ export function fmcSplitServerErrors(
   return out;
 }
 
-function fold(text: string): string {
-  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
-}
-
 /**
  * Cosa scrivere negli altri campi quando si sceglie un suggerimento di indirizzo. `fill` mappa
  * chiave del suggerimento → campo; senza, ogni chiave va nel campo con lo stesso nome (se c'è).
@@ -524,8 +557,8 @@ export function fmcAddressFill(
     const field = target ? byName.get(target) : undefined;
     if (!field || field.locked || skip.has(field.name)) continue;
     if (field.kind === 'select' || field.kind === 'autocomplete') {
-      const wanted = fold(raw);
-      const choice = field.choices.find((c) => fold(String(c.display_name)) === wanted);
+      const wanted = fmcFold(raw);
+      const choice = field.choices.find((c) => fmcFold(String(c.display_name)) === wanted);
       if (choice) out[field.name] = String(choice.value);
       continue;
     }

@@ -1,5 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  type TestRequest,
+} from '@angular/common/http/testing';
 import { ChangeDetectionStrategy, Component, signal, viewChild } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -331,7 +335,7 @@ describe('FmcMetaForm', () => {
         opens: '08:15',
         active: true,
         tags: [2],
-        secret: '',
+        // una password lasciata vuota non parte mai (D38): niente `secret`
       });
       req.flush({});
     });
@@ -572,6 +576,61 @@ describe('FmcMetaForm', () => {
       await settle();
       expect(alertText()).toBe('The form could not be saved.');
     });
+
+    /** Invia il form e fa fallire la richiesta: `answer` riceve la richiesta del test. */
+    const failWith = async (answer: (req: TestRequest) => void) => {
+      await create();
+      await answerOptions(META);
+      await type('name', 'Rossi');
+      await submit();
+      answer(http.expectOne({ method: 'POST', url: 'api/clients/' }));
+      await settle();
+    };
+
+    it('never shows the body of a network failure (status 0, a ProgressEvent)', async () => {
+      await failWith((req) => req.error(new ProgressEvent('error')));
+      expect(alertText()).toBe('The form could not be saved.');
+      expect(el.textContent).not.toContain('isTrusted');
+      expect(host.form().saving()).toBe(false);
+    });
+
+    it('never shows an HTML page of the proxy (502) or a text (500)', async () => {
+      await failWith((req) =>
+        req.flush('<html><body>Bad gateway</body></html>', { status: 502, statusText: 'x' }),
+      );
+      expect(alertText()).toBe('The form could not be saved.');
+      expect(el.textContent).not.toContain('Bad gateway');
+      el.querySelector<HTMLButtonElement>('.fmc-meta-submit')!.click();
+      await settle();
+      http
+        .expectOne({ method: 'POST', url: 'api/clients/' })
+        .flush('Internal Server Error', { status: 500, statusText: 'x' });
+      await settle();
+      expect(alertText()).toBe('The form could not be saved.');
+    });
+
+    it('shows a 5xx object as the generic text too, even with a detail or field errors', async () => {
+      await failWith((req) =>
+        req.flush({ detail: 'Traceback…', name: ['x'] }, { status: 500, statusText: 'x' }),
+      );
+      expect(alertText()).toBe('The form could not be saved.');
+      expect(control('name').getAttribute('aria-invalid')).toBeNull();
+    });
+
+    it('shows the detail of a 403 or 404, but not its other keys', async () => {
+      await failWith((req) =>
+        req.flush({ detail: 'Not allowed.', name: ['x'] }, { status: 403, statusText: 'x' }),
+      );
+      expect(alertText()).toBe('Not allowed.');
+      expect(control('name').getAttribute('aria-invalid')).toBeNull();
+    });
+
+    it('says the generic text for a 4xx that is not an object', async () => {
+      await failWith((req) =>
+        req.flush('<html>Not found</html>', { status: 404, statusText: 'x' }),
+      );
+      expect(alertText()).toBe('The form could not be saved.');
+    });
   });
 
   describe('confirmation (409)', () => {
@@ -609,6 +668,11 @@ describe('FmcMetaForm', () => {
       await settle();
       expect(host.saved).toEqual([{ id: 1 }]);
       expect(el.querySelector('#conflicts')).toBeNull();
+    });
+
+    it('puts the focus on Cancel, the choice that changes no data (U05)', async () => {
+      await toConflict();
+      expect(document.activeElement).toBe(el.querySelector('.fmc-confirm-dialog-cancel'));
     });
 
     it('does not send again when the user cancels', async () => {
@@ -707,6 +771,26 @@ describe('FmcMetaForm', () => {
       // dopo il salvataggio il segreto si svuota e resta «salvato»
       expect(control('mail_password').value).toBe('');
       expect(described('mail_password')).toContain('Saved. Leave empty to keep it.');
+    });
+
+    it('never fills a password field and never sends it empty, even without <field>_set (D38)', async () => {
+      await create((h) => {
+        h.recordId.set(1);
+        h.record.set({ id: 1, name: 'App', token: 'leaked' });
+      });
+      await answerOptions(
+        actions({
+          name: { type: 'string', label: 'Name', max_length: 50 },
+          token: { type: 'string', label: 'Token', input_type: 'password', max_length: 40 },
+        }),
+        'api/clients/1/',
+      );
+      expect(control('token').type).toBe('password');
+      expect(control('token').value).toBe('');
+      await submit();
+      const req = http.expectOne({ method: 'PATCH', url: 'api/clients/1/' });
+      expect(req.request.body).not.toHaveProperty('token');
+      req.flush({ id: 1 });
     });
 
     it('requires a secret that is not saved yet', async () => {
@@ -1146,6 +1230,36 @@ describe('FmcMetaForm', () => {
       const req = http.expectOne({ method: 'PATCH', url: 'api/clients/1/' });
       expect(req.request.body).not.toHaveProperty('contract_id');
       req.flush({});
+    });
+
+    it('keeps the saved value when the choices cannot be loaded, and says so under the field', async () => {
+      await create((h) => {
+        h.dependencies.set([dependency]);
+        h.recordId.set(1);
+        h.record.set({ id: 1, company_id: 1, contract_id: 9 });
+      });
+      await answerOptions(cascade, 'api/clients/1/');
+      await wait(10);
+      http
+        .expectOne((r) => r.url === 'api/contracts/' && r.params.get('company') === '1')
+        .flush('boom', { status: 500, statusText: 'x' });
+      await settle();
+      const message = 'The options could not be loaded. The saved value is kept.';
+      expect(described('contract_id')).toContain(message);
+      await submit();
+      const req = http.expectOne({ method: 'PATCH', url: 'api/clients/1/' });
+      expect(String(req.request.body.contract_id)).toBe('9');
+      req.flush({});
+      await settle();
+      // una risposta valida dopo un nuovo cambio toglie l'avviso
+      await choose('company_id', 'Beta');
+      await wait(200);
+      http
+        .expectOne((r) => r.params.get('company') === '2')
+        .flush({ count: 1, results: [{ id: 5, name: 'Contract B1' }] });
+      await settle();
+      expect(control('contract_id').getAttribute('aria-describedby')).toBeNull();
+      expect(el.textContent).not.toContain(message);
     });
 
     it('reads every page of the choices', async () => {

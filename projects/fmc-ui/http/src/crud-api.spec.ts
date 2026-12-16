@@ -59,6 +59,30 @@ describe('FmcHttpCrudApi', () => {
       req.flush(null);
     });
 
+    it('keeps an id that holds a slash, a question mark or a hash as one segment', () => {
+      setup();
+      api.get('clients/', 'a/b?c#d').subscribe();
+      http.expectOne('api/clients/a%2Fb%3Fc%23d/').flush({});
+      api.update('clients/', 'x/y', {}).subscribe();
+      http.expectOne('api/clients/x%2Fy/').flush({});
+      api.remove('clients/', '../admin').subscribe();
+      http.expectOne('api/clients/..%2Fadmin/').flush(null);
+      api.options('clients/', 'p/q').subscribe();
+      http.expectOne('api/clients/p%2Fq/').flush({});
+    });
+
+    it('keeps the name of an action as one segment too', () => {
+      setup();
+      api.action('invoices/', 'a/b', 'send/now').subscribe();
+      http.expectOne('api/invoices/a%2Fb/send%2Fnow/').flush({});
+    });
+
+    it('leaves the slashes of the path of the resource as they are', () => {
+      setup();
+      api.get('registry/clients/', 7).subscribe();
+      http.expectOne('api/registry/clients/7/').flush({});
+    });
+
     it('lets the project replace the whole access', () => {
       @Injectable()
       class FakeApi extends FmcHttpCrudApi {}

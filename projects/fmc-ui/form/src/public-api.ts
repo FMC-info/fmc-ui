@@ -23,6 +23,7 @@ export * from './date-field';
 export * from './select-field';
 export * from './search-field-texts';
 export * from './autocomplete-field';
+export { fmcFold } from './combobox-base';
 export * from './address-field';
 export * from './checkbox-field';
 export * from './checkbox-group-field';

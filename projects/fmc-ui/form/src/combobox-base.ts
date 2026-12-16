@@ -28,8 +28,9 @@ export function fmcFold(text: string): string {
  *
  * Tastiera: le frecce aprono l'elenco e scorrono le righe (a giro, saltando quelle disabilitate);
  * Invio sceglie la riga attiva e **non invia il form** (senza riga attiva lascia fare al form);
- * Esc chiude l'elenco e, solo se era aperto, ferma l'evento: dentro un `<dialog>` la finestra non
- * si chiude, e un secondo Esc è della finestra. Uscendo dal campo l'elenco si chiude.
+ * Esc chiude l'elenco e, solo se si vedeva (righe o messaggio), ferma l'evento: dentro un
+ * `<dialog>` la finestra non si chiude, e un secondo Esc è della finestra. Con l'elenco aperto ma
+ * senza niente da mostrare Esc è subito della finestra. Uscendo dal campo l'elenco si chiude.
  *
  * Chi estende dà le righe, cosa succede a sceglierne una (`choose`) e cosa fare del testo lasciato
  * a metà (`settle`); la grafica sta in `fmc-combobox-popup` e in form.css.
@@ -144,13 +145,16 @@ export abstract class FmcComboboxBase<T> extends FmcFieldBase<T> {
           this.settle();
         }
         return;
-      case 'Escape':
-        // Solo a elenco aperto: chiuso, Esc è della finestra che contiene il campo
-        if (!this.open()) return;
+      case 'Escape': {
+        // Si ferma solo se c'è un riquadro da chiudere: «aperto» senza righe né messaggio (testo
+        // corto, servizio non disponibile) non si vede, e lì Esc è della finestra che contiene il campo
+        const visible = this.popupVisible();
+        this.closeList();
+        if (!visible) return;
         event.preventDefault();
         event.stopPropagation();
-        this.closeList();
         return;
+      }
     }
   }
 

@@ -85,6 +85,10 @@ export abstract class FmcCrudApi {
    * GET di un file (PDF, report) con il nome dato dal backend. Passa da `HttpClient` e non da un
    * link: l'API vuole la sessione e l'intestazione XSRF. Su un'altra origine il backend deve
    * esporre `Content-Disposition` (CORS), senza il nome resta `null`.
+   *
+   * Con `responseType: 'blob'` anche il corpo di un errore arriva come `Blob`, non come oggetto
+   * JSON: un interceptor che legge `error.error.detail` lo vede così e deve leggerlo come testo
+   * (`await error.error.text()`) prima di interpretarlo.
    */
   abstract download(
     path: string,
@@ -100,8 +104,13 @@ export class FmcHttpCrudApi extends FmcCrudApi {
   private readonly base = inject(FMC_API_BASE);
   private readonly prefix = inject(FMC_CRUD_PREFIX);
 
+  // `id` e `name` entrano nel percorso come un solo tratto: un `/`, un `?` o un `#` dentro non
+  // devono cambiare l'indirizzo (`a/b` non è `a` poi `b`). Il `path` della risorsa lo scrive il
+  // progetto e ha le sue barre: non si codifica.
   private url(path: string, ...rest: (FmcId | null)[]): string {
-    const tail = rest.filter((part) => part !== null).map((part) => `${part}/`);
+    const tail = rest
+      .filter((part) => part !== null)
+      .map((part) => `${encodeURIComponent(String(part))}/`);
     return fmcApiUrl(this.base, [this.prefix, path, ...tail].join(''));
   }
 

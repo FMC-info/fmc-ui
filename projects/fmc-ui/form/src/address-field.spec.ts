@@ -256,14 +256,15 @@ describe('fmc-address-field', () => {
     expect(el.querySelector('[role="listbox"]')).toBeNull();
   });
 
-  it('a request waiting at the moment of the choice does not reopen the list', () => {
+  it('a text typed after the results leaves nothing to choose until the new answer', () => {
     search('via');
     typeText('via ro');
-    options()[0].click();
-    update();
+    // le righe del testo vecchio non ci sono più: niente da scegliere mentre si aspetta
+    expect(options()).toEqual([]);
     wait(FMC_ADDRESS_DEBOUNCE_MS * 2);
-    expect(suggest).toHaveBeenCalledTimes(1);
-    expect(el.querySelector('[role="listbox"]')).toBeNull();
+    expect(suggest).toHaveBeenCalledTimes(2);
+    expect(rows()).toHaveLength(2);
+    expect(host.picks).toEqual([]);
   });
 
   it('searches again for the same text after a choice', () => {
@@ -284,6 +285,39 @@ describe('fmc-address-field', () => {
     const again = press('Escape');
     expect(again.defaultPrevented).toBe(false);
     expect(host.outerEscapes).toBe(1);
+  });
+
+  it('Esc is left to the dialog when there is nothing to see: short text, or service unavailable', () => {
+    typeText('vi');
+    input().click();
+    update();
+    const short = press('Escape');
+    expect(short.defaultPrevented).toBe(false);
+    expect(host.outerEscapes).toBe(1);
+
+    suggest.mockReturnValueOnce(throwError(() => new Error('503')));
+    search('via');
+    expect(note()).not.toBeNull();
+    const unavailable = press('Escape');
+    expect(unavailable.defaultPrevented).toBe(false);
+    expect(host.outerEscapes).toBe(2);
+  });
+
+  it('does not keep the rows of the previous text while a new search is running', () => {
+    search('via');
+    expect(rows()).toHaveLength(2);
+    typeText('via r');
+    // durante l'attesa: niente righe da vedere, da scegliere con Invio o da annunciare
+    expect(rows()).toEqual([]);
+    expect(el.querySelector('.fmc-combobox-message')!.textContent).toContain('Searching');
+    expect(input().getAttribute('aria-activedescendant')).toBeNull();
+    expect(el.querySelector('[role="status"]')!.textContent).not.toContain('Results available');
+    const enter = press('Enter');
+    expect(enter.defaultPrevented).toBe(false);
+    expect(host.picks).toEqual([]);
+    // la risposta del testo nuovo porta le righe nuove
+    wait(FMC_ADDRESS_DEBOUNCE_MS);
+    expect(rows()).toHaveLength(2);
   });
 
   it('opens the list again with the arrow, and closes it on leaving', () => {

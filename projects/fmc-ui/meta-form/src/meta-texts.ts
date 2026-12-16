@@ -21,6 +21,8 @@ export interface FmcMetaFormTexts {
   /** Voce vuota di una select a cascata mentre si caricano le scelte, e quando non ce n'è nessuna. */
   loadingOptions: string;
   noOptions: string;
+  /** Sotto una select a cascata le cui scelte non si sono caricate: il valore salvato resta com'è. */
+  optionsLoadError: string;
   /** Finestra del `409` (`confirm_required`): titolo, testo se il server non dà `detail`, pulsanti. */
   confirmTitle: string;
   confirmMessage: string;
@@ -43,6 +45,7 @@ export const FMC_META_FORM_TEXTS_EN: FmcMetaFormTexts = {
   saveError: 'The form could not be saved.',
   loadingOptions: 'Loading…',
   noOptions: 'No options available',
+  optionsLoadError: 'The options could not be loaded. The saved value is kept.',
   confirmTitle: 'Confirmation required',
   confirmMessage: 'Do you want to continue anyway?',
   confirmButton: 'Confirm',

@@ -273,6 +273,39 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       expect(q('.fmc-crud-error')).toBeNull();
     });
 
+    it('puts the focus back after «Retry», which disappears when clicked: on the error if it fails again, on the table when it works', async () => {
+      await create();
+      listRequest().flush('boom', { status: 500, statusText: 'Server error' });
+      await settle();
+      q('.fmc-crud-retry').focus();
+      expect(document.activeElement).toBe(q('.fmc-crud-retry'));
+      await click(q('.fmc-crud-retry'));
+      // Al clic il riquadro sparisce e con lui il pulsante: il focus non può restare lì
+      expect(q('.fmc-crud-retry')).toBeNull();
+      listRequest().flush('boom', { status: 500, statusText: 'Server error' });
+      await settle();
+      expect(q('.fmc-crud-error')).not.toBeNull();
+      expect(document.activeElement).toBe(q('.fmc-crud-error'));
+      // il riquadro si raggiunge da codice, non è una sosta nel Tab
+      expect(q('.fmc-crud-error').getAttribute('tabindex')).toBe('-1');
+
+      q('.fmc-crud-retry').focus();
+      await click(q('.fmc-crud-retry'));
+      await answer();
+      expect(q('.fmc-crud-error')).toBeNull();
+      expect(document.activeElement).toBe(q('.fmc-table-scroll'));
+    });
+
+    it('does not take the focus from where the user went while the list was loading again', async () => {
+      await create();
+      listRequest().flush('boom', { status: 500, statusText: 'Server error' });
+      await settle();
+      await click(q('.fmc-crud-retry'));
+      searchInput().focus();
+      await answer();
+      expect(document.activeElement).toBe(searchInput());
+    });
+
     it('names the filter the server refused, with its label', async () => {
       await create();
       listRequest().flush({ status: ['Not valid.'] }, { status: 400, statusText: 'Bad request' });
@@ -795,6 +828,61 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       await click(button('Delete', bodyRows()[1]));
       expect(confirmDialog().textContent).toContain('client n. 2 will be deleted.');
     });
+
+    it('puts the focus on «New» when the button that opened the window is gone with its row', async () => {
+      await open();
+      const trigger = button('Delete', bodyRows()[0]);
+      trigger.focus();
+      await click(trigger);
+      await click(q('.fmc-confirm-dialog-confirm'));
+      http
+        .expectOne({ method: 'DELETE', url: 'api/clients/1/' })
+        .flush(null, { status: 204, statusText: 'No Content' });
+      await settle();
+      await answer([ROWS[1]]);
+      expect(trigger.isConnected).toBe(false);
+      expect(document.activeElement).not.toBe(document.body);
+      expect(document.activeElement).toBe(q('.fmc-crud-new'));
+    });
+
+    it('puts the focus on the table when there is no «New» (embedded, read only)', async () => {
+      await create((h) => h.config.set({ ...CONFIG, embedded: true, canCreate: false }));
+      await answer();
+      const trigger = button('Delete', bodyRows()[0]);
+      trigger.focus();
+      await click(trigger);
+      await click(q('.fmc-confirm-dialog-confirm'));
+      http
+        .expectOne({ method: 'DELETE', url: 'api/clients/1/' })
+        .flush(null, { status: 204, statusText: 'No Content' });
+      await settle();
+      await answer([ROWS[1]]);
+      expect(document.activeElement).toBe(q('.fmc-table-scroll'));
+    });
+
+    it('gives the focus back to the button on «Cancel», and to «New» if the row went away meanwhile', async () => {
+      await open();
+      const trigger = button('Delete', bodyRows()[1]);
+      trigger.focus();
+      await click(trigger);
+      await click(q('.fmc-confirm-dialog-cancel'));
+      await wait(0);
+      await settle();
+      expect(document.activeElement).toBe(trigger);
+
+      const gone = button('Delete', bodyRows()[0]);
+      gone.focus();
+      await click(gone);
+      const page = fixture.debugElement.children[0].componentInstance as FmcCrudPage<Row>;
+      page.reload();
+      await settle();
+      await answer([ROWS[1]]);
+      expect(gone.isConnected).toBe(false);
+      await click(q('.fmc-confirm-dialog-cancel'));
+      await wait(0);
+      await settle();
+      expect(document.activeElement).toBe(q('.fmc-crud-new'));
+    });
   });
 
   describe('row actions', () => {
@@ -842,6 +930,31 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
         .flush({ detail: 'No way.' }, { status: 400, statusText: 'Bad request' });
       await settle();
       expect(toasts()).toEqual(['Done.', 'No way.']);
+    });
+
+    it('puts the focus on «New» when the button of the action is gone with its row', async () => {
+      await open();
+      const trigger = reset(0);
+      trigger.focus();
+      await click(trigger);
+      await click(q('.fmc-confirm-dialog-confirm'));
+      http.expectOne({ method: 'POST', url: 'api/clients/1/mfa-reset/' }).flush({});
+      await settle();
+      await answer([ROWS[1]]);
+      expect(trigger.isConnected).toBe(false);
+      expect(document.activeElement).toBe(q('.fmc-crud-new'));
+    });
+
+    it('does the same for an action without confirmation', async () => {
+      await open();
+      const trigger = button('Ping', bodyRows()[0]);
+      trigger.focus();
+      await click(trigger);
+      http.expectOne({ method: 'POST', url: 'api/clients/1/ping/' }).flush({});
+      await settle();
+      await answer([ROWS[1]]);
+      expect(trigger.isConnected).toBe(false);
+      expect(document.activeElement).toBe(q('.fmc-crud-new'));
     });
 
     it('only emits an action the config does not handle', async () => {
@@ -938,6 +1051,56 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       await settle();
       expect(toasts()).toEqual(['The file could not be downloaded.']);
       expect(saved).toEqual([]);
+    });
+  });
+
+  describe('a row with no id', () => {
+    // Mai una richiesta a `clients/undefined/`: senza id non c'è un indirizzo
+    const noId = { ...row(1, 'Senza id'), id: undefined } as unknown as Row;
+    const none = () => http.expectNone((r) => r.url.includes('undefined'));
+
+    it('does not delete: the window stays open and says so', async () => {
+      await open([noId, ROWS[1]]);
+      await click(button('Delete', bodyRows()[0]));
+      await click(q('.fmc-confirm-dialog-confirm'));
+      none();
+      http.expectNone((r) => r.method === 'DELETE');
+      expect(confirmDialog().hasAttribute('open')).toBe(true);
+      expect(q('.fmc-confirm-dialog-error').textContent).toContain('could not be deleted');
+      expect(q<HTMLButtonElement>('.fmc-confirm-dialog-confirm').disabled).toBe(false);
+      expect(host.events.removed).toEqual([]);
+    });
+
+    it('does not run the action of the row, with the window or without: it says so', async () => {
+      await open([noId, ROWS[1]]);
+      await click(button('Reset access', bodyRows()[0]));
+      await click(q('.fmc-confirm-dialog-confirm'));
+      http.expectNone((r) => r.method === 'POST');
+      expect(q('.fmc-confirm-dialog-error').textContent).toContain('could not be completed');
+      await click(q('.fmc-confirm-dialog-cancel'));
+      await click(button('Ping', bodyRows()[0]));
+      http.expectNone((r) => r.method === 'POST');
+      expect(toasts()).toEqual(['The operation could not be completed.']);
+    });
+
+    it('does not download: it says so', async () => {
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+      await open([noId, ROWS[1]]);
+      await click(bodyRows()[0].querySelector<HTMLButtonElement>('.fmc-cell-download')!);
+      none();
+      expect(toasts()).toEqual(['The file could not be downloaded.']);
+    });
+
+    it('writes an id with a slash as one segment of the address', async () => {
+      const odd = { ...row(1, 'Strano'), id: 'a/b' } as unknown as Row;
+      await open([odd]);
+      await click(button('Delete', bodyRows()[0]));
+      await click(q('.fmc-confirm-dialog-confirm'));
+      http
+        .expectOne({ method: 'DELETE', url: 'api/clients/a%2Fb/' })
+        .flush(null, { status: 204, statusText: 'No Content' });
+      await settle();
+      await answer([]);
     });
   });
 

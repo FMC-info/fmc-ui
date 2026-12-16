@@ -203,11 +203,12 @@ export class FmcAddressField extends FmcComboboxBase<string> {
     this.updateValue(text);
     this.open.set(true);
     const searchable = text.trim().length >= FMC_ADDRESS_MIN_LENGTH;
-    if (!searchable) {
-      // Il nuovo testo è troppo corto: via subito quello che c'era (e l'avviso del servizio)
-      this.suggestions.set([]);
-      this.unavailable.set(false);
-    }
+    // Le righe del testo precedente non valgono più per quello nuovo: via subito, così non si
+    // vedono, non si scelgono con Invio e non si annunciano mentre la ricerca è in corso
+    this.suggestions.set([]);
+    this.active.set(-1);
+    // Troppo corto: via anche l'avviso del servizio
+    if (!searchable) this.unavailable.set(false);
     this.loading.set(searchable);
     this.queries.next(text.trim());
   }

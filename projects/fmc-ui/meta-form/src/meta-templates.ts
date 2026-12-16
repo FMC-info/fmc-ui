@@ -39,9 +39,12 @@ export class FmcFormSection {
 
 /** Contesto di `fmcConflicts`: il corpo del `409` com'è, il suo `detail` e `conflicts`. */
 export interface FmcConflictsContext {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   $implicit: Record<string, any>;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   body: Record<string, any>;
   detail: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   conflicts: any;
 }
 

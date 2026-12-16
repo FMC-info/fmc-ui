@@ -201,14 +201,31 @@ describe('@fmc/ui/table, FmcDataTable', () => {
   });
 
   describe('structure and names', () => {
-    it('renders a named region that can be scrolled from the keyboard, with a named table', async () => {
+    it('renders a named region around the table, and names it once', async () => {
       await setup({ label: 'Clients' });
       const region = q('.fmc-table-scroll');
       expect(region.getAttribute('role')).toBe('region');
-      expect(region.getAttribute('tabindex')).toBe('0');
       expect(region.getAttribute('aria-label')).toBe('Clients');
-      expect(q('table').getAttribute('aria-label')).toBe('Clients');
+      // lo stesso nome sulla tabella si annuncerebbe due volte
+      expect(q('table').hasAttribute('aria-label')).toBe(false);
+      expect(q('table').hasAttribute('aria-labelledby')).toBe(false);
       expect(qa('thead th').every((th) => th.getAttribute('scope') === 'col')).toBe(true);
+    });
+
+    it('keeps the region out of the Tab order when the table fits, but reachable from code', async () => {
+      await setup({ label: 'Clients' });
+      const region = q('.fmc-table-scroll');
+      expect(region.getAttribute('tabindex')).toBe('-1');
+      // il focus ci arriva da codice (chi ospita la tabella lo rimette dopo un'eliminazione)
+      document.body.appendChild(root());
+      try {
+        const table = fixture.debugElement.query(By.directive(FmcDataTable))
+          .componentInstance as FmcDataTable<Row>;
+        table.focus();
+        expect(document.activeElement).toBe(region);
+      } finally {
+        root().remove();
+      }
     });
 
     it('falls back to the default name when the options have none', async () => {
@@ -788,6 +805,8 @@ describe('@fmc/ui/table, FmcDataTable', () => {
       await setup();
       expect(FakeResizeObserver.instances.length).toBe(1);
       expect(q('.fmc-table-proxy')).toBeNull();
+      // Ci sta tutta: la regione non è una sosta in più per la tastiera
+      expect(q('.fmc-table-scroll').getAttribute('tabindex')).toBe('-1');
 
       layout(1200, 400);
       notify();
@@ -796,13 +815,21 @@ describe('@fmc/ui/table, FmcDataTable', () => {
       expect(proxy).not.toBeNull();
       expect(proxy.getAttribute('aria-hidden')).toBe('true');
       expect(q('.fmc-table-proxy-rail', proxy).style.width).toBe('1200px');
-      // La barra del contenitore sta nascosta, ma il contenitore resta una regione raggiungibile
+      // La barra del contenitore sta nascosta, ma con qualcosa da scorrere la regione è nel Tab
       expect(q('.fmc-table-scroll').getAttribute('tabindex')).toBe('0');
 
       layout(400, 400);
       notify();
       await update();
       expect(q('.fmc-table-proxy')).toBeNull();
+      expect(q('.fmc-table-scroll').getAttribute('tabindex')).toBe('-1');
+    });
+
+    it('measures once even without a ResizeObserver, so a wide table is still reachable', async () => {
+      layout(1200, 400);
+      await setup();
+      expect(q('.fmc-table-scroll').getAttribute('tabindex')).toBe('0');
+      expect(q('.fmc-table-proxy')).not.toBeNull();
     });
 
     it('stops watching when the table is destroyed', async () => {

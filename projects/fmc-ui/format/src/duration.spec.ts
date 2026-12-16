@@ -75,9 +75,18 @@ describe('parseDuration', () => {
 
   it('keeps the sign and ignores the spaces around', () => {
     expect(parseDuration('-03:00')).toBe(-180);
-    expect(parseDuration('-1 02:30:00')).toBe(-1590);
+    expect(parseDuration('-03:00:00')).toBe(-180);
     expect(parseDuration('  01:15  ')).toBe(75);
     expect(parseDuration('-00:00')).toBe(0);
+  });
+
+  it('reads a negative Django duration: negative days, positive rest of the day', () => {
+    // timedelta(hours=-3) in Django è "-1 21:00:00": -24 h + 21 h
+    expect(parseDuration('-1 21:00:00')).toBe(-180);
+    // -1 giorno e 2 h 30 min in meno → -24 h + 2 h 30 min = -21 h 30 min
+    expect(parseDuration('-1 02:30:00')).toBe(-1290);
+    expect(parseDuration('-2 00:00:00')).toBe(-2880);
+    expect(parseDuration('-1 23:59:59.500000')).toBe(-1);
   });
 
   it('gives null when the text is not a valid duration', () => {

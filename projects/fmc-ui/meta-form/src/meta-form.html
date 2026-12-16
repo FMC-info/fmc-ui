@@ -290,9 +290,14 @@
   </div>
 }
 
-<!-- 409 `confirm_required`: il backend chiede una conferma esplicita; il contenuto lo dà il progetto -->
+<!--
+  409 `confirm_required`: il backend chiede una conferma esplicita; il contenuto lo dà il progetto.
+  `danger`: il focus iniziale va su «Cancel», la scelta che non cambia dati (U05); è l'unico modo
+  che la finestra ha di farlo, e rende rosso il pulsante di conferma.
+-->
 <fmc-confirm-dialog
   [visible]="conflict() !== null"
+  [danger]="true"
   [header]="texts.confirmTitle"
   [message]="conflict()?.detail ?? ''"
   [confirmLabel]="texts.confirmButton"

@@ -70,6 +70,7 @@ import {
   fmcInputType,
   fmcSameValue,
   fmcSections,
+  fmcServerErrorBody,
   fmcSplitServerErrors,
   fmcValidators,
   type FmcSection,
@@ -93,7 +94,8 @@ const DEPENDENCY_PAGE_SIZE = 100;
 /** Attesa, in millisecondi, dall'ultimo cambio del campo che pilota una cascata. */
 export const FMC_META_DEPENDENCY_DEBOUNCE_MS = 150;
 
-type DependencyState = 'waiting' | 'loading' | 'ready' | 'empty';
+/** `empty` = risposta valida senza scelte; `error` = la richiesta è fallita (non si sa cosa c'è). */
+type DependencyState = 'waiting' | 'loading' | 'ready' | 'empty' | 'error';
 
 /** Il form pronto: i campi dei metadati e il `FormGroup` costruito su di loro, sempre insieme. */
 interface FormState {
@@ -125,8 +127,10 @@ interface Conflict {
  *   a cascata. `lockedFields`: visibili, mai inviati.
  * - **Errori** (U04): il `400` mette il testo sul campo che l'ha causato e porta il focus sul primo;
  *   `detail`, `non_field_errors` e i campi non disegnati vanno nel messaggio generale (`role="alert"`).
- * - **`409` `confirm_required`**: `fmc-confirm-dialog` con il `detail` e il modello `fmcConflicts`;
- *   alla conferma rimanda lo stesso corpo con `confirm: true`.
+ *   Rete (stato 0) e 5xx dicono sempre «non si è potuto salvare»: il loro corpo non si mostra.
+ * - **`409` `confirm_required`**: `fmc-confirm-dialog` (focus su «Cancel») con il `detail` e il
+ *   modello `fmcConflicts` (`conflicts` del corpo, facoltativo); alla conferma rimanda lo stesso
+ *   corpo con `confirm: true`. La convenzione di `confirm` la deve seguire il backend del progetto.
  * - **Invio**: un solo invio alla volta, JSON o `FormData` se c'è un file (D13). Con `hideActions`
  *   i pulsanti non ci sono e il contenitore chiama `submit()`.
  * - `dirtyChange` dice se ci sono modifiche dell'utente non salvate: per `fmc-form-dialog` (U05).
@@ -462,8 +466,9 @@ export class FmcMetaForm {
         );
         return { choices, state: choices.length ? ('ready' as const) : ('empty' as const) };
       }),
-      // L'errore lo mostra l'interceptor del progetto: qui basta svuotare la lista
-      catchError(() => of({ choices: [], state: 'empty' as const })),
+      // L'errore della richiesta lo mostra l'interceptor del progetto; qui lo stato `error` dice al
+      // campo che le scelte non ci sono, senza far credere che l'elenco sia vuoto
+      catchError(() => of({ choices: [], state: 'error' as const })),
     );
   }
 
@@ -481,7 +486,11 @@ export class FmcMetaForm {
     return page(1, []);
   }
 
-  /** Sostituisce le scelte; azzera il valore solo se non è più fra quelle (in modifica il valore del record c'è). */
+  /**
+   * Sostituisce le scelte; azzera il valore solo se una risposta valida non lo contiene (in
+   * modifica il valore del record c'è). Se il caricamento è fallito il valore resta com'è: non si
+   * sa cosa c'è nell'elenco, e azzerarlo farebbe perdere il dato al prossimo salvataggio.
+   */
   private applyChoices(
     dep: FmcFieldDependency,
     form: FormGroup,
@@ -490,6 +499,7 @@ export class FmcMetaForm {
   ): void {
     this.choicesByField.update((all) => ({ ...all, [dep.field]: choices }));
     this.setDependencyState(dep.field, state);
+    if (state === 'error') return;
     const control = form.get(dep.field);
     const current = control?.value;
     if (current == null || current === '') return;
@@ -522,8 +532,10 @@ export class FmcMetaForm {
     return `fmc-meta-${this.uid}-${f.name}`;
   }
 
+  /** L'errore del server sul campo; se no, quello delle scelte di una cascata che non si sono caricate. */
   protected fieldError(f: FmcFormField): string | null {
-    return this.serverErrors()[f.name] ?? null;
+    if (f.name in this.serverErrors()) return this.serverErrors()[f.name];
+    return this.dependencyState()[f.name] === 'error' ? this.texts.optionsLoadError : null;
   }
 
   protected help(f: FmcFormField): string | null {
@@ -750,7 +762,11 @@ export class FmcMetaForm {
     if (Object.keys(next).length) this.secretOverride.set(next);
   }
 
-  /** `409`: il backend chiede conferma. `400` e il resto: errori sul campo e messaggio generale. */
+  /**
+   * `409`: il backend chiede conferma. `400`: errori sul campo e messaggio generale. Altri 4xx: solo
+   * il `detail`. Rete (stato 0) e 5xx: sempre il testo generico, mai il corpo (un `ProgressEvent`,
+   * una pagina HTML del proxy).
+   */
   private fail(err: unknown, fields: readonly FmcFormField[]): void {
     const { status, error: data } = (err ?? {}) as { status?: number; error?: unknown };
     if (status === 409) {
@@ -767,7 +783,7 @@ export class FmcMetaForm {
     const drawn = new Set(fields.filter((f) => !f.hidden).map((f) => f.name));
     const labels = Object.fromEntries(fields.map((f) => [f.name, f.meta.label]));
     const hours = new Set(fields.filter((f) => f.kind === 'hours').map((f) => f.name));
-    const split = fmcSplitServerErrors(data, drawn, labels, hours);
+    const split = fmcSplitServerErrors(fmcServerErrorBody(status, data), drawn, labels, hours);
     this.serverErrors.set(split.byField);
     this.hoursErrors.set(split.nested as Record<string, FmcHoursServerErrors>);
     const onFields = Object.keys(split.byField).length + Object.keys(split.nested).length;
