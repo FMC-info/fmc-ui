@@ -39,9 +39,11 @@ export interface FmcAddressSuggestion {
 interface Result {
   items: readonly FmcAddressSuggestion[];
   unavailable: boolean;
+  /** Vero solo se `suggest` ha risposto: senza una ricerca «nessun risultato» non ha senso. */
+  searched: boolean;
 }
 
-const NONE: Result = { items: [], unavailable: false };
+const NONE: Result = { items: [], unavailable: false, searched: false };
 
 /**
  * Campo «via» con i suggerimenti di indirizzo (I07). Il pacchetto non sa come si chiede il
@@ -138,6 +140,9 @@ export class FmcAddressField extends FmcComboboxBase<string> {
   private readonly suggestions = signal<readonly FmcAddressSuggestion[]>([]);
   private readonly loading = signal(false);
   protected readonly unavailable = signal(false);
+  // Vero dopo una risposta di `suggest`, falso a ogni tasto e a ogni scelta: aprire l'elenco su un
+  // indirizzo già scritto non è una ricerca finita senza risultati
+  private readonly searched = signal(false);
 
   protected readonly unavailableId = computed(() => `${this.fieldId()}-unavailable`);
   protected readonly describedByAll = computed(
@@ -157,7 +162,8 @@ export class FmcAddressField extends FmcComboboxBase<string> {
 
   protected readonly popupMessage = computed(() => {
     if (this.unavailable() || !this.searchable()) return null;
-    return this.loading() ? this.searchTexts.loading : this.searchTexts.noResults;
+    if (this.loading()) return this.searchTexts.loading;
+    return this.searched() ? this.searchTexts.noResults : null;
   });
 
   protected readonly status = computed(() => {
@@ -182,9 +188,9 @@ export class FmcAddressField extends FmcComboboxBase<string> {
                 switchMap(() =>
                   defer(() => this.suggest()(term)).pipe(
                     defaultIfEmpty([] as readonly FmcAddressSuggestion[]),
-                    map((items): Result => ({ items, unavailable: false })),
+                    map((items): Result => ({ items, unavailable: false, searched: true })),
                     // Il servizio non risponde: il campo resta scrivibile, sotto un avviso
-                    catchError(() => of<Result>({ items: [], unavailable: true })),
+                    catchError(() => of<Result>({ items: [], unavailable: true, searched: true })),
                   ),
                 ),
               ),
@@ -195,6 +201,7 @@ export class FmcAddressField extends FmcComboboxBase<string> {
         this.loading.set(false);
         this.suggestions.set(result.items);
         this.unavailable.set(result.unavailable);
+        this.searched.set(result.searched);
         this.active.set(this.firstEnabled());
       });
   }
@@ -206,6 +213,7 @@ export class FmcAddressField extends FmcComboboxBase<string> {
     // Le righe del testo precedente non valgono più per quello nuovo: via subito, così non si
     // vedono, non si scelgono con Invio e non si annunciano mentre la ricerca è in corso
     this.suggestions.set([]);
+    this.searched.set(false);
     this.active.set(-1);
     // Troppo corto: via anche l'avviso del servizio
     if (!searchable) this.unavailable.set(false);
@@ -217,6 +225,7 @@ export class FmcAddressField extends FmcComboboxBase<string> {
     const suggestion = this.suggestions()[index];
     if (!suggestion) return;
     this.closeList();
+    this.searched.set(false);
     // Una richiesta ancora in attesa non deve riaprire l'elenco dopo la scelta
     this.queries.next('');
     this.picked.emit(suggestion);

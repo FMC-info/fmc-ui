@@ -158,6 +158,29 @@ describe('fmc-address-field', () => {
     expect(input().getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('does not say «No results» when the list is opened on a written address, with no search', () => {
+    host.street.setValue('Via Roma 10');
+    update();
+    input().click();
+    update();
+    expect(suggest).not.toHaveBeenCalled();
+    expect(el.querySelector('.fmc-combobox-message')).toBeNull();
+    expect(el.querySelector('[role="status"]')!.textContent).not.toContain('No results');
+    press('ArrowDown');
+    expect(el.querySelector('.fmc-combobox-message')).toBeNull();
+    expect(el.querySelector('[role="status"]')!.textContent).not.toContain('No results');
+  });
+
+  it('does not say «No results» when the list is opened again after a choice', () => {
+    search('via');
+    press('Enter');
+    expect(host.picks).toEqual([ROMA]);
+    input().click();
+    update();
+    expect(el.querySelector('.fmc-combobox-message')).toBeNull();
+    expect(el.querySelector('[role="status"]')!.textContent).not.toContain('No results');
+  });
+
   it('discards a slow answer that comes after a newer text', () => {
     const slow = new Subject<readonly FmcAddressSuggestion[]>();
     const fast = new Subject<readonly FmcAddressSuggestion[]>();
