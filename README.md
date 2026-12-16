@@ -16,6 +16,8 @@ In sviluppo, dalla cartella accanto al progetto (K08): `npm run watch` qui e `"@
 
 Si importa dai punti di ingresso separati, mai dal principale: `import { formatDuration } from '@fmc/ui/format';`.
 
+Durate `HH:MM` (D48, `@fmc/ui/format`): `formatDuration(minuti)` → `01:30` (ore a due cifre, anche oltre 99, `-03:00` se negativa, `''` se non è un numero), `formatHours(ore)` → `01:45` da ore decimali, `parseDuration(testo)` → minuti da `HH:MM`, `HH:MM:SS` o `D HH:MM:SS` (`null` se non valido).
+
 Lingua: il pacchetto non usa `$localize`. Tutti i testi propri dei componenti hanno il default in inglese e il progetto li passa tradotti (input dei componenti, `texts` di `mfa` e `settings`, token `FMC_FORM_TEXTS` per i campi). Dalla 0.4.0; fino alla 0.3.0 i default erano in italiano.
 
 ## Campi dei form (`@fmc/ui/form`)
@@ -93,7 +95,8 @@ Da sapere:
 
 - `label` è obbligatoria: diventa la didascalia di una tabella nascosta con gli stessi dati, letta dagli screen reader al posto del canvas.
 - I colori sono i token `--brand-chart-1` … `--brand-chart-8`, in ordine per serie (o per barra, con `colorByPoint`); senza token vale `--brand-primary`. Il font è `--brand-font-body`.
-- `valueFormat` formatta i valori in tooltip, assi e tabella (es. ore in `hh:mm`).
+- `valueFormat` formatta i valori in tooltip, assi e tabella (es. ore in `hh:mm` con `formatHours` di `@fmc/ui/format`).
+- `horizontal`: barre orizzontali (solo `type="bar"`), categorie in verticale e valori in orizzontale. L'altezza si dà con `height`, per esempio in base al numero di barre: `<fmc-chart type="bar" horizontal [height]="rows * 34 + 'px'" … />`.
 - La legenda c'è con più serie e in torta e ciambella; `[legend]="true"` la mostra anche con una serie sola.
 
 Altri token del foglio: `--brand-primary`, `--brand-on-primary`, `--brand-text`, `--brand-text-muted`, `--brand-font-heading`, `--brand-bg` e `--brand-dark` (fondo e ombra della scheda).
@@ -204,6 +207,8 @@ Il contenitore non sta nel top layer: un toast mandato mentre una finestra modal
   (pageChange)="load($event.page, $event.pageSize)"
 />
 ```
+
+Sul telefono (`pointer: coarse`) pulsanti, select e campo hanno un'area di tocco di 44×44 px senza cambiare aspetto (alti 40 px; select e campo stanno dentro un `label` senza testo, classe `fmc-paginator-field`).
 
 `pageChange` porta pagina e righe; cambiando le righe si riparte dalla prima. Testi da tradurre nel progetto: `report`, `pageLabel` (segnaposto `{page}`, `{pages}`, `{total}`), `navLabel`, `firstLabel`, `prevLabel`, `nextLabel`, `lastLabel`, `sizeLabel`, `gotoLabel`, `gotoButton`, `gotoError` (segnaposto `{pages}`). Token: `--brand-bg`, `--brand-surface`, `--brand-text`, `--brand-text-muted`, `--brand-primary-soft`, `--brand-field-*` (facoltativi).
 
@@ -406,6 +411,20 @@ I componenti che chiamano il backend (`@fmc/ui/mfa`, `@fmc/ui/settings`) usano i
 { provide: FMC_API_BASE, useFactory: () => inject(ApiService).baseUrl } // es. '/it'
 ```
 
+`FmcCrudApi` è l'accesso alle API di una risorsa fmc-django usato dagli scheletri (`@fmc/ui/crud`, `@fmc/ui/meta-form`). Il pacchetto non conosce gli endpoint: ogni chiamata riceve il `path` (`'clients/'`, con la barra finale) e il progetto sceglie il prefisso.
+
+```ts
+provideFmcCrudApi({ prefix: 'api/manage/' }); // nei provider dell'app; default 'api/'
+
+api.list<Client>('clients/', { page: 1, page_size: 50, search: '' }); // { count, results }
+api.options('clients/', 3); // metadati OPTIONS del dettaglio (senza id: quelli della creazione)
+api.update('clients/', 3, { name: 'Rossi' }); // PATCH
+api.action('invoices/', 12, 'send', {}); // POST invoices/12/send/ (con id null: invoices/send/)
+api.download('invoices/export/', { year: 2026 }); // { blob, filename }
+```
+
+Indirizzi relativi e senza `withCredentials` (A14). Un `FormData` va com'è, gli oggetti come JSON; i parametri `null`, `undefined` e `''` si tolgono dalla query. Ogni metodo accetta un `HttpContext` facoltativo (per esempio per gli interceptor del progetto). Per un accesso diverso: `provideFmcCrudApi({ api: MiaApi })` con `MiaApi extends FmcCrudApi`. Su un'altra origine il backend deve esporre `Content-Disposition` (CORS) perché `filename` non sia `null`; con `responseType: 'blob'` il corpo di un errore arriva come `Blob`.
+
 ## Doppia chiave (`@fmc/ui/mfa`)
 
 Pagine sulle API della doppia chiave di fmc-django (`api/auth/mfa/`). Servono `provideHttpClient` con il CSRF di Django, `FMC_API_BASE` se serve e, per il QR, `qrcode` installato nel progetto (peer facoltativa, caricata con `import()` solo all'attivazione dell'app).
@@ -429,6 +448,8 @@ this.http
 ```
 
 Il link resta nella pagina mentre si clicca (Firefox non scarica da un link staccato) e l'indirizzo del Blob si libera dopo 40 secondi (`DOWNLOAD_BLOB_REVOKE_MS`, come FileSaver.js): liberato subito, alcuni browser interrompono lo scaricamento di un file grande. Usa `document` e `URL`: si chiama solo da un gestore di eventi, mai durante il prerender. La usano anche i codici di riserva di `@fmc/ui/mfa`.
+
+`fileNameFromDisposition(header)` legge il nome del file dato dal backend nell'intestazione `Content-Disposition` (`filename*` UTF-8 prima di `filename`; del nome resta solo l'ultimo tratto del percorso), `null` se manca. Con `FmcCrudApi.download()`: `downloadBlob(blob, filename ?? 'download')`.
 
 ## Impostazioni (`@fmc/ui/settings`)
 

@@ -111,6 +111,90 @@ describe('FmcPaginator', () => {
     );
   });
 
+  // X03: l'area di tocco di 44 px sul telefono, senza cambiare l'aspetto. Lo stile non gira in
+  // jsdom: si controlla il testo degli stili del componente e la struttura del DOM.
+  describe('touch areas (X03)', () => {
+    // Angular aggiunge `[_ngcontent-...]` a ogni selettore: si toglie per leggere quello scritto
+    const normalize = (text: string) =>
+      text.replace(/\[_ngcontent-[^\]]*\]/g, '').replace(/\s+/g, ' ');
+    const componentCss = () =>
+      normalize(
+        Array.from(document.head.querySelectorAll('style'))
+          .map((s) => s.textContent ?? '')
+          .find((text) => text.includes('fmc-paginator-page')) ?? '',
+      );
+    /** Il contenuto del blocco `@media (pointer: coarse) { ... }`, con le graffe bilanciate. */
+    const coarseBlock = (css: string): { inside: string; outside: string } => {
+      const start = css.indexOf('@media (pointer: coarse)');
+      if (start < 0) return { inside: '', outside: css };
+      const open = css.indexOf('{', start);
+      let depth = 0;
+      for (let i = open; i < css.length; i++) {
+        if (css[i] === '{') depth++;
+        if (css[i] === '}' && --depth === 0) {
+          return {
+            inside: css.slice(open + 1, i),
+            outside: css.slice(0, start) + css.slice(i + 1),
+          };
+        }
+      }
+      return { inside: '', outside: css };
+    };
+    const ruleBody = (css: string, selectorPart: string): string => {
+      const at = css.indexOf(selectorPart);
+      if (at < 0) return '';
+      return css.slice(css.indexOf('{', at) + 1, css.indexOf('}', at));
+    };
+
+    it('widens the touch area of buttons, size select and page field only with a coarse pointer', () => {
+      const { inside, outside } = coarseBlock(componentCss());
+      for (const host of [
+        '.fmc-paginator-page',
+        '.fmc-paginator-goto-button',
+        '.fmc-paginator-field',
+      ]) {
+        expect(inside).toContain(`${host}::after`);
+        expect(ruleBody(inside, host)).toContain('position: relative');
+      }
+      const after = ruleBody(inside, '::after');
+      expect(after).toMatch(/content: (''|"")/);
+      expect(after).toContain('position: absolute');
+      expect(after).toContain('width: max(100%, 44px)');
+      expect(after).toContain('height: max(100%, 44px)');
+      // Con il puntatore fine (mouse) non cambia niente: nessuno pseudo-elemento fuori dal blocco
+      expect(outside).not.toContain('::after');
+    });
+
+    it('keeps the 40 px look of the controls: the area is not part of the box', () => {
+      const { inside, outside } = coarseBlock(componentCss());
+      expect(ruleBody(outside, '.fmc-paginator-page {')).toContain('height: 2.5rem');
+      expect(ruleBody(outside, '.fmc-paginator-goto-input {')).toContain('height: 2.5rem');
+      expect(inside).not.toMatch(/(^|[ ;{])(min-)?(height|width): (2\.75rem|44px)/);
+      expect(inside).not.toContain('padding');
+    });
+
+    it('wraps the size select in a label, leaving the named label as it was', async () => {
+      const select = el.querySelector<HTMLSelectElement>('select')!;
+      const wrapper = select.closest('label')!;
+      expect(wrapper.classList).toContain('fmc-paginator-field');
+      expect(wrapper.hasAttribute('for')).toBe(false);
+      const named = el.querySelector(`label[for="${select.id}"]`)!;
+      expect(named).not.toBe(wrapper);
+      expect(named.textContent).toBe('Rows per page');
+    });
+
+    it('wraps the page field in a label, leaving the named label as it was', async () => {
+      await set({ total: 1000 });
+      const input = el.querySelector<HTMLInputElement>('.fmc-paginator-goto-input')!;
+      const wrapper = input.closest('label')!;
+      expect(wrapper.classList).toContain('fmc-paginator-field');
+      expect(wrapper.hasAttribute('for')).toBe(false);
+      const named = el.querySelector(`label[for="${input.id}"]`)!;
+      expect(named).not.toBe(wrapper);
+      expect(named.textContent).toBe('Go to page');
+    });
+  });
+
   describe('go to page', () => {
     const field = () => el.querySelector<HTMLInputElement>('.fmc-paginator-goto-input');
     const type = async (value: string) => {
