@@ -127,8 +127,9 @@ export interface FmcCrudConfig<T extends object = object> {
 
   /**
    * Parametri sempre inviati (es. un tipo fisso per una rotta); vincono su `defaultFilters`, sui
-   * filtri dell'elenco e su `externalFilters`. `page`, `page_size` e `ordering` restano della
-   * pagina e un loro valore qui non li copre: un ordinamento fisso si dà con `defaultOrdering`.
+   * filtri dell'elenco e su `externalFilters`. `page`, `page_size` e `ordering` della pagina
+   * vincono su un valore qui quando la pagina li imposta (elenco paginato, ordinamento attivo);
+   * altrimenti passa il valore fisso. `defaultOrdering` è l'ordinamento di partenza, non fisso.
    */
   fixedParams?: Readonly<Record<string, string | number>>;
   /** Valori con cui partono i filtri, anche dopo «Reset». */

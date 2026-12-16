@@ -32,7 +32,8 @@ export type FmcCrudParams = Record<string, string | number>;
 export interface FmcListParamsInput {
   /**
    * `fixedParams` della configurazione: vincono sui `defaults`, sui filtri propri e su quelli della
-   * pagina che ospita. Non toccano `page`, `page_size` e `ordering`, che restano della pagina.
+   * pagina che ospita. `page`, `page_size` e `ordering` della pagina vincono su di loro quando la
+   * pagina li imposta (elenco paginato, ordinamento attivo); altrimenti passa il valore fisso.
    */
   fixed?: Readonly<Record<string, FmcCrudParamValue>>;
   /** I filtri della pagina che ospita un elenco incorporato: si sommano ai propri. */
