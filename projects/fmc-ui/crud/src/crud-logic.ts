@@ -30,7 +30,10 @@ export type FmcCrudParamValue = string | number | null | undefined;
 export type FmcCrudParams = Record<string, string | number>;
 
 export interface FmcListParamsInput {
-  /** `fixedParams` della configurazione: vincono su tutto. */
+  /**
+   * `fixedParams` della configurazione: vincono sui `defaults`, sui filtri propri e su quelli della
+   * pagina che ospita. Non toccano `page`, `page_size` e `ordering`, che restano della pagina.
+   */
   fixed?: Readonly<Record<string, FmcCrudParamValue>>;
   /** I filtri della pagina che ospita un elenco incorporato: si sommano ai propri. */
   external?: Readonly<Record<string, FmcCrudParamValue>>;
@@ -55,8 +58,9 @@ function present(source: Readonly<Record<string, FmcCrudParamValue>> | undefined
 
 /**
  * I parametri di query dell'elenco. Dal più debole al più forte: i `defaults` (solo per i filtri
- * mai toccati), i filtri propri, i filtri della pagina che ospita, i `fixed`; poi `page` e
- * `page_size` se l'elenco è paginato e `ordering` se c'è. I valori vuoti sono tolti.
+ * mai toccati), i filtri propri, i filtri della pagina che ospita, i `fixed`. Poi, **sopra tutto**,
+ * `page` e `page_size` se l'elenco è paginato e `ordering` se c'è: un `fixed` con questi nomi non li
+ * copre (un ordinamento fisso si dà con `defaultOrdering`). I valori vuoti sono tolti.
  */
 export function fmcListParams(input: FmcListParamsInput): FmcCrudParams {
   const filters = input.filters ?? {};

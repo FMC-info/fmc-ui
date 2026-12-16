@@ -58,6 +58,20 @@ describe('fmcListParams', () => {
     ).toEqual({ type: 'fixed', year: 2026, name: 'own' });
   });
 
+  it('keeps page, page_size and ordering for the page: fixed params do not cover them', () => {
+    expect(
+      fmcListParams({
+        fixed: { kind: 'x', ordering: 'name', page: 9, page_size: 1 },
+        paginated: true,
+        page: 2,
+        pageSize: 25,
+        ordering: '-date',
+      }),
+    ).toEqual({ kind: 'x', ordering: '-date', page: 2, page_size: 25 });
+    // senza un ordinamento della pagina, quello di `fixed` resta
+    expect(fmcListParams({ fixed: { ordering: 'name' } })).toEqual({ ordering: 'name' });
+  });
+
   it('uses a default only for a filter that was never touched, not for one that was cleared', () => {
     const defaults = { status: 'open' };
     expect(fmcListParams({ defaults, filters: {} })).toEqual({ status: 'open' });

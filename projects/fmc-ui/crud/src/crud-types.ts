@@ -125,7 +125,11 @@ export interface FmcCrudConfig<T extends object = object> {
    */
   downloadPath?: (event: FmcDownloadEvent<T>) => string | null;
 
-  /** Parametri sempre inviati (es. un tipo fisso per una rotta); vincono su ogni altro. */
+  /**
+   * Parametri sempre inviati (es. un tipo fisso per una rotta); vincono su `defaultFilters`, sui
+   * filtri dell'elenco e su `externalFilters`. `page`, `page_size` e `ordering` restano della
+   * pagina e un loro valore qui non li copre: un ordinamento fisso si dà con `defaultOrdering`.
+   */
   fixedParams?: Readonly<Record<string, string | number>>;
   /** Valori con cui partono i filtri, anche dopo «Reset». */
   defaultFilters?: Readonly<Record<string, string>>;
