@@ -825,6 +825,15 @@ describe('FmcMetaForm', () => {
       await settle();
     };
 
+    // `URL` è globale e sopravvive al file: le finte si tolgono, o il file che gira dopo nello
+    // stesso processo se le trova al posto delle funzioni vere
+    const originals = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
+
+    afterEach(() => {
+      URL.createObjectURL = originals.create;
+      URL.revokeObjectURL = originals.revoke;
+    });
+
     beforeEach(() => {
       // senza `provideFmcImageCropper()` il campo lo dice in console: qui non interessa
       vi.spyOn(console, 'warn').mockImplementation(() => undefined);

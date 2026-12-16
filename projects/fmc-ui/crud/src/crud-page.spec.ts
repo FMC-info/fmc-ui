@@ -989,6 +989,14 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
 
   describe('download (D50)', () => {
     let saved: { name: string; blob: Blob | null }[];
+    // `URL` è globale e sopravvive al file: le finte si tolgono, o il file che gira dopo nello
+    // stesso processo se le trova al posto delle funzioni vere
+    const originals = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
+
+    afterEach(() => {
+      URL.createObjectURL = originals.create;
+      URL.revokeObjectURL = originals.revoke;
+    });
 
     beforeEach(() => {
       saved = [];
