@@ -519,6 +519,251 @@
     </div>
   </section>
 
+  <section aria-labelledby="fmc-catalog-data-table">
+    <h2 id="fmc-catalog-data-table">Data table (&#64;fmc/ui/table)</h2>
+    <p class="fmc-catalog-state">
+      Driven by a configuration. The static page runs no JavaScript: rows start closed and no row is
+      chosen, and the sort headers only show their state.
+    </p>
+
+    <h3>
+      Text, numbers and amounts (sub, mono, bold, suffix, line breaks, empty text, header help)
+    </h3>
+    <fmc-data-table [columns]="textColumns" [rows]="sample" [options]="plainOptions" />
+
+    <h3>Dates, month, yes/no badge, states, dots and icons</h3>
+    <fmc-data-table [columns]="stateColumns" [rows]="sample" [options]="plainOptions" />
+
+    <h3>Images, links, downloads, several documents in a cell and lists</h3>
+    <fmc-data-table [columns]="fileColumns" [rows]="sample" [options]="plainOptions" />
+
+    <h3>
+      Row actions: edit and delete, one disabled with the reason in a tooltip (Beta, Epsilon), one
+      with the reason as visible text (Beta), one hidden (active customers)
+    </h3>
+    <fmc-data-table [columns]="basicColumns" [rows]="sample" [options]="actionOptions" />
+
+    <h3>Expandable rows, one open at a time (no detail for a customer without notes)</h3>
+    <fmc-data-table [columns]="basicColumns" [rows]="sample" [options]="singleOptions">
+      <ng-template fmcRowDetail let-row>
+        <p>{{ row.name }}: {{ row.notes }}</p>
+      </ng-template>
+    </fmc-data-table>
+
+    <h3>Expandable rows, several open</h3>
+    <fmc-data-table [columns]="basicColumns" [rows]="sample" [options]="multipleOptions">
+      <ng-template fmcRowDetail let-row>
+        <p>{{ row.name }}: {{ row.notes }}</p>
+      </ng-template>
+    </fmc-data-table>
+
+    <h3>Selection, with one row left out (the closed customer has no checkbox)</h3>
+    <fmc-data-table
+      [columns]="basicColumns"
+      [rows]="sample"
+      [options]="selectOptions"
+      (selectionChange)="selected.set($event.length)"
+    />
+    <p class="fmc-catalog-state">Chosen rows: {{ selected() }}</p>
+
+    <h3>Loading, without rows and with rows</h3>
+    <div class="fmc-catalog-grid fmc-catalog-tables">
+      <fmc-data-table [columns]="basicColumns" [rows]="noRows" [options]="plainOptions" loading />
+      <fmc-data-table
+        [columns]="basicColumns"
+        [rows]="sample"
+        [options]="plainOptions"
+        [loading]="true"
+      />
+    </div>
+
+    <h3>Empty table</h3>
+    <fmc-data-table [columns]="basicColumns" [rows]="noRows" [options]="emptyOptions" />
+
+    <h3>
+      Own cell (fmcCell on the status), leading cell (fmcLeadingCell) and row class (struck row for
+      the closed customer)
+    </h3>
+    <fmc-data-table [columns]="customColumns" [rows]="sample" [options]="customOptions">
+      <ng-template fmcLeadingCell let-row>
+        <i class="bi" [class]="row.hours > 10 ? 'bi-star-fill' : 'bi-star'" aria-hidden="true"></i>
+      </ng-template>
+      <ng-template fmcCell="status" let-row let-value="value">
+        <strong>{{ row.status_display }}</strong>
+        <span class="fmc-cell-muted block">code: {{ value }}</span>
+      </ng-template>
+    </fmc-data-table>
+
+    <h3>Sortable headers in the three states</h3>
+    <div class="fmc-catalog-grid fmc-catalog-tables">
+      @for (state of sortStates; track state.title) {
+        <div>
+          <p class="fmc-catalog-state">{{ state.title }}</p>
+          <fmc-data-table
+            [columns]="sortColumns"
+            [rows]="sortRows"
+            [options]="plainOptions"
+            [ordering]="state.ordering"
+          />
+        </div>
+      }
+    </div>
+
+    <h3>In a container 360 px wide: the table scrolls sideways (mobile scroll)</h3>
+    <div class="fmc-catalog-phone">
+      <fmc-data-table [columns]="textColumns" [rows]="sample" [options]="scrollOptions" />
+    </div>
+
+    <h3>Cards on a phone (mobile cards): the window must be under 640 px wide to see them</h3>
+    <fmc-data-table [columns]="basicColumns" [rows]="sample" [options]="cardsOptions" />
+  </section>
+
+  <section aria-labelledby="fmc-catalog-search" [formGroup]="search">
+    <h2 id="fmc-catalog-search">Search fields (&#64;fmc/ui/form)</h2>
+    <p class="fmc-catalog-state">
+      The list of choices and of addresses opens when typing: the static page shows the fields
+      closed.
+    </p>
+
+    <h3>Autocomplete (foreign key with search)</h3>
+    <div class="fmc-catalog-grid">
+      <div>
+        <p class="fmc-catalog-state">Empty</p>
+        <fmc-autocomplete-field
+          label="Administrator"
+          placeholder="Type a name"
+          [options]="searchOptions"
+          formControlName="empty"
+        />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">With a value</p>
+        <fmc-autocomplete-field
+          label="Administrator"
+          [options]="searchOptions"
+          formControlName="filled"
+        />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Required, with help</p>
+        <fmc-autocomplete-field
+          label="Administrator"
+          required
+          help="Choose one from the list."
+          [options]="searchOptions"
+          formControlName="required"
+        />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Error chosen by the field (required, touched)</p>
+        <fmc-autocomplete-field
+          label="Administrator"
+          required
+          [options]="searchOptions"
+          formControlName="requiredTouched"
+        />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Error from the server</p>
+        <fmc-autocomplete-field
+          label="Administrator"
+          error="This administrator has no contract."
+          [options]="searchOptions"
+          formControlName="server"
+        />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Disabled</p>
+        <fmc-autocomplete-field
+          label="Administrator"
+          [options]="searchOptions"
+          formControlName="disabled"
+        />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Read-only</p>
+        <fmc-autocomplete-field
+          label="Administrator"
+          readonly
+          [options]="searchOptions"
+          formControlName="readonly"
+        />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">With a disabled choice (the fourth)</p>
+        <fmc-autocomplete-field
+          label="Administrator"
+          [options]="searchOptions"
+          formControlName="disabledOption"
+        />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">At most 3 rows out of 8 (maxRows)</p>
+        <fmc-autocomplete-field
+          label="Administrator"
+          placeholder="Type “Studio”"
+          [maxRows]="3"
+          [options]="manyOptions"
+          formControlName="many"
+        />
+      </div>
+    </div>
+
+    <h3>Address with suggestions (the fake service answers with two addresses)</h3>
+    <div class="fmc-catalog-grid">
+      <div>
+        <p class="fmc-catalog-state">Empty (type at least 3 characters)</p>
+        <fmc-address-field
+          label="Street"
+          placeholder="Via Roma"
+          [suggest]="suggestAddresses"
+          formControlName="addressEmpty"
+          (picked)="pickAddress($event)"
+        />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">With text</p>
+        <fmc-address-field
+          label="Street"
+          [suggest]="suggestAddresses"
+          formControlName="addressSuggest"
+          (picked)="pickAddress($event)"
+        />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">The service fails (a notice under the field)</p>
+        <fmc-address-field
+          label="Street"
+          [suggest]="suggestOffline"
+          formControlName="addressOffline"
+        />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Disabled</p>
+        <fmc-address-field
+          label="Street"
+          [suggest]="suggestAddresses"
+          formControlName="addressDisabled"
+        />
+      </div>
+    </div>
+    <p class="fmc-catalog-state">Address picked: {{ pickedAddress() || 'none' }}</p>
+
+    <h3>In a container 360 px wide</h3>
+    <div class="fmc-catalog-phone">
+      <fmc-autocomplete-field
+        label="Administrator"
+        [options]="searchOptions"
+        formControlName="narrow"
+      />
+      <fmc-address-field
+        label="Street"
+        [suggest]="suggestAddresses"
+        formControlName="addressNarrow"
+      />
+    </div>
+  </section>
+
   <section aria-labelledby="fmc-catalog-dialog">
     <h2 id="fmc-catalog-dialog">Dialog with a form (&#64;fmc/ui/dialog)</h2>
     <div class="fmc-catalog-dialog">
@@ -537,6 +782,150 @@
           </button>
         </div>
       </fmc-form-dialog>
+    </div>
+  </section>
+
+  <section aria-labelledby="fmc-catalog-confirm">
+    <h2 id="fmc-catalog-confirm">Confirm dialog (&#64;fmc/ui/dialog)</h2>
+    <div class="fmc-catalog-dialogs">
+      <div>
+        <p class="fmc-catalog-state">Delete (danger), with content from the page</p>
+        <div class="fmc-catalog-dialog">
+          <fmc-confirm-dialog
+            inline
+            danger
+            [visible]="true"
+            header="Delete customer"
+            message="Delete the customer “Alpha S.r.l.”? This cannot be undone."
+            confirmLabel="Delete"
+            width="min(420px, 92%)"
+            (confirmed)="ignore()"
+            (cancelled)="ignore()"
+          >
+            <dl>
+              <dt>Code</dt>
+              <dd>AL-0001</dd>
+              <dt>City</dt>
+              <dd>Milano</dd>
+            </dl>
+          </fmc-confirm-dialog>
+        </div>
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Confirmation asked by the server (409), with the conflicts</p>
+        <div class="fmc-catalog-dialog">
+          <fmc-confirm-dialog
+            inline
+            [visible]="true"
+            header="Confirm the operation"
+            message="Two visits are already planned in this period."
+            confirmLabel="Save anyway"
+            width="min(420px, 92%)"
+            (confirmed)="ignore()"
+            (cancelled)="ignore()"
+          >
+            <ul>
+              <li>Alpha S.r.l.: 14 March, 09:30</li>
+              <li>Delta &amp; Figli: 14 March, 11:00</li>
+            </ul>
+          </fmc-confirm-dialog>
+        </div>
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Busy (buttons off, the window does not close)</p>
+        <div class="fmc-catalog-dialog">
+          <fmc-confirm-dialog
+            inline
+            danger
+            busy
+            [visible]="true"
+            header="Delete customer"
+            message="Delete the customer “Alpha S.r.l.”?"
+            confirmLabel="Delete"
+            width="min(420px, 92%)"
+            (confirmed)="ignore()"
+            (cancelled)="ignore()"
+          />
+        </div>
+      </div>
+      <div>
+        <p class="fmc-catalog-state">With an error from the server</p>
+        <div class="fmc-catalog-dialog">
+          <fmc-confirm-dialog
+            inline
+            danger
+            [visible]="true"
+            header="Delete customer"
+            message="Delete the customer “Alpha S.r.l.”?"
+            confirmLabel="Delete"
+            error="The customer cannot be deleted: 3 invoices are linked to it."
+            width="min(420px, 92%)"
+            (confirmed)="ignore()"
+            (cancelled)="ignore()"
+          />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="fmc-catalog-meta-form">
+    <h2 id="fmc-catalog-meta-form">Form from metadata (&#64;fmc/ui/meta-form)</h2>
+    <p class="fmc-catalog-state">
+      Built from static metadata (three groups, like <code>form_groups</code> of the backend): a
+      section note, a section with content of the page, fields of many types, different widths, a
+      field enabled by another (“Invoice email”), a saved secret, a saved logo, a locked field and
+      an address with suggestions. With no <code>path</code> it sends nothing: <code>saved</code>
+      gives the body that would have been sent. The opening hours field is shown in “Opening hours”
+      above.
+    </p>
+    <div class="fmc-catalog-form">
+      <fmc-meta-form
+        [metadata]="meta"
+        [record]="metaRecord"
+        [cells]="metaCells"
+        [groupNotes]="metaNotes"
+        [lockedFields]="metaLocked"
+        (saved)="metaSaved($event)"
+      >
+        <ng-template fmcFormSection="contact" let-form>
+          <p class="fmc-catalog-state">
+            Content of the page for this section (fmcFormSection), after its fields.
+          </p>
+        </ng-template>
+      </fmc-meta-form>
+      @if (metaBody()) {
+        <h3>Body that would have been sent</h3>
+        <pre class="fmc-catalog-body">{{ metaBody() }}</pre>
+      }
+    </div>
+  </section>
+
+  <section aria-labelledby="fmc-catalog-crud">
+    <h2 id="fmc-catalog-crud">Management page (&#64;fmc/ui/crud)</h2>
+    <p class="fmc-catalog-state">
+      Each page reads its list from a fake API that answers at once from five fake customers: in the
+      app, filters, sorting, pages and the form of “New customer” work. The windows are closed in
+      the static page.
+    </p>
+
+    <h3>With filters, sorting and pages (Reset is off, with the reason, until a filter changes)</h3>
+    <div class="fmc-catalog-crud">
+      <fmc-crud-page [config]="crudFiltered" />
+    </div>
+
+    <h3>With a starting filter (Status: Active; Reset goes back to it)</h3>
+    <div class="fmc-catalog-crud">
+      <fmc-crud-page [config]="crudDefault" />
+    </div>
+
+    <h3>Empty list</h3>
+    <div class="fmc-catalog-crud">
+      <fmc-crud-page [config]="crudEmpty" />
+    </div>
+
+    <h3>Embedded in another page (no title or filters of its own; the page gives the filter)</h3>
+    <div class="fmc-catalog-crud">
+      <fmc-crud-page [config]="crudEmbedded" [externalFilters]="embeddedFilters" />
     </div>
   </section>
 
@@ -635,6 +1024,43 @@
       ]"
       height="240px"
     />
+    <h3>Horizontal bars (drawn only in the app), values as hours and minutes</h3>
+    <fmc-chart
+      type="bar"
+      horizontal
+      label="Hours per customer"
+      valueTitle="Hours"
+      [labels]="barLabels"
+      [series]="barSeries"
+      [valueFormat]="hoursText"
+      [height]="barHeight"
+    />
+  </section>
+
+  <section aria-labelledby="fmc-catalog-durations">
+    <h2 id="fmc-catalog-durations">Durations (&#64;fmc/ui/format)</h2>
+    <div class="fmc-catalog-table fmc-catalog-durations">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Call</th>
+            <th scope="col">Result</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of durations; track item.call) {
+            <tr>
+              <td>
+                <code>{{ item.call }}</code>
+              </td>
+              <td>
+                <code>{{ item.result }}</code>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
   </section>
 
   <section aria-labelledby="fmc-catalog-log">

@@ -95,17 +95,28 @@ export abstract class FmcFieldBase<T> implements ControlValueAccessor, AfterView
     return '';
   }
 
+  /**
+   * Messaggi per le chiavi di errore che il campo mette da sé sul controllo (es. «il testo non è
+   * un'opzione»), per chiave. Vincono sulle chiavi comuni di field-errors.ts.
+   */
+  protected ownErrors(): Record<string, string> {
+    return {};
+  }
+
   /** Messaggio del pacchetto per gli errori del controllo, a campo toccato. */
-  protected readonly autoError = computed(() =>
-    this.controlTouched()
-      ? fmcErrorMessage(this.controlErrors(), this.texts, {
-          required: this.requiredText(),
-          incomplete: this.incompleteText(),
-          formatNumber: (n) => new Intl.NumberFormat(this.locale).format(n),
-          formatDate: (d) => formatIsoDate(d, this.locale),
-        })
-      : null,
-  );
+  protected readonly autoError = computed(() => {
+    if (!this.controlTouched()) return null;
+    const errors = this.controlErrors();
+    const own = this.ownErrors();
+    const ownKey = errors ? Object.keys(own).find((key) => key in errors) : undefined;
+    if (ownKey) return own[ownKey] ?? null;
+    return fmcErrorMessage(errors, this.texts, {
+      required: this.requiredText(),
+      incomplete: this.incompleteText(),
+      formatNumber: (n) => new Intl.NumberFormat(this.locale).format(n),
+      formatDate: (d) => formatIsoDate(d, this.locale),
+    });
+  });
 
   /** Errore mostrato sotto il campo: quello del progetto, altrimenti quello del pacchetto. */
   protected readonly fieldError = computed(() => this.error() || this.autoError());

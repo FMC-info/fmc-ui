@@ -1,0 +1,1358 @@
+import { provideHttpClient } from '@angular/common/http';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  type TestRequest,
+} from '@angular/common/http/testing';
+import { ChangeDetectionStrategy, Component, signal, viewChild } from '@angular/core';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { FmcAddressField, FmcFileField, type FmcAddressSuggestion } from '@fmc/ui/form';
+import { of } from 'rxjs';
+import { FmcMetaForm } from './meta-form';
+import { FmcConflicts, FmcFormSection } from './meta-templates';
+import type {
+  FmcFieldDependency,
+  FmcFormCell,
+  FmcFormMetadata,
+  FmcFormGroupMeta,
+} from './meta-types';
+
+@Component({
+  imports: [FmcMetaForm, FmcFormSection, FmcConflicts],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  template: `
+    <fmc-meta-form
+      [path]="path()"
+      [recordId]="recordId()"
+      [metadata]="metadata()"
+      [record]="record()"
+      [prefill]="prefill()"
+      [cells]="cells()"
+      [dependencies]="dependencies()"
+      [groupNotes]="notes()"
+      [lockedFields]="locked()"
+      [focusFirst]="focusFirst()"
+      [hideActions]="hideActions()"
+      [submitLabel]="submitLabel()"
+      (saved)="saved.push($event)"
+      (cancelled)="cancelledCount = cancelledCount + 1"
+      (dirtyChange)="dirty.push($event)"
+    >
+      <ng-template fmcFormSection="place" let-form>
+        <p id="place-extra">Own content, name: {{ form.get('name')?.value }}</p>
+      </ng-template>
+      <ng-template fmcConflicts let-conflicts="conflicts" let-detail="detail">
+        <ul id="conflicts">
+          @for (c of conflicts; track $index) {
+            <li>{{ c.client }}</li>
+          }
+        </ul>
+      </ng-template>
+    </fmc-meta-form>
+  `,
+})
+class Host {
+  readonly path = signal<string | null>('clients/');
+  readonly recordId = signal<number | null>(null);
+  readonly metadata = signal<FmcFormMetadata | null>(null);
+  readonly record = signal<Record<string, unknown> | null>(null);
+  readonly prefill = signal<Record<string, unknown> | null>(null);
+  readonly cells = signal<Record<string, FmcFormCell>>({});
+  readonly dependencies = signal<readonly FmcFieldDependency[]>([]);
+  readonly notes = signal<Record<string, string>>({});
+  readonly locked = signal<readonly string[]>([]);
+  readonly focusFirst = signal(false);
+  readonly hideActions = signal(false);
+  readonly submitLabel = signal<string | null>(null);
+  readonly form = viewChild.required(FmcMetaForm);
+  readonly saved: unknown[] = [];
+  readonly dirty: boolean[] = [];
+  cancelledCount = 0;
+}
+
+const META: FmcFormMetadata = {
+  actions: {
+    POST: {
+      name: {
+        type: 'string',
+        required: true,
+        label: 'Name',
+        max_length: 50,
+        help_text: 'Legal name',
+      },
+      email: { type: 'email', label: 'Email', max_length: 100 },
+      active: { type: 'boolean', label: 'Active' },
+      street: { type: 'string', label: 'Street', max_length: 100 },
+      street_number: { type: 'string', label: 'Number', max_length: 10 },
+      city: { type: 'string', label: 'City', max_length: 60 },
+    },
+  },
+};
+
+const GROUPS: FmcFormGroupMeta[] = [
+  { key: 'main', label: 'General', fields: ['name', 'email', 'active'] },
+  { key: 'place', label: 'Address', fields: ['street', 'street_number', 'city'] },
+];
+
+const actions = (
+  fields: NonNullable<FmcFormMetadata['actions']>['POST'],
+  groups?: FmcFormGroupMeta[],
+): FmcFormMetadata => ({ actions: { POST: fields }, ...(groups ? { form_groups: groups } : {}) });
+
+describe('FmcMetaForm', () => {
+  let fixture: ComponentFixture<Host>;
+  let host: Host;
+  let el: HTMLElement;
+  let http: HttpTestingController;
+
+  const settle = async () => {
+    for (let i = 0; i < 3; i++) {
+      fixture.detectChanges();
+      await fixture.whenStable();
+    }
+    fixture.detectChanges();
+  };
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  /** Crea la pagina; `init` imposta gli input prima del primo disegno. */
+  const create = async (init: (h: Host) => void = () => undefined) => {
+    fixture = TestBed.createComponent(Host);
+    host = fixture.componentInstance;
+    el = fixture.nativeElement as HTMLElement;
+    init(host);
+    await settle();
+  };
+
+  /** Rispondere a OPTIONS fa comparire il form. */
+  const answerOptions = async (meta: FmcFormMetadata, url = 'api/clients/') => {
+    http.expectOne({ method: 'OPTIONS', url }).flush(meta);
+    await settle();
+  };
+
+  const control = (name: string) => el.querySelector<HTMLInputElement>(`[id$="-${name}"]`)!;
+  const type = async (name: string, value: string) => {
+    const input = control(name);
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    await settle();
+  };
+  const submit = async () => {
+    el.querySelector<HTMLButtonElement>('.fmc-meta-submit')!.click();
+    await settle();
+  };
+  const alertText = () => el.querySelector('.fmc-meta-error[role="alert"]')?.textContent?.trim();
+  const described = (name: string) => {
+    const ids = (control(name).getAttribute('aria-describedby') ?? '').split(' ');
+    return ids.map((id) => el.querySelector(`#${id}`)?.textContent?.trim()).filter(Boolean);
+  };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  describe('metadata', () => {
+    it('asks OPTIONS for the creation and draws a field for each writable one', async () => {
+      await create();
+      expect(el.querySelector('.fmc-meta-loading')).not.toBeNull();
+      await answerOptions({
+        actions: {
+          POST: { ...META.actions!.POST!, id: { type: 'integer', label: 'Id', read_only: true } },
+        },
+      });
+      expect(el.querySelector('.fmc-meta-loading')).toBeNull();
+      const labels = [...el.querySelectorAll('.fmc-field-label')].map((l) =>
+        l.textContent!.replace('*', '').trim(),
+      );
+      expect(labels).toEqual(['Name', 'Email', 'Active', 'Street', 'Number', 'City']);
+      // obbligatorio: asterisco visibile e aria-required sul controllo
+      expect(el.querySelector('.fmc-field-required')).not.toBeNull();
+      expect(control('name').getAttribute('aria-required')).toBe('true');
+      expect(control('email').getAttribute('aria-required')).toBeNull();
+      // uno stesso set di sezioni: senza form_groups nessun gruppo
+      expect(el.querySelector('fieldset.fmc-field-group')).toBeNull();
+    });
+
+    it('asks the detail OPTIONS when editing, and uses the PUT fields', async () => {
+      await create((h) => {
+        h.recordId.set(5);
+        h.record.set({ id: 5, name: 'Rossi', only_on_edit: 'x' });
+      });
+      await answerOptions(
+        {
+          actions: {
+            POST: { name: { type: 'string', label: 'Name', max_length: 50 } },
+            PUT: {
+              name: { type: 'string', label: 'Name', max_length: 50 },
+              only_on_edit: { type: 'string', label: 'Only on edit', max_length: 50 },
+            },
+          },
+        },
+        'api/clients/5/',
+      );
+      expect(control('name').value).toBe('Rossi');
+      expect(control('only_on_edit').value).toBe('x');
+    });
+
+    it('uses ready metadata without a request, and draws nothing from a path-less empty form', async () => {
+      await create((h) => {
+        h.path.set(null);
+        h.metadata.set(META);
+      });
+      expect(control('name')).not.toBeNull();
+    });
+
+    it('says so when the metadata cannot be loaded', async () => {
+      await create();
+      http
+        .expectOne({ method: 'OPTIONS', url: 'api/clients/' })
+        .flush('boom', { status: 500, statusText: 'x' });
+      await settle();
+      expect(el.querySelector('.fmc-meta-error[role="alert"]')!.textContent).toContain(
+        'could not be loaded',
+      );
+      expect(el.querySelector('form')).toBeNull();
+    });
+
+    it('drops the answer of a request that is no longer the current one (A18)', async () => {
+      await create();
+      const first = http.expectOne({ method: 'OPTIONS', url: 'api/clients/' });
+      host.recordId.set(7);
+      host.record.set({ id: 7, name: 'Bianchi' });
+      await settle();
+      expect(first.cancelled).toBe(true);
+      await answerOptions(META, 'api/clients/7/');
+      expect(control('name').value).toBe('Bianchi');
+    });
+  });
+
+  describe('types of field', () => {
+    const everything = actions({
+      name: {
+        type: 'string',
+        label: 'Name',
+        max_length: 50,
+        required: true,
+        tooltip: 'Shown on invoices',
+      },
+      notes: { type: 'string', label: 'Notes' },
+      email: { type: 'email', label: 'Email', max_length: 100 },
+      phone: {
+        type: 'string',
+        label: 'Phone',
+        max_length: 20,
+        input_type: 'tel',
+        autocomplete: 'tel',
+      },
+      site: { type: 'url', label: 'Site', max_length: 100 },
+      qty: { type: 'integer', label: 'Quantity', min_value: 1, max_value: 9 },
+      price: { type: 'decimal', label: 'Price', allow_null: true },
+      day: { type: 'date', label: 'Day' },
+      at: { type: 'datetime', label: 'At' },
+      opens: { type: 'string', label: 'Opens', input_type: 'time', max_length: 5 },
+      year: {
+        type: 'integer',
+        label: 'Year',
+        input_type: 'year',
+        min_value: 2020,
+        max_value: 2030,
+      },
+      active: { type: 'boolean', label: 'Active', initial: true },
+      tags: {
+        type: 'field',
+        label: 'Tags',
+        multiple: true,
+        choices: [
+          { value: 1, display_name: 'Alfa' },
+          { value: 2, display_name: 'Beta' },
+        ],
+      },
+      secret: { type: 'string', label: 'Secret', input_type: 'password', max_length: 40 },
+    });
+
+    it('draws the component of each type with its limits, and tooltip and help linked', async () => {
+      await create();
+      await answerOptions(everything);
+      expect(control('name').tagName).toBe('INPUT');
+      expect(control('notes').tagName).toBe('TEXTAREA');
+      expect(control('email').type).toBe('email');
+      expect(control('phone').type).toBe('tel');
+      expect(control('phone').getAttribute('autocomplete')).toBe('tel');
+      // un indirizzo web resta testo: con type=url il browser rifiuterebbe «www.sito.it»
+      expect(control('site').type).toBe('text');
+      expect(control('site').getAttribute('inputmode')).toBe('url');
+      expect(control('qty').type).toBe('number');
+      expect(control('qty').min).toBe('1');
+      expect(control('qty').max).toBe('9');
+      expect(control('qty').step).toBe('1');
+      expect(control('price').step).toBe('any');
+      expect(control('day').type).toBe('date');
+      expect(control('at').type).toBe('datetime-local');
+      expect(control('opens').type).toBe('time');
+      expect((control('year') as unknown as HTMLSelectElement).tagName).toBe('SELECT');
+      expect(control('active').type).toBe('checkbox');
+      expect(control('active').checked).toBe(true);
+      expect(el.querySelectorAll('.fmc-check-item input[type="checkbox"]')).toHaveLength(2);
+      expect(control('secret').type).toBe('password');
+      expect(control('name').getAttribute('maxlength')).toBe('50');
+      // il tooltip ha il suo pallino collegato al campo
+      expect(control('name').getAttribute('aria-describedby')).toContain('-tip');
+    });
+
+    it('sends each value in the shape the backend wants', async () => {
+      await create();
+      await answerOptions(everything);
+      await type('name', 'Rossi');
+      await type('notes', 'Line 1\nLine 2');
+      await type('qty', '3');
+      await type('price', '12.5');
+      await type('day', '2026-03-05');
+      await type('at', '2026-03-05T09:30');
+      await type('opens', '08:15');
+      const box = el.querySelectorAll<HTMLInputElement>(
+        '.fmc-check-item input[type="checkbox"]',
+      )[1];
+      box.checked = true;
+      box.dispatchEvent(new Event('change'));
+      await settle();
+      await submit();
+      const req = http.expectOne({ method: 'POST', url: 'api/clients/' });
+      expect(req.request.body).toEqual({
+        name: 'Rossi',
+        notes: 'Line 1\nLine 2',
+        email: '',
+        phone: '',
+        site: '',
+        qty: 3,
+        price: 12.5,
+        day: '2026-03-05',
+        at: '2026-03-05T09:30',
+        opens: '08:15',
+        active: true,
+        tags: [2],
+        // una password lasciata vuota non parte mai (D38): niente `secret`
+      });
+      req.flush({});
+    });
+
+    it('leaves out a number that is empty, and sends null where the backend takes null', async () => {
+      await create();
+      await answerOptions(everything);
+      await type('name', 'Rossi');
+      await submit();
+      const req = http.expectOne({ method: 'POST', url: 'api/clients/' });
+      expect(req.request.body).not.toHaveProperty('qty');
+      expect(req.request.body.price).toBeNull();
+      expect(req.request.body).not.toHaveProperty('day');
+      req.flush({});
+    });
+  });
+
+  describe('focus', () => {
+    it('puts the focus on the first field when asked (inside a dialog)', async () => {
+      await create((h) => h.focusFirst.set(true));
+      await answerOptions(META);
+      expect(document.activeElement).toBe(control('name'));
+    });
+  });
+
+  describe('sections', () => {
+    it('draws one fieldset per form group, in order, with a note and the own content of the page', async () => {
+      await create((h) => {
+        h.notes.set({ place: 'Used on invoices.' });
+      });
+      await answerOptions({ ...META, form_groups: GROUPS });
+      const groups = [...el.querySelectorAll('fieldset.fmc-field-group')];
+      expect(groups.map((g) => g.querySelector('legend')!.textContent!.trim())).toEqual([
+        'General',
+        'Address',
+      ]);
+      expect(groups[0].querySelectorAll('.fmc-meta-cell')).toHaveLength(3);
+      expect(groups[1].querySelector('.fmc-meta-note')!.textContent).toBe('Used on invoices.');
+      expect(groups[0].querySelector('.fmc-meta-note')).toBeNull();
+      // il contenuto proprio sta nella sezione `place`, con il form dentro
+      expect(groups[1].querySelector('#place-extra')).not.toBeNull();
+      expect(groups[0].querySelector('#place-extra')).toBeNull();
+      await type('name', 'Rossi');
+      expect(el.querySelector('#place-extra')!.textContent).toContain('name: Rossi');
+    });
+
+    it('puts the fields that no group names in a last section with no title', async () => {
+      await create();
+      await answerOptions({ ...META, form_groups: [GROUPS[0]] });
+      const groups = [...el.querySelectorAll('fieldset.fmc-field-group')];
+      expect(groups).toHaveLength(1);
+      expect(el.querySelectorAll('.fmc-meta-cell')).toHaveLength(6);
+      expect(control('city').closest('fieldset')).toBeNull();
+    });
+
+    it('sets the width of a cell and leaves a hidden field out of the page but in the body', async () => {
+      await create((h) => {
+        h.cells.set({ name: { span: 4 }, email: { hidden: true } });
+        h.prefill.set({ email: 'fixed@example.com', name: 'A' });
+      });
+      await answerOptions(META);
+      const cell = (name: string) => control(name).closest<HTMLElement>('.fmc-meta-cell')!;
+      expect(cell('name').style.getPropertyValue('--fmc-span')).toBe('4');
+      expect(cell('street').style.getPropertyValue('--fmc-span')).toBe('6');
+      // `active` è una casella: tutta la riga
+      expect(cell('active').style.getPropertyValue('--fmc-span')).toBe('12');
+      expect(el.querySelector('[id$="-email"]')).toBeNull();
+      await submit();
+      const req = http.expectOne({ method: 'POST', url: 'api/clients/' });
+      expect(req.request.body).toMatchObject({ email: 'fixed@example.com', name: 'A' });
+      req.flush({});
+    });
+  });
+
+  describe('saving', () => {
+    it('creates with POST, sends JSON and emits saved with the answer', async () => {
+      await create();
+      await answerOptions(META);
+      await type('name', 'Rossi');
+      await type('email', 'rossi@example.com');
+      await submit();
+      const req = http.expectOne({ method: 'POST', url: 'api/clients/' });
+      expect(req.request.body).toEqual({
+        name: 'Rossi',
+        email: 'rossi@example.com',
+        active: false,
+        street: '',
+        street_number: '',
+        city: '',
+      });
+      expect(req.request.withCredentials).toBe(false);
+      req.flush({ id: 9, name: 'Rossi' });
+      await settle();
+      expect(host.saved).toEqual([{ id: 9, name: 'Rossi' }]);
+    });
+
+    it('edits with PATCH on the record', async () => {
+      await create((h) => {
+        h.recordId.set(5);
+        h.record.set({ id: 5, name: 'Rossi', email: '' });
+      });
+      await answerOptions(META, 'api/clients/5/');
+      await type('name', 'Rossi SRL');
+      await submit();
+      const req = http.expectOne({ method: 'PATCH', url: 'api/clients/5/' });
+      expect(req.request.body.name).toBe('Rossi SRL');
+      req.flush({ id: 5 });
+      await settle();
+      expect(host.saved).toEqual([{ id: 5 }]);
+    });
+
+    it('does not send an invalid form, marks the field and moves the focus to it', async () => {
+      await create((h) => h.focusFirst.set(false));
+      await answerOptions(META);
+      await submit();
+      http.expectNone({ method: 'POST', url: 'api/clients/' });
+      expect(control('name').getAttribute('aria-invalid')).toBe('true');
+      expect(described('name').join(' ')).toContain('This field is required.');
+      expect(document.activeElement).toBe(control('name'));
+      expect(host.saved).toEqual([]);
+    });
+
+    it('sends only once while a request is in flight, with the buttons off (double click)', async () => {
+      await create();
+      await answerOptions(META);
+      await type('name', 'Rossi');
+      const button = el.querySelector<HTMLButtonElement>('.fmc-meta-submit')!;
+      button.click();
+      host.form().submit();
+      host.form().submit();
+      await settle();
+      expect(button.disabled).toBe(true);
+      expect(host.form().saving()).toBe(true);
+      const requests = http.match({ method: 'POST', url: 'api/clients/' });
+      expect(requests).toHaveLength(1);
+      requests[0].flush({});
+      await settle();
+      expect(button.disabled).toBe(false);
+    });
+
+    it('can be sent from outside when the actions are hidden', async () => {
+      await create((h) => {
+        h.hideActions.set(true);
+        h.submitLabel.set('Send');
+      });
+      await answerOptions(META);
+      expect(el.querySelector('.fmc-meta-actions')).toBeNull();
+      await type('name', 'Rossi');
+      host.form().submit();
+      http.expectOne({ method: 'POST', url: 'api/clients/' }).flush({});
+      await settle();
+      expect(host.saved).toHaveLength(1);
+    });
+
+    it('uses the text of the submit button and emits cancelled', async () => {
+      await create((h) => h.submitLabel.set('Create client'));
+      await answerOptions(META);
+      expect(el.querySelector('.fmc-meta-submit')!.textContent).toContain('Create client');
+      el.querySelector<HTMLButtonElement>('.fmc-meta-cancel')!.click();
+      expect(host.cancelledCount).toBe(1);
+    });
+
+    it('does not send the locked fields, and shows them disabled', async () => {
+      await create((h) => {
+        h.locked.set(['email']);
+        h.record.set({ id: 3, name: 'A', email: 'keep@example.com' });
+        h.recordId.set(3);
+      });
+      await answerOptions(META, 'api/clients/3/');
+      expect(control('email').disabled).toBe(true);
+      await submit();
+      const req = http.expectOne({ method: 'PATCH', url: 'api/clients/3/' });
+      expect(req.request.body).not.toHaveProperty('email');
+      req.flush({});
+    });
+
+    it('without a path it does not send: saved carries the body', async () => {
+      await create((h) => {
+        h.path.set(null);
+        h.metadata.set(META);
+      });
+      await type('name', 'Rossi');
+      await submit();
+      expect(host.saved).toEqual([expect.objectContaining({ name: 'Rossi' })]);
+    });
+  });
+
+  describe('errors of the server', () => {
+    it('shows the error on the field that caused it, linked to it, and clears it when the field changes', async () => {
+      await create();
+      await answerOptions(META);
+      await type('name', 'Rossi');
+      await submit();
+      http
+        .expectOne({ method: 'POST', url: 'api/clients/' })
+        .flush(
+          { name: ['A client with this name already exists.'] },
+          { status: 400, statusText: 'Bad Request' },
+        );
+      await settle();
+      expect(control('name').getAttribute('aria-invalid')).toBe('true');
+      expect(described('name')).toContain('A client with this name already exists.');
+      expect(alertText()).toBe('Check the highlighted fields.');
+      expect(document.activeElement).toBe(control('name'));
+      expect(host.form().saving()).toBe(false);
+      await type('name', 'Rossi 2');
+      expect(control('name').getAttribute('aria-invalid')).toBeNull();
+    });
+
+    it('puts non_field_errors, detail and the fields it does not draw in the general message', async () => {
+      await create();
+      await answerOptions(META);
+      await type('name', 'Rossi');
+      await submit();
+      http.expectOne({ method: 'POST', url: 'api/clients/' }).flush(
+        {
+          non_field_errors: ['The dates overlap.'],
+          vat: ['Invalid VAT number.'],
+          detail: 'Not allowed.',
+        },
+        { status: 400, statusText: 'Bad Request' },
+      );
+      await settle();
+      expect(alertText()).toContain('The dates overlap.');
+      expect(alertText()).toContain('vat: Invalid VAT number.');
+      expect(alertText()).toContain('Not allowed.');
+      expect(el.querySelector('[aria-invalid="true"]')).toBeNull();
+    });
+
+    it('says that it could not save when the answer says nothing', async () => {
+      await create();
+      await answerOptions(META);
+      await type('name', 'Rossi');
+      await submit();
+      http
+        .expectOne({ method: 'POST', url: 'api/clients/' })
+        .flush(null, { status: 500, statusText: 'x' });
+      await settle();
+      expect(alertText()).toBe('The form could not be saved.');
+    });
+
+    /** Invia il form e fa fallire la richiesta: `answer` riceve la richiesta del test. */
+    const failWith = async (answer: (req: TestRequest) => void) => {
+      await create();
+      await answerOptions(META);
+      await type('name', 'Rossi');
+      await submit();
+      answer(http.expectOne({ method: 'POST', url: 'api/clients/' }));
+      await settle();
+    };
+
+    it('never shows the body of a network failure (status 0, a ProgressEvent)', async () => {
+      await failWith((req) => req.error(new ProgressEvent('error')));
+      expect(alertText()).toBe('The form could not be saved.');
+      expect(el.textContent).not.toContain('isTrusted');
+      expect(host.form().saving()).toBe(false);
+    });
+
+    it('never shows an HTML page of the proxy (502) or a text (500)', async () => {
+      await failWith((req) =>
+        req.flush('<html><body>Bad gateway</body></html>', { status: 502, statusText: 'x' }),
+      );
+      expect(alertText()).toBe('The form could not be saved.');
+      expect(el.textContent).not.toContain('Bad gateway');
+      el.querySelector<HTMLButtonElement>('.fmc-meta-submit')!.click();
+      await settle();
+      http
+        .expectOne({ method: 'POST', url: 'api/clients/' })
+        .flush('Internal Server Error', { status: 500, statusText: 'x' });
+      await settle();
+      expect(alertText()).toBe('The form could not be saved.');
+    });
+
+    it('shows a 5xx object as the generic text too, even with a detail or field errors', async () => {
+      await failWith((req) =>
+        req.flush({ detail: 'Traceback…', name: ['x'] }, { status: 500, statusText: 'x' }),
+      );
+      expect(alertText()).toBe('The form could not be saved.');
+      expect(control('name').getAttribute('aria-invalid')).toBeNull();
+    });
+
+    it('shows the detail of a 403 or 404, but not its other keys', async () => {
+      await failWith((req) =>
+        req.flush({ detail: 'Not allowed.', name: ['x'] }, { status: 403, statusText: 'x' }),
+      );
+      expect(alertText()).toBe('Not allowed.');
+      expect(control('name').getAttribute('aria-invalid')).toBeNull();
+    });
+
+    it('says the generic text for a 4xx that is not an object', async () => {
+      await failWith((req) =>
+        req.flush('<html>Not found</html>', { status: 404, statusText: 'x' }),
+      );
+      expect(alertText()).toBe('The form could not be saved.');
+    });
+  });
+
+  describe('confirmation (409)', () => {
+    const conflict = {
+      detail: 'This activity overlaps with others.',
+      conflicts: [{ client: 'Alfa' }, { client: 'Beta' }],
+    };
+
+    const toConflict = async () => {
+      await create();
+      await answerOptions(META);
+      await type('name', 'Rossi');
+      await submit();
+      http
+        .expectOne({ method: 'POST', url: 'api/clients/' })
+        .flush(conflict, { status: 409, statusText: 'Conflict' });
+      await settle();
+    };
+
+    it('opens a dialog with the detail and the content of the page, and sends again with the confirmation', async () => {
+      await toConflict();
+      const dialog = el.querySelector<HTMLElement>('fmc-confirm-dialog')!;
+      expect(dialog.textContent).toContain('This activity overlaps with others.');
+      expect([...dialog.querySelectorAll('#conflicts li')].map((li) => li.textContent)).toEqual([
+        'Alfa',
+        'Beta',
+      ]);
+      expect(host.saved).toEqual([]);
+      dialog.querySelector<HTMLButtonElement>('.fmc-confirm-dialog-confirm')!.click();
+      await settle();
+      const req = http.expectOne({ method: 'POST', url: 'api/clients/' });
+      expect(req.request.body.confirm).toBe(true);
+      expect(req.request.body.name).toBe('Rossi');
+      req.flush({ id: 1 });
+      await settle();
+      expect(host.saved).toEqual([{ id: 1 }]);
+      expect(el.querySelector('#conflicts')).toBeNull();
+    });
+
+    it('puts the focus on Cancel, the choice that changes no data (U05)', async () => {
+      await toConflict();
+      expect(document.activeElement).toBe(el.querySelector('.fmc-confirm-dialog-cancel'));
+    });
+
+    it('does not send again when the user cancels', async () => {
+      await toConflict();
+      el.querySelector<HTMLButtonElement>('.fmc-confirm-dialog-cancel')!.click();
+      await settle();
+      http.expectNone({ method: 'POST', url: 'api/clients/' });
+      expect(el.querySelector('#conflicts')).toBeNull();
+      // il form è com'era e si può rimandare
+      expect(control('name').value).toBe('Rossi');
+    });
+
+    it('keeps the dialog busy while the confirmed request is in flight', async () => {
+      await toConflict();
+      el.querySelector<HTMLButtonElement>('.fmc-confirm-dialog-confirm')!.click();
+      await settle();
+      expect(el.querySelector<HTMLButtonElement>('.fmc-confirm-dialog-confirm')!.disabled).toBe(
+        true,
+      );
+      http.expectOne({ method: 'POST', url: 'api/clients/' }).flush({});
+    });
+
+    it('sends the confirmation in the FormData when there is a file', async () => {
+      await create();
+      await answerOptions(
+        actions({
+          name: { type: 'string', label: 'Name', max_length: 50 },
+          logo: { type: 'image upload', label: 'Logo' },
+        }),
+      );
+      const logo = control('logo');
+      Object.defineProperty(logo, 'files', {
+        value: [new File(['x'], 'logo.png', { type: 'image/png' })],
+        configurable: true,
+      });
+      logo.dispatchEvent(new Event('change'));
+      await submit();
+      http
+        .expectOne({ method: 'POST', url: 'api/clients/' })
+        .flush(conflict, { status: 409, statusText: 'Conflict' });
+      await settle();
+      el.querySelector<HTMLButtonElement>('.fmc-confirm-dialog-confirm')!.click();
+      await settle();
+      const req = http.expectOne({ method: 'POST', url: 'api/clients/' });
+      expect((req.request.body as FormData).get('confirm')).toBe('true');
+      expect((req.request.body as FormData).get('logo')).toBeInstanceOf(File);
+      req.flush({});
+    });
+  });
+
+  describe('dirtyChange', () => {
+    it('says when the user changes something and when it is saved, not when the code does', async () => {
+      await create();
+      await answerOptions(META);
+      expect(host.dirty).toEqual([]);
+      await type('name', 'Rossi');
+      expect(host.dirty).toEqual([true]);
+      expect(host.form().dirty()).toBe(true);
+      await submit();
+      http.expectOne({ method: 'POST', url: 'api/clients/' }).flush({});
+      await settle();
+      expect(host.dirty).toEqual([true, false]);
+      expect(host.form().dirty()).toBe(false);
+    });
+  });
+
+  describe('write-only secrets', () => {
+    const secret = actions({
+      name: { type: 'string', label: 'Name', max_length: 50 },
+      mail_password: { type: 'string', label: 'Mail password', max_length: 100, required: true },
+    });
+
+    it('says that it is saved, leaves it empty and does not send it unless written', async () => {
+      await create((h) => {
+        h.recordId.set(1);
+        h.record.set({ id: 1, name: 'App', mail_password_set: true });
+      });
+      await answerOptions(secret, 'api/clients/1/');
+      expect(described('mail_password')).toContain('Saved. Leave empty to keep it.');
+      expect(control('mail_password').value).toBe('');
+      expect(control('mail_password').type).toBe('password');
+      // già salvato: vuoto vuol dire «tienilo», quindi non è obbligatorio
+      expect(control('mail_password').getAttribute('aria-required')).toBeNull();
+      await submit();
+      const first = http.expectOne({ method: 'PATCH', url: 'api/clients/1/' });
+      expect(first.request.body).not.toHaveProperty('mail_password');
+      first.flush({ id: 1, mail_password_set: true });
+      await settle();
+
+      await type('mail_password', 'new-secret');
+      await submit();
+      const second = http.expectOne({ method: 'PATCH', url: 'api/clients/1/' });
+      expect(second.request.body.mail_password).toBe('new-secret');
+      second.flush({ id: 1, mail_password_set: true });
+      await settle();
+      // dopo il salvataggio il segreto si svuota e resta «salvato»
+      expect(control('mail_password').value).toBe('');
+      expect(described('mail_password')).toContain('Saved. Leave empty to keep it.');
+    });
+
+    it('never fills a password field and never sends it empty, even without <field>_set (D38)', async () => {
+      await create((h) => {
+        h.recordId.set(1);
+        h.record.set({ id: 1, name: 'App', token: 'leaked' });
+      });
+      await answerOptions(
+        actions({
+          name: { type: 'string', label: 'Name', max_length: 50 },
+          token: { type: 'string', label: 'Token', input_type: 'password', max_length: 40 },
+        }),
+        'api/clients/1/',
+      );
+      expect(control('token').type).toBe('password');
+      expect(control('token').value).toBe('');
+      await submit();
+      const req = http.expectOne({ method: 'PATCH', url: 'api/clients/1/' });
+      expect(req.request.body).not.toHaveProperty('token');
+      req.flush({ id: 1 });
+    });
+
+    it('does not send again a password without <field>_set after saving', async () => {
+      await create((h) => {
+        h.recordId.set(1);
+        h.record.set({ id: 1, name: 'App' });
+      });
+      await answerOptions(
+        actions({
+          name: { type: 'string', label: 'Name', max_length: 50 },
+          token: {
+            type: 'string',
+            label: 'Token',
+            input_type: 'password',
+            max_length: 40,
+            required: true,
+          },
+        }),
+        'api/clients/1/',
+      );
+      // obbligatoria nei metadati, ma in modifica vuota vuol dire «tienila»
+      expect(control('token').getAttribute('aria-required')).toBeNull();
+      await type('token', 'new-token');
+      await submit();
+      const first = http.expectOne({ method: 'PATCH', url: 'api/clients/1/' });
+      expect(first.request.body.token).toBe('new-token');
+      first.flush({ id: 1 });
+      await settle();
+      expect(control('token').value).toBe('');
+      await submit();
+      const second = http.expectOne({ method: 'PATCH', url: 'api/clients/1/' });
+      expect(second.request.body).not.toHaveProperty('token');
+      second.flush({ id: 1 });
+    });
+
+    it('requires a secret that is not saved yet', async () => {
+      await create((h) => {
+        h.recordId.set(1);
+        h.record.set({ id: 1, name: 'App', mail_password_set: false });
+      });
+      await answerOptions(secret, 'api/clients/1/');
+      expect(control('mail_password').getAttribute('aria-required')).toBe('true');
+      await submit();
+      http.expectNone({ method: 'PATCH', url: 'api/clients/1/' });
+      expect(control('mail_password').getAttribute('aria-invalid')).toBe('true');
+    });
+  });
+
+  describe('files and images', () => {
+    const files = actions({
+      name: { type: 'string', label: 'Name', max_length: 50 },
+      logo: {
+        type: 'image upload',
+        label: 'Logo',
+        max_size: 5 * 1024 * 1024,
+        accept: 'image/*',
+        aspect_ratio: 1,
+        clearable: true,
+      },
+    });
+
+    const choose = async (name: string, file: File) => {
+      Object.defineProperty(control(name), 'files', { value: [file], configurable: true });
+      control(name).dispatchEvent(new Event('change'));
+      await settle();
+    };
+
+    // `URL` è globale e sopravvive al file: le finte si tolgono, o il file che gira dopo nello
+    // stesso processo se le trova al posto delle funzioni vere
+    const originals = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
+
+    afterEach(() => {
+      URL.createObjectURL = originals.create;
+      URL.revokeObjectURL = originals.revoke;
+    });
+
+    beforeEach(() => {
+      // senza `provideFmcImageCropper()` il campo lo dice in console: qui non interessa
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      URL.createObjectURL = vi.fn(() => 'blob:x') as typeof URL.createObjectURL;
+      URL.revokeObjectURL = vi.fn();
+    });
+
+    it('gives the file field the limits of the backend', async () => {
+      await create((h) => {
+        h.recordId.set(1);
+        h.record.set({ id: 1, name: 'A', logo_url: '/media/logo.png' });
+      });
+      await answerOptions(files, 'api/clients/1/');
+      const field = fixture.debugElement.query(By.directive(FmcFileField))
+        .componentInstance as FmcFileField;
+      expect(field.aspectRatio()).toBe(1);
+      expect(field.accept()).toBe('image/*');
+      expect(field.maxSize()).toBe(5 * 1024 * 1024);
+      expect(field.clearable()).toBe(true);
+      expect(field.image()).toBe(true);
+      expect(field.currentUrl()).toBe('/media/logo.png');
+      expect(el.querySelector('.fmc-file-info')!.textContent).toBe('Maximum 5 MB.');
+      expect(control('logo').getAttribute('accept')).toBe('image/*');
+    });
+
+    it('sends JSON while no file is chosen and FormData when there is one (D13)', async () => {
+      await create();
+      await answerOptions(files);
+      await type('name', 'A');
+      await submit();
+      const json = http.expectOne({ method: 'POST', url: 'api/clients/' });
+      expect(json.request.body).toEqual({ name: 'A' });
+      json.flush({});
+      await settle();
+
+      await choose('logo', new File(['x'], 'logo.png', { type: 'image/png' }));
+      await submit();
+      const multi = http.expectOne({ method: 'POST', url: 'api/clients/' });
+      expect(multi.request.body).toBeInstanceOf(FormData);
+      expect((multi.request.body as FormData).get('name')).toBe('A');
+      expect(((multi.request.body as FormData).get('logo') as File).name).toBe('logo.png');
+      multi.flush({});
+    });
+
+    it('rejects a file of another type before it is sent', async () => {
+      await create();
+      await answerOptions(files);
+      await choose('logo', new File(['x'], 'doc.pdf', { type: 'application/pdf' }));
+      await type('name', 'A');
+      await submit();
+      http.expectNone({ method: 'POST', url: 'api/clients/' });
+      expect(control('logo').getAttribute('aria-invalid')).toBe('true');
+    });
+
+    it('removes a saved file: null in JSON', async () => {
+      await create((h) => {
+        h.recordId.set(1);
+        h.record.set({ id: 1, name: 'A', logo_url: '/media/logo.png' });
+      });
+      await answerOptions(files, 'api/clients/1/');
+      el.querySelector<HTMLButtonElement>('.fmc-file-remove')!.click();
+      await settle();
+      await submit();
+      const req = http.expectOne({ method: 'PATCH', url: 'api/clients/1/' });
+      expect(req.request.body.logo).toBeNull();
+      req.flush({});
+    });
+
+    it('does not ask again for a file that is already saved', async () => {
+      await create((h) => {
+        h.recordId.set(1);
+        h.record.set({ id: 1, name: 'A', logo_url: '/media/logo.png' });
+      });
+      await answerOptions(
+        actions({ logo: { type: 'image upload', label: 'Logo', required: true } }),
+        'api/clients/1/',
+      );
+      await submit();
+      const req = http.expectOne({ method: 'PATCH', url: 'api/clients/1/' });
+      expect(req.request.body).toEqual({});
+      req.flush({});
+    });
+  });
+
+  describe('enableWhen', () => {
+    const rule = actions({
+      use_smtp: { type: 'boolean', label: 'Use SMTP' },
+      port: { type: 'integer', label: 'Port' },
+      name: { type: 'string', label: 'Name', max_length: 50 },
+    });
+
+    const toggle = async (checked: boolean) => {
+      control('use_smtp').checked = checked;
+      control('use_smtp').dispatchEvent(new Event('change'));
+      await settle();
+    };
+
+    it('switches a field on with the other, and off and empty when the other is cleared', async () => {
+      await create((h) => h.cells.set({ port: { enableWhen: 'use_smtp' } }));
+      await answerOptions(rule);
+      expect(control('port').disabled).toBe(true);
+      await toggle(true);
+      expect(control('port').disabled).toBe(false);
+      await type('port', '587');
+      await toggle(false);
+      expect(control('port').disabled).toBe(true);
+      expect(control('port').value).toBe('');
+      await submit();
+      const req = http.expectOne({ method: 'POST', url: 'api/clients/' });
+      // la casella tornata a falso parte; il campo spento e vuoto, non nullable, no
+      expect(req.request.body).toEqual({ use_smtp: false, name: '' });
+      req.flush({});
+    });
+
+    it('sends the value of a field that is on', async () => {
+      await create((h) => h.cells.set({ port: { enableWhen: 'use_smtp' } }));
+      await answerOptions(rule);
+      await toggle(true);
+      await type('port', '587');
+      await submit();
+      const req = http.expectOne({ method: 'POST', url: 'api/clients/' });
+      expect(req.request.body).toMatchObject({ use_smtp: true, port: 587 });
+      req.flush({});
+    });
+
+    it('starts off when the other has no value in the record', async () => {
+      await create((h) => {
+        h.cells.set({ port: { enableWhen: 'use_smtp' } });
+        h.recordId.set(1);
+        h.record.set({ id: 1, use_smtp: true, port: 25, name: 'A' });
+      });
+      await answerOptions(rule, 'api/clients/1/');
+      expect(control('port').disabled).toBe(false);
+      expect(control('port').value).toBe('25');
+    });
+
+    it('waits for the given value with { field, equals }', async () => {
+      const kind = actions({
+        kind: {
+          type: 'choice',
+          label: 'Kind',
+          choices: [
+            { value: 1, display_name: 'Private' },
+            { value: 2, display_name: 'Company' },
+          ],
+        },
+        vat: { type: 'string', label: 'VAT', max_length: 11 },
+      });
+      await create((h) => h.cells.set({ vat: { enableWhen: { field: 'kind', equals: 2 } } }));
+      await answerOptions(kind);
+      expect(control('vat').disabled).toBe(true);
+      const select = control('kind') as unknown as HTMLSelectElement;
+      select.selectedIndex = [...select.options].findIndex(
+        (o) => o.textContent!.trim() === 'Company',
+      );
+      select.dispatchEvent(new Event('change'));
+      await settle();
+      expect(control('vat').disabled).toBe(false);
+    });
+  });
+
+  describe('foreign keys, choices and the project cells', () => {
+    const fk = actions({
+      team_id: {
+        type: 'field',
+        label: 'Team',
+        required: true,
+        choices: [
+          { value: 7, display_name: 'Blue' },
+          { value: 8, display_name: 'Red' },
+        ],
+      },
+      tags: {
+        type: 'field',
+        label: 'Tags',
+        multiple: true,
+        choices: [
+          { value: 1, display_name: 'Alfa' },
+          { value: 2, display_name: 'Beta' },
+        ],
+      },
+    });
+
+    it('is a select that sends the original value of the choice (a number stays a number)', async () => {
+      await create((h) => {
+        h.recordId.set(1);
+        h.record.set({ id: 1, team: { id: 8 }, tags: [2] });
+      });
+      await answerOptions(fk, 'api/clients/1/');
+      const select = control('team_id') as unknown as HTMLSelectElement;
+      expect(select.tagName).toBe('SELECT');
+      expect(select.options[select.selectedIndex].textContent!.trim()).toBe('Red');
+      await submit();
+      const req = http.expectOne({ method: 'PATCH', url: 'api/clients/1/' });
+      expect(req.request.body).toEqual({ team_id: 8, tags: [2] });
+      req.flush({});
+    });
+
+    it('is a field with a search when the project asks for autocomplete', async () => {
+      await create((h) => h.cells.set({ team_id: { autocomplete: true } }));
+      await answerOptions(fk);
+      const input = control('team_id');
+      expect(input.getAttribute('role')).toBe('combobox');
+      input.value = 'blue';
+      input.dispatchEvent(new Event('input'));
+      input.dispatchEvent(new Event('blur'));
+      await settle();
+      await submit();
+      const req = http.expectOne({ method: 'POST', url: 'api/clients/' });
+      expect(req.request.body.team_id).toBe(7);
+      req.flush({});
+    });
+
+    it('turns a free number into a select with the options of the project', async () => {
+      await create((h) =>
+        h.cells.set({
+          port: {
+            options: [
+              { value: 25, label: 'SMTP (25)' },
+              { value: 587, label: 'Submission (587)' },
+            ],
+          },
+        }),
+      );
+      await answerOptions(actions({ port: { type: 'integer', label: 'Port' } }));
+      const select = control('port') as unknown as HTMLSelectElement;
+      expect(select.tagName).toBe('SELECT');
+      select.selectedIndex = [...select.options].findIndex((o) => o.textContent!.includes('587'));
+      select.dispatchEvent(new Event('change'));
+      await settle();
+      await submit();
+      const req = http.expectOne({ method: 'POST', url: 'api/clients/' });
+      expect(req.request.body.port).toBe(587);
+      req.flush({});
+    });
+
+    it('writes the placeholder of the cell, or the one of the metadata', async () => {
+      await create((h) => h.cells.set({ city: { placeholder: 'E.g. Como' } }));
+      await answerOptions(
+        actions({
+          city: { type: 'string', label: 'City', max_length: 50 },
+          zip: { type: 'string', label: 'ZIP', max_length: 5, placeholder: '22100' },
+          other: { type: 'string', label: 'Other', max_length: 5, help_text: 'Not a placeholder' },
+        }),
+      );
+      expect(control('city').getAttribute('placeholder')).toBe('E.g. Como');
+      expect(control('zip').getAttribute('placeholder')).toBe('22100');
+      expect(control('other').getAttribute('placeholder')).toBeNull();
+    });
+  });
+
+  describe('address search', () => {
+    const suggestion: FmcAddressSuggestion = {
+      label: 'Via Roma 10, 22100 Como',
+      street: 'Via Roma',
+      street_number: '10',
+      city: 'Como',
+      postal_code: '22100',
+      province_name: 'Como',
+    };
+
+    const address = async (extra: Partial<FmcAddressSuggestion> = {}) => {
+      const suggest = vi.fn(() => of([{ ...suggestion, ...extra }]));
+      await create((h) => h.cells.set({ street: { addressSearch: { suggest } } }));
+      await answerOptions({
+        actions: {
+          POST: {
+            ...META.actions!.POST!,
+            postal_code: { type: 'string', label: 'ZIP', max_length: 5 },
+          },
+        },
+      });
+      return suggest;
+    };
+
+    const pick = async (s: FmcAddressSuggestion) => {
+      fixture.debugElement.query(By.directive(FmcAddressField)).triggerEventHandler('picked', s);
+      await settle();
+    };
+
+    it('draws the address field with the suggest of the project', async () => {
+      await address();
+      expect(control('street').getAttribute('role')).toBe('combobox');
+    });
+
+    it('fills the other fields with the same name when a suggestion is picked', async () => {
+      await address();
+      await pick(suggestion);
+      expect(control('street').value).toBe('Via Roma');
+      expect(control('street_number').value).toBe('10');
+      expect(control('city').value).toBe('Como');
+      expect(control('postal_code').value).toBe('22100');
+      expect(host.dirty).toEqual([true]);
+    });
+
+    it('moves the focus to the number when the suggestion has none', async () => {
+      await address();
+      await pick({ ...suggestion, street_number: '' });
+      expect(control('street_number').value).toBe('');
+      expect(document.activeElement).toBe(control('street_number'));
+    });
+
+    it('follows the map of the project', async () => {
+      await create((h) =>
+        h.cells.set({
+          street: {
+            addressSearch: { suggest: () => of([]), fill: { street: 'street', city: 'city' } },
+          },
+        }),
+      );
+      await answerOptions(META);
+      await pick(suggestion);
+      expect(control('street').value).toBe('Via Roma');
+      expect(control('city').value).toBe('Como');
+      expect(control('street_number').value).toBe('');
+    });
+  });
+
+  describe('cascading selects', () => {
+    const cascade = actions({
+      company_id: {
+        type: 'field',
+        label: 'Company',
+        choices: [
+          { value: 1, display_name: 'Alfa' },
+          { value: 2, display_name: 'Beta' },
+        ],
+      },
+      contract_id: { type: 'field', label: 'Contract', choices: [] },
+    });
+
+    const dependency: FmcFieldDependency = {
+      field: 'contract_id',
+      dependsOn: ['company_id'],
+      source: (values) =>
+        values['company_id']
+          ? { path: 'contracts/', params: { company: String(values['company_id']) } }
+          : null,
+      map: (row) => ({ value: row.id, label: row.name }),
+      waitingHint: 'Choose a company first',
+      emptyHint: 'No contracts',
+    };
+
+    const choose = async (name: string, label: string) => {
+      const select = control(name) as unknown as HTMLSelectElement;
+      select.selectedIndex = [...select.options].findIndex((o) => o.textContent!.trim() === label);
+      select.dispatchEvent(new Event('change'));
+      await settle();
+    };
+    const texts = (name: string) =>
+      [...(control(name) as unknown as HTMLSelectElement).options].map((o) =>
+        o.textContent!.trim(),
+      );
+
+    it('waits for the driver, loads the choices when it changes and drops the cancelled request (A18)', async () => {
+      await create((h) => h.dependencies.set([dependency]));
+      await answerOptions(cascade);
+      expect(texts('contract_id')).toEqual(['Choose a company first']);
+
+      await choose('company_id', 'Alfa');
+      await wait(200);
+      const first = http.expectOne(
+        (r) => r.url === 'api/contracts/' && r.params.get('company') === '1',
+      );
+      expect(first.request.params.get('page')).toBe('1');
+      await choose('company_id', 'Beta');
+      await wait(200);
+      const second = http.expectOne(
+        (r) => r.url === 'api/contracts/' && r.params.get('company') === '2',
+      );
+      // il cambio ha annullato la richiesta precedente: una risposta lenta non sovrascrive l'ultima
+      expect(first.cancelled).toBe(true);
+      second.flush({
+        count: 2,
+        results: [
+          { id: 5, name: 'Contract B1' },
+          { id: 6, name: 'Contract B2' },
+        ],
+      });
+      await settle();
+      expect(texts('contract_id')).toEqual(['Select…', 'Contract B1', 'Contract B2']);
+    });
+
+    it('says when there is nothing to choose, and empties a value that is no longer there', async () => {
+      await create((h) => {
+        h.dependencies.set([dependency]);
+        h.recordId.set(1);
+        h.record.set({ id: 1, company_id: 1, contract_id: 9 });
+      });
+      await answerOptions(cascade, 'api/clients/1/');
+      await wait(10);
+      http
+        .expectOne((r) => r.url === 'api/contracts/' && r.params.get('company') === '1')
+        .flush({ count: 1, results: [{ id: 9, name: 'Contract A1' }] });
+      await settle();
+      expect((control('contract_id') as unknown as HTMLSelectElement).value).not.toBe('');
+      await choose('company_id', 'Beta');
+      await wait(200);
+      http.expectOne((r) => r.params.get('company') === '2').flush({ count: 0, results: [] });
+      await settle();
+      expect(texts('contract_id')).toEqual(['No contracts']);
+      await submit();
+      const req = http.expectOne({ method: 'PATCH', url: 'api/clients/1/' });
+      expect(req.request.body).not.toHaveProperty('contract_id');
+      req.flush({});
+    });
+
+    it('keeps the saved value when the choices cannot be loaded, and says so under the field', async () => {
+      await create((h) => {
+        h.dependencies.set([dependency]);
+        h.recordId.set(1);
+        h.record.set({ id: 1, company_id: 1, contract_id: 9 });
+      });
+      await answerOptions(cascade, 'api/clients/1/');
+      await wait(10);
+      http
+        .expectOne((r) => r.url === 'api/contracts/' && r.params.get('company') === '1')
+        .flush('boom', { status: 500, statusText: 'x' });
+      await settle();
+      const message = 'The options could not be loaded. The saved value is kept.';
+      expect(described('contract_id')).toContain(message);
+      await submit();
+      const req = http.expectOne({ method: 'PATCH', url: 'api/clients/1/' });
+      expect(String(req.request.body.contract_id)).toBe('9');
+      req.flush({});
+      await settle();
+      // una risposta valida dopo un nuovo cambio toglie l'avviso
+      await choose('company_id', 'Beta');
+      await wait(200);
+      http
+        .expectOne((r) => r.params.get('company') === '2')
+        .flush({ count: 1, results: [{ id: 5, name: 'Contract B1' }] });
+      await settle();
+      expect(control('contract_id').getAttribute('aria-describedby')).toBeNull();
+      expect(el.textContent).not.toContain(message);
+    });
+
+    it('reads every page of the choices', async () => {
+      await create((h) => h.dependencies.set([dependency]));
+      await answerOptions(cascade);
+      await choose('company_id', 'Alfa');
+      await wait(200);
+      http
+        .expectOne((r) => r.url === 'api/contracts/' && r.params.get('page') === '1')
+        .flush({ count: 2, results: [{ id: 1, name: 'One' }] });
+      await settle();
+      http
+        .expectOne((r) => r.url === 'api/contracts/' && r.params.get('page') === '2')
+        .flush({ count: 2, results: [{ id: 2, name: 'Two' }] });
+      await settle();
+      expect(texts('contract_id')).toEqual(['Select…', 'One', 'Two']);
+    });
+  });
+
+  describe('opening hours', () => {
+    it('loads the opening hours field only when the form asks for it', async () => {
+      await create();
+      await answerOptions(
+        actions({ hours: { type: 'opening_hours', label: 'Opening hours', required: false } }),
+      );
+      expect(el.querySelector('fmc-opening-hours-field')).not.toBeNull();
+      await submit();
+      const req = http.expectOne({ method: 'POST', url: 'api/clients/' });
+      expect(req.request.body).toEqual({});
+      req.flush({});
+    });
+
+    it('gives the errors of a day to the field and keeps the rest in the message', async () => {
+      await create();
+      await answerOptions(
+        actions({
+          hours: { type: 'opening_hours', label: 'Opening hours' },
+          name: { type: 'string', label: 'Name', max_length: 5 },
+        }),
+      );
+      await submit();
+      http
+        .expectOne({ method: 'POST', url: 'api/clients/' })
+        .flush(
+          { hours: { friday: ['Closes before it opens.'] } },
+          { status: 400, statusText: 'Bad Request' },
+        );
+      await settle();
+      expect(el.querySelector('fmc-opening-hours-field')!.textContent).toContain(
+        'Closes before it opens.',
+      );
+    });
+  });
+});

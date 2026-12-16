@@ -1,0 +1,283 @@
+@if (!embedded()) {
+  <header class="fmc-crud-head">
+    <div class="fmc-crud-heading">
+      <h1 class="fmc-crud-title">{{ config().title }}</h1>
+      @if (config().subtitle) {
+        <p class="fmc-crud-subtitle">{{ config().subtitle }}</p>
+      }
+    </div>
+    @if (canCreate()) {
+      <ng-container [ngTemplateOutlet]="newButton" />
+    }
+  </header>
+} @else if (canCreate()) {
+  <div class="fmc-crud-toolbar">
+    <ng-container [ngTemplateOutlet]="newButton" />
+  </div>
+}
+
+<!-- Barra dei filtri: gli stessi campi dei form (@fmc/ui/form). Nell'elenco incorporato non c'è,
+     i filtri li dà la pagina che lo ospita (UI66) -->
+@if (!embedded() && filters().length) {
+  <div class="fmc-crud-filters" role="group" [attr.aria-label]="texts.filters">
+    @for (f of filters(); track f.key) {
+      @switch (f.type ?? 'text') {
+        @case ('select') {
+          <fmc-select-field
+            class="fmc-crud-filter"
+            [fieldId]="fieldId(f.key)"
+            [label]="f.label"
+            [options]="filterChoices()[f.key]"
+            [emptyLabel]="f.emptyLabel ?? texts.all"
+            [ngModel]="filterValues()[f.key] || null"
+            (ngModelChange)="setFilter(f.key, $event, true)"
+          />
+        }
+        @case ('date') {
+          <fmc-date-field
+            class="fmc-crud-filter"
+            [fieldId]="fieldId(f.key)"
+            [label]="f.label"
+            [ngModel]="filterValues()[f.key] || null"
+            (ngModelChange)="setFilter(f.key, $event, true)"
+          />
+        }
+        @case ('datetime-range') {
+          <fmc-date-field
+            class="fmc-crud-filter"
+            [fieldId]="fieldId(f.key)"
+            [label]="rangeLabel(texts.rangeFrom, f)"
+            [withTime]="true"
+            [ngModel]="filterValues()[f.key] || null"
+            (ngModelChange)="setFilter(f.key, $event, true)"
+          />
+          @if (f.keyTo; as keyTo) {
+            <fmc-date-field
+              class="fmc-crud-filter"
+              [fieldId]="fieldId(keyTo)"
+              [label]="rangeLabel(texts.rangeTo, f)"
+              [withTime]="true"
+              [ngModel]="filterValues()[keyTo] || null"
+              (ngModelChange)="setFilter(keyTo, $event, true)"
+            />
+          }
+        }
+        @default {
+          <fmc-text-field
+            class="fmc-crud-filter"
+            [fieldId]="fieldId(f.key)"
+            [label]="f.label"
+            [placeholder]="f.placeholder ?? texts.search"
+            [ngModel]="filterValues()[f.key] || null"
+            (ngModelChange)="setFilter(f.key, $event, false)"
+          />
+        }
+      }
+    }
+    <!-- UI65: il pulsante spento non riceve il puntatore né il Tab. Il motivo sta nel contenitore
+         (suggerimento, raggiungibile da tastiera) e in un testo per i lettori di schermo che il
+         pulsante e il contenitore indicano con aria-describedby -->
+    <span
+      class="fmc-crud-reset"
+      [class.tooltip]="!filtersChanged()"
+      [class.fmc-disabled-reason]="!filtersChanged()"
+      [attr.data-tip]="filtersChanged() ? null : texts.resetDisabled"
+      [attr.tabindex]="filtersChanged() ? null : 0"
+      [attr.aria-describedby]="filtersChanged() ? null : resetReasonId"
+    >
+      <button
+        type="button"
+        class="btn btn-outline btn-sm fmc-crud-reset-button"
+        [disabled]="!filtersChanged()"
+        [attr.aria-describedby]="filtersChanged() ? null : resetReasonId"
+        (click)="resetFilters()"
+      >
+        <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+        {{ texts.reset }}
+      </button>
+    </span>
+    @if (!filtersChanged()) {
+      <span class="sr-only" [id]="resetReasonId">{{ texts.resetDisabled }}</span>
+    }
+  </div>
+}
+
+@if (loadError()) {
+  <!-- Con l'errore la tabella non c'è (una tabella vuota direbbe «nessun elemento» invece di «non
+       caricato»): «Riprova» sparisce al clic, quindi il focus lo riporta la pagina a ricarica
+       finita, su questo riquadro se fallisce ancora, altrimenti sulla tabella (tabindex -1: si
+       raggiunge solo da codice) -->
+  <div class="alert alert-error alert-soft fmc-crud-error" role="alert" tabindex="-1">
+    <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+    <span>{{ loadError() }}</span>
+    <button type="button" class="btn btn-outline btn-sm fmc-crud-retry" (click)="retry()">
+      {{ texts.retry }}
+    </button>
+  </div>
+} @else {
+  <!-- Le eccezioni del progetto (celle, dettaglio di riga) si scrivono dentro <fmc-crud-page> e
+       qui passano alla tabella con lo stesso contesto -->
+  <fmc-data-table
+    [columns]="config().columns"
+    [rows]="rows()"
+    [options]="tableOptions()"
+    [loading]="loading()"
+    [ordering]="ordering()"
+    (orderingChange)="ordering.set($event)"
+    (view)="openView($event)"
+    (copyRow)="startCopy($event)"
+    (edit)="startEdit($event)"
+    (remove)="askDelete($event)"
+    (rowAction)="onRowAction($event)"
+    (download)="download($event)"
+    (selectionChange)="selectionChange.emit($event)"
+  >
+    @for (cell of cellTemplates(); track cell) {
+      <ng-template
+        [fmcCell]="cell.key()"
+        let-row
+        let-column="column"
+        let-value="value"
+        let-i="index"
+      >
+        <ng-container
+          [ngTemplateOutlet]="cell.template"
+          [ngTemplateOutletContext]="{
+            $implicit: row,
+            row: row,
+            column: column,
+            value: value,
+            index: i,
+          }"
+        />
+      </ng-template>
+    }
+    @if (detailTemplate(); as detail) {
+      <ng-template fmcRowDetail let-row let-i="index">
+        <ng-container
+          [ngTemplateOutlet]="detail.template"
+          [ngTemplateOutletContext]="{ $implicit: row, row: row, index: i }"
+        />
+      </ng-template>
+    }
+  </fmc-data-table>
+
+  @if (showPager()) {
+    <fmc-paginator
+      class="fmc-crud-pager"
+      [page]="page()"
+      [pageSize]="pageSize()"
+      [total]="count()"
+      [pageSizeOptions]="pageSizes()"
+      [report]="texts.paginator.report"
+      [navLabel]="texts.paginator.nav"
+      [firstLabel]="texts.paginator.first"
+      [prevLabel]="texts.paginator.prev"
+      [nextLabel]="texts.paginator.next"
+      [lastLabel]="texts.paginator.last"
+      [pageLabel]="texts.paginator.page"
+      [sizeLabel]="texts.paginator.size"
+      [gotoLabel]="texts.paginator.goto"
+      [gotoButton]="texts.paginator.gotoButton"
+      [gotoError]="texts.paginator.gotoError"
+      (pageChange)="changePage($event)"
+    />
+  }
+}
+
+<ng-template #newButton>
+  <button type="button" class="btn btn-primary btn-sm fmc-crud-new" (click)="startCreate()">
+    <i class="bi bi-plus-lg" aria-hidden="true"></i>
+    {{ config().newLabel ?? texts.new }}
+  </button>
+</ng-template>
+
+<!-- Nuovo e modifica: il form dai metadati in una finestra. Il clic fuori non la chiude; Esc, la X e
+     «Annulla» chiedono conferma se ci sono modifiche (U05) -->
+<fmc-form-dialog
+  #formDialog
+  [visible]="formState() !== null"
+  [header]="formTitle()"
+  [width]="config().form?.width ?? formWidth"
+  [dirty]="formDirty()"
+  [closeLabel]="texts.close"
+  [discardTitle]="texts.discardTitle"
+  [discardMessage]="texts.discardMessage"
+  [discardLabel]="texts.discard"
+  [keepLabel]="texts.keep"
+  (cancelled)="closeForm()"
+  (hidden)="restoreFocus()"
+>
+  @if (formState(); as state) {
+    <fmc-meta-form
+      [path]="config().path"
+      [record]="state.record"
+      [prefill]="state.prefill"
+      [cells]="config().form?.cells ?? {}"
+      [dependencies]="config().form?.dependencies ?? []"
+      [groupNotes]="config().form?.groupNotes ?? {}"
+      [lockedFields]="config().form?.lockedFields ?? []"
+      [context]="context()"
+      [focusFirst]="true"
+      (saved)="formSaved($event)"
+      (cancelled)="formDialog.requestClose('cancel-button')"
+      (dirtyChange)="formDirty.set($event)"
+    >
+      @for (section of sectionTemplates(); track section) {
+        <ng-template [fmcFormSection]="section.key()" let-form>
+          <ng-container
+            [ngTemplateOutlet]="section.template"
+            [ngTemplateOutletContext]="{ $implicit: form, form: form }"
+          />
+        </ng-template>
+      }
+      @if (conflictsTemplate(); as conflicts) {
+        <ng-template fmcConflicts let-body="body" let-detail="detail" let-list="conflicts">
+          <ng-container
+            [ngTemplateOutlet]="conflicts.template"
+            [ngTemplateOutletContext]="{
+              $implicit: body,
+              body: body,
+              detail: detail,
+              conflicts: list,
+            }"
+          />
+        </ng-template>
+      }
+    </fmc-meta-form>
+  }
+</fmc-form-dialog>
+
+<!-- Eliminazione e azioni di riga con conferma: una sola finestra. Un errore del server (il `400`
+     di ProtectedError con i record collegati) resta qui dentro -->
+<fmc-confirm-dialog
+  [visible]="pending() !== null"
+  [header]="confirmView().header"
+  [message]="confirmView().message"
+  [confirmLabel]="confirmView().confirmLabel"
+  [cancelLabel]="texts.cancel"
+  [closeLabel]="texts.close"
+  [danger]="confirmView().danger"
+  [busy]="busy()"
+  [error]="confirmError()"
+  (confirmed)="confirm()"
+  (cancelled)="cancelPending()"
+  (hidden)="restoreFocus()"
+/>
+
+<!-- Dettaglio in sola lettura (`canView`) -->
+<fmc-dialog
+  [visible]="viewing() !== null"
+  [header]="viewTitle()"
+  [closeLabel]="texts.close"
+  (closed)="viewing.set(null)"
+>
+  <dl class="fmc-crud-detail">
+    @for (item of viewRows(); track $index) {
+      <div class="fmc-crud-detail-item">
+        <dt>{{ item.label }}</dt>
+        <dd>{{ item.value }}</dd>
+      </div>
+    }
+  </dl>
+</fmc-dialog>

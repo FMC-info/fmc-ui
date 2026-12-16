@@ -1,0 +1,711 @@
+import { NgTemplateOutlet } from '@angular/common';
+import type { HttpContext } from '@angular/common/http';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  contentChild,
+  contentChildren,
+  DestroyRef,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  linkedSignal,
+  LOCALE_ID,
+  output,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
+import { FmcConfirmDialog, FmcDialog, FmcFormDialog } from '@fmc/ui/dialog';
+import { FmcToastService } from '@fmc/ui/feedback';
+import { downloadBlob } from '@fmc/ui/files';
+import { FmcDateField, FmcSelectField, FmcTextField, type FmcOption } from '@fmc/ui/form';
+import { FmcCrudApi, fmcPathSegment, type FmcId } from '@fmc/ui/http';
+import { FmcConflicts, FmcFormSection, FmcMetaForm } from '@fmc/ui/meta-form';
+import { FmcPaginator, type FmcPageChange } from '@fmc/ui/paginator';
+import {
+  FMC_TABLE_FORMATS,
+  FMC_TABLE_TEXTS,
+  FmcCell,
+  FmcDataTable,
+  FmcRowDetail,
+  fmcResolve,
+  fmcTableFormat,
+  type FmcDownloadEvent,
+  type FmcRowActionEvent,
+} from '@fmc/ui/table';
+import {
+  catchError,
+  distinctUntilChanged,
+  map,
+  Observable,
+  of,
+  Subscription,
+  switchMap,
+  tap,
+} from 'rxjs';
+import {
+  FMC_CRUD_FILTER_DEBOUNCE_MS,
+  FMC_CRUD_PAGE_SIZE,
+  fmcDetailRows,
+  fmcErrorDetail,
+  fmcFilterChoice,
+  fmcFilterOptions,
+  fmcFiltersChanged,
+  fmcLastPage,
+  fmcListErrorText,
+  fmcListParams,
+  fmcPageSizes,
+  fmcRecordName,
+  fmcSameParams,
+  fmcShowPager,
+  fmcTableOptions,
+  type FmcCrudParams,
+  type FmcCrudParamValue,
+} from './crud-logic';
+import { FMC_CRUD_TEXTS } from './crud-texts';
+import type { FmcCrudConfig, FmcCrudFilter, FmcCrudRowAction } from './crud-types';
+
+/** Righe per richiesta quando si caricano le scelte di un filtro: si scorrono tutte le pagine. */
+const OPTIONS_PAGE_SIZE = 200;
+const FORM_WIDTH = 'min(960px, 96vw)';
+const TOAST_LIFE = 4000;
+
+type Pending<T extends object> =
+  { kind: 'delete'; row: T } | { kind: 'action'; row: T; action: FmcCrudRowAction<T> };
+
+interface Request {
+  path: string;
+  params: FmcCrudParams;
+  tick: number;
+}
+
+let nextId = 0;
+
+/**
+ * Pagina di gestione guidata da una configurazione (U02): una tabella da gestire è un oggetto
+ * `FmcCrudConfig` e questo componente. Il progetto lo monta con la sua funzione `crud(CONFIG)`
+ * nelle rotte; il pacchetto non conosce le rotte.
+ *
+ *   <fmc-crud-page [config]="CLIENTS" (createRequested)="…" />
+ *
+ * - **Elenco**: `FmcCrudApi.list` con i parametri di `fmcListParams`. Una richiesta nuova annulla
+ *   la precedente (A18, `switchMap`): una risposta lenta non sovrascrive quella più recente. Cambiare
+ *   un filtro, l'ordinamento, le righe per pagina o `externalFilters` riporta alla pagina 1, e lo fa
+ *   un segnale collegato alla loro chiave, non un `set` da ricordare. Un filtro di testo parte
+ *   350 ms dopo l'ultimo tasto; i filtri a scelta e di data subito. «Reset» è spento, con il motivo
+ *   (UI65), finché i filtri sono quelli di partenza.
+ * - **Nuovo e modifica**: `fmc-meta-form` dentro `fmc-form-dialog` (U05): con modifiche non salvate
+ *   Esc, la X e «Annulla» chiedono prima conferma. Dopo il salvataggio la finestra si chiude, un toast
+ *   dà l'esito e l'elenco si ricarica. Con `externalForm` la finestra non c'è: la pagina emette
+ *   `createRequested`, `editRequested` e `copyRequested`.
+ * - **Eliminazione e azioni di riga con conferma**: `fmc-confirm-dialog`. L'eliminazione è `danger`;
+ *   un `400` (il `ProtectedError` con i record collegati) lascia aperta la finestra con il `detail`
+ *   del server. Un'azione con `action` fa un POST a `<path><id>/<action>/`; senza, la pagina emette
+ *   `rowAction`.
+ * - **Download**: colonne `download` e `downloads`, con `FmcCrudApi.download` e il nome dato dal
+ *   backend (D50).
+ * - **Eccezioni** (K02): i modelli `fmcCell` e `fmcRowDetail` della tabella e `fmcFormSection` e
+ *   `fmcConflicts` del form si scrivono dentro `<fmc-crud-page>` e la pagina li inoltra.
+ * - `reload()` ricarica l'elenco; con `embedded` la pagina non ha intestazione né filtri propri.
+ *
+ * Gli errori di richiesta li mostra la pagina (riquadro con «Riprova», messaggi nelle finestre, toast):
+ * un progetto con un interceptor globale passa in `context` il contesto che gli dice di non
+ * ripeterli. Solo da sinistra a destra (niente RTL).
+ */
+@Component({
+  selector: 'fmc-crud-page',
+  imports: [
+    NgTemplateOutlet,
+    FormsModule,
+    FmcCell,
+    FmcConflicts,
+    FmcConfirmDialog,
+    FmcDataTable,
+    FmcDateField,
+    FmcDialog,
+    FmcFormDialog,
+    FmcFormSection,
+    FmcMetaForm,
+    FmcPaginator,
+    FmcRowDetail,
+    FmcSelectField,
+    FmcTextField,
+  ],
+  templateUrl: './crud-page.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'fmc-crud' },
+})
+export class FmcCrudPage<T extends object = object> {
+  readonly config = input.required<FmcCrudConfig<T>>();
+  /** I filtri della pagina che ospita un elenco incorporato: si sommano ai propri e riportano alla pagina 1. */
+  readonly externalFilters = input<Readonly<Record<string, FmcCrudParamValue>>>({});
+  /** Contesto delle richieste, per chi mostra da sé gli errori (lo legge l'interceptor del progetto). */
+  readonly context = input<HttpContext | null>(null);
+
+  /** Con `externalForm`: «Nuovo». */
+  readonly createRequested = output<void>();
+  /** Con `externalForm`: la modifica di una riga. */
+  readonly editRequested = output<T>();
+  /** Con `externalForm`: la copia di una riga come nuovo record. */
+  readonly copyRequested = output<T>();
+  /** Un'azione di riga senza `action`: la esegue chi ospita la pagina. */
+  readonly rowAction = output<FmcRowActionEvent<T>>();
+  readonly selectionChange = output<T[]>();
+  /** Dopo un salvataggio riuscito: la risposta del server. */
+  readonly saved = output<unknown>();
+  /** Dopo un'eliminazione riuscita: la riga eliminata. */
+  readonly removed = output<T>();
+
+  // I modelli che il progetto scrive dentro `<fmc-crud-page>`: la pagina li inoltra alla tabella e al form
+  protected readonly cellTemplates = contentChildren(FmcCell);
+  protected readonly detailTemplate = contentChild(FmcRowDetail);
+  protected readonly sectionTemplates = contentChildren(FmcFormSection);
+  protected readonly conflictsTemplate = contentChild(FmcConflicts);
+  private readonly table = viewChild(FmcDataTable);
+
+  private readonly api = inject(FmcCrudApi);
+  private readonly toasts = inject(FmcToastService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly locale = inject(LOCALE_ID);
+  private readonly tableFormats = inject(FMC_TABLE_FORMATS);
+  private readonly tableTexts = inject(FMC_TABLE_TEXTS);
+  protected readonly texts = inject(FMC_CRUD_TEXTS);
+  private readonly uid = `fmc-crud-${nextId++}`;
+  protected readonly resetReasonId = `${this.uid}-reset-reason`;
+  protected readonly formWidth = FORM_WIDTH;
+
+  // --- Elenco --------------------------------------------------------------------------------
+
+  /** Ciò che si vede nei campi dei filtri; quello che si chiede al server è `appliedFilters`. */
+  protected readonly filterValues = linkedSignal<Record<string, string>>(() => ({
+    ...this.config().defaultFilters,
+  }));
+  private readonly appliedFilters = linkedSignal<Record<string, string>>(() => ({
+    ...this.config().defaultFilters,
+  }));
+  protected readonly ordering = linkedSignal(() => this.config().defaultOrdering ?? '');
+  protected readonly pageSize = linkedSignal(() => this.config().pageSize ?? FMC_CRUD_PAGE_SIZE);
+
+  // La pagina torna alla prima da sola quando cambia ciò che cambia l'elenco: così nessun gestore
+  // deve ricordarsi di riportarla (A18: una richiesta sola, non una per la pagina vecchia e una per la nuova)
+  private readonly listKey = computed(() =>
+    JSON.stringify([
+      this.appliedFilters(),
+      this.ordering(),
+      this.pageSize(),
+      this.externalFilters(),
+      this.config().path,
+    ]),
+  );
+  protected readonly page = linkedSignal<string, number>({
+    source: this.listKey,
+    computation: () => 1,
+  });
+
+  private readonly reloadTick = signal(0);
+  protected readonly rows = signal<readonly T[]>([]);
+  protected readonly count = signal(0);
+  protected readonly loading = signal(true);
+  protected readonly loadError = signal('');
+
+  private readonly request = computed<Request>(() => {
+    const config = this.config();
+    return {
+      path: config.path,
+      tick: this.reloadTick(),
+      params: fmcListParams({
+        fixed: config.fixedParams,
+        external: this.externalFilters(),
+        filters: this.appliedFilters(),
+        defaults: config.defaultFilters,
+        paginated: config.paginated,
+        page: this.page(),
+        pageSize: this.pageSize(),
+        ordering: this.ordering(),
+      }),
+    };
+  });
+
+  protected readonly embedded = computed(() => this.config().embedded === true);
+  protected readonly canCreate = computed(() => this.config().canCreate !== false);
+  protected readonly filters = computed(() => this.config().filters ?? []);
+  protected readonly tableOptions = computed(() =>
+    fmcTableOptions(this.config(), this.texts.empty),
+  );
+  protected readonly pageSizes = computed(() =>
+    fmcPageSizes(this.config().pageSizeOptions, this.pageSize()),
+  );
+  protected readonly showPager = computed(() =>
+    fmcShowPager(this.config().paginated === true, this.count(), this.pageSizes()),
+  );
+  protected readonly filtersChanged = computed(() =>
+    fmcFiltersChanged(this.filterValues(), this.config().defaultFilters),
+  );
+
+  // --- Scelte dei filtri da un endpoint ------------------------------------------------------
+
+  private readonly loadedOptions = signal<Record<string, readonly FmcOption[]>>({});
+  protected readonly filterChoices = computed<Record<string, FmcOption<string>[]>>(() => {
+    const loaded = this.loadedOptions();
+    return Object.fromEntries(
+      this.filters().map((f) => [f.key, fmcFilterOptions(f, loaded[f.key])]),
+    );
+  });
+  private optionsSub = new Subscription();
+
+  private filterTimer: ReturnType<typeof setTimeout> | undefined;
+
+  // Chi ha chiesto la ricarica sa che il suo pulsante potrebbe sparire con le righe nuove: a elenco
+  // arrivato `settleFocus` controlla che il focus non sia finito sul corpo della pagina
+  private focusAfterLoad: 'retry' | 'restore' | null = null;
+
+  // --- Form, conferme, dettaglio -------------------------------------------------------------
+
+  protected readonly formState = signal<{
+    record: Record<string, unknown> | null;
+    prefill: Record<string, unknown> | null;
+  } | null>(null);
+  protected readonly formDirty = signal(false);
+  protected readonly formTitle = computed(() => {
+    const config = this.config();
+    return this.formState()?.record
+      ? fmcTableFormat(this.texts.editTitle, { singular: config.singular })
+      : (config.newLabel ?? this.texts.new);
+  });
+
+  protected readonly pending = signal<Pending<T> | null>(null);
+  protected readonly busy = signal(false);
+  protected readonly confirmError = signal('');
+  private readonly actionRunning = signal(false);
+  protected readonly confirmView = computed(() => {
+    const pending = this.pending();
+    const singular = this.config().singular;
+    if (!pending)
+      return { header: '', message: '', confirmLabel: this.texts.confirm, danger: false };
+    const name = this.recordName(pending.row) || singular;
+    if (pending.kind === 'delete') {
+      return {
+        header: fmcTableFormat(this.texts.deleteTitle, { singular }),
+        message: fmcTableFormat(this.texts.deleteMessage, { name }),
+        confirmLabel: this.texts.delete,
+        danger: true,
+      };
+    }
+    const confirm = pending.action.confirm;
+    return {
+      header: confirm?.title ?? '',
+      message: fmcTableFormat(confirm?.message ?? '', { name }),
+      confirmLabel: confirm?.confirmLabel ?? this.texts.confirm,
+      danger: !!confirm?.danger,
+    };
+  });
+
+  protected readonly viewing = signal<T | null>(null);
+  protected readonly viewTitle = computed(() =>
+    fmcTableFormat(this.texts.viewTitle, { singular: this.config().singular }),
+  );
+  protected readonly viewRows = computed(() => {
+    const row = this.viewing();
+    return row
+      ? fmcDetailRows(
+          this.config().columns,
+          row,
+          { locale: this.locale, formats: this.tableFormats },
+          this.tableTexts,
+        )
+      : [];
+  });
+
+  constructor() {
+    // Un elenco alla volta (A18): switchMap annulla la richiesta precedente, e un'uguale non si rifà
+    toObservable(this.request)
+      .pipe(
+        distinctUntilChanged(
+          (a, b) => a.tick === b.tick && a.path === b.path && fmcSameParams(a.params, b.params),
+        ),
+        tap(() => {
+          this.loading.set(true);
+          this.loadError.set('');
+        }),
+        switchMap((request) =>
+          this.api.list<T>(request.path, request.params, this.context() ?? undefined).pipe(
+            map((result) => ({ result, err: null })),
+            catchError((err: unknown) => of({ result: null, err })),
+          ),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe(({ result, err }) => {
+        this.loading.set(false);
+        if (!result) {
+          this.rows.set([]);
+          this.count.set(0);
+          this.loadError.set(fmcListErrorText(err, this.filters(), this.texts.loadError));
+          this.settleFocus();
+          return;
+        }
+        this.rows.set(result.results);
+        this.count.set(result.count);
+        // L'ultima riga dell'ultima pagina eliminata: si torna all'ultima che c'è
+        const last = fmcLastPage(result.count, this.pageSize());
+        if (this.config().paginated && this.page() > last) this.page.set(last);
+        else this.settleFocus();
+      });
+
+    effect(() => {
+      const filters = this.filters();
+      untracked(() => this.loadFilterOptions(filters));
+    });
+
+    this.destroyRef.onDestroy(() => {
+      clearTimeout(this.filterTimer);
+      this.optionsSub.unsubscribe();
+    });
+  }
+
+  /** Ricarica l'elenco com'è (stessi filtri, stessa pagina). */
+  reload(): void {
+    this.reloadTick.update((n) => n + 1);
+  }
+
+  /** «Riprova»: il pulsante sparisce al clic, a ricarica finita il focus lo riporta `settleFocus`. */
+  protected retry(): void {
+    this.focusAfterLoad = 'retry';
+    this.reload();
+  }
+
+  /** Toglie la scelta delle righe (dopo un'operazione di gruppo riuscita). */
+  clearSelection(): void {
+    this.table()?.clearSelection();
+  }
+
+  // --- Filtri --------------------------------------------------------------------------------
+
+  protected fieldId(key: string): string {
+    return `${this.uid}-${key}`;
+  }
+
+  protected rangeLabel(template: string, filter: FmcCrudFilter): string {
+    return fmcTableFormat(template, { label: filter.label });
+  }
+
+  /** Un filtro di testo parte dopo una pausa dall'ultimo tasto; gli altri subito. */
+  protected setFilter(key: string, value: unknown, immediate: boolean): void {
+    const text = value === null || value === undefined ? '' : String(value);
+    this.filterValues.update((values) => ({ ...values, [key]: text }));
+    clearTimeout(this.filterTimer);
+    if (immediate) this.applyFilters();
+    else {
+      this.filterTimer = setTimeout(() => this.applyFilters(), FMC_CRUD_FILTER_DEBOUNCE_MS);
+    }
+  }
+
+  private applyFilters(): void {
+    this.appliedFilters.set({ ...this.filterValues() });
+  }
+
+  protected resetFilters(): void {
+    clearTimeout(this.filterTimer);
+    const start = { ...this.config().defaultFilters };
+    this.filterValues.set(start);
+    this.appliedFilters.set({ ...start });
+    // Il pulsante si spegne: il focus torna al primo filtro invece di perdersi
+    afterNextRender(
+      () =>
+        this.host.nativeElement.querySelector<HTMLElement>('.fmc-crud-filters .fmc-input')?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  private loadFilterOptions(filters: readonly FmcCrudFilter[]): void {
+    this.optionsSub.unsubscribe();
+    this.optionsSub = new Subscription();
+    this.loadedOptions.set({});
+    for (const filter of filters) {
+      if (!filter.optionsPath) continue;
+      this.optionsSub.add(
+        this.allPages(filter.optionsPath).subscribe((rows) =>
+          this.loadedOptions.update((all) => ({
+            ...all,
+            [filter.key]: rows.map((row) => fmcFilterChoice(filter, row)),
+          })),
+        ),
+      );
+    }
+  }
+
+  private allPages(path: string): Observable<unknown[]> {
+    const context = this.context() ?? undefined;
+    const page = (n: number, seen: unknown[]): Observable<unknown[]> =>
+      this.api.list<unknown>(path, { page: n, page_size: OPTIONS_PAGE_SIZE }, context).pipe(
+        switchMap(({ count, results }) => {
+          const all = [...seen, ...results];
+          return results.length && all.length < count ? page(n + 1, all) : of(all);
+        }),
+        // Le scelte di un filtro non sono la pagina: l'errore lo dice l'interceptor del progetto
+        // e l'elenco si carica lo stesso, con il filtro senza scelte
+        catchError(() => of(seen)),
+      );
+    return page(1, []);
+  }
+
+  // --- Paginazione e ordinamento -------------------------------------------------------------
+
+  protected changePage(event: FmcPageChange): void {
+    // Cambiare le righe per pagina riporta alla prima (lo fa la chiave dell'elenco)
+    if (event.pageSize !== this.pageSize()) this.pageSize.set(event.pageSize);
+    else this.page.set(event.page);
+  }
+
+  // --- Form ----------------------------------------------------------------------------------
+
+  protected startCreate(): void {
+    if (this.config().externalForm) this.createRequested.emit();
+    else this.openForm(null, null);
+  }
+
+  protected startEdit(row: T): void {
+    if (this.config().externalForm) this.editRequested.emit(row);
+    else this.openForm(row, null);
+  }
+
+  protected startCopy(row: T): void {
+    if (this.config().externalForm) this.copyRequested.emit(row);
+    else this.openForm(null, row);
+  }
+
+  private openForm(record: T | null, prefill: T | null): void {
+    this.formDirty.set(false);
+    this.formState.set({
+      record: record as Record<string, unknown> | null,
+      prefill: prefill as Record<string, unknown> | null,
+    });
+  }
+
+  protected closeForm(): void {
+    this.formState.set(null);
+    this.formDirty.set(false);
+  }
+
+  protected formSaved(response: unknown): void {
+    // La finestra si chiude prima del toast: un toast sotto una finestra modale non si leggerebbe
+    this.closeForm();
+    this.notify(this.texts.saved);
+    this.focusAfterLoad = 'restore';
+    this.reload();
+    this.saved.emit(response);
+  }
+
+  /**
+   * Chiusa la finestra il focus torna a chi l'ha aperta (lo fa la finestra); se non c'è più (la riga
+   * si è ridisegnata o eliminata), a «Nuovo» o, senza, alla tabella: mai al corpo della pagina.
+   */
+  protected restoreFocus(): void {
+    if (this.focusIsLost()) this.focusStart(true);
+  }
+
+  private focusIsLost(): boolean {
+    const active = document.activeElement;
+    return !active || active === document.body || !active.isConnected;
+  }
+
+  /** `error`: il riquadro dell'errore, se c'è; poi «Nuovo» (se `preferNew`) o la regione della tabella. */
+  private focusStart(preferNew: boolean, error = false): void {
+    const root = this.host.nativeElement;
+    const box = error ? root.querySelector<HTMLElement>('.fmc-crud-error') : null;
+    if (box) {
+      box.focus();
+      return;
+    }
+    const create = preferNew ? root.querySelector<HTMLElement>('.fmc-crud-new') : null;
+    if (create) create.focus();
+    else this.table()?.focus();
+  }
+
+  /**
+   * A elenco arrivato dopo «Riprova», un'eliminazione o un'azione: se il pulsante che l'ha
+   * lanciata non c'è più il focus non resta sul corpo della pagina (WCAG 2.4.3). Dopo un errore va
+   * al riquadro dell'errore; dopo «Riprova» riuscito alla tabella; negli altri casi a «Nuovo».
+   */
+  private settleFocus(): void {
+    const mode = this.focusAfterLoad;
+    if (!mode) return;
+    this.focusAfterLoad = null;
+    afterNextRender(
+      () => {
+        if (!this.focusIsLost()) return;
+        this.focusStart(mode === 'restore', this.loadError() !== '');
+      },
+      { injector: this.injector },
+    );
+  }
+
+  // --- Dettaglio -----------------------------------------------------------------------------
+
+  protected openView(row: T): void {
+    this.viewing.set(row);
+  }
+
+  // --- Eliminazione e azioni di riga ---------------------------------------------------------
+
+  protected askDelete(row: T): void {
+    this.confirmError.set('');
+    this.pending.set({ kind: 'delete', row });
+  }
+
+  protected onRowAction(event: FmcRowActionEvent<T>): void {
+    const action = this.config().rowActions?.find((a) => a.key === event.action.key);
+    if (!action?.action) {
+      this.rowAction.emit(event);
+      return;
+    }
+    if (action.confirm) {
+      this.confirmError.set('');
+      this.pending.set({ kind: 'action', row: event.row, action });
+    } else {
+      this.runAction(action, event.row);
+    }
+  }
+
+  protected cancelPending(): void {
+    if (this.busy()) return;
+    this.pending.set(null);
+  }
+
+  /** «Conferma» dell'eliminazione o dell'azione: un solo invio alla volta; un errore resta nella finestra. */
+  protected confirm(): void {
+    const pending = this.pending();
+    if (!pending || this.busy()) return;
+    this.confirmError.set('');
+    const path = this.config().path;
+    const id = this.idOf(pending.row);
+    // Una riga senza id (rowKey sbagliato, campo non serializzato) non ha un indirizzo: niente
+    // richiesta a `clients/undefined/`, l'errore resta nella finestra
+    if (id === null) {
+      this.confirmError.set(
+        pending.kind === 'delete' ? this.texts.deleteError : this.texts.actionError,
+      );
+      return;
+    }
+    this.busy.set(true);
+    const context = this.context() ?? undefined;
+    const call: Observable<unknown> =
+      pending.kind === 'delete'
+        ? this.api.remove(path, id, context)
+        : this.api.action<unknown>(path, id, pending.action.action ?? '', {}, context);
+    call.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.pending.set(null);
+        this.notify(
+          pending.kind === 'delete'
+            ? this.texts.deleted
+            : (pending.action.doneMessage ?? this.texts.actionDone),
+        );
+        this.focusAfterLoad = 'restore';
+        this.reload();
+        if (pending.kind === 'delete') this.removed.emit(pending.row);
+      },
+      error: (err: unknown) => {
+        this.busy.set(false);
+        this.confirmError.set(
+          fmcErrorDetail(err) ??
+            (pending.kind === 'delete' ? this.texts.deleteError : this.texts.actionError),
+        );
+      },
+    });
+  }
+
+  /** Un'azione senza conferma: parte subito, e l'esito è un toast (anche l'errore, non c'è una finestra). */
+  private runAction(action: FmcCrudRowAction<T>, row: T): void {
+    if (this.actionRunning()) return;
+    const id = this.idOf(row);
+    if (id === null) {
+      this.toasts.add({ severity: 'error', summary: this.texts.actionError, life: TOAST_LIFE });
+      return;
+    }
+    this.actionRunning.set(true);
+    this.api
+      .action<unknown>(this.config().path, id, action.action ?? '', {}, this.context() ?? undefined)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.actionRunning.set(false);
+          this.notify(action.doneMessage ?? this.texts.actionDone);
+          this.focusAfterLoad = 'restore';
+          this.reload();
+        },
+        error: (err: unknown) => {
+          this.actionRunning.set(false);
+          this.toasts.add({
+            severity: 'error',
+            summary: fmcErrorDetail(err) ?? this.texts.actionError,
+            life: TOAST_LIFE,
+          });
+        },
+      });
+  }
+
+  // --- Download ------------------------------------------------------------------------------
+
+  protected download(event: FmcDownloadEvent<T>): void {
+    const config = this.config();
+    let path: string | null;
+    if (config.downloadPath) path = config.downloadPath(event);
+    else {
+      const id = this.idOf(event.row);
+      // Senza id non c'è un indirizzo da scaricare: lo si dice, invece di chiedere `clients/undefined/…`
+      if (id === null) {
+        this.toasts.add({ severity: 'error', summary: this.texts.downloadError, life: TOAST_LIFE });
+        return;
+      }
+      try {
+        path = `${config.path}${fmcPathSegment(id)}/download/`;
+      } catch {
+        // un id come `..` cambierebbe l'indirizzo: non si chiede niente
+        this.toasts.add({ severity: 'error', summary: this.texts.downloadError, life: TOAST_LIFE });
+        return;
+      }
+    }
+    if (!path) return;
+    this.api
+      .download(path, {}, this.context() ?? undefined)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        // Il nome lo dà il backend (D50); senza, quello del pacchetto
+        next: ({ blob, filename }) => downloadBlob(blob, filename ?? this.texts.downloadName),
+        error: () =>
+          this.toasts.add({
+            severity: 'error',
+            summary: this.texts.downloadError,
+            life: TOAST_LIFE,
+          }),
+      });
+  }
+
+  // --- Aiuti ---------------------------------------------------------------------------------
+
+  /** L'id della riga, o `null` se non c'è: una richiesta senza id non parte (mai `…/undefined/`). */
+  private idOf(row: T): FmcId | null {
+    const id = fmcResolve(row, this.config().table?.rowKey ?? 'id');
+    if (typeof id === 'number') return Number.isFinite(id) ? id : null;
+    return typeof id === 'string' && id.trim() !== '' ? id : null;
+  }
+
+  private recordName(row: T): string {
+    return fmcRecordName(this.config(), row);
+  }
+
+  private notify(summary: string): void {
+    this.toasts.add({ severity: 'success', summary, life: TOAST_LIFE });
+  }
+}

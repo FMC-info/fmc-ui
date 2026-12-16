@@ -78,8 +78,13 @@ let nextId = 0;
       background: var(--brand-primary-soft);
       color: var(--brand-text);
     }
-    .fmc-paginator-size {
+    .fmc-paginator-field {
+      display: inline-flex;
+    }
+    .fmc-paginator-size-field {
       margin-left: 8px;
+    }
+    .fmc-paginator-size {
       height: 2.5rem;
       padding: 0 0.75rem;
       border: 1px solid var(--brand-field-border, var(--brand-border));
@@ -128,6 +133,29 @@ let nextId = 0;
       overflow: hidden;
       clip-path: inset(50%);
       white-space: nowrap;
+    }
+    /* X03: pulsanti, select e campo restano alti 40 px; sul telefono la zona sensibile al tocco
+       arriva a 44 px con uno pseudo-elemento trasparente. Fra due pulsanti vicini (4 px) le zone
+       si toccano senza sovrapporsi (2 px per lato). Select e campo non hanno ::after: lo ha il
+       label che li avvolge, e il tocco sul label passa al controllo. Con il mouse non cambia
+       niente. */
+    @media (pointer: coarse) {
+      .fmc-paginator-page,
+      .fmc-paginator-goto-button,
+      .fmc-paginator-field {
+        position: relative;
+      }
+      .fmc-paginator-page::after,
+      .fmc-paginator-goto-button::after,
+      .fmc-paginator-field::after {
+        content: '';
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: max(100%, 44px);
+        height: max(100%, 44px);
+        transform: translate(-50%, -50%);
+      }
     }
   `,
   template: `
@@ -183,19 +211,22 @@ let nextId = 0;
       @if (last() > gotoFrom) {
         <span class="fmc-paginator-goto">
           <label [for]="gotoId">{{ gotoLabel() }}</label>
-          <input
-            #gotoInput
-            class="fmc-paginator-goto-input"
-            type="number"
-            inputmode="numeric"
-            min="1"
-            [max]="last()"
-            [id]="gotoId"
-            [attr.aria-invalid]="gotoInvalid() || null"
-            [attr.aria-describedby]="gotoInvalid() ? gotoErrorId : null"
-            (keydown.enter)="$event.preventDefault(); jump(gotoInput)"
-            (input)="gotoInvalid.set(false)"
-          />
+          <!-- Label senza testo attorno al campo: porta l'area di tocco di 44 px (X03); il nome resta quello del label sopra -->
+          <label class="fmc-paginator-field">
+            <input
+              #gotoInput
+              class="fmc-paginator-goto-input"
+              type="number"
+              inputmode="numeric"
+              min="1"
+              [max]="last()"
+              [id]="gotoId"
+              [attr.aria-invalid]="gotoInvalid() || null"
+              [attr.aria-describedby]="gotoInvalid() ? gotoErrorId : null"
+              (keydown.enter)="$event.preventDefault(); jump(gotoInput)"
+              (input)="gotoInvalid.set(false)"
+            />
+          </label>
           <!-- Nome completo per i lettori di schermo: «Go» da solo non dice dove va -->
           <button
             type="button"
@@ -214,16 +245,19 @@ let nextId = 0;
       }
       @if (pageSizeOptions().length > 1) {
         <label class="fmc-paginator-sr" [for]="sizeId">{{ sizeLabel() }}</label>
-        <select
-          class="fmc-paginator-size"
-          [id]="sizeId"
-          [value]="pageSize()"
-          (change)="changeSize($event)"
-        >
-          @for (s of pageSizeOptions(); track s) {
-            <option [value]="s" [selected]="s === pageSize()">{{ s }}</option>
-          }
-        </select>
+        <!-- Label senza testo attorno al select: porta l'area di tocco di 44 px (X03); il nome resta quello del label sopra -->
+        <label class="fmc-paginator-field fmc-paginator-size-field">
+          <select
+            class="fmc-paginator-size"
+            [id]="sizeId"
+            [value]="pageSize()"
+            (change)="changeSize($event)"
+          >
+            @for (s of pageSizeOptions(); track s) {
+              <option [value]="s" [selected]="s === pageSize()">{{ s }}</option>
+            }
+          </select>
+        </label>
       }
     </nav>
   `,

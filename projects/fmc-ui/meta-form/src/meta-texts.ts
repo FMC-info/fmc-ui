@@ -1,0 +1,60 @@
+import { InjectionToken } from '@angular/core';
+
+/**
+ * Testi di @fmc/ui/meta-form. Il default è in inglese e senza `$localize`: il progetto li traduce
+ * fornendo il token `FMC_META_FORM_TEXTS` con un oggetto completo (un testo nuovo del pacchetto
+ * diventa un errore di compilazione finché il progetto non lo traduce). I testi dei singoli campi
+ * (obbligatorio, email, lunghezze...) sono di `FMC_FORM_TEXTS`. Segnaposto: `{size}` è il peso
+ * massimo di un file, già scritto («5 MB»).
+ */
+export interface FmcMetaFormTexts {
+  /** Attesa dei metadati, per i lettori di schermo. */
+  loading: string;
+  /** I metadati non si sono caricati. */
+  loadError: string;
+  save: string;
+  cancel: string;
+  /** Messaggio generale quando il server ha rifiutato solo dei campi. */
+  checkFields: string;
+  /** Messaggio generale quando il server non dice altro. */
+  saveError: string;
+  /** Voce vuota di una select a cascata mentre si caricano le scelte, e quando non ce n'è nessuna. */
+  loadingOptions: string;
+  noOptions: string;
+  /** Sotto una select a cascata le cui scelte non si sono caricate: il valore salvato resta com'è. */
+  optionsLoadError: string;
+  /** Finestra del `409` (`confirm_required`): titolo, testo se il server non dà `detail`, pulsanti. */
+  confirmTitle: string;
+  confirmMessage: string;
+  confirmButton: string;
+  close: string;
+  /** Aiuto sotto un segreto già salvato (al massimo 40 caratteri, o va nel fumetto). */
+  secretSaved: string;
+  /** Limite di peso sotto il campo file. */
+  fileLimit: string;
+  /** Il campo degli orari non si è caricato (`@defer`). */
+  hoursLoadError: string;
+}
+
+export const FMC_META_FORM_TEXTS_EN: FmcMetaFormTexts = {
+  loading: 'Loading…',
+  loadError: 'The form could not be loaded.',
+  save: 'Save',
+  cancel: 'Cancel',
+  checkFields: 'Check the highlighted fields.',
+  saveError: 'The form could not be saved.',
+  loadingOptions: 'Loading…',
+  noOptions: 'No options available',
+  optionsLoadError: 'The options could not be loaded. The saved value is kept.',
+  confirmTitle: 'Confirmation required',
+  confirmMessage: 'Do you want to continue anyway?',
+  confirmButton: 'Confirm',
+  close: 'Close',
+  secretSaved: 'Saved. Leave empty to keep it.',
+  fileLimit: 'Maximum {size}.',
+  hoursLoadError: 'The opening hours could not be loaded. Reload the page.',
+};
+
+export const FMC_META_FORM_TEXTS = new InjectionToken<FmcMetaFormTexts>('FMC_META_FORM_TEXTS', {
+  factory: () => FMC_META_FORM_TEXTS_EN,
+});

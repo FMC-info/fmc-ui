@@ -1,0 +1,707 @@
+import { Injectable } from '@angular/core';
+import type { FmcCrudConfig } from '@fmc/ui/crud';
+import type { FmcAddressSuggestion } from '@fmc/ui/form';
+import {
+  FmcCrudApi,
+  type FmcDownload,
+  type FmcId,
+  type FmcPage,
+  type FmcQueryParams,
+} from '@fmc/ui/http';
+import type { FmcFormCell, FmcFormMetadata } from '@fmc/ui/meta-form';
+import type { FmcColumn, FmcTableOptions } from '@fmc/ui/table';
+import { of, throwError, type Observable } from 'rxjs';
+
+/**
+ * Dati finti e configurazioni delle sezioni della tabella, del form dai metadati e della pagina di
+ * gestione del catalogo (S11). Niente servizi veri: `FmcCatalogCrudApi` risponde subito con le righe
+ * qui sotto, così la pagina di gestione si può provare anche nell'app (filtri, ordinamento, pagine,
+ * apertura del form) senza rete. Pagina per chi sviluppa: testi in inglese, nomi inventati.
+ */
+
+/** Disegno d'esempio (indirizzo `data:`): il file statico non carica altro e non chiama nessun sito. */
+export const SAMPLE_IMAGE =
+  'data:image/svg+xml,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="100"><rect width="160" height="100" fill="#ffc451"/><circle cx="80" cy="50" r="28" fill="#151515"/></svg>',
+  );
+
+export type CatalogStatus = 'active' | 'suspended' | 'closed';
+
+export interface CatalogRow {
+  id: number;
+  name: string;
+  city: string;
+  code: string;
+  team: { name: string };
+  notes: string;
+  hours: number;
+  amount: number;
+  start: string;
+  stamp: string;
+  month: string;
+  active: boolean;
+  status: CatalogStatus;
+  status_display: string;
+  level: string;
+  level_display: string;
+  icon: string;
+  photo: string;
+  site: string;
+  invoice: string | null;
+  documents: { id: number; title: string }[];
+  tags: string[];
+}
+
+export const ROWS: readonly CatalogRow[] = [
+  {
+    id: 1,
+    name: 'Alpha S.r.l.',
+    city: 'Milano',
+    code: 'AL-0001',
+    team: { name: 'North' },
+    notes: 'Gate code on the left.\nCall before arriving.',
+    hours: 12.5,
+    amount: 1250,
+    start: '2026-03-14',
+    stamp: '2026-03-14T09:30:00',
+    month: '2026-03-01',
+    active: true,
+    status: 'active',
+    status_display: 'Active',
+    level: 'ok',
+    level_display: 'Paid',
+    icon: 'check-circle',
+    photo: SAMPLE_IMAGE,
+    site: 'https://www.example.com/alpha',
+    invoice: 'invoice-0001.pdf',
+    documents: [
+      { id: 1, title: 'Contract' },
+      { id: 2, title: 'Quote 2026' },
+    ],
+    tags: ['Monthly', 'Key holder'],
+  },
+  {
+    id: 2,
+    name: 'Beta S.p.A.',
+    city: 'Monza',
+    code: 'BE-0002',
+    team: { name: 'North' },
+    notes: 'Invoices go to the head office.',
+    hours: 3,
+    amount: 0,
+    start: '2026-05-02',
+    stamp: '2026-05-02T14:00:00',
+    month: '2026-05-01',
+    active: false,
+    status: 'suspended',
+    status_display: 'Suspended',
+    level: 'late',
+    level_display: 'Late',
+    icon: 'exclamation-triangle',
+    photo: '',
+    site: '',
+    invoice: null,
+    documents: [{ id: 3, title: 'Contract' }],
+    tags: [],
+  },
+  {
+    id: 3,
+    name: 'Gamma S.n.c.',
+    city: 'Varese',
+    code: 'GA-0003',
+    team: { name: 'South' },
+    notes: '',
+    hours: 27.25,
+    amount: 8400.5,
+    start: '2026-07-21',
+    stamp: '2026-07-21T07:45:00',
+    month: '2026-07-01',
+    active: false,
+    status: 'closed',
+    status_display: 'Closed',
+    level: 'blocked',
+    level_display: 'Blocked',
+    icon: 'x-circle',
+    photo: SAMPLE_IMAGE,
+    site: 'https://www.example.com/gamma',
+    invoice: 'invoice-0003.pdf',
+    documents: [],
+    tags: ['Seasonal'],
+  },
+  {
+    id: 4,
+    name: 'Delta & Figli',
+    city: 'Como',
+    code: 'DE-0004',
+    team: { name: 'South' },
+    notes: 'Visit on Mondays only.',
+    hours: 8,
+    amount: 640,
+    start: '2026-09-09',
+    stamp: '2026-09-09T16:15:00',
+    month: '2026-09-01',
+    active: true,
+    status: 'active',
+    status_display: 'Active',
+    level: 'ok',
+    level_display: 'Paid',
+    icon: 'check-circle',
+    photo: '',
+    site: 'https://www.example.com/delta',
+    invoice: 'invoice-0004.pdf',
+    documents: [{ id: 4, title: 'Contract' }],
+    tags: ['Monthly'],
+  },
+  {
+    id: 5,
+    name: 'Epsilon Condominio',
+    city: 'Lecco',
+    code: 'EP-0005',
+    team: { name: 'North' },
+    notes: '',
+    hours: 1.5,
+    amount: 95,
+    start: '2026-11-30',
+    stamp: '2026-11-30T11:00:00',
+    month: '2026-11-01',
+    active: true,
+    status: 'suspended',
+    status_display: 'Suspended',
+    level: 'late',
+    level_display: 'Late',
+    icon: 'exclamation-triangle',
+    photo: SAMPLE_IMAGE,
+    site: '',
+    invoice: null,
+    documents: [],
+    tags: [],
+  },
+];
+
+const STATUS_VARIANTS = {
+  active: 'success',
+  suspended: 'warning',
+  closed: 'neutral',
+} as const;
+
+const LEVEL_VARIANTS = { ok: 'success', late: 'warning', blocked: 'error' } as const;
+
+/** Testo, numeri e importi: una colonna per tipo di testo, con `sub`, `mono`, `bold`, `suffix`, `preline`, `help`. */
+export const TEXT_COLUMNS: FmcColumn<CatalogRow>[] = [
+  { key: 'name', label: 'Customer', bold: true, sub: 'city' },
+  { key: 'code', label: 'Code', mono: true },
+  { key: 'team.name', label: 'Team' },
+  { key: 'notes', label: 'Notes', preline: true, emptyLabel: 'No notes' },
+  {
+    key: 'hours',
+    label: 'Hours',
+    type: 'number',
+    suffix: ' h',
+    help: 'Hours worked this month.',
+  },
+  { key: 'amount', label: 'Amount', type: 'money', help: 'Total of the invoices of the month.' },
+];
+
+/** Date, mesi, vero/falso, stati, pallini e icone. */
+export const STATE_COLUMNS: FmcColumn<CatalogRow>[] = [
+  { key: 'name', label: 'Customer' },
+  { key: 'start', label: 'Date', type: 'date' },
+  { key: 'stamp', label: 'Date and time', type: 'datetime' },
+  {
+    key: 'stamp',
+    label: 'Stacked',
+    type: 'datetimestack',
+    stateKey: 'status',
+    states: STATUS_VARIANTS,
+    labelKey: 'status_display',
+  },
+  { key: 'month', label: 'Month', type: 'month' },
+  {
+    key: 'active',
+    label: 'Active',
+    type: 'badge',
+    falseLabel: 'Inactive',
+    falseVariant: 'warning',
+  },
+  {
+    key: 'status',
+    label: 'Status',
+    type: 'state',
+    states: STATUS_VARIANTS,
+    labelKey: 'status_display',
+  },
+  {
+    key: 'level',
+    label: 'Payments',
+    type: 'dot',
+    states: LEVEL_VARIANTS,
+    labelKey: 'level_display',
+  },
+  { key: 'icon', label: 'Icon', type: 'icon', align: 'center' },
+];
+
+/** Immagini, collegamenti, scaricamenti (uno e più documenti) ed elenchi. */
+export const FILE_COLUMNS: FmcColumn<CatalogRow>[] = [
+  { key: 'name', label: 'Customer' },
+  { key: 'photo', label: 'Photo', type: 'image' },
+  { key: 'site', label: 'Website', type: 'link', linkLabel: 'Open site', emptyLabel: 'No site' },
+  {
+    key: 'invoice',
+    label: 'Invoice',
+    type: 'download',
+    linkLabel: 'Invoice',
+    linkIcon: 'file-pdf',
+    emptyLabel: 'Not issued',
+  },
+  { key: 'documents', label: 'Documents', type: 'downloads', emptyLabel: 'No documents' },
+  { key: 'tags', label: 'Tags', type: 'list', emptyLabel: 'No tags' },
+];
+
+export const BASIC_COLUMNS: FmcColumn<CatalogRow>[] = [
+  { key: 'name', label: 'Customer', bold: true },
+  { key: 'city', label: 'City' },
+  {
+    key: 'status',
+    label: 'Status',
+    type: 'state',
+    states: STATUS_VARIANTS,
+    labelKey: 'status_display',
+  },
+];
+
+const rowName = (row: CatalogRow) => row.name;
+
+/** Modifica ed elimina, e le azioni di riga: una normale, una disabilitata con il motivo nel suggerimento, una con il motivo scritto e una nascosta. */
+export const ACTION_OPTIONS: FmcTableOptions<CatalogRow> = {
+  label: 'Customers with actions',
+  rowName,
+  canEdit: true,
+  canDelete: true,
+  rowActions: [
+    { key: 'mail', label: 'Send a reminder', icon: 'envelope', variant: 'primary' },
+    {
+      key: 'suspend',
+      label: 'Suspend',
+      icon: 'pause-circle',
+      variant: 'warning',
+      disabledReason: (row) => (row.status === 'suspended' ? 'Already suspended.' : null),
+    },
+    {
+      key: 'invoice',
+      label: 'Create the invoice',
+      icon: 'receipt',
+      reasonDisplay: 'text',
+      disabledReason: (row) => (row.amount === 0 ? 'Nothing to invoice.' : null),
+    },
+    {
+      key: 'archive',
+      label: 'Archive',
+      icon: 'archive',
+      visible: (row) => row.status !== 'active',
+    },
+  ],
+};
+
+export const SINGLE_OPTIONS: FmcTableOptions<CatalogRow> = {
+  label: 'Customers, one row open at a time',
+  rowName,
+  expandable: true,
+  expandableWhen: (row) => !!row.notes,
+  expandMode: 'single',
+};
+
+export const MULTIPLE_OPTIONS: FmcTableOptions<CatalogRow> = {
+  ...SINGLE_OPTIONS,
+  label: 'Customers, several rows open',
+  expandMode: 'multiple',
+};
+
+export const SELECT_OPTIONS: FmcTableOptions<CatalogRow> = {
+  label: 'Customers with selection',
+  rowName,
+  selectable: true,
+  // Un cliente chiuso non si sceglie: niente casella e fuori da «seleziona tutte»
+  selectableRow: (row) => row.status !== 'closed',
+};
+
+export const EMPTY_OPTIONS: FmcTableOptions<CatalogRow> = {
+  label: 'No customers',
+  emptyText: 'No customers match the search.',
+};
+
+export const PLAIN_OPTIONS: FmcTableOptions<CatalogRow> = { label: 'Customers', rowName };
+
+/** `fmcCell`, `fmcLeadingCell` e `rowClass` (riga barrata per un cliente chiuso). */
+export const CUSTOM_OPTIONS: FmcTableOptions<CatalogRow> = {
+  label: 'Customers with custom cells',
+  rowName,
+  leadingLabel: 'Priority',
+  rowClass: (row) => (row.status === 'closed' ? 'fmc-catalog-struck' : null),
+};
+
+export const CUSTOM_COLUMNS: FmcColumn<CatalogRow>[] = [
+  { key: 'name', label: 'Customer', bold: true },
+  { key: 'status', label: 'Status' },
+  { key: 'hours', label: 'Hours', type: 'number', suffix: ' h' },
+];
+
+export const CARDS_OPTIONS: FmcTableOptions<CatalogRow> = {
+  label: 'Customers as cards on a phone',
+  rowName,
+  mobile: 'cards',
+  canEdit: true,
+};
+
+export const SCROLL_OPTIONS: FmcTableOptions<CatalogRow> = {
+  label: 'Customers, scrolling on a phone',
+  rowName,
+  mobile: 'scroll',
+  canEdit: true,
+};
+
+// ── Ricerca: indirizzi finti ───────────────────────────────────────────────────
+
+export const ADDRESS_SUGGESTIONS: readonly FmcAddressSuggestion[] = [
+  {
+    label: 'Via Roma 10, 20100 Milano (Milano)',
+    street: 'Via Roma',
+    street_number: '10',
+    city: 'Milano',
+    postal_code: '20100',
+    province_name: 'Milano',
+  },
+  {
+    label: 'Via Roma, 22100 Como (Como)',
+    street: 'Via Roma',
+    street_number: '',
+    city: 'Como',
+    postal_code: '22100',
+    province_name: 'Como',
+  },
+];
+
+/** `suggest` che risponde subito con due indirizzi finti: nessuna richiesta di rete. */
+export const suggestAddresses = (): Observable<readonly FmcAddressSuggestion[]> =>
+  of(ADDRESS_SUGGESTIONS);
+
+/** `suggest` che dà errore: il campo resta scrivibile e mostra l'avviso. */
+export const suggestOffline = (): Observable<readonly FmcAddressSuggestion[]> =>
+  throwError(() => new Error('The service is offline.'));
+
+// ── Form dai metadati ──────────────────────────────────────────────────────────
+
+/** Metadati `OPTIONS` finti, con la forma di fmc-django: tre gruppi (`form_groups`) e campi di vari tipi. */
+export const META: FmcFormMetadata = {
+  form_groups: [
+    {
+      key: 'identity',
+      label: 'Identity',
+      fields: ['name', 'code', 'kind', 'administrator_id', 'services', 'logo'],
+    },
+    {
+      key: 'place',
+      label: 'Address',
+      fields: ['street', 'street_number', 'city', 'postal_code', 'province_name'],
+    },
+    {
+      key: 'contact',
+      label: 'Contacts and billing',
+      fields: [
+        'phone',
+        'email',
+        'website',
+        'send_invoice',
+        'invoice_email',
+        'since',
+        'next_visit',
+        'visit_time',
+        'visits_per_year',
+        'price',
+        'notes',
+        'mail_password',
+        'internal_code',
+      ],
+    },
+  ],
+  actions: {
+    POST: {
+      name: {
+        type: 'string',
+        label: 'Company name',
+        required: true,
+        max_length: 80,
+        tooltip: 'The name on the contract, not the trade name.',
+      },
+      code: { type: 'string', label: 'Code', max_length: 12, help_text: 'Like AL-0001.' },
+      kind: {
+        type: 'choice',
+        label: 'Kind',
+        required: true,
+        choices: [
+          { value: 'condo', display_name: 'Condominium' },
+          { value: 'company', display_name: 'Company' },
+          { value: 'private', display_name: 'Private' },
+        ],
+      },
+      administrator_id: {
+        type: 'field',
+        label: 'Administrator',
+        choices: [
+          { value: 1, display_name: 'Studio Bianchi' },
+          { value: 2, display_name: 'Studio Verdi' },
+          { value: 3, display_name: 'Studio Neri' },
+        ],
+      },
+      services: {
+        type: 'field',
+        label: 'Services',
+        multiple: true,
+        choices: [
+          { value: 1, display_name: 'Cleaning' },
+          { value: 2, display_name: 'Inspection' },
+          { value: 3, display_name: 'Emergency calls' },
+        ],
+      },
+      logo: {
+        type: 'image upload',
+        label: 'Logo',
+        accept: 'image/*',
+        max_size: 2 * 1024 * 1024,
+        clearable: true,
+      },
+      street: { type: 'string', label: 'Street', max_length: 120, autocomplete: 'address-line1' },
+      street_number: { type: 'string', label: 'Number', max_length: 10 },
+      city: { type: 'string', label: 'City', max_length: 60 },
+      postal_code: { type: 'string', label: 'Postal code', max_length: 10, input_type: 'text' },
+      province_name: { type: 'string', label: 'Province', max_length: 40 },
+      phone: { type: 'string', label: 'Phone', max_length: 30, input_type: 'tel' },
+      email: { type: 'email', label: 'Email', max_length: 120 },
+      website: { type: 'url', label: 'Website', max_length: 200, width: 'full' },
+      send_invoice: { type: 'boolean', label: 'Send the invoices by email' },
+      invoice_email: { type: 'email', label: 'Invoice email', max_length: 120 },
+      since: { type: 'date', label: 'Customer since' },
+      next_visit: { type: 'datetime', label: 'Next visit' },
+      visit_time: { type: 'time', label: 'Usual time' },
+      visits_per_year: {
+        type: 'integer',
+        label: 'Visits per year',
+        min_value: 1,
+        max_value: 52,
+        initial: 12,
+      },
+      price: { type: 'decimal', label: 'Price', min_value: 0 },
+      notes: { type: 'string', label: 'Notes', help_text: 'Only the staff reads them.' },
+      mail_password: { type: 'string', label: 'Mailbox password', max_length: 80 },
+      internal_code: { type: 'string', label: 'Internal code', max_length: 20 },
+    },
+  },
+};
+
+/** Il record da modificare: ha un segreto già salvato (`mail_password_set`) e un logo già caricato. */
+export const META_RECORD: Record<string, unknown> = {
+  id: 7,
+  name: 'Alpha S.r.l.',
+  code: 'AL-0001',
+  kind: 'company',
+  administrator: { id: 2 },
+  services: [1, 3],
+  logo_url: SAMPLE_IMAGE,
+  street: 'Via Roma',
+  street_number: '10',
+  city: 'Milano',
+  postal_code: '20100',
+  province_name: 'Milano',
+  phone: '+39 02 1234567',
+  email: 'info@example.com',
+  website: 'https://www.example.com/alpha',
+  send_invoice: false,
+  invoice_email: '',
+  since: '2024-01-15',
+  next_visit: '2026-12-21T09:30:00',
+  visit_time: '09:30',
+  visits_per_year: 12,
+  price: 120.5,
+  notes: 'Gate code on the left.',
+  mail_password_set: true,
+  internal_code: 'X-77',
+};
+
+/** Le eccezioni del form, per nome di campo (K02): larghezze, campo attivo solo con un altro, ricerca di indirizzi. */
+export const META_CELLS: Readonly<Record<string, FmcFormCell>> = {
+  name: { span: 8 },
+  code: { span: 4 },
+  administrator_id: { autocomplete: true, placeholder: 'Type a name' },
+  street: { span: 8, addressSearch: { suggest: suggestAddresses } },
+  street_number: { span: 4 },
+  postal_code: { span: 3 },
+  province_name: { span: 3 },
+  invoice_email: { enableWhen: { field: 'send_invoice', equals: true } },
+  since: { span: 4 },
+  next_visit: { span: 4 },
+  visit_time: { span: 4 },
+  visits_per_year: { span: 3 },
+  price: { span: 3 },
+  mail_password: { span: 6 },
+  internal_code: { span: 6 },
+};
+
+export const META_NOTES: Readonly<Record<string, string>> = {
+  place: 'The address is also used on the invoices.',
+};
+
+export const META_LOCKED: readonly string[] = ['internal_code'];
+
+// ── Pagina di gestione ─────────────────────────────────────────────────────────
+
+const STATUS_CHOICES = [
+  { value: 'active', label: 'Active' },
+  { value: 'suspended', label: 'Suspended' },
+  { value: 'closed', label: 'Closed' },
+];
+
+const CRUD_COLUMNS: FmcColumn<CatalogRow>[] = [
+  { key: 'name', label: 'Customer', bold: true, sub: 'city', sortable: true },
+  { key: 'code', label: 'Code', mono: true, sortable: true },
+  { key: 'hours', label: 'Hours', type: 'number', suffix: ' h', sortable: true },
+  {
+    key: 'status',
+    label: 'Status',
+    type: 'state',
+    states: STATUS_VARIANTS,
+    labelKey: 'status_display',
+  },
+];
+
+/** Elenco con filtri e paginazione: 5 righe su pagine da 2, «Reset» spento finché i filtri sono quelli di partenza. */
+export const CRUD_FILTERED: FmcCrudConfig<CatalogRow> = {
+  title: 'Customers',
+  subtitle: 'The list answers from fake data: filters, sorting and pages work.',
+  path: 'catalog/customers/',
+  singular: 'customer',
+  newLabel: 'New customer',
+  columns: CRUD_COLUMNS,
+  filters: [
+    { key: 'search', label: 'Search' },
+    { key: 'status', label: 'Status', type: 'select', options: STATUS_CHOICES },
+    { key: 'date_from', label: 'Customer since', type: 'date' },
+  ],
+  paginated: true,
+  pageSize: 2,
+  pageSizeOptions: [2, 5, 10],
+  defaultOrdering: 'name',
+  form: {
+    cells: META_CELLS,
+    groupNotes: META_NOTES,
+    lockedFields: META_LOCKED,
+    width: 'min(760px, 96vw)',
+  },
+  table: { rowName },
+  canCopy: true,
+  deleteName: rowName,
+};
+
+/** Con un filtro di partenza: parte con «Active» e il «Reset» torna lì. */
+export const CRUD_DEFAULT_FILTER: FmcCrudConfig<CatalogRow> = {
+  title: 'Active customers',
+  path: 'catalog/customers/',
+  singular: 'customer',
+  columns: CRUD_COLUMNS,
+  filters: [
+    { key: 'search', label: 'Search' },
+    { key: 'status', label: 'Status', type: 'select', options: STATUS_CHOICES },
+  ],
+  defaultFilters: { status: 'active' },
+  canCreate: false,
+  canDelete: false,
+  table: { rowName },
+};
+
+/** Elenco senza righe: il testo della tabella vuota. */
+export const CRUD_EMPTY: FmcCrudConfig<CatalogRow> = {
+  title: 'Archived customers',
+  path: 'catalog/empty/',
+  singular: 'customer',
+  columns: CRUD_COLUMNS,
+  filters: [{ key: 'search', label: 'Search' }],
+  canCreate: false,
+  table: { emptyText: 'There are no archived customers.' },
+};
+
+/** Elenco dentro un'altra pagina: niente intestazione né filtri propri, solo «New». */
+export const CRUD_EMBEDDED: FmcCrudConfig<CatalogRow> = {
+  title: 'Customers of the team',
+  path: 'catalog/customers/',
+  singular: 'customer',
+  newLabel: 'New customer',
+  columns: CRUD_COLUMNS.slice(0, 2),
+  embedded: true,
+  canDelete: false,
+  table: { rowName },
+};
+
+/** I filtri che la pagina che ospita l'elenco incorporato dà con `externalFilters`. */
+export const EMBEDDED_FILTERS: Readonly<Record<string, string>> = { status: 'active' };
+
+/**
+ * `FmcCrudApi` finto del catalogo: risponde subito (niente rete) con le righe di `ROWS`, filtrate per
+ * `search`, `status` e `date_from`, ordinate per `ordering` e divise in pagine. Il catalogo lo
+ * fornisce al posto di quello su `HttpClient`, così non serve `provideHttpClient`.
+ */
+@Injectable()
+export class FmcCatalogCrudApi extends FmcCrudApi {
+  override list<T>(path: string, params: FmcQueryParams = {}): Observable<FmcPage<T>> {
+    if (path !== 'catalog/customers/') return of({ count: 0, results: [] });
+    const text = (key: string) => String(params[key] ?? '').toLowerCase();
+    const search = text('search');
+    const status = text('status');
+    const from = text('date_from');
+    let rows = ROWS.filter(
+      (row) =>
+        (!search || `${row.name} ${row.city} ${row.code}`.toLowerCase().includes(search)) &&
+        (!status || row.status === status) &&
+        (!from || row.start >= from),
+    );
+    const ordering = String(params['ordering'] ?? '');
+    if (ordering) {
+      const key = ordering.replace(/^-/, '') as keyof CatalogRow;
+      const sign = ordering.startsWith('-') ? -1 : 1;
+      const value = (row: CatalogRow) => row[key] as string | number;
+      rows = [...rows].sort((a, b) =>
+        value(a) > value(b) ? sign : value(a) < value(b) ? -sign : 0,
+      );
+    }
+    const size = Number(params['page_size'] ?? 0);
+    const page = Number(params['page'] ?? 1);
+    const results = size ? rows.slice((page - 1) * size, page * size) : rows;
+    return of({ count: rows.length, results: results as unknown as T[] });
+  }
+
+  override options<T = unknown>(): Observable<T> {
+    return of(META as unknown as T);
+  }
+
+  override get<T>(path: string, id: FmcId): Observable<T> {
+    return of((ROWS.find((row) => row.id === Number(id)) ?? ROWS[0]) as unknown as T);
+  }
+
+  override create<T>(path: string, body: unknown): Observable<T> {
+    return of(body as T);
+  }
+
+  override update<T>(path: string, id: FmcId, body: unknown): Observable<T> {
+    return of({ id, ...(body as object) } as T);
+  }
+
+  override remove(): Observable<void> {
+    return of(undefined);
+  }
+
+  override action<T>(): Observable<T> {
+    return of({} as T);
+  }
+
+  override download(): Observable<FmcDownload> {
+    return of({ blob: new Blob(['Sample file'], { type: 'text/plain' }), filename: 'sample.txt' });
+  }
+}

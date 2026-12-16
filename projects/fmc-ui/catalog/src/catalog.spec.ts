@@ -1,6 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { FMC_CHART_LOADER } from '@fmc/ui/dashboard';
+import { FMC_ADDRESS_DEBOUNCE_MS } from '@fmc/ui/form';
+import { FmcCrudApi } from '@fmc/ui/http';
 import { FmcCatalog } from './catalog';
+import { FmcCatalogCrudApi } from './catalog-data';
 
 // Chart.js finto: jsdom non disegna su canvas
 class NoChart {
@@ -16,14 +19,21 @@ const providers = [{ provide: FMC_CHART_LOADER, useValue: () => Promise.resolve(
 // Il catalogo deve mostrare ogni tipo di campo in ogni stato (S11): se un componente nuovo o uno
 // stato manca, chi guarda design/preview/ non lo vede.
 describe('@fmc/ui/catalog', () => {
-  const render = async () => {
+  const mount = async () => {
     TestBed.configureTestingModule({ providers });
     const fixture = TestBed.createComponent(FmcCatalog);
     // ngModel applica valore e disabilitato in un microtask: un secondo giro li disegna
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
-    return fixture.nativeElement as HTMLElement;
+    return fixture;
+  };
+  const render = async () => (await mount()).nativeElement as HTMLElement;
+  // Dopo un gesto (clic, tasto) la pagina si ridisegna e le richieste finte rispondono
+  const settle = async (fixture: Awaited<ReturnType<typeof mount>>) => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
   };
 
   afterEach(() => vi.restoreAllMocks());
@@ -159,6 +169,325 @@ describe('@fmc/ui/catalog', () => {
     expect(host.querySelectorAll('[role="tablist"].tabs-border').length).toBe(1);
     expect(host.querySelectorAll('nav [aria-current="page"]').length).toBe(4);
     expect(host.querySelector('.fmc-catalog-phone nav')).not.toBeNull();
+  });
+
+  describe('data table', () => {
+    const section = async () =>
+      (await render()).querySelector<HTMLElement>('[aria-labelledby="fmc-catalog-data-table"]')!;
+    const heading = (host: HTMLElement, text: string) =>
+      [...host.querySelectorAll('h3')].find((h) => h.textContent!.trim().startsWith(text))!;
+    // La prima tabella dopo il titolo (anche dentro un contenitore): quella di quel caso
+    const tableAfter = (host: HTMLElement, text: string): HTMLElement => {
+      let node = heading(host, text).nextElementSibling;
+      while (node) {
+        const table = node.matches('fmc-data-table') ? node : node.querySelector('fmc-data-table');
+        if (table) return table as HTMLElement;
+        node = node.nextElementSibling;
+      }
+      throw new Error(`No table after "${text}"`);
+    };
+
+    it('shows the cell of every column type', async () => {
+      const host = await section();
+      const text = host.textContent!;
+      // Testo, sub, mono, a capo, valore vuoto, aiuto dell'intestazione e numero con suffisso
+      expect(host.querySelectorAll('.fmc-cell-mono').length).toBeGreaterThan(0);
+      expect(text).toContain('No notes');
+      // «Hours» e «Amount» hanno l'aiuto nell'intestazione (la tabella si ripete nel contenitore stretto)
+      expect(tableAfter(host, 'Text, numbers').querySelectorAll('.fmc-table-help')).toHaveLength(2);
+      expect(text).toContain('12.5 h');
+      // Importo, data, data e ora, mese: nella lingua della pagina, con i formati del pacchetto
+      expect(text).toContain('€1,250.00');
+      expect(text).toContain('14/03/2026');
+      expect(text).toContain('14/03/2026 09:30');
+      expect(text).toContain('Mar 2026');
+      // Vero/falso, stato, pallino (con il testo per i lettori di schermo) e icona
+      expect(host.querySelectorAll('.fmc-badge-success').length).toBeGreaterThan(0);
+      expect(host.querySelectorAll('.fmc-badge-warning').length).toBeGreaterThan(0);
+      expect(host.querySelectorAll('.fmc-dot-error + .sr-only')[0].textContent).toBe('Blocked');
+      expect(host.querySelector('i.fmc-cell-icon.bi-check-circle')).not.toBeNull();
+      // Immagine (e il segnaposto senza immagine), link, scaricamento, più documenti e elenco
+      expect(host.querySelectorAll('img.fmc-thumb').length).toBe(3);
+      expect(host.querySelectorAll('.fmc-thumb-empty').length).toBe(2);
+      expect(host.querySelector('a.link[href="https://www.example.com/alpha"]')).not.toBeNull();
+      expect(host.querySelectorAll('.fmc-cell-download').length).toBeGreaterThanOrEqual(6);
+      expect(text).toContain('Quote 2026');
+      expect(text).toContain('Key holder');
+    });
+
+    it('shows the row actions: disabled with the reason, reason as text, hidden', async () => {
+      const host = await section();
+      const table = tableAfter(host, 'Row actions');
+      expect(table.querySelectorAll('button[aria-label="Edit"]')).toHaveLength(5);
+      expect(table.querySelectorAll('button[aria-label="Delete"]')).toHaveLength(5);
+      // Motivo nel suggerimento (UI65): contenitore raggiungibile con il Tab, pulsante spento
+      const tip = table.querySelector<HTMLElement>('.tooltip.fmc-disabled-reason')!;
+      expect(tip.getAttribute('data-tip')).toBe('Already suspended.');
+      expect(tip.getAttribute('tabindex')).toBe('0');
+      expect(tip.querySelector('button')!.disabled).toBe(true);
+      // Motivo come testo visibile, collegato al pulsante
+      const visible = table.querySelector<HTMLElement>('span:not(.tooltip).fmc-disabled-reason')!;
+      expect(visible.textContent).toBe('Nothing to invoice.');
+      expect(
+        table.querySelector(`[aria-describedby="${visible.id}"]`)?.getAttribute('aria-label'),
+      ).toBe('Create the invoice');
+      // Azione nascosta per i clienti attivi: solo 3 dei 5 hanno «Archive»
+      expect(table.querySelectorAll('button[aria-label="Archive"]')).toHaveLength(3);
+      expect(table.querySelectorAll('button[aria-label="Send a reminder"]')).toHaveLength(5);
+    });
+
+    it('opens one row at a time, or several, and only where there is a detail', async () => {
+      const fixture = await mount();
+      const host = fixture.nativeElement.querySelector(
+        '[aria-labelledby="fmc-catalog-data-table"]',
+      ) as HTMLElement;
+      for (const [title, multiple] of [
+        ['Expandable rows, one open', false],
+        ['Expandable rows, several', true],
+      ] as const) {
+        const table = tableAfter(host, title);
+        // Nessun dettaglio per chi non ha note (Gamma, Epsilon)
+        const buttons = table.querySelectorAll<HTMLButtonElement>('button.fmc-expander');
+        expect(buttons).toHaveLength(3);
+        buttons[0].click();
+        await settle(fixture);
+        buttons[1].click();
+        await settle(fixture);
+        const open = [...table.querySelectorAll('button.fmc-expander')].filter(
+          (b) => b.getAttribute('aria-expanded') === 'true',
+        );
+        expect(open.length).toBe(multiple ? 2 : 1);
+        expect(table.querySelectorAll('tr.fmc-detail-row')).toHaveLength(open.length);
+      }
+    });
+
+    it('chooses rows, leaving out the closed customer', async () => {
+      const fixture = await mount();
+      const host = fixture.nativeElement.querySelector(
+        '[aria-labelledby="fmc-catalog-data-table"]',
+      ) as HTMLElement;
+      const table = tableAfter(host, 'Selection');
+      expect(table.querySelectorAll('tbody input[type="checkbox"]')).toHaveLength(4);
+      table.querySelector<HTMLInputElement>('thead input[type="checkbox"]')!.click();
+      await settle(fixture);
+      expect(host.textContent).toContain('Chosen rows: 4');
+    });
+
+    it('shows loading, empty, own cells, struck row and the three sort states', async () => {
+      const host = await section();
+      const loading = tableAfter(host, 'Loading');
+      expect(loading.querySelector('[aria-busy="true"]')).not.toBeNull();
+      expect(loading.textContent).toContain('Loading');
+      expect(tableAfter(host, 'Empty table').textContent).toContain('No customers match');
+      const custom = tableAfter(host, 'Own cell');
+      expect(custom.querySelectorAll('td.fmc-table-leading')).toHaveLength(5);
+      expect(custom.textContent).toContain('code: suspended');
+      expect(custom.querySelectorAll('tr.fmc-catalog-struck')).toHaveLength(1);
+      const sorts = [...host.querySelectorAll('th[aria-sort]')].map((th) =>
+        th.getAttribute('aria-sort'),
+      );
+      expect(sorts).toEqual(['ascending', 'descending', 'none']);
+    });
+
+    it('shows the table in a narrow container and as cards', async () => {
+      const host = await section();
+      expect(host.querySelector('.fmc-catalog-phone fmc-data-table')).not.toBeNull();
+      expect(host.querySelector('.fmc-catalog-phone table.fmc-table-cards')).toBeNull();
+      expect(host.querySelectorAll('table.fmc-table-cards')).toHaveLength(1);
+    });
+  });
+
+  it('shows the autocomplete and address fields in their states', async () => {
+    const page = await render();
+    const host = page.querySelector('[aria-labelledby="fmc-catalog-search"]')!;
+    const autocomplete = [...host.querySelectorAll('fmc-autocomplete-field')];
+    // Nove stati, più il campo nel contenitore stretto
+    expect(autocomplete).toHaveLength(10);
+    const input = (i: number) => autocomplete[i].querySelector<HTMLInputElement>('input')!;
+    expect(input(0).value).toBe('');
+    expect(input(1).value).toBe('Studio Verdi');
+    expect(input(2).required).toBe(true);
+    expect(autocomplete[3].textContent).toContain('Choose an option.');
+    expect(autocomplete[4].textContent).toContain('This administrator has no contract.');
+    expect(input(5).disabled).toBe(true);
+    expect(input(6).readOnly).toBe(true);
+    expect(input(0).getAttribute('role')).toBe('combobox');
+    const address = [...host.querySelectorAll('fmc-address-field')];
+    expect(address).toHaveLength(5);
+    expect(address[4].querySelector<HTMLInputElement>('input')!.disabled).toBe(false);
+    expect(address[3].querySelector<HTMLInputElement>('input')!.disabled).toBe(true);
+    expect(host.querySelector('.fmc-catalog-phone fmc-address-field')).not.toBeNull();
+  });
+
+  it('shows the autocomplete list with at most the rows of maxRows, and the fake address service', async () => {
+    const fixture = await mount();
+    const host = fixture.nativeElement.querySelector(
+      '[aria-labelledby="fmc-catalog-search"]',
+    ) as HTMLElement;
+    const many = host.querySelectorAll('fmc-autocomplete-field')[8];
+    const text = many.querySelector<HTMLInputElement>('input')!;
+    text.value = 'studio';
+    text.dispatchEvent(new Event('input'));
+    await settle(fixture);
+    // Otto studi corrispondono, la lista ne mostra 3 e invita a restringere
+    expect(many.querySelectorAll('[role="option"]')).toHaveLength(3);
+    expect(many.querySelector('.fmc-combobox-message')!.textContent).toContain('3');
+    // L'indirizzo: dopo la pausa dell'ultimo tasto il servizio finto risponde subito
+    const address = host.querySelectorAll('fmc-address-field')[0];
+    const street = address.querySelector<HTMLInputElement>('input')!;
+    street.value = 'Via Rom';
+    street.dispatchEvent(new Event('input'));
+    await new Promise((resolve) => setTimeout(resolve, FMC_ADDRESS_DEBOUNCE_MS + 50));
+    await settle(fixture);
+    const options = address.querySelectorAll<HTMLElement>('[role="option"]');
+    expect(options).toHaveLength(2);
+  });
+
+  it('shows the confirm dialog in its four cases', async () => {
+    const page = await render();
+    const host = page.querySelector('[aria-labelledby="fmc-catalog-confirm"]')!;
+    const dialogs = [...host.querySelectorAll('fmc-confirm-dialog')];
+    expect(dialogs).toHaveLength(4);
+    // Eliminazione: pulsante rosso e contenuto della pagina sotto il messaggio
+    expect(dialogs[0].querySelector('.btn-error')).not.toBeNull();
+    expect(dialogs[0].querySelector('dl')!.textContent).toContain('AL-0001');
+    // Conferma 409: pulsante primario e l'elenco dei conflitti
+    expect(dialogs[1].querySelector('.fmc-confirm-dialog-confirm.btn-primary')).not.toBeNull();
+    expect(dialogs[1].querySelectorAll('li')).toHaveLength(2);
+    // Attesa: pulsanti spenti e indicatore
+    const busy = dialogs[2].querySelectorAll<HTMLButtonElement>('.fmc-confirm-dialog button');
+    expect([...busy].filter((b) => b.classList.contains('btn')).every((b) => b.disabled)).toBe(
+      true,
+    );
+    expect(dialogs[2].querySelector('.loading')).not.toBeNull();
+    // Errore del server, annunciato
+    expect(dialogs[3].querySelector('[role="alert"]')!.textContent).toContain('3 invoices');
+  });
+
+  it('shows the form from metadata with its sections, widths, enableWhen, secret and locked field', async () => {
+    const fixture = await mount();
+    const host = fixture.nativeElement.querySelector(
+      '[aria-labelledby="fmc-catalog-meta-form"]',
+    ) as HTMLElement;
+    const form = host.querySelector('fmc-meta-form')!;
+    // Tre sezioni da form_groups, la nota di sezione e il contenuto proprio della pagina
+    const legends = [...form.querySelectorAll('.fmc-field-group-legend')].map((l) =>
+      l.textContent!.trim(),
+    );
+    expect(legends).toEqual(['Identity', 'Address', 'Contacts and billing']);
+    expect(form.querySelector('.fmc-meta-note')!.textContent).toContain(
+      'also used on the invoices',
+    );
+    expect(form.querySelector('.fmc-meta-extra')!.textContent).toContain('fmcFormSection');
+    // Campi di tipi diversi
+    for (const selector of [
+      'fmc-text-field',
+      'fmc-select-field',
+      'fmc-autocomplete-field',
+      'fmc-checkbox-group-field',
+      'fmc-file-field',
+      'fmc-address-field',
+      'fmc-checkbox-field',
+      'fmc-date-field',
+      'fmc-time-field',
+      'fmc-number-field',
+      'fmc-textarea-field',
+      'fmc-password-field',
+    ]) {
+      expect(form.querySelector(selector), selector).not.toBeNull();
+    }
+    // Larghezze diverse (colonne su 12)
+    const spans = new Set(
+      [...form.querySelectorAll<HTMLElement>('.fmc-meta-cell')].map((c) =>
+        c.style.getPropertyValue('--fmc-span'),
+      ),
+    );
+    expect(spans).toContain('8');
+    expect(spans).toContain('4');
+    expect(spans).toContain('12');
+    // `enableWhen`: spenta finché l'altra casella non è spuntata; segreto salvato; campo bloccato
+    const byLabel = (label: string) =>
+      [...form.querySelectorAll<HTMLElement>('label')].find((l) =>
+        l.textContent!.trim().startsWith(label),
+      )!;
+    const control = (label: string) =>
+      form.querySelector<HTMLInputElement>(`#${byLabel(label).getAttribute('for')}`)!;
+    expect(control('Invoice email').disabled).toBe(true);
+    expect(control('Mailbox password').value).toBe('');
+    expect(form.textContent).toContain('Saved. Leave empty to keep it.');
+    expect(control('Internal code').disabled).toBe(true);
+    // Senza `path` il form non fa richieste: «Save» emette il corpo che sarebbe partito
+    form.querySelector<HTMLButtonElement>('.fmc-meta-submit')!.click();
+    await settle(fixture);
+    const body = host.querySelector('.fmc-catalog-body')!.textContent!;
+    expect(body).toContain('"name": "Alpha S.r.l."');
+    expect(body).toContain('"kind": "company"');
+    // Il segreto lasciato vuoto e il campo bloccato non partono
+    expect(body).not.toContain('mail_password');
+    expect(body).not.toContain('internal_code');
+  });
+
+  it('shows the management page four times, from the fake API', async () => {
+    const page = await render();
+    const host = page.querySelector('[aria-labelledby="fmc-catalog-crud"]')!;
+    const pages = [...host.querySelectorAll('fmc-crud-page')];
+    expect(pages).toHaveLength(4);
+    const names = (i: number) =>
+      [...pages[i].querySelectorAll('tbody tr:not(.fmc-table-empty) td strong')].map((e) =>
+        e.textContent!.trim(),
+      );
+    // Con filtri e pagine da 2: due righe, ordinate per nome, e il paginatore
+    expect(names(0)).toEqual(['Alpha S.r.l.', 'Beta S.p.A.']);
+    expect(pages[0].querySelector('fmc-paginator nav')).not.toBeNull();
+    // «Reset» spento, con il motivo (UI65)
+    const reset = pages[0].querySelector<HTMLButtonElement>('.fmc-crud-reset-button')!;
+    expect(reset.disabled).toBe(true);
+    expect(pages[0].querySelector('.fmc-crud-reset')!.getAttribute('data-tip')).toBeTruthy();
+    // Filtro di partenza: solo i clienti attivi, e il filtro lo mostra
+    expect(names(1)).toEqual(['Alpha S.r.l.', 'Delta & Figli']);
+    expect(pages[1].querySelector('.fmc-crud-filters select')).not.toBeNull();
+    const status = pages[1].querySelector<HTMLSelectElement>('.fmc-crud-filters select')!;
+    expect(status.selectedOptions[0].textContent!.trim()).toBe('Active');
+    // Vuota
+    expect(pages[2].querySelector('.fmc-table-empty')!.textContent).toContain(
+      'There are no archived customers.',
+    );
+    // Incorporata: niente titolo né filtri, il filtro lo dà la pagina; resta «New»
+    expect(pages[3].querySelector('.fmc-crud-title')).toBeNull();
+    expect(pages[3].querySelector('.fmc-crud-filters')).toBeNull();
+    expect(pages[3].querySelector('.fmc-crud-new')).not.toBeNull();
+    expect(names(3)).toEqual(['Alpha S.r.l.', 'Delta & Figli']);
+  });
+
+  // Il catalogo monta il form e la pagina di gestione in un'app di sola build, senza `provideHttpClient`:
+  // l'accesso alle API è quello finto del catalogo (nel suo `providers`), mai una richiesta vera
+  it('gives the form and the page its own fake API, never a request', async () => {
+    const fixture = await mount();
+    const api = fixture.debugElement.injector.get(FmcCrudApi);
+    expect(api).toBeInstanceOf(FmcCatalogCrudApi);
+    expect(TestBed.inject(FmcCrudApi)).not.toBeInstanceOf(FmcCatalogCrudApi);
+    // Con l'accesso vero ogni richiesta resterebbe in attesa: qui le righe ci sono già
+    expect(fixture.nativeElement.querySelector('fmc-crud-page tbody tr')).not.toBeNull();
+  });
+
+  it('shows the horizontal chart and the durations', async () => {
+    const page = await render();
+    const charts = [...page.querySelectorAll('fmc-chart')];
+    expect(charts).toHaveLength(2);
+    // La tabella per i lettori di schermo ha i valori nel formato ore e minuti
+    expect(charts[1].textContent).toContain('Hours per customer');
+    expect(charts[1].textContent).toContain('12:30');
+    const durations = page.querySelector('[aria-labelledby="fmc-catalog-durations"]')!;
+    const cells = [...durations.querySelectorAll('td code')].map((c) => c.textContent);
+    expect(cells).toContain('formatDuration(90)');
+    expect(cells).toContain('01:30');
+    expect(cells).toContain('120:30');
+    expect(cells).toContain('-03:00');
+    expect(cells).toContain('01:45');
+    // Da testo a minuti: 90 e un giorno, due ore e tre minuti (il giorno vale 1440)
+    expect(cells).toContain('90');
+    expect(cells).toContain('1563');
+    expect(cells).toContain('null');
   });
 
   it('shows buttons, tags, messages, table, dialog, stat cards, chart and log detail', async () => {

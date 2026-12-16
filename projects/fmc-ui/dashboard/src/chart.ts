@@ -52,6 +52,9 @@ const PALETTE_SIZE = 8;
  *   `--brand-primary`. Un colore per serie, o per voce con `colorByPoint` (sempre in torta e ciambella).
  * - `valueFormat` scrive i valori nei tooltip, sull'asse e nella tabella: il formato dei numeri
  *   lo decide il progetto (lingua, unità).
+ * - `horizontal` (solo barre) mette le categorie sull'asse y e i valori sull'asse x, con lo stesso
+ *   titolo, formato e spazio in più; l'altezza la decide il progetto (`height`, per esempio in base
+ *   al numero di barre).
  * - Accanto al disegno c'è sempre la tabella dei dati per i lettori di schermo (`fmc-sr-only`):
  *   il canvas da solo non dice niente. `label` è obbligatoria e diventa la didascalia.
  */
@@ -105,6 +108,8 @@ export class FmcChart {
   readonly valueFormat = input<(value: number) => string>((value) => String(value));
   /** Legenda: di default solo con più serie o in torta e ciambella. */
   readonly legend = input<boolean | undefined>(undefined);
+  /** Barre orizzontali (solo con `type="bar"`): categorie in verticale, valori in orizzontale. */
+  readonly horizontal = input(false, { transform: booleanAttribute });
   /** Altezza del disegno (la larghezza segue il contenitore). */
   readonly height = input('320px');
 
@@ -155,8 +160,12 @@ export class FmcChart {
     };
   });
 
+  // L'orizzontale vale solo per le barre: in linea scambiare gli assi non avrebbe senso
+  private readonly sideways = computed(() => this.horizontal() && this.type() === 'bar');
+
   protected readonly options = computed(() => {
     const format = this.valueFormat();
+    const sideways = this.sideways();
     const legend = this.legend() ?? (this.round() || this.series().length > 1);
     const base = {
       responsive: true,
@@ -166,8 +175,17 @@ export class FmcChart {
         legend: { display: legend, position: 'top' },
         tooltip: {
           callbacks: {
-            label: (ctx: { dataset: { label?: string }; parsed: number | { y: number } }) => {
-              const value = typeof ctx.parsed === 'number' ? ctx.parsed : ctx.parsed.y;
+            label: (ctx: {
+              dataset: { label?: string };
+              parsed: number | { x: number; y: number };
+            }) => {
+              // Con le barre orizzontali il valore sta sull'asse x
+              const value =
+                typeof ctx.parsed === 'number'
+                  ? ctx.parsed
+                  : sideways
+                    ? ctx.parsed.x
+                    : ctx.parsed.y;
               return `${ctx.dataset.label ?? ''}: ${format(value)}`;
             },
           },
@@ -176,20 +194,18 @@ export class FmcChart {
     };
     if (this.round()) return base;
     const title = this.valueTitle();
-    return {
-      ...base,
-      scales: {
-        x: { stacked: this.stacked() },
-        // grace: sopra la barra più alta resta sempre un po' di spazio
-        y: {
-          stacked: this.stacked(),
-          beginAtZero: true,
-          grace: '10%',
-          title: title ? { display: true, text: title } : undefined,
-          ticks: { precision: 0, callback: (value: number | string) => format(Number(value)) },
-        },
-      },
+    const category = { stacked: this.stacked() };
+    // grace: oltre la barra più lunga resta sempre un po' di spazio
+    const value = {
+      stacked: this.stacked(),
+      beginAtZero: true,
+      grace: '10%',
+      title: title ? { display: true, text: title } : undefined,
+      ticks: { precision: 0, callback: (tick: number | string) => format(Number(tick)) },
     };
+    return sideways
+      ? { ...base, indexAxis: 'y' as const, scales: { x: value, y: category } }
+      : { ...base, scales: { x: category, y: value } };
   });
 
   protected format(value: number): string {

@@ -12,12 +12,19 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
+import { FmcCrudPage } from '@fmc/ui/crud';
 import { FmcChart, FmcStatCard } from '@fmc/ui/dashboard';
-import { FmcFormDialog } from '@fmc/ui/dialog';
+import { FmcConfirmDialog, FmcFormDialog } from '@fmc/ui/dialog';
 import { FmcToastService, FmcToast } from '@fmc/ui/feedback';
+import { formatDuration, formatHours, parseDuration } from '@fmc/ui/format';
+import { FmcCrudApi } from '@fmc/ui/http';
+import { FmcFormSection, FmcMetaForm } from '@fmc/ui/meta-form';
 import { FmcPaginator } from '@fmc/ui/paginator';
 import { FmcTab, FmcTabGroup, FmcTabLink, FmcTabs, FmcTabsPanel } from '@fmc/ui/tabs';
+import { FmcCell, FmcDataTable, FmcLeadingCell, FmcRowDetail, type FmcColumn } from '@fmc/ui/table';
 import {
+  FmcAddressField,
+  FmcAutocompleteField,
   FmcCheckboxField,
   FmcCheckboxGroupField,
   FmcDateField,
@@ -29,9 +36,43 @@ import {
   FmcTextField,
   FmcTextareaField,
   FmcTimeField,
+  type FmcAddressSuggestion,
+  type FmcOption,
 } from '@fmc/ui/form';
 import { FmcLogDetail } from '@fmc/ui/log';
 import { FmcOpeningHoursField, type FmcWeeklyHours } from '@fmc/ui/opening-hours';
+import {
+  ACTION_OPTIONS,
+  BASIC_COLUMNS,
+  CARDS_OPTIONS,
+  CRUD_DEFAULT_FILTER,
+  CRUD_EMBEDDED,
+  CRUD_EMPTY,
+  CRUD_FILTERED,
+  CUSTOM_COLUMNS,
+  CUSTOM_OPTIONS,
+  EMBEDDED_FILTERS,
+  EMPTY_OPTIONS,
+  FILE_COLUMNS,
+  FmcCatalogCrudApi,
+  META,
+  META_CELLS,
+  META_LOCKED,
+  META_NOTES,
+  META_RECORD,
+  MULTIPLE_OPTIONS,
+  PLAIN_OPTIONS,
+  ROWS,
+  SAMPLE_IMAGE,
+  SCROLL_OPTIONS,
+  SELECT_OPTIONS,
+  SINGLE_OPTIONS,
+  STATE_COLUMNS,
+  TEXT_COLUMNS,
+  suggestAddresses,
+  suggestOffline,
+  type CatalogRow,
+} from './catalog-data';
 
 /**
  * Pagina-catalogo (S11): ogni componente del pacchetto in ogni stato, con i token del sito che la
@@ -122,6 +163,16 @@ function hoursWeek(days: Record<string, unknown>): FmcWeeklyHours {
     FmcTabsPanel,
     FmcLogDetail,
     FmcOpeningHoursField,
+    FmcDataTable,
+    FmcCell,
+    FmcLeadingCell,
+    FmcRowDetail,
+    FmcAddressField,
+    FmcAutocompleteField,
+    FmcConfirmDialog,
+    FmcMetaForm,
+    FmcFormSection,
+    FmcCrudPage,
     FmcCheckboxField,
     FmcCheckboxGroupField,
     FmcDateField,
@@ -134,6 +185,9 @@ function hoursWeek(days: Record<string, unknown>): FmcWeeklyHours {
     FmcTextareaField,
     FmcTimeField,
   ],
+  // Accesso finto alle API: il form dai metadati e la pagina di gestione non fanno richieste vere
+  // e il progetto che monta il catalogo non ha bisogno di `provideHttpClient`
+  providers: [{ provide: FmcCrudApi, useClass: FmcCatalogCrudApi }],
   changeDetection: ChangeDetectionStrategy.OnPush,
   // Senza incapsulamento: lo stile deve raggiungere i componenti di esempio (es. la finestra)
   encapsulation: ViewEncapsulation.None,
@@ -155,6 +209,7 @@ export class FmcCatalog {
     toasts.add({ severity: 'warn', summary: 'Warning.', life: 0 });
     toasts.add({ severity: 'error', summary: 'Error.', life: 0 });
     this.cases.markAllAsTouched();
+    this.search.controls.requiredTouched.markAsTouched();
   }
 
   protected readonly kinds: { kind: FieldKind; title: string }[] = [
@@ -321,11 +376,117 @@ export class FmcCatalog {
   };
 
   /** Immagine già salvata di esempio, scritta nella pagina: il file statico non carica altro. */
-  protected readonly savedImage =
-    'data:image/svg+xml,' +
-    encodeURIComponent(
-      '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="100"><rect width="160" height="100" fill="#ffc451"/><circle cx="80" cy="50" r="28" fill="#151515"/></svg>',
-    );
+  protected readonly savedImage = SAMPLE_IMAGE;
+
+  // ── Tabella (@fmc/ui/table): dati finti e configurazioni in catalog-data.ts ─────────────────
+  protected readonly sample = ROWS;
+  protected readonly noRows: CatalogRow[] = [];
+  protected readonly textColumns = TEXT_COLUMNS;
+  protected readonly stateColumns = STATE_COLUMNS;
+  protected readonly fileColumns = FILE_COLUMNS;
+  protected readonly basicColumns = BASIC_COLUMNS;
+  protected readonly customColumns = CUSTOM_COLUMNS;
+  protected readonly actionOptions = ACTION_OPTIONS;
+  protected readonly singleOptions = SINGLE_OPTIONS;
+  protected readonly multipleOptions = MULTIPLE_OPTIONS;
+  protected readonly selectOptions = SELECT_OPTIONS;
+  protected readonly emptyOptions = EMPTY_OPTIONS;
+  protected readonly plainOptions = PLAIN_OPTIONS;
+  protected readonly customOptions = CUSTOM_OPTIONS;
+  protected readonly cardsOptions = CARDS_OPTIONS;
+  protected readonly scrollOptions = SCROLL_OPTIONS;
+  /** Le tre intestazioni `sortable`: crescente, decrescente e nessun ordinamento. */
+  protected readonly sortStates = [
+    { title: 'Ascending', ordering: 'name' },
+    { title: 'Descending', ordering: '-name' },
+    { title: 'Not sorted', ordering: '' },
+  ];
+  protected readonly sortRows = ROWS.slice(0, 2);
+  protected readonly sortColumns: FmcColumn<CatalogRow>[] = [
+    { key: 'name', label: 'Customer', sortable: true },
+    { key: 'city', label: 'City' },
+  ];
+  /** Quante righe ha scelto chi prova la tabella con la selezione (nel file statico, zero). */
+  protected readonly selected = signal(0);
+
+  // ── Campi con ricerca ────────────────────────────────────────────────────────────────────
+  protected readonly searchOptions: FmcOption<number>[] = [
+    { value: 1, label: 'Studio Bianchi' },
+    { value: 2, label: 'Studio Verdi' },
+    { value: 3, label: 'Studio Neri' },
+    { value: 4, label: 'Studio Gialli (not available)', disabled: true },
+  ];
+  protected readonly manyOptions: FmcOption<number>[] = [
+    'Alpha',
+    'Beta',
+    'Gamma',
+    'Delta',
+    'Epsilon',
+    'Zeta',
+    'Eta',
+    'Theta',
+  ].map((label, index) => ({ value: index + 1, label: `Studio ${label}` }));
+  protected readonly search = new FormGroup({
+    empty: new FormControl<number | null>(null),
+    filled: new FormControl<number | null>(2),
+    required: new FormControl<number | null>(null),
+    requiredTouched: new FormControl<number | null>(null, Validators.required),
+    server: new FormControl<number | null>(3),
+    disabled: new FormControl<number | null>({ value: 2, disabled: true }),
+    readonly: new FormControl<number | null>(2),
+    disabledOption: new FormControl<number | null>(null),
+    many: new FormControl<number | null>(null),
+    narrow: new FormControl<number | null>(2),
+    addressEmpty: new FormControl(''),
+    addressSuggest: new FormControl('Via Ro'),
+    addressOffline: new FormControl('Via Ro'),
+    addressDisabled: new FormControl({ value: 'Via Roma 10', disabled: true }),
+    addressNarrow: new FormControl('Via Ro'),
+  });
+  protected readonly suggestAddresses = suggestAddresses;
+  protected readonly suggestOffline = suggestOffline;
+  /** L'indirizzo scelto da chi prova il campo: il campo non cambia il proprio valore, lo fa chi lo ospita. */
+  protected readonly pickedAddress = signal('');
+
+  protected pickAddress(address: FmcAddressSuggestion): void {
+    this.pickedAddress.set(address.label);
+  }
+
+  // ── Form dai metadati e pagina di gestione ───────────────────────────────────────────────
+  protected readonly meta = META;
+  protected readonly metaRecord = META_RECORD;
+  protected readonly metaCells = META_CELLS;
+  protected readonly metaNotes = META_NOTES;
+  protected readonly metaLocked = META_LOCKED;
+  /** Il corpo che il form avrebbe inviato: senza `path` non parte nessuna richiesta, `saved` lo emette. */
+  protected readonly metaBody = signal('');
+  protected readonly crudFiltered = CRUD_FILTERED;
+  protected readonly crudDefault = CRUD_DEFAULT_FILTER;
+  protected readonly crudEmpty = CRUD_EMPTY;
+  protected readonly crudEmbedded = CRUD_EMBEDDED;
+  protected readonly embeddedFilters = EMBEDDED_FILTERS;
+
+  protected metaSaved(body: unknown): void {
+    this.metaBody.set(JSON.stringify(body, null, 2));
+  }
+
+  // ── Grafico a barre orizzontali e durate ─────────────────────────────────────────────────
+  protected readonly barLabels = ROWS.map((row) => row.name);
+  protected readonly barSeries = [{ label: 'Hours', data: ROWS.map((row) => row.hours) }];
+  protected readonly barHeight = `${ROWS.length * 44 + 90}px`;
+  /** Ore decimali in `HH:MM`, per i valori del grafico. */
+  protected readonly hoursText = formatHours;
+  protected readonly durations = [
+    { call: 'formatDuration(90)', result: formatDuration(90) },
+    { call: 'formatDuration(7230)', result: formatDuration(7230) },
+    { call: 'formatDuration(-180)', result: formatDuration(-180) },
+    { call: 'formatDuration(NaN)', result: JSON.stringify(formatDuration(NaN)) },
+    { call: 'formatHours(1.75)', result: formatHours(1.75) },
+    { call: 'formatHours(12.5)', result: formatHours(12.5) },
+    { call: "parseDuration('01:30')", result: String(parseDuration('01:30')) },
+    { call: "parseDuration('1 02:03:00')", result: String(parseDuration('1 02:03:00')) },
+    { call: "parseDuration('abc')", result: String(parseDuration('abc')) },
+  ];
 
   // Sempre lo stesso oggetto per lo stesso campo: un array nuovo a ogni controllo farebbe ripartire
   // ngModel all'infinito e il prerender non finirebbe mai

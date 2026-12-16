@@ -118,6 +118,83 @@ describe('@fmc/ui/dashboard', () => {
     expect(cmp.options().scales?.y).toBeDefined();
   });
 
+  describe('horizontal bars', () => {
+    type Opts = {
+      indexAxis?: string;
+      scales: Record<
+        string,
+        {
+          stacked?: boolean;
+          beginAtZero?: boolean;
+          grace?: string;
+          title?: { text: string };
+          ticks?: { callback: (v: number) => string };
+        }
+      >;
+      plugins: {
+        tooltip: {
+          callbacks: { label: (c: { dataset: { label: string }; parsed: unknown }) => string };
+        };
+      };
+    };
+    const inputs = {
+      label: 'Ore per mezzo',
+      labels: ['Gen', 'Feb'],
+      series: [{ label: 'Ore', data: [1, 2] }],
+      valueTitle: 'Ore',
+      valueFormat: (n: number) => `${n} h`,
+      stacked: true,
+    };
+
+    it('turns the index axis to y and swaps the axes configuration', () => {
+      const { cmp } = chart({ ...inputs, horizontal: true });
+      const options = cmp.options() as unknown as Opts;
+      expect(options.indexAxis).toBe('y');
+      expect(options.scales['y']).toEqual({ stacked: true });
+      expect(options.scales['x'].beginAtZero).toBe(true);
+      expect(options.scales['x'].grace).toBe('10%');
+      expect(options.scales['x'].stacked).toBe(true);
+      expect(options.scales['x'].title?.text).toBe('Ore');
+      expect(options.scales['x'].ticks?.callback(3)).toBe('3 h');
+    });
+
+    it('reads the value of the tooltip from x', () => {
+      const { cmp } = chart({ ...inputs, horizontal: true });
+      const { label } = (cmp.options() as unknown as Opts).plugins.tooltip.callbacks;
+      expect(label({ dataset: { label: 'Ore' }, parsed: { x: 4, y: 0 } })).toBe('Ore: 4 h');
+    });
+
+    it('leaves the vertical configuration as it was when off', () => {
+      for (const extra of [{}, { horizontal: false }]) {
+        const { cmp } = chart({ ...inputs, ...extra });
+        const options = cmp.options() as unknown as Opts;
+        expect(options.indexAxis).toBeUndefined();
+        expect('indexAxis' in options).toBe(false);
+        expect(options.scales['x']).toEqual({ stacked: true });
+        expect(options.scales['y'].beginAtZero).toBe(true);
+        expect(options.scales['y'].title?.text).toBe('Ore');
+        expect(options.scales['y'].ticks?.callback(3)).toBe('3 h');
+        const { label } = options.plugins.tooltip.callbacks;
+        expect(label({ dataset: { label: 'Ore' }, parsed: { x: 0, y: 4 } })).toBe('Ore: 4 h');
+      }
+    });
+
+    it('ignores horizontal on lines and keeps the table for screen readers', () => {
+      const { cmp, host } = chart({ ...inputs, type: 'line', horizontal: true });
+      expect((cmp.options() as unknown as Opts).indexAxis).toBeUndefined();
+      const rows = [...host.querySelectorAll('.fmc-sr-only tbody tr')].map((r) =>
+        r.textContent?.trim(),
+      );
+      expect(rows).toEqual(['Gen1 h', 'Feb2 h']);
+    });
+
+    it('passes indexAxis y to Chart.js', async () => {
+      const { fixture } = chart({ ...bars, horizontal: true });
+      await settle(fixture);
+      expect((FakeChart.created[0].options as Opts).indexAxis).toBe('y');
+    });
+  });
+
   it('shows the legend when asked, also with one series', () => {
     const { cmp } = chart({
       label: 'Ore',

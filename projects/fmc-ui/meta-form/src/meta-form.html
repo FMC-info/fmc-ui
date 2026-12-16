@@ -1,0 +1,323 @@
+@if (form(); as group) {
+  <form
+    class="fmc-meta-form"
+    [formGroup]="group"
+    [attr.aria-busy]="saving() || null"
+    (ngSubmit)="submit()"
+  >
+    @if (error()) {
+      <div class="alert alert-error alert-soft fmc-meta-error" role="alert">
+        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+        <span>{{ error() }}</span>
+      </div>
+    }
+
+    <!-- Una sezione per ogni gruppo di `form_groups` (U23); senza gruppi, una sola senza titolo -->
+    <div class="fmc-meta-sections">
+      @for (section of sections(); track section.key) {
+        @if (section.label) {
+          <fmc-field-group [label]="section.label">
+            <ng-container
+              [ngTemplateOutlet]="sectionTpl"
+              [ngTemplateOutletContext]="{ $implicit: section }"
+            />
+          </fmc-field-group>
+        } @else {
+          <ng-container
+            [ngTemplateOutlet]="sectionTpl"
+            [ngTemplateOutletContext]="{ $implicit: section }"
+          />
+        }
+      }
+    </div>
+
+    <ng-template #sectionTpl let-section>
+      @if (section.note) {
+        <p class="fmc-meta-note">{{ section.note }}</p>
+      }
+      @if (section.fields.length) {
+        <div class="fmc-meta-grid">
+          @for (f of section.fields; track f.name) {
+            <div class="fmc-meta-cell" [style.--fmc-span]="f.span">
+              <ng-container
+                [ngTemplateOutlet]="fieldTpl"
+                [ngTemplateOutletContext]="{ $implicit: f }"
+              />
+            </div>
+          }
+        </div>
+      }
+      <!-- Contenuto proprio della pagina per questa sezione (K02) -->
+      @if (sectionTemplate(section.key); as template) {
+        <div class="fmc-meta-extra">
+          <ng-container
+            [ngTemplateOutlet]="template"
+            [ngTemplateOutletContext]="{ $implicit: group, form: group }"
+          />
+        </div>
+      }
+    </ng-template>
+
+    <!--
+      Un campo di @fmc/ui/form per ogni tipo (S10): etichetta, asterisco e aria-required, aiuto,
+      tooltip ed errore collegati al campo (aria-describedby; aria-invalid sul controllo). Gli
+      errori dei validatori li sceglie il campo; quello del server sta sul campo che l'ha causato
+      (U04) e vince.
+    -->
+    <ng-template #fieldTpl let-f>
+      @switch (f.kind) {
+        @case ('checkbox') {
+          <fmc-checkbox-field
+            [formControlName]="f.name"
+            [fieldId]="fieldId(f)"
+            [label]="f.meta.label"
+            [help]="help(f)"
+            [tooltip]="tooltip(f)"
+            [error]="fieldError(f)"
+          />
+        }
+        @case ('select') {
+          <fmc-select-field
+            [formControlName]="f.name"
+            [fieldId]="fieldId(f)"
+            [label]="f.meta.label"
+            [required]="f.required"
+            [help]="help(f)"
+            [tooltip]="tooltip(f)"
+            [error]="fieldError(f)"
+            [options]="options()[f.name]"
+            [defaultValue]="selectDefault(f)"
+            [emptyLabel]="emptyLabel(f)"
+          />
+        }
+        @case ('autocomplete') {
+          <fmc-autocomplete-field
+            [formControlName]="f.name"
+            [fieldId]="fieldId(f)"
+            [label]="f.meta.label"
+            [required]="f.required"
+            [help]="help(f)"
+            [tooltip]="tooltip(f)"
+            [placeholder]="placeholder(f)"
+            [error]="fieldError(f)"
+            [options]="options()[f.name]"
+          />
+        }
+        @case ('number') {
+          <fmc-number-field
+            [formControlName]="f.name"
+            [fieldId]="fieldId(f)"
+            [label]="f.meta.label"
+            [required]="f.required"
+            [help]="help(f)"
+            [tooltip]="tooltip(f)"
+            [placeholder]="placeholder(f)"
+            [error]="fieldError(f)"
+            [step]="f.meta.type === 'integer' ? 1 : 'any'"
+            [min]="f.meta.min_value"
+            [max]="f.meta.max_value"
+          />
+        }
+        @case ('textarea') {
+          <fmc-textarea-field
+            [formControlName]="f.name"
+            [fieldId]="fieldId(f)"
+            [label]="f.meta.label"
+            [required]="f.required"
+            [help]="help(f)"
+            [tooltip]="tooltip(f)"
+            [placeholder]="placeholder(f)"
+            [error]="fieldError(f)"
+            [maxlength]="f.meta.max_length"
+            [rows]="f.meta.type === 'lines' ? 8 : 3"
+          />
+        }
+        @case ('date') {
+          <fmc-date-field
+            [formControlName]="f.name"
+            [fieldId]="fieldId(f)"
+            [label]="f.meta.label"
+            [required]="f.required"
+            [help]="help(f)"
+            [tooltip]="tooltip(f)"
+            [error]="fieldError(f)"
+            [mode]="dateMode(f)"
+            [min]="dateLimit(f, 'min')"
+            [max]="dateLimit(f, 'max')"
+            [withTime]="f.meta.type === 'datetime'"
+          />
+        }
+        @case ('time') {
+          <fmc-time-field
+            [formControlName]="f.name"
+            [fieldId]="fieldId(f)"
+            [label]="f.meta.label"
+            [required]="f.required"
+            [help]="help(f)"
+            [tooltip]="tooltip(f)"
+            [error]="fieldError(f)"
+          />
+        }
+        @case ('text') {
+          <fmc-text-field
+            [formControlName]="f.name"
+            [fieldId]="fieldId(f)"
+            [label]="f.meta.label"
+            [required]="f.required"
+            [help]="help(f)"
+            [tooltip]="tooltip(f)"
+            [placeholder]="placeholder(f)"
+            [autocomplete]="f.meta.autocomplete"
+            [error]="fieldError(f)"
+            [type]="textType(f)"
+            [inputmode]="inputmode(f)"
+            [maxlength]="f.meta.max_length"
+          />
+        }
+        @case ('address') {
+          @if (addressSearch(f); as search) {
+            <fmc-address-field
+              [formControlName]="f.name"
+              [fieldId]="fieldId(f)"
+              [label]="f.meta.label"
+              [required]="f.required"
+              [help]="help(f)"
+              [tooltip]="tooltip(f)"
+              [placeholder]="placeholder(f)"
+              [autocomplete]="f.meta.autocomplete"
+              [error]="fieldError(f)"
+              [maxlength]="f.meta.max_length"
+              [suggest]="search.suggest"
+              (picked)="pickAddress(f, $event)"
+            />
+          }
+        }
+        @case ('password') {
+          <fmc-password-field
+            [formControlName]="f.name"
+            [fieldId]="fieldId(f)"
+            [label]="f.meta.label"
+            [required]="f.required"
+            [help]="help(f)"
+            [tooltip]="tooltip(f)"
+            [error]="fieldError(f)"
+            [autocomplete]="f.meta.autocomplete ?? 'new-password'"
+          />
+        }
+        @case ('multiselect') {
+          <fmc-checkbox-group-field
+            [formControlName]="f.name"
+            [fieldId]="fieldId(f)"
+            [label]="f.meta.label"
+            [required]="f.required"
+            [help]="help(f)"
+            [tooltip]="tooltip(f)"
+            [error]="fieldError(f)"
+            [options]="options()[f.name]"
+          />
+        }
+        @case ('file') {
+          <fmc-file-field
+            [formControlName]="f.name"
+            [fieldId]="fieldId(f)"
+            [label]="f.meta.label"
+            [required]="f.required"
+            [help]="help(f)"
+            [limitText]="fileLimit(f)"
+            [tooltip]="tooltip(f)"
+            [error]="fieldError(f)"
+            [accept]="f.meta.accept"
+            [maxSize]="f.meta.max_size"
+            [aspectRatio]="f.meta.aspect_ratio"
+            [image]="isImage(f)"
+            [currentUrl]="f.currentFile"
+            [clearable]="!!f.meta.clearable"
+          />
+        }
+        @case ('hours') {
+          <!-- Orari settimanali: il campo si carica solo qui (@defer), il suo pacchetto non pesa
+               sulle pagine senza orari -->
+          @defer (on immediate) {
+            <fmc-meta-hours-field
+              [control]="hoursControl(f)"
+              [label]="f.meta.label"
+              [required]="f.required"
+              [help]="help(f)"
+              [tooltip]="tooltip(f)"
+              [error]="fieldError(f)"
+              [serverErrors]="hoursError(f)"
+            />
+          } @placeholder {
+            <!-- Altezza minima: il form non salta quando il campo arriva -->
+            <div class="fmc-meta-hours-placeholder" aria-hidden="true"></div>
+          } @error {
+            <p class="fmc-field-error" role="alert">{{ texts.hoursLoadError }}</p>
+          }
+        }
+      }
+    </ng-template>
+
+    @if (!hideActions()) {
+      <div class="fmc-meta-actions">
+        <button
+          type="button"
+          class="btn btn-outline btn-sm fmc-meta-cancel"
+          [disabled]="saving()"
+          (click)="cancelled.emit()"
+        >
+          {{ texts.cancel }}
+        </button>
+        <button type="submit" class="btn btn-primary btn-sm fmc-meta-submit" [disabled]="saving()">
+          @if (saving()) {
+            <span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
+          } @else {
+            <i class="bi bi-check-lg" aria-hidden="true"></i>
+          }
+          {{ submitLabel() ?? texts.save }}
+        </button>
+      </div>
+    }
+  </form>
+} @else if (loadFailed()) {
+  <div class="alert alert-error alert-soft fmc-meta-error" role="alert">
+    <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+    <span>{{ texts.loadError }}</span>
+  </div>
+} @else {
+  <div class="fmc-meta-loading" role="status">
+    <span class="loading loading-spinner" aria-hidden="true"></span>
+    <span class="sr-only">{{ texts.loading }}</span>
+  </div>
+}
+
+<!--
+  409 `confirm_required`: il backend chiede una conferma esplicita; il contenuto lo dà il progetto.
+  `danger`: il focus iniziale va su «Cancel», la scelta che non cambia dati (U05); è l'unico modo
+  che la finestra ha di farlo, e rende rosso il pulsante di conferma.
+-->
+<fmc-confirm-dialog
+  [visible]="conflict() !== null"
+  [danger]="true"
+  [header]="texts.confirmTitle"
+  [message]="conflict()?.detail ?? ''"
+  [confirmLabel]="texts.confirmButton"
+  [cancelLabel]="texts.cancel"
+  [closeLabel]="texts.close"
+  [busy]="saving()"
+  (confirmed)="confirmConflict()"
+  (cancelled)="cancelConflict()"
+>
+  @if (conflictsTemplate(); as template) {
+    @if (conflict(); as c) {
+      <ng-container
+        [ngTemplateOutlet]="template.template"
+        [ngTemplateOutletContext]="{
+          $implicit: c.body,
+          body: c.body,
+          detail: c.detail,
+          conflicts: c.body['conflicts'],
+        }"
+      />
+    }
+  }
+</fmc-confirm-dialog>
