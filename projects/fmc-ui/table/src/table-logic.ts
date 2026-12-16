@@ -95,6 +95,43 @@ export function fmcActionState<T extends object>(
   return { visible: true, disabled: reason !== null, reason };
 }
 
+export type FmcSortState = 'ascending' | 'descending' | 'none';
+
+/** Il valore di `ordering` di una colonna: `sortKey`, altrimenti `key`. */
+export function fmcSortKey(column: Pick<FmcColumn, 'key' | 'sortKey'>): string {
+  return column.sortKey ?? column.key;
+}
+
+/** In che verso è ordinata la colonna, secondo `ordering` (`campo` crescente, `-campo` decrescente). */
+export function fmcSortState(
+  ordering: string,
+  column: Pick<FmcColumn, 'key' | 'sortKey'>,
+): FmcSortState {
+  const key = fmcSortKey(column);
+  if (ordering === key) return 'ascending';
+  if (ordering === `-${key}`) return 'descending';
+  return 'none';
+}
+
+/**
+ * Il `ordering` dopo un clic sull'intestazione: nessuno → crescente → decrescente → nessuno. Una
+ * colonna diversa da quella ordinata riparte sempre dal crescente.
+ */
+export function fmcNextOrdering(
+  ordering: string,
+  column: Pick<FmcColumn, 'key' | 'sortKey'>,
+): string {
+  const key = fmcSortKey(column);
+  switch (fmcSortState(ordering, column)) {
+    case 'ascending':
+      return `-${key}`;
+    case 'descending':
+      return '';
+    default:
+      return key;
+  }
+}
+
 // Tutto ciò che in una riga ha un gesto proprio: un clic lì non apre la riga. Le celle delle
 // azioni e della selezione sono escluse per intero (anche lo spazio attorno ai pulsanti)
 const OWN_CLICK_SELECTOR = [

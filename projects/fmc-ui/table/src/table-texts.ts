@@ -22,6 +22,8 @@ export interface FmcTableTexts {
   delete: string;
   /** Pallino «?» dell'intestazione. */
   helpFor: string;
+  /** Pulsante di ordinamento di un'intestazione (`sortable`). */
+  sortBy: string;
   /** Colonne `badge` (vero/falso). */
   yes: string;
   no: string;
@@ -43,6 +45,7 @@ export const FMC_TABLE_TEXTS_EN: FmcTableTexts = {
   edit: 'Edit',
   delete: 'Delete',
   helpFor: 'More information: {label}',
+  sortBy: 'Sort by {label}',
   yes: 'Yes',
   no: 'No',
   open: 'Open',

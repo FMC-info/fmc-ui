@@ -74,6 +74,13 @@ export interface FmcColumn<T extends object = object> {
   linkLabel?: string;
   /** `download`, `downloads`: icona (Bootstrap Icons, es. `file-pdf`); senza, `download`. */
   linkIcon?: string;
+  /**
+   * L'intestazione è un pulsante che ordina (nessuno, crescente, decrescente) con `ordering` e
+   * `orderingChange` della tabella: la tabella non riordina le righe, lo fa chi le dà.
+   */
+  sortable?: boolean;
+  /** Valore di `ordering` per questa colonna, se diverso da `key` (es. `team__name`). */
+  sortKey?: string;
 }
 
 /** Un documento di una colonna `downloads` (o il valore di una `download`). */

@@ -1,0 +1,139 @@
+// Eccezione A11: le righe delle liste a scelta (`optionMap`) sono oggetti di cui la pagina non sa
+// niente, e un tipo fisso farebbe fallire la funzione scritta nella configurazione del progetto.
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import type { FmcOption } from '@fmc/ui/form';
+import type { FmcFieldDependency, FmcFormCell } from '@fmc/ui/meta-form';
+import type {
+  FmcColumn,
+  FmcDownloadEvent,
+  FmcRowAction,
+  FmcRowPredicate,
+  FmcTableOptions,
+} from '@fmc/ui/table';
+
+/**
+ * Tipi di @fmc/ui/crud: la configurazione della pagina di gestione. Niente dominio del progetto
+ * (K06): endpoint, nomi dei campi, etichette e permessi li scrive chi usa la pagina, in un file
+ * `<dominio>.config.ts` di poche righe (U02).
+ */
+
+export type FmcCrudFilterType = 'text' | 'select' | 'date' | 'datetime-range';
+
+/** Un filtro della barra: diventa un parametro di query con il valore scritto o scelto. */
+export interface FmcCrudFilter {
+  /** Nome del parametro di query (`search`, `status`); per `datetime-range` l'inizio. */
+  key: string;
+  label: string;
+  /** Senza, `text`: ricerca per testo, che parte dopo una breve pausa dall'ultimo tasto. */
+  type?: FmcCrudFilterType;
+  /** `text`: suggerimento nel campo (es. la sintassi dei caratteri jolly); senza, quello di `FMC_CRUD_TEXTS`. */
+  placeholder?: string;
+  /** `select`: le scelte scritte nella configurazione. */
+  options?: readonly FmcOption[];
+  /** `select`: oppure le scelte da un endpoint (una chiave esterna), tutte le pagine. */
+  optionsPath?: string;
+  /** `select` con `optionsPath`: come un record dell'endpoint diventa una scelta; senza, `id` per valore e testo. */
+  optionMap?: (row: any) => FmcOption;
+  /** `select`: testo della voce vuota («nessun filtro»); senza, quello di `FMC_CRUD_TEXTS`. */
+  emptyLabel?: string;
+  /** `datetime-range`: il parametro dell'estremo finale (`date_to`). */
+  keyTo?: string;
+}
+
+/** La finestra di conferma di un'azione di riga. `{name}` nel messaggio è il nome del record. */
+export interface FmcCrudConfirm {
+  title: string;
+  message: string;
+  /** Testo del pulsante; senza, quello di `FMC_CRUD_TEXTS`. */
+  confirmLabel?: string;
+  /** Pulsante in rosso e focus su «Annulla». */
+  danger?: boolean;
+}
+
+/**
+ * Azione per riga. Con `action` la esegue la pagina: POST a `<path><id>/<action>/`, toast e
+ * ricarica; senza, la pagina emette solo `(rowAction)` e se ne occupa chi la ospita.
+ */
+export interface FmcCrudRowAction<T extends object = object> extends FmcRowAction<T> {
+  /** Il segmento dopo l'id, senza barre (`mfa-reset`). */
+  action?: string;
+  /** Senza, il POST parte subito; con, dopo la conferma. */
+  confirm?: FmcCrudConfirm;
+  /** Testo del toast di esito; senza, quello di `FMC_CRUD_TEXTS`. */
+  doneMessage?: string;
+}
+
+/** Il form di creazione e modifica, generato dai metadati `OPTIONS` (`fmc-meta-form`). */
+export interface FmcCrudFormOptions {
+  cells?: Readonly<Record<string, FmcFormCell>>;
+  dependencies?: readonly FmcFieldDependency[];
+  groupNotes?: Readonly<Record<string, string>>;
+  lockedFields?: readonly string[];
+  /** Larghezza della finestra (CSS); senza, `min(960px, 96vw)`. */
+  width?: string;
+}
+
+/** Le opzioni della tabella che la pagina decide da sé, da `canView`, `canCopy`, `canEdit`, `canDelete` e `rowActions`. */
+export type FmcCrudTableOptions<T extends object = object> = Omit<
+  FmcTableOptions<T>,
+  'canView' | 'canCopy' | 'canEdit' | 'canDelete' | 'rowActions'
+>;
+
+export interface FmcCrudConfig<T extends object = object> {
+  title: string;
+  subtitle?: string;
+  /** Risorsa come in `FmcCrudApi` (`clients/`, senza barra iniziale e con quella finale). */
+  path: string;
+  /** Il nome di un record, per i titoli («Modifica {singular}»). */
+  singular: string;
+  /**
+   * Testo intero del pulsante e della finestra di creazione («Nuovo cliente»): «Nuovo» più il nome
+   * sbaglierebbe il genere. Senza, quello di `FMC_CRUD_TEXTS`.
+   */
+  newLabel?: string;
+  columns: readonly FmcColumn<T>[];
+  filters?: readonly FmcCrudFilter[];
+
+  /** Default `true`. */
+  canCreate?: boolean;
+  /** Default `true`; una funzione decide riga per riga. */
+  canEdit?: FmcRowPredicate<T>;
+  /** Default `true`. */
+  canDelete?: FmcRowPredicate<T>;
+  /** Default `false`: il dettaglio in sola lettura delle colonne, in una finestra. */
+  canView?: FmcRowPredicate<T>;
+  /** Default `false`: apre il form di creazione precompilato con la riga. */
+  canCopy?: FmcRowPredicate<T>;
+  /** Il form lo fa chi ospita la pagina: `createRequested`, `editRequested` e `copyRequested` al posto della finestra. */
+  externalForm?: boolean;
+
+  /** Elenco paginato (`page`, `page_size`) con il paginatore sotto la tabella. */
+  paginated?: boolean;
+  /** Righe per pagina all'inizio; default 50. */
+  pageSize?: number;
+  /** Le scelte del paginatore; default 25, 50, 100, 200. */
+  pageSizeOptions?: readonly number[];
+  /** Ordinamento all'inizio (`campo` o `-campo`), per le colonne `sortable`. */
+  defaultOrdering?: string;
+
+  form?: FmcCrudFormOptions;
+  table?: FmcCrudTableOptions<T>;
+  rowActions?: readonly FmcCrudRowAction<T>[];
+  /**
+   * Da dove si scarica il file di una colonna `download`/`downloads` (D50): il percorso relativo
+   * come in `FmcCrudApi`, o `null` per non fare niente. Senza, `<path><id>/download/`.
+   */
+  downloadPath?: (event: FmcDownloadEvent<T>) => string | null;
+
+  /** Parametri sempre inviati (es. un tipo fisso per una rotta); vincono su ogni altro. */
+  fixedParams?: Readonly<Record<string, string | number>>;
+  /** Valori con cui partono i filtri, anche dopo «Reset». */
+  defaultFilters?: Readonly<Record<string, string>>;
+  /**
+   * Elenco dentro un'altra pagina: niente intestazione né filtri propri. I filtri li dà la pagina
+   * con `externalFilters`, e vale per più elenchi affiancati, ognuno con la sua paginazione (UI66).
+   */
+  embedded?: boolean;
+  /** Il nome di un record nelle conferme; senza, `table.rowName` e poi la prima colonna di testo. */
+  deleteName?: (row: T) => string;
+}

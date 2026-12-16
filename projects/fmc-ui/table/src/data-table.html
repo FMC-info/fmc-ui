@@ -43,8 +43,21 @@
             </th>
           }
           @for (c of columns(); track c; let ci = $index) {
-            <th scope="col" [class]="headerClass(c)">
-              {{ c.label }}
+            <th scope="col" [class]="headerClass(c)" [attr.aria-sort]="sortState(c)">
+              @if (c.sortable) {
+                <!-- Il nome dice cosa fa il clic; la direzione la dice aria-sort sull'intestazione -->
+                <button
+                  type="button"
+                  class="fmc-table-sort"
+                  [attr.aria-label]="sortLabel(c)"
+                  (click)="sortBy(c)"
+                >
+                  {{ c.label }}
+                  <i class="bi" [class]="sortIcon(c)" aria-hidden="true"></i>
+                </button>
+              } @else {
+                {{ c.label }}
+              }
               @if (c.help) {
                 <!-- Sotto il pallino: in cima la regione che scorre lo taglierebbe -->
                 <button

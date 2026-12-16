@@ -34,7 +34,10 @@ import {
   FmcActionState,
   fmcActionState,
   fmcIsRowToggleClick,
+  fmcNextOrdering,
+  fmcSortState,
   fmcTableMinWidth,
+  type FmcSortState,
 } from './table-logic';
 import { FMC_TABLE_FORMATS, FMC_TABLE_TEXTS, fmcTableFormat } from './table-texts';
 import type {
@@ -145,7 +148,11 @@ export class FmcDataTable<T extends object = object> {
   readonly options = input<FmcTableOptions<T>>({});
   /** Senza righe mostra l'attesa; con le righe le lascia dove sono e segna la regione come occupata. */
   readonly loading = input(false, { transform: booleanAttribute });
+  /** Ordinamento in corso (`campo` o `-campo`), per le colonne `sortable`; vuoto = nessuno. */
+  readonly ordering = input('');
 
+  /** Il nuovo ordinamento dopo un clic su un'intestazione `sortable` (vuoto = nessuno). */
+  readonly orderingChange = output<string>();
   readonly view = output<T>();
   /** Non si chiama `copy`: collide con l'evento nativo del DOM. */
   readonly copyRow = output<T>();
@@ -524,5 +531,29 @@ export class FmcDataTable<T extends object = object> {
 
   protected helpLabel(column: FmcColumn<T>): string {
     return fmcTableFormat(this.texts.helpFor, { label: column.label });
+  }
+
+  // --- Ordinamento ---------------------------------------------------------------------------
+
+  /** `aria-sort` della colonna: solo se si può ordinare (le altre non lo dichiarano). */
+  protected sortState(column: FmcColumn<T>): FmcSortState | null {
+    return column.sortable ? fmcSortState(this.ordering(), column) : null;
+  }
+
+  protected sortIcon(column: FmcColumn<T>): string {
+    const state = fmcSortState(this.ordering(), column);
+    return state === 'ascending'
+      ? 'bi-arrow-up'
+      : state === 'descending'
+        ? 'bi-arrow-down'
+        : 'bi-arrow-down-up';
+  }
+
+  protected sortLabel(column: FmcColumn<T>): string {
+    return fmcTableFormat(this.texts.sortBy, { label: column.label });
+  }
+
+  protected sortBy(column: FmcColumn<T>): void {
+    this.orderingChange.emit(fmcNextOrdering(this.ordering(), column));
   }
 }

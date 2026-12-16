@@ -161,6 +161,7 @@ Scheletro della tabella guidato da una configurazione (U03, UI65), su `table`, `
 - **Una sola barra di scorrimento orizzontale**, gemella e incollata in fondo allo schermo: nessun antenato della tabella deve avere `overflow`.
 - Testi in inglese da tradurre con `FMC_TABLE_TEXTS`. Funzioni pure: `fmcTableMinWidth`, `FMC_COLUMN_MIN_WIDTH`, `fmcResolve`, `fmcActionState`, `fmcIsRowToggleClick`.
 - Il riordino delle righe non è nella tabella: si usa `@fmc/ui/reorder` su una tabella propria.
+- **Ordinamento** facoltativo: colonne con `sortable` (e `sortKey` se il backend usa un altro nome), input `ordering` e output `orderingChange` (nessuno → `campo` → `-campo` → nessuno, `aria-sort` sull'intestazione). La tabella non riordina le righe: lo fa chi le dà. Funzioni `fmcSortKey`, `fmcSortState`, `fmcNextOrdering`.
 
 ```css
 @import '@fmc/ui/styles/table.css';
@@ -168,6 +169,45 @@ Scheletro della tabella guidato da una configurazione (U03, UI65), su `table`, `
 ```
 
 Token: `--brand-bg`, `--brand-surface`, `--brand-border`, `--brand-text`, `--brand-text-muted`, `--brand-primary`, `--brand-primary-soft` (facoltativo), `--brand-{success,info,warning,error}-{bg,text}`, facoltativo `--brand-font-mono`.
+
+## Pagina di gestione (`@fmc/ui/crud`)
+
+La pagina di gestione guidata da una configurazione (U02): una tabella da gestire è un file di configurazione, non un componente. Compone `@fmc/ui/table`, `@fmc/ui/paginator`, `@fmc/ui/meta-form` dentro `fmc-form-dialog`, `fmc-confirm-dialog`, i campi di `@fmc/ui/form` per i filtri e `FmcToastService`, e parla solo con `FmcCrudApi`. Nessuna peer nuova e nessuna dipendenza da `@angular/router`: la funzione `crud(CONFIG)` che la monta nelle rotte resta al progetto.
+
+```html
+<fmc-crud-page [config]="CLIENTS" (rowAction)="onAction($event)">
+  <ng-template fmcCell="status" let-row let-value="value">…</ng-template>
+  <ng-template fmcRowDetail let-row>…</ng-template>
+  <ng-template fmcFormSection="place" let-form>…</ng-template>
+  <ng-template fmcConflicts let-conflicts="conflicts">…</ng-template>
+</fmc-crud-page>
+```
+
+```ts
+export const CLIENTS: FmcCrudConfig<Client> = {
+  title: 'Clienti',
+  path: 'clients/',
+  singular: 'cliente',
+  newLabel: 'Nuovo cliente',
+  columns: [{ key: 'name', label: 'Nome', bold: true, sortable: true }],
+  filters: [
+    { key: 'search', label: 'Cerca' },
+    { key: 'status', label: 'Stato', type: 'select', options: STATUS },
+  ],
+  paginated: true,
+};
+```
+
+- **Elenco**: `FmcCrudApi.list` con `fmcListParams`; una richiesta nuova annulla la precedente (A18); cambiare filtri, ordinamento, righe per pagina o `externalFilters` riporta alla pagina 1. `fixedParams` vincono su tutto; `defaultFilters` sono i valori di partenza, anche dopo «Reset» (spento, con il motivo, finché i filtri non cambiano: UI65). Filtri `text` (con attesa), `select` (`options` o `optionsPath` + `optionMap`), `date`, `datetime-range` (`key` e `keyTo`). Ordinamento: colonne `sortable`, parametro `ordering`, `defaultOrdering`.
+- **Scrittura**: nuovo, modifica e copia in `fmc-form-dialog` con `fmc-meta-form` (`form`: `cells`, `dependencies`, `groupNotes`, `lockedFields`, `width`); con modifiche non salvate la chiusura chiede conferma (U05); esito con un toast e ricarica. Con `externalForm` la pagina emette `createRequested`, `editRequested` e `copyRequested` e non apre niente. Eliminazione con `fmc-confirm-dialog` (`danger`); un `400` mostra il `detail` del server nella finestra. Azioni di riga (`FmcCrudRowAction`): con `action` il POST a `<path><id>/<action>/` (con `confirm` facoltativo); senza `action` solo `(rowAction)`. Download delle colonne `download` e `downloads` con il nome del backend (D50): `<path><id>/download/` o `downloadPath`. `canView` apre il dettaglio in sola lettura.
+- `embedded`: senza intestazione né filtri propri, filtri dalla pagina con `externalFilters` (UI66). `deleteName(row)` dà il nome nelle conferme. `context` passa un `HttpContext` alle richieste, per l'interceptor degli errori. `reload()` e `clearSelection()` sono pubblici; output `saved` e `removed`.
+- Testi in inglese da tradurre con `FMC_CRUD_TEXTS` (31 chiavi, con il paginatore in `paginator`). Funzioni pure: `fmcListParams`, `fmcFiltersChanged`, `fmcListErrorText`, `fmcErrorDetail`, `fmcDetailRows`.
+- Servono `provideFmcCrudApi({ prefix })` e `<fmc-toast>` nel layout.
+
+```css
+@import '@fmc/ui/styles/crud.css'; /* dopo table.css e meta-form.css */
+@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-crud.mjs';
+```
 
 ## Cruscotto (`@fmc/ui/dashboard`)
 
@@ -609,7 +649,7 @@ Quando esce una versione nuova di Angular dentro l'intervallo, si aggiunge alla 
 ## Struttura
 
 - `projects/fmc-ui/src/`: punto di ingresso principale, quasi vuoto.
-- `projects/fmc-ui/<parte>/`: un punto di ingresso per parte (`format`, `form`, `meta-form`, `table`, `dialog`, `paginator`, `tabs`, `opening-hours`, `reorder`, `crop`, `feedback`, `dashboard`, `log`, `mfa`, `settings`, `files`, `http`, `testing`, `catalog`), ognuno con `ng-package.json` e `src/public-api.ts`.
+- `projects/fmc-ui/<parte>/`: un punto di ingresso per parte (`format`, `form`, `meta-form`, `table`, `crud`, `dialog`, `paginator`, `tabs`, `opening-hours`, `reorder`, `crop`, `feedback`, `dashboard`, `log`, `mfa`, `settings`, `files`, `http`, `testing`, `catalog`), ognuno con `ng-package.json` e `src/public-api.ts`.
 - Grafica solo con i token `--brand-*` e le classi `fmc-`; testi di default in inglese, senza `$localize`: il progetto li traduce (input, `texts`, `FMC_FORM_TEXTS`).
 
 ## Sviluppo

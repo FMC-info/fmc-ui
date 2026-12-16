@@ -243,6 +243,32 @@
     border-radius: 50%;
   }
 
+  /* Intestazione che ordina: un pulsante senza aspetto di pulsante, che eredita carattere, colore
+     e maiuscole dell'intestazione */
+  :where(.fmc-table-sort) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    cursor: pointer;
+  }
+
+  :where(.fmc-table-sort:hover) {
+    color: var(--brand-text);
+  }
+
+  :where(.fmc-table-sort:focus-visible) {
+    outline: 2px solid var(--brand-text);
+    outline-offset: 2px;
+    border-radius: 0.25rem;
+  }
+
   /* Motivo di un'azione disabilitata come testo visibile accanto al pulsante (UI65): tenue, ma
      con il contrasto del testo secondario del sito */
   :where(.fmc-disabled-reason:not(.tooltip)) {
@@ -266,11 +292,11 @@
   /* X03: sul telefono le aree di tocco arrivano a 44 px con uno pseudo-elemento trasparente (i
      pulsanti restano compatti); la casella ha il suo riquadro più grande */
   @media (pointer: coarse) {
-    :where(.fmc-row-action, .fmc-expander) {
+    :where(.fmc-row-action, .fmc-expander, .fmc-table-sort) {
       position: relative;
     }
 
-    :where(.fmc-row-action, .fmc-expander)::after {
+    :where(.fmc-row-action, .fmc-expander, .fmc-table-sort)::after {
       content: '';
       position: absolute;
       top: 50%;
