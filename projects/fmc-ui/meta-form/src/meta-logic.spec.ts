@@ -232,6 +232,17 @@ describe('fmcBuildFields', () => {
     expect(created.secretSet).toBeNull();
   });
 
+  it('does not require a password without <field>_set when editing, but does when creating', () => {
+    const metadata: FmcFormMetadata = {
+      actions: { POST: { token: meta({ input_type: 'password', required: true }) } },
+    };
+    const [editing] = fmcBuildFields({ metadata, editing: true, record: { token: 'x' } });
+    expect(editing.secretSet).toBeNull();
+    expect(editing.required).toBe(false);
+    const [creating] = fmcBuildFields({ metadata, editing: false });
+    expect(creating.required).toBe(true);
+  });
+
   it('never fills a password field, with or without <field>_set (D38)', () => {
     const password: FmcFormMetadata = {
       actions: { POST: { token: meta({ input_type: 'password' }), password: meta() } },

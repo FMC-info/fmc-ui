@@ -793,6 +793,39 @@ describe('FmcMetaForm', () => {
       req.flush({ id: 1 });
     });
 
+    it('does not send again a password without <field>_set after saving', async () => {
+      await create((h) => {
+        h.recordId.set(1);
+        h.record.set({ id: 1, name: 'App' });
+      });
+      await answerOptions(
+        actions({
+          name: { type: 'string', label: 'Name', max_length: 50 },
+          token: {
+            type: 'string',
+            label: 'Token',
+            input_type: 'password',
+            max_length: 40,
+            required: true,
+          },
+        }),
+        'api/clients/1/',
+      );
+      // obbligatoria nei metadati, ma in modifica vuota vuol dire «tienila»
+      expect(control('token').getAttribute('aria-required')).toBeNull();
+      await type('token', 'new-token');
+      await submit();
+      const first = http.expectOne({ method: 'PATCH', url: 'api/clients/1/' });
+      expect(first.request.body.token).toBe('new-token');
+      first.flush({ id: 1 });
+      await settle();
+      expect(control('token').value).toBe('');
+      await submit();
+      const second = http.expectOne({ method: 'PATCH', url: 'api/clients/1/' });
+      expect(second.request.body).not.toHaveProperty('token');
+      second.flush({ id: 1 });
+    });
+
     it('requires a secret that is not saved yet', async () => {
       await create((h) => {
         h.recordId.set(1);

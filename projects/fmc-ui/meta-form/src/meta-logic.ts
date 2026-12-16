@@ -237,7 +237,16 @@ export function fmcBuildFields(options: FmcBuildOptions): FmcFormField[] {
       name,
       meta,
       kind,
-      required: !!meta.required && !hidden && !multi && secretSet !== true && !currentFile,
+      // Senza `<campo>_set` in modifica non si sa se la password c'è, e una vuota non parte mai
+      // (resta quella salvata): obbligatoria renderebbe il form non valido per sempre. Con
+      // `<campo>_set` falso, invece, manca davvero e serve
+      required:
+        !!meta.required &&
+        !hidden &&
+        !multi &&
+        secretSet !== true &&
+        !currentFile &&
+        !(editing && kind === 'password' && secretSet === null),
       locked: !!options.locked?.includes(name),
       hidden,
       initial: initialValue(name, meta, kind, src, secretSet !== null),

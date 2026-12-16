@@ -753,7 +753,12 @@ export class FmcMetaForm {
   ): void {
     const next: Record<string, boolean> = {};
     for (const f of fields) {
-      if (f.secretSet === null) continue;
+      if (f.secretSet === null) {
+        // una password senza `_set` non ha uno stato da rileggere, ma non deve restare nel
+        // controllo: un secondo invio la rimanderebbe
+        if (f.kind === 'password') this.form()?.get(f.name)?.reset('');
+        continue;
+      }
       const flag = (response as Record<string, unknown> | null)?.[`${f.name}_set`];
       const wasSent = sent[f.name] !== '' && sent[f.name] != null;
       next[f.name] = typeof flag === 'boolean' ? flag : wasSent || f.secretSet;
