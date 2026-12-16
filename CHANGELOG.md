@@ -1,5 +1,7 @@
 # Changelog
 
+## 0.6.0 (da rilasciare)
+
 ## 0.5.0 (2026-12-12)
 
 - `fmc-log-detail`: input facoltativo `message`, il testo della riga del log (`message` di fmc-django 0.4.0 e dopo), mostrato in cima come testo semplice (mai come HTML); senza, o vuoto, non cambia niente. Classe `fmc-log-message` in `log.css`. Catalogo: l'esempio del log ha un messaggio.
