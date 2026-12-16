@@ -1,0 +1,102 @@
+/*
+ * Aspetto di @fmc/ui/meta-form (S05). Il progetto lo importa nel suo foglio globale, dopo
+ * form.css:
+ *   @import '@fmc/ui/styles/meta-form.css';
+ *
+ * - I campi sono quelli di @fmc/ui/form (form.css) e le sezioni sono `fmc-field-group`: qui solo la
+ *   griglia a 12 colonne, la nota di sezione, il contenuto proprio di una sezione, il messaggio
+ *   generale, l'attesa e le azioni.
+ * - Ogni campo sta in una cella che occupa `--fmc-span` colonne (da `span` di `FmcFormCell`, o la
+ *   misura di default del campo). Sotto i 40rem di schermo (telefono) una colonna sola, così
+ *   a 390 px non c'è mai scorrimento orizzontale: le celle hanno `min-width: 0`.
+ * - Classi `fmc-` nuove in @layer components, a specificità zero con :where(); i pulsanti sono `btn`
+ *   di DaisyUI e il messaggio è un `alert`: il progetto non mette `btn`, `alert` e `loading`
+ *   nell'exclude di DaisyUI, e fa leggere a Tailwind il codice del pacchetto (@source di
+ *   fmc-ui-meta-form.mjs).
+ * - Token del sito: solo --brand-field-text (nota di sezione) e --brand-primary (indicatore
+ *   d'attesa); gli altri colori sono quelli dei campi e di DaisyUI.
+ */
+
+@layer components {
+  :where(fmc-meta-form) {
+    display: block;
+  }
+
+  :where(.fmc-meta-form) {
+    min-width: 0;
+  }
+
+  /* Le sezioni una sotto l'altra; dentro ognuna vale la griglia */
+  :where(.fmc-meta-sections) {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    min-width: 0;
+  }
+
+  :where(.fmc-meta-grid) {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    align-items: start;
+    gap: 1rem 1.125rem;
+    min-width: 0;
+  }
+
+  :where(.fmc-meta-cell) {
+    grid-column: span var(--fmc-span, 6);
+    min-width: 0;
+  }
+
+  /* Telefono: una colonna, qualunque sia lo `span` */
+  @media (max-width: 40rem) {
+    :where(.fmc-meta-cell) {
+      grid-column: 1 / -1;
+    }
+  }
+
+  /* Avvertenza che vale per tutta la sezione, sotto il titolo */
+  :where(.fmc-meta-note) {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--brand-field-text);
+  }
+
+  /* Contenuto proprio della pagina (`fmcFormSection`), sotto i campi della sezione */
+  :where(.fmc-meta-extra) {
+    min-width: 0;
+    margin-top: 1rem;
+  }
+
+  :where(.fmc-meta-error) {
+    margin-bottom: 1rem;
+  }
+
+  :where(.fmc-meta-loading) {
+    padding: 2.5rem 0;
+    text-align: center;
+    color: var(--brand-primary);
+  }
+
+  /* Altezza minima del campo orari finché il suo pacchetto non è arrivato: il form non salta */
+  :where(.fmc-meta-hours-placeholder) {
+    min-height: 12rem;
+  }
+
+  :where(.fmc-meta-actions) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.625rem;
+    margin-top: 1.5rem;
+  }
+}
+
+/* Sul telefono (puntatore «coarse») i pulsanti di invio salgono a 44 px di altezza (X03): si cambia
+   la variabile che DaisyUI legge per la misura, senza !important */
+@layer utilities {
+  @media (pointer: coarse) {
+    :where(.fmc-meta-actions > .btn) {
+      --size: 2.75rem;
+    }
+  }
+}

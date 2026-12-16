@@ -1,0 +1,185 @@
+import type { Observable } from 'rxjs';
+import type { FmcAddressSuggestion } from '@fmc/ui/form';
+
+/*
+ * Tipi del form generato dai metadati `OPTIONS` di DRF (U04). I campi dei metadati si chiamano
+ * come li scrive il backend (`read_only`, `help_text`, `max_length`...), con le chiavi che
+ * `RelationalMetadata` di fmc-django aggiunge: i tipi non li rinominano.
+ */
+
+/** Una scelta di una select, come la dà il backend. */
+export interface FmcFieldChoice {
+  value: string | number | boolean;
+  display_name: string;
+}
+
+/** Un campo descritto da `OPTIONS` (`actions.POST` o `actions.PUT`). */
+export interface FmcFieldMeta {
+  /** Tipo di DRF (`string`, `integer`, `decimal`, `boolean`, `date`, `datetime`, `choice`, `field`, `email`, `url`, `file upload`, `image upload`...) o quello del campo (`lines`, `opening_hours`). */
+  type: string;
+  required?: boolean;
+  read_only?: boolean;
+  label: string;
+  help_text?: string;
+  choices?: FmcFieldChoice[];
+  /** Selezione multipla (FK multipla o scelta multipla). */
+  multiple?: boolean;
+  /** Valore di default del campo, per precompilare la creazione. */
+  initial?: unknown;
+  /** Il form può inviare `null` (svuotamento esplicito). */
+  allow_null?: boolean;
+  max_length?: number;
+  min_length?: number;
+  min_value?: number;
+  max_value?: number;
+  /** Dallo `style` del serializer: tipo di input HTML (`time`, `tel`, `url`, `password`, `year`, `year-month`, `month`). */
+  input_type?: string;
+  placeholder?: string;
+  tooltip?: string;
+  /** Attributo HTML `autocomplete` (un testo, `given-name`): non è l'`autocomplete` booleano di `FmcFormCell`. */
+  autocomplete?: string;
+  /** `full` = tutta la riga. */
+  width?: string;
+  /** Peso massimo del file, in byte. */
+  max_size?: number;
+  /** Formati ammessi (`image/*`, `.pdf,.docx`). */
+  accept?: string;
+  /** Proporzione (larghezza / altezza) imposta alle immagini. */
+  aspect_ratio?: number;
+  /** Il file salvato si può togliere. */
+  clearable?: boolean;
+}
+
+/** I campi di un'azione: nome → descrizione, nell'ordine del serializer. */
+export type FmcFieldActions = Record<string, FmcFieldMeta>;
+
+/** Una sezione del form: `Meta.form_groups` del serializer (U23). */
+export interface FmcFormGroupMeta {
+  key: string;
+  label: string;
+  fields: string[];
+}
+
+/** La risposta a `OPTIONS`, per la parte che serve al form. */
+export interface FmcFormMetadata {
+  actions?: { POST?: FmcFieldActions; PUT?: FmcFieldActions };
+  /** Solo se il serializer dichiara `form_groups`. */
+  form_groups?: FmcFormGroupMeta[];
+}
+
+/** Valore di una scelta dato dal progetto (`options` di `FmcFormCell`). */
+export interface FmcCellOption {
+  value: string | number;
+  label: string;
+}
+
+/** Campo attivo solo con un altro: un nome (il campo ha un valore) o il nome e il valore atteso. */
+export type FmcEnableWhen = string | { field: string; equals: unknown };
+
+/** Suggerimenti di indirizzo per un campo di testo; il pacchetto non conosce l'endpoint. */
+export interface FmcAddressSearch {
+  /** Cerca gli indirizzi per il testo scritto (`q => api.get('addresses/suggest/', { q })`). */
+  suggest: (query: string) => Observable<readonly FmcAddressSuggestion[]>;
+  /**
+   * Da chiave del suggerimento a campo del form. Senza, ogni chiave riempie il campo con lo
+   * stesso nome (`street`, `street_number`, `city`, `postal_code`, `province_name`) se esiste.
+   */
+  fill?: Record<string, string>;
+}
+
+/** Eccezioni di un campo, per nome (K02): larghezza, dipendenza, widget e scelte date dal progetto. */
+export interface FmcFormCell {
+  /** Colonne su 12 (1-12). Senza, 6 (12 per testi lunghi, file, orari, scelte multiple e `width: 'full'`). */
+  span?: number;
+  /** Il campo è attivo solo se l'altro ha un valore (o quello dato); spento è disabilitato e svuotato. */
+  enableWhen?: FmcEnableWhen;
+  /** Una FK con ricerca scrivibile (`fmc-autocomplete-field`) al posto della tendina. */
+  autocomplete?: boolean;
+  /** Campo di testo con suggerimenti di indirizzo; la voce scelta riempie gli altri campi. */
+  addressSearch?: FmcAddressSearch;
+  /** Esempio del valore atteso, al posto di quello dei metadati. */
+  placeholder?: string;
+  /** Elenco chiuso di valori: il campo diventa una tendina (es. le porte SMTP). */
+  options?: readonly FmcCellOption[];
+  /** Il campo non si disegna ma resta nel form e nel corpo inviato (un valore fisso, `prefill`). */
+  hidden?: boolean;
+}
+
+/**
+ * Select a cascata: le scelte di `field` si ricaricano da un endpoint quando cambia uno dei campi
+ * `dependsOn`. Una richiesta nuova annulla quella precedente (A18).
+ */
+export interface FmcFieldDependency {
+  /** Il campo di cui si ricalcolano le scelte. */
+  field: string;
+  /** I campi che lo pilotano. */
+  dependsOn: readonly string[];
+  /** Risorsa da interrogare coi valori attuali del form; `null` = dipendenze non ancora valorizzate. */
+  source: (values: Record<string, unknown>) => {
+    path: string;
+    params?: Record<string, string | number>;
+  } | null;
+  /**
+   * Una riga dell'API → una scelta. `any` (eccezione A11): lo scheletro non sa niente delle righe
+   * della risorsa, e un tipo fisso farebbe fallire `row.name` nel codice del progetto.
+   */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  map: (row: any) => FmcCellOption;
+  /** Testo della voce vuota finché le dipendenze non sono valorizzate. */
+  waitingHint?: string;
+  /** Testo della voce vuota quando l'endpoint non restituisce niente. */
+  emptyHint?: string;
+}
+
+/** Il tipo di widget con cui si disegna un campo (S10: un componente per ogni tipo). */
+export type FmcFieldKind =
+  | 'checkbox'
+  | 'select'
+  | 'autocomplete'
+  | 'multiselect'
+  | 'number'
+  | 'textarea'
+  | 'date'
+  | 'time'
+  | 'text'
+  | 'password'
+  | 'address'
+  | 'file'
+  | 'hours';
+
+/** Un campo pronto per il form: metadati più ciò che il form ha deciso. */
+export interface FmcFormField {
+  name: string;
+  meta: FmcFieldMeta;
+  kind: FmcFieldKind;
+  /** Obbligatorio davvero: un segreto già salvato, un file già salvato e un campo nascosto non lo sono. */
+  required: boolean;
+  /** Visibile ma non modificabile da questo utente, mai inviato. */
+  locked: boolean;
+  hidden: boolean;
+  /** Valore iniziale del controllo, già nella forma che il campo si aspetta. */
+  initial: unknown;
+  /** Segreto in sola scrittura: `true` = salvato, `false` = non ancora, `null` = non è un segreto. */
+  secretSet: boolean | null;
+  /** Indirizzo del file già salvato, per l'anteprima. */
+  currentFile: string | null;
+  span: number;
+  /** Scelte del campo (dai metadati, dal progetto o dalla cascata). */
+  choices: FmcFieldChoice[];
+}
+
+/** Il corpo da inviare: JSON, o `FormData` se c'è un file da caricare (D13). */
+export interface FmcBuiltBody {
+  body: Record<string, unknown> | FormData;
+  multipart: boolean;
+}
+
+/** Errori del server divisi fra i campi disegnati e il messaggio generale. */
+export interface FmcSplitErrors {
+  /** Messaggio per campo disegnato. */
+  byField: Record<string, string>;
+  /** Errori annidati dei campi che li vogliono così (gli orari: giorno → testi). */
+  nested: Record<string, unknown>;
+  /** Messaggi del form intero: `detail`, `non_field_errors` e i campi non disegnati. */
+  general: string[];
+}

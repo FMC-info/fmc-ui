@@ -95,6 +95,47 @@ Token che il progetto deve definire: `--brand-field-text`, `--brand-field-bg`, `
 
 I campi non usano i componenti di DaisyUI: il loro aspetto viene tutto da `form.css`. Un progetto può quindi spegnere `checkbox`, `select` e `textarea` di DaisyUI (fmcinfo lo fa: i nomi dei tipi di campo nel template del form generato facevano generare a Tailwind il CSS di quei componenti). **Finché un progetto li tiene spenti, i campi di `@fmc/ui/form` non devono usare le classi `checkbox`, `select` e `textarea` di DaisyUI**: resterebbero senza stile.
 
+## Form dai metadati (`@fmc/ui/meta-form`)
+
+Il form generato dai metadati `OPTIONS` di DRF (U04): segue il modello Django e non si riscrive nel frontend. Etichette, obbligatorietà, scelte, limiti, segnaposto e tooltip vengono dal backend (metadati di fmc-django); ogni campo è un componente di `@fmc/ui/form`. Nessuna peer nuova.
+
+```html
+<fmc-meta-form
+  path="clients/"
+  [recordId]="id"
+  [record]="record"
+  [cells]="cells"
+  [dependencies]="dependencies"
+  [groupNotes]="notes"
+  (saved)="reload()"
+  (cancelled)="close()"
+  (dirtyChange)="dirty.set($event)"
+>
+  <ng-template fmcFormSection="place" let-form>…righe annidate…</ng-template>
+  <ng-template fmcConflicts let-conflicts="conflicts">…elenco…</ng-template>
+</fmc-meta-form>
+```
+
+- **Dati.** `path` (e `recordId` in modifica) carica `OPTIONS` e salva con `FmcCrudApi` (POST in creazione, PATCH in modifica); con `metadata` già pronto non fa richieste, e senza `path` non invia (`saved` emette il corpo). `record` dà i valori (le FK si leggono dall'oggetto annidato: `team_id` da `team.id`), `prefill` quelli di una copia.
+- **Sezioni** solo da `form_groups` (U23), con `fmc-field-group`. Senza gruppi, una sezione sola. Nota: `groupNotes[chiave]`. Contenuto proprio: `ng-template [fmcFormSection]="'chiave'"` (chiavi speciali `main` e `_other`).
+- **Errori**: un `400` mette il testo sul campo che l'ha causato (con `aria-invalid` e `aria-describedby`); `detail`, `non_field_errors` e i campi non disegnati vanno nel messaggio generale (`role="alert"`).
+- **Conferma `409`** (`confirm_required`): `fmc-confirm-dialog` con il `detail` e il modello `fmcConflicts`; alla conferma si rimanda con `confirm: true`.
+- **Segreti** in sola scrittura (`<campo>_set` nel record): mai precompilati, vuoti non partono. **File e immagini**: limiti e formati dai metadati, ritaglio con `aspect_ratio`, `clearable`; JSON, o `FormData` solo se c'è un file (D13). **Orari** con `@defer`.
+- **Invio** protetto dal doppio clic; `hideActions` e `submit()` per chi tiene i pulsanti fuori; `dirtyChange` per `fmc-form-dialog` (U05). `cells`, `dependencies` e `lockedFields` costanti o signal: se cambiano a form aperto il form si ricostruisce.
+- **Funzioni pure** (provate senza DOM): `fmcBuildFields`, `fmcSections`, `fmcEnabledFields`, `fmcBuildBody`, `fmcSplitServerErrors`, `fmcAddressFill`. Testi: `FMC_META_FORM_TEXTS`. Foglio: `@fmc/ui/styles/meta-form.css`, con `@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-meta-form.mjs';`.
+
+Eccezioni per nome di campo (`cells`) e select a cascata (`dependencies`):
+
+| Chiave          | Effetto                                                                              |
+| --------------- | ------------------------------------------------------------------------------------ |
+| `span`          | colonne su 12 (default 6; 12 per testo lungo, file, orari, scelta multipla, casella) |
+| `enableWhen`    | `'altro'` o `{ field, equals }`; spento = disabilitato e svuotato                    |
+| `autocomplete`  | FK con `fmc-autocomplete-field` (non è l'attributo HTML `autocomplete` dei metadati) |
+| `addressSearch` | `{ suggest, fill? }`, `fmc-address-field`                                            |
+| `placeholder`   | esempio del valore atteso                                                            |
+| `options`       | elenco chiuso: il campo diventa tendina                                              |
+| `hidden`        | non disegnato, ma nel corpo                                                          |
+
 ## Tabella (`@fmc/ui/table`)
 
 Scheletro della tabella guidato da una configurazione (U03, UI65), su `table`, `badge`, `tooltip`, `btn`, `checkbox`, `loading` e `link` di DaisyUI e con icone di Bootstrap Icons (`bi bi-*`). Nessuna peer nuova (niente CDK) e nessun dominio dei progetti.
@@ -568,7 +609,7 @@ Quando esce una versione nuova di Angular dentro l'intervallo, si aggiunge alla 
 ## Struttura
 
 - `projects/fmc-ui/src/`: punto di ingresso principale, quasi vuoto.
-- `projects/fmc-ui/<parte>/`: un punto di ingresso per parte (`format`, `form`, `table`, `dialog`, `paginator`, `tabs`, `opening-hours`, `reorder`, `crop`, `feedback`, `dashboard`, `log`, `mfa`, `settings`, `files`, `http`, `testing`, `catalog`), ognuno con `ng-package.json` e `src/public-api.ts`.
+- `projects/fmc-ui/<parte>/`: un punto di ingresso per parte (`format`, `form`, `meta-form`, `table`, `dialog`, `paginator`, `tabs`, `opening-hours`, `reorder`, `crop`, `feedback`, `dashboard`, `log`, `mfa`, `settings`, `files`, `http`, `testing`, `catalog`), ognuno con `ng-package.json` e `src/public-api.ts`.
 - Grafica solo con i token `--brand-*` e le classi `fmc-`; testi di default in inglese, senza `$localize`: il progetto li traduce (input, `texts`, `FMC_FORM_TEXTS`).
 
 ## Sviluppo
