@@ -1,0 +1,379 @@
+<!-- Il riquadro non ha overflow: un antenato che scorre diventerebbe il riferimento di `sticky` e la
+     barra gemella resterebbe in fondo alla tabella invece che in fondo allo schermo -->
+<div class="fmc-table-wrap">
+  <div
+    #scroller
+    class="fmc-table-scroll"
+    role="region"
+    tabindex="0"
+    [attr.aria-label]="tableLabel()"
+    [attr.aria-busy]="loading() ? 'true' : null"
+    (scroll)="syncFromTable()"
+  >
+    <table
+      class="table table-sm fmc-table"
+      [class.fmc-table-cards]="cards()"
+      [attr.aria-label]="tableLabel()"
+      [style.--fmc-table-min]="minWidth() + 'px'"
+    >
+      <thead>
+        <tr>
+          @if (leading()) {
+            <th scope="col" class="fmc-table-leading">
+              <span class="sr-only">{{ options().leadingLabel }}</span>
+            </th>
+          }
+          @if (selectable()) {
+            <th scope="col" class="fmc-table-select">
+              <label class="fmc-table-check">
+                <input
+                  type="checkbox"
+                  class="checkbox checkbox-sm"
+                  [checked]="allSelected()"
+                  [indeterminate]="someSelected()"
+                  [attr.aria-label]="texts.selectAll"
+                  (change)="toggleAll()"
+                />
+              </label>
+            </th>
+          }
+          @if (expandable()) {
+            <th scope="col" class="fmc-table-expander">
+              <span class="sr-only">{{ texts.details }}</span>
+            </th>
+          }
+          @for (c of columns(); track c; let ci = $index) {
+            <th scope="col" [class]="headerClass(c)">
+              {{ c.label }}
+              @if (c.help) {
+                <!-- Sotto il pallino: in cima la regione che scorre lo taglierebbe -->
+                <button
+                  type="button"
+                  class="tooltip tooltip-bottom fmc-table-help"
+                  [attr.data-tip]="c.help"
+                  [attr.aria-label]="helpLabel(c)"
+                  [attr.aria-describedby]="uid + '-help-' + ci"
+                >
+                  <i class="bi bi-question-circle" aria-hidden="true"></i>
+                </button>
+                <span class="sr-only" [id]="uid + '-help-' + ci">{{ c.help }}</span>
+              }
+            </th>
+          }
+          @if (hasActions()) {
+            <th scope="col" class="fmc-table-actions">
+              <span class="sr-only">{{ texts.actions }}</span>
+            </th>
+          }
+        </tr>
+      </thead>
+      <tbody [class.fmc-table-busy]="loading() && rows().length > 0">
+        @for (row of rows(); track keyOf(row); let i = $index; let odd = $odd) {
+          <tr [class]="rowClasses(row, odd)" (click)="rowClicked($event, row)">
+            @if (leading(); as lead) {
+              <td class="fmc-table-leading">
+                <ng-container
+                  [ngTemplateOutlet]="lead.template"
+                  [ngTemplateOutletContext]="{ $implicit: row, row: row, index: i }"
+                />
+              </td>
+            }
+            @if (selectable()) {
+              <td class="fmc-table-select">
+                @if (canSelect(row)) {
+                  <label class="fmc-table-check">
+                    <input
+                      type="checkbox"
+                      class="checkbox checkbox-sm"
+                      [checked]="isSelected(row)"
+                      [attr.aria-label]="rowText(texts.selectRow, row, i)"
+                      (change)="toggleSelect(row)"
+                    />
+                  </label>
+                }
+              </td>
+            }
+            @if (expandable()) {
+              <td class="fmc-table-expander">
+                @if (canExpand(row)) {
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-xs btn-square fmc-expander"
+                    [attr.aria-label]="rowText(texts.expand, row, i)"
+                    [attr.aria-expanded]="isExpanded(row)"
+                    [attr.aria-controls]="isExpanded(row) ? detailId(i) : null"
+                    (click)="toggleExpand(row)"
+                  >
+                    <i
+                      class="bi"
+                      [class.bi-chevron-right]="!isExpanded(row)"
+                      [class.bi-chevron-down]="isExpanded(row)"
+                      aria-hidden="true"
+                    ></i>
+                  </button>
+                }
+              </td>
+            }
+            @for (c of columns(); track c) {
+              <td [class]="cellClass(c)" [attr.data-label]="c.label">
+                @if (customCell(c.key); as custom) {
+                  <ng-container
+                    [ngTemplateOutlet]="custom"
+                    [ngTemplateOutletContext]="{
+                      $implicit: row,
+                      row: row,
+                      column: c,
+                      value: valueOf(row, c),
+                      index: i,
+                    }"
+                  />
+                } @else {
+                  <ng-container
+                    [ngTemplateOutlet]="cellContent"
+                    [ngTemplateOutletContext]="{ $implicit: row, col: c }"
+                  />
+                }
+              </td>
+            }
+            @if (hasActions()) {
+              <td class="fmc-table-actions">
+                <div class="inline-flex items-center justify-end gap-0.5">
+                  @for (item of actionItems(); track item.key) {
+                    @let state = actionState(item, row);
+                    @if (state.visible) {
+                      @if (state.reason; as reason) {
+                        @if (item.action?.reasonDisplay === 'text') {
+                          <!-- Il motivo come testo visibile accanto al pulsante (UI65) -->
+                          <span class="inline-flex items-center gap-2">
+                            <ng-container
+                              [ngTemplateOutlet]="actionButton"
+                              [ngTemplateOutletContext]="{
+                                $implicit: item,
+                                row: row,
+                                disabled: true,
+                                describedBy: reasonId(i, item),
+                              }"
+                            />
+                            <span class="fmc-disabled-reason" [id]="reasonId(i, item)">{{
+                              reason
+                            }}</span>
+                          </span>
+                        } @else {
+                          <!-- Il pulsante disabilitato non riceve il puntatore: il suggerimento sta
+                               sul contenitore, che si raggiunge anche con la tastiera (UI65) -->
+                          <span
+                            class="tooltip tooltip-left fmc-disabled-reason"
+                            [attr.data-tip]="reason"
+                            tabindex="0"
+                          >
+                            <ng-container
+                              [ngTemplateOutlet]="actionButton"
+                              [ngTemplateOutletContext]="{
+                                $implicit: item,
+                                row: row,
+                                disabled: true,
+                                describedBy: reasonId(i, item),
+                              }"
+                            />
+                            <span class="sr-only" [id]="reasonId(i, item)">{{ reason }}</span>
+                          </span>
+                        }
+                      } @else {
+                        <ng-container
+                          [ngTemplateOutlet]="actionButton"
+                          [ngTemplateOutletContext]="{
+                            $implicit: item,
+                            row: row,
+                            disabled: false,
+                            describedBy: null,
+                          }"
+                        />
+                      }
+                    }
+                  }
+                </div>
+              </td>
+            }
+          </tr>
+          @if (isExpanded(row)) {
+            <tr class="fmc-detail-row" [id]="detailId(i)">
+              <td [attr.colspan]="colspan()">
+                @if (detailTemplate(); as detail) {
+                  <ng-container
+                    [ngTemplateOutlet]="detail"
+                    [ngTemplateOutletContext]="{ $implicit: row, row: row, index: i }"
+                  />
+                }
+              </td>
+            </tr>
+          }
+        } @empty {
+          <tr class="fmc-table-empty">
+            <td [attr.colspan]="colspan()">
+              @if (loading()) {
+                <!-- L'annuncio ai lettori di schermo è nella regione sotto -->
+                <span class="inline-flex items-center gap-2" aria-hidden="true">
+                  <span class="loading loading-spinner loading-sm"></span>
+                  {{ texts.loading }}
+                </span>
+              } @else {
+                {{ options().emptyText ?? texts.empty }}
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Barra gemella: mostra lo stesso scorrimento della tabella ma resta in fondo allo schermo
+       finché la tabella è in vista, invece di stare in fondo all'elenco. Solo per il puntatore e il
+       dito: da tastiera si scorre la regione sopra -->
+  @if (overflowing()) {
+    <div class="fmc-table-proxy" #proxy aria-hidden="true" tabindex="-1" (scroll)="syncFromProxy()">
+      <div class="fmc-table-proxy-rail" [style.width.px]="scrollWidth()"></div>
+    </div>
+  }
+
+  <span class="sr-only" role="status">{{ loading() ? texts.loading : '' }}</span>
+</div>
+
+<!-- Un pulsante della colonna delle azioni. Disabilitato resta `disabled` (e nel Tab non c'è: ci
+     sta il contenitore con il motivo); il motivo lo legge `aria-describedby`. Niente `title`: sul
+     pulsante disabilitato non comparirebbe mai -->
+<ng-template
+  #actionButton
+  let-item
+  let-row="row"
+  let-disabled="disabled"
+  let-describedBy="describedBy"
+>
+  <button
+    type="button"
+    class="btn btn-ghost btn-sm btn-square fmc-row-action"
+    [class]="actionClass(item.variant)"
+    [disabled]="disabled"
+    [attr.aria-label]="item.label"
+    [attr.aria-describedby]="describedBy"
+    (click)="activate(item, row)"
+  >
+    <i class="bi" [class]="iconClass(item.icon)" aria-hidden="true"></i>
+  </button>
+</ng-template>
+
+<!-- Il contenuto di una cella, per tipo di colonna -->
+<ng-template #cellContent let-row let-c="col">
+  @switch (c.type ?? 'text') {
+    @case ('badge') {
+      @let b = badge(c, row);
+      <span class="badge badge-sm fmc-badge whitespace-nowrap" [class]="badgeClass(b.variant)">{{
+        b.label
+      }}</span>
+    }
+    @case ('state') {
+      @let b = badge(c, row);
+      @if (b.label) {
+        <span class="badge badge-sm fmc-badge whitespace-nowrap" [class]="badgeClass(b.variant)">{{
+          b.label
+        }}</span>
+      }
+    }
+    @case ('dot') {
+      <!-- Il colore da solo non basta: lo stato è anche testo, per i lettori di schermo -->
+      @let b = badge(c, row);
+      <span class="fmc-dot" [class]="dotClass(b.variant)" aria-hidden="true"></span>
+      <span class="sr-only">{{ b.label }}</span>
+    }
+    @case ('icon') {
+      <i class="fmc-cell-icon" aria-hidden="true" [class]="iconClass(valueOf(row, c))"></i>
+    }
+    @case ('image') {
+      @if (imageUrl(valueOf(row, c)); as url) {
+        <img class="fmc-thumb" [src]="url" alt="" loading="lazy" />
+      } @else {
+        <span class="fmc-thumb fmc-thumb-empty" aria-hidden="true"
+          ><i class="bi bi-image"></i
+        ></span>
+      }
+    }
+    @case ('link') {
+      @if (valueOf(row, c); as href) {
+        <a class="link link-primary" [href]="href">{{ c.linkLabel ?? href }}</a>
+      } @else if (c.emptyLabel) {
+        <span class="fmc-cell-muted">{{ c.emptyLabel }}</span>
+      }
+    }
+    @case ('download') {
+      @if (isEmpty(row, c)) {
+        <span class="fmc-cell-muted">{{ c.emptyLabel ?? '—' }}</span>
+      } @else {
+        <button
+          type="button"
+          class="btn btn-ghost btn-xs fmc-cell-download"
+          (click)="download.emit({ row: row, column: c, doc: valueOf(row, c) })"
+        >
+          <i class="bi" [class]="iconClass(c.linkIcon ?? 'download')" aria-hidden="true"></i>
+          {{ c.linkLabel ?? texts.open }}
+        </button>
+      }
+    }
+    @case ('downloads') {
+      <!-- Più documenti nella stessa cella: mostrarne uno solo vorrebbe dire nascondere gli altri -->
+      @if (docs(row, c).length) {
+        <div class="flex flex-col items-start gap-0.5">
+          @for (doc of docs(row, c); track $index) {
+            <button
+              type="button"
+              class="btn btn-ghost btn-xs fmc-cell-download"
+              (click)="download.emit({ row: row, column: c, doc: doc })"
+            >
+              <i class="bi" [class]="iconClass(c.linkIcon ?? 'download')" aria-hidden="true"></i>
+              {{ docLabel(doc, c) }}
+            </button>
+          }
+        </div>
+      } @else {
+        <span class="fmc-cell-muted">{{ c.emptyLabel ?? '—' }}</span>
+      }
+    }
+    @case ('list') {
+      <div class="flex flex-col gap-0.5 leading-snug">
+        @for (item of docs(row, c); track $index) {
+          <div>{{ item }}</div>
+        } @empty {
+          <span class="fmc-cell-muted">{{ c.emptyLabel ?? '—' }}</span>
+        }
+      </div>
+    }
+    @case ('datetimestack') {
+      <!-- Data sopra e ora sotto: incolonnate prendono metà della larghezza -->
+      <div class="flex flex-col leading-snug">
+        <span>{{ text(c, row) }}</span>
+        <span class="fmc-cell-muted">{{ time(c, row) }}</span>
+        @if (c.stateKey && !isEmptyKey(row, c.stateKey)) {
+          @let b = badge(c, row);
+          <span
+            class="badge badge-sm fmc-badge mt-1 whitespace-nowrap"
+            [class]="badgeClass(b.variant) + ' ' + selfClass(c)"
+            >{{ b.label }}</span
+          >
+        }
+      </div>
+    }
+    @default {
+      @let value = text(c, row);
+      @if (value) {
+        @if (c.bold) {
+          <strong class="block" [class]="textClass(c)">{{ value }}{{ c.suffix }}</strong>
+        } @else {
+          <span [class]="textClass(c)">{{ value }}{{ c.suffix }}</span>
+        }
+      } @else if (c.emptyLabel) {
+        <span class="fmc-cell-muted">{{ c.emptyLabel }}</span>
+      }
+      @if (c.sub && !isEmptyKey(row, c.sub)) {
+        <span class="fmc-cell-muted block">{{ valueOfKey(row, c.sub) }}</span>
+      }
+    }
+  }
+</ng-template>

@@ -1,0 +1,432 @@
+/*
+ * Aspetto di @fmc/ui/table (S05). Il progetto lo importa nel suo foglio globale, dopo i token:
+ *   @import '@fmc/ui/styles/table.css';
+ *
+ * - Due livelli. In @layer components stanno le classi `fmc-` nuove, che DaisyUI non conosce:
+ *   riquadro, barra gemella, stati delle righe, pallini, miniature, azioni. In @layer utilities,
+ *   a specificità zero con :where(), le proprietà che DaisyUI imposta già con le sue regole
+ *   (`.table`, `.badge`, `.tooltip` stanno in sotto-layer di `utilities`, e le regole scritte
+ *   direttamente in `utilities` le superano senza !important): margini delle celle, colori
+ *   dell'intestazione, colori dei badge, larghezza del suggerimento. Dove DaisyUI legge una
+ *   variabile (`--btn-rest-fg` dei pulsanti, `--badge-color` dei badge) si scrive la variabile.
+ * - Colori solo dai token del sito: --brand-bg, --brand-surface, --brand-border, --brand-text,
+ *   --brand-text-muted, --brand-primary, --brand-primary-soft e i token di stato
+ *   --brand-{success,info,warning,error}-{bg,text}; facoltativi --brand-field-radius e
+ *   --brand-font-mono.
+ * - Il pacchetto ha classi di DaisyUI e di Tailwind nei modelli (`table`, `badge`, `tooltip`,
+ *   `btn`, `checkbox`, `loading`, `link`, `sr-only`): il progetto fa leggere a Tailwind il codice
+ *   del pacchetto (@source di fmc-ui-table.mjs) e non mette questi componenti nell'exclude.
+ * - Nessun `pointer-events` in tutto il foglio, né su `:disabled` né su `.btn-disabled`: il
+ *   pulsante disabilitato non riceve il puntatore (lo toglie DaisyUI) e il suggerimento sta sul
+ *   contenitore (UI65).
+ * - Barra di scorrimento gemella: niente antenato con `overflow` sopra il riquadro, o `sticky`
+ *   si incolla al fondo della tabella invece che al fondo dello schermo (l'overflow sta nel figlio).
+ */
+
+@layer components {
+  :where(fmc-data-table) {
+    display: block;
+  }
+
+  :where(.fmc-table-wrap) {
+    position: relative;
+    background: var(--brand-bg);
+    color: var(--brand-text);
+    border: 1px solid var(--brand-border);
+    border-radius: 0.75rem;
+  }
+
+  /* La barra di questo contenitore non si vede: scorre lo stesso, e la muove la gemella in fondo
+     allo schermo. Tenerle entrambe vorrebbe dire vederne due appaiate in fondo all'elenco */
+  :where(.fmc-table-scroll) {
+    overflow-x: auto;
+    border-radius: inherit;
+    scrollbar-width: none;
+  }
+
+  :where(.fmc-table-scroll)::-webkit-scrollbar {
+    display: none;
+  }
+
+  :where(.fmc-table-scroll:focus-visible) {
+    outline: 2px solid var(--brand-text);
+    outline-offset: -2px;
+  }
+
+  /* Sotto questa larghezza la tabella smette di stringersi e scorre (la mette il componente) */
+  :where(.fmc-table) {
+    min-width: var(--fmc-table-min, 0);
+  }
+
+  :where(.fmc-table-proxy) {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    overflow-x: auto;
+    overflow-y: hidden;
+    background: var(--brand-bg);
+    border-top: 1px solid var(--brand-border);
+    border-radius: 0 0 0.75rem 0.75rem;
+    /* L'unica barra orizzontale della tabella: si deve vedere anche dove il sistema la disegna
+       sottile solo mentre si scorre */
+    scrollbar-width: auto;
+  }
+
+  :where(.fmc-table-proxy-rail) {
+    height: 1px;
+  }
+
+  /* Righe: alternate, al passaggio, aperta, scelta. Ogni regola dopo la precedente: a parità di
+     specificità (zero) vince l'ultima, e la scelta vince sul passaggio */
+  :where(.fmc-table tbody tr.fmc-row-striped > td) {
+    background: var(--brand-surface);
+  }
+
+  @media (hover: hover) {
+    :where(.fmc-table tbody tr.fmc-table-row:hover > td) {
+      background: color-mix(in srgb, var(--brand-primary) 14%, var(--brand-bg));
+    }
+  }
+
+  :where(.fmc-table tbody tr.fmc-row-expanded > td) {
+    background: color-mix(in srgb, var(--brand-primary) 10%, var(--brand-bg));
+  }
+
+  :where(.fmc-table tbody tr.fmc-row-selected > td) {
+    background: var(
+      --brand-primary-soft,
+      color-mix(in srgb, var(--brand-primary) 20%, var(--brand-bg))
+    );
+  }
+
+  /* La riga che si apre col clic lo dice col cursore: senza, il gesto va indovinato */
+  :where(.fmc-table tbody tr.fmc-row-expandable) {
+    cursor: pointer;
+  }
+
+  :where(.fmc-table tbody.fmc-table-busy) {
+    opacity: 0.6;
+  }
+
+  :where(.fmc-table tr.fmc-table-empty > td) {
+    color: var(--brand-text-muted);
+    text-align: center;
+  }
+
+  /* Colonne di servizio: strette, quanto il loro contenuto */
+  :where(.fmc-table-expander, .fmc-table-select, .fmc-table-leading, .fmc-table-actions) {
+    width: 1%;
+    white-space: nowrap;
+  }
+
+  :where(.fmc-table-check) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+
+  /* Testi tenui (secondo testo, ora, valore vuoto) e a spaziatura fissa */
+  :where(.fmc-cell-muted) {
+    margin-top: 0.125rem;
+    font-size: 0.75rem;
+    color: var(--brand-text-muted);
+  }
+
+  :where(.fmc-cell-mono) {
+    font-family: var(--brand-font-mono, ui-monospace, monospace);
+    font-size: 0.8125rem;
+  }
+
+  :where(.fmc-cell-icon) {
+    font-size: 1.25rem;
+    color: var(--brand-primary);
+  }
+
+  :where(.fmc-thumb) {
+    display: inline-block;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid var(--brand-border);
+    border-radius: 0.5rem;
+    background: var(--brand-surface);
+    object-fit: cover;
+  }
+
+  :where(.fmc-thumb-empty) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--brand-text-muted);
+    font-size: 1.125rem;
+  }
+
+  /* Pallino di stato: solo colore, con il testo per i lettori di schermo accanto */
+  :where(.fmc-dot, .fmc-dot-neutral) {
+    display: inline-block;
+    width: 0.75rem;
+    height: 0.75rem;
+    border-radius: 50%;
+    background: var(--brand-text-muted);
+  }
+
+  :where(.fmc-dot-primary) {
+    background: var(--brand-primary);
+  }
+
+  :where(.fmc-dot-info) {
+    background: var(--brand-info-text);
+  }
+
+  :where(.fmc-dot-success) {
+    background: var(--brand-success-text);
+  }
+
+  :where(.fmc-dot-warning) {
+    background: var(--brand-warning-text);
+  }
+
+  :where(.fmc-dot-error) {
+    background: var(--brand-error-text);
+  }
+
+  /* Azioni: pulsanti di sola icona di DaisyUI (`btn btn-ghost btn-sm btn-square`). Il colore a
+     riposo lo legge `.btn-ghost` da --btn-rest-fg: si scrive la variabile, non il colore */
+  :where(.fmc-row-action, .fmc-row-action-default, .fmc-expander) {
+    --btn-rest-fg: var(--brand-text-muted);
+  }
+
+  :where(.fmc-row-action-primary) {
+    --btn-rest-fg: var(--brand-primary);
+  }
+
+  :where(.fmc-row-action-success) {
+    --btn-rest-fg: var(--brand-success-text);
+  }
+
+  :where(.fmc-row-action-warning) {
+    --btn-rest-fg: var(--brand-warning-text);
+  }
+
+  :where(.fmc-row-action-error) {
+    --btn-rest-fg: var(--brand-error-text);
+  }
+
+  :where(.fmc-row-action-info) {
+    --btn-rest-fg: var(--brand-info-text);
+  }
+
+  :where(.fmc-cell-download) {
+    --btn-rest-fg: var(--brand-primary);
+    justify-content: flex-start;
+  }
+
+  /* Aiuto dell'intestazione: il pallino «?» con il suggerimento di DaisyUI */
+  :where(.fmc-table-help) {
+    margin-inline-start: 0.25rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--brand-text-muted);
+    font-size: 0.75rem;
+    line-height: 1;
+    cursor: help;
+  }
+
+  :where(.fmc-table-help:hover, .fmc-table-help:focus-visible) {
+    color: var(--brand-text);
+  }
+
+  :where(.fmc-table-help:focus-visible) {
+    outline: 2px solid var(--brand-text);
+    outline-offset: 2px;
+    border-radius: 50%;
+  }
+
+  /* Motivo di un'azione disabilitata come testo visibile accanto al pulsante (UI65): tenue, ma
+     con il contrasto del testo secondario del sito */
+  :where(.fmc-disabled-reason:not(.tooltip)) {
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: var(--brand-text-muted);
+  }
+
+  /* Il pulsante disabilitato non riceve il puntatore: il cursore «non consentito» lo mostra il
+     contenitore con il suggerimento */
+  :where(.fmc-disabled-reason.tooltip) {
+    cursor: not-allowed;
+  }
+
+  :where(.fmc-disabled-reason.tooltip:focus-visible) {
+    outline: 2px solid var(--brand-text);
+    outline-offset: 2px;
+    border-radius: 0.5rem;
+  }
+
+  /* X03: sul telefono le aree di tocco arrivano a 44 px con uno pseudo-elemento trasparente (i
+     pulsanti restano compatti); la casella ha il suo riquadro più grande */
+  @media (pointer: coarse) {
+    :where(.fmc-row-action, .fmc-expander) {
+      position: relative;
+    }
+
+    :where(.fmc-row-action, .fmc-expander)::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 2.75rem);
+      height: max(100%, 2.75rem);
+      transform: translate(-50%, -50%);
+    }
+
+    :where(.fmc-table-check) {
+      min-width: 2.75rem;
+      min-height: 2.75rem;
+      margin-block: -0.75rem;
+    }
+  }
+}
+
+@layer utilities {
+  /* Celle e intestazione con i colori del sito. Il margine interno è quello di `table-sm`;
+     DaisyUI dà anche il bordo sotto le righe (5% del testo) e il colore e la dimensione
+     dell'intestazione: qui si leggono dai token */
+  :where(.fmc-table :is(th, td)) {
+    border-bottom-color: var(--brand-border);
+  }
+
+  :where(.fmc-table tbody td) {
+    color: var(--brand-text);
+  }
+
+  :where(.fmc-table thead) {
+    color: var(--brand-text-muted);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+
+  /* Riga di dettaglio: senza margine interno, lo mette il modello del progetto */
+  :where(.fmc-table tr.fmc-detail-row > td) {
+    padding: 0;
+    background: var(--brand-surface);
+  }
+
+  /* Badge di stato: `badge badge-sm` di DaisyUI con i colori di stato del sito. Sono le sue
+     variabili: --badge-color (fondo e bordo) e --badge-fg (testo) */
+  :where(.fmc-badge) {
+    font-weight: 700;
+    border-radius: 0.375rem;
+  }
+
+  :where(.fmc-badge-success) {
+    --badge-color: var(--brand-success-bg);
+    --badge-fg: var(--brand-success-text);
+  }
+
+  :where(.fmc-badge-info) {
+    --badge-color: var(--brand-info-bg);
+    --badge-fg: var(--brand-info-text);
+  }
+
+  :where(.fmc-badge-warning) {
+    --badge-color: var(--brand-warning-bg);
+    --badge-fg: var(--brand-warning-text);
+  }
+
+  :where(.fmc-badge-error) {
+    --badge-color: var(--brand-error-bg);
+    --badge-fg: var(--brand-error-text);
+  }
+
+  :where(.fmc-badge-neutral) {
+    --badge-color: var(--brand-surface);
+    --badge-fg: var(--brand-text-muted);
+  }
+
+  :where(.fmc-badge-primary) {
+    --badge-color: var(--brand-primary-soft, var(--brand-surface));
+    --badge-fg: var(--brand-text);
+  }
+
+  /* Suggerimento di DaisyUI sul motivo di un'azione e sull'aiuto dell'intestazione: largo al
+     massimo 9rem, su più righe (centrato sopra un pulsante piccolo al bordo dello schermo del
+     telefono resta dentro; con i 20rem di DaisyUI usciva). Si apre anche col focus sul contenitore
+     stesso, che è quello che riceve il Tab (DaisyUI lo apre solo al passaggio del mouse o col
+     focus su un elemento interno, e il pulsante disabilitato dentro non prende il focus) e col
+     tocco, che lo mette a fuoco */
+  :where(.fmc-disabled-reason.tooltip[data-tip], .fmc-table-help.tooltip[data-tip])::before {
+    max-width: 9rem;
+  }
+
+  :where(
+    .fmc-disabled-reason.tooltip[data-tip]:not([data-tip='']):focus,
+    .fmc-table-help.tooltip[data-tip]:not([data-tip='']):focus
+  )::before,
+  :where(
+    .fmc-disabled-reason.tooltip[data-tip]:not([data-tip='']):focus,
+    .fmc-table-help.tooltip[data-tip]:not([data-tip='']):focus
+  )::after {
+    opacity: 1;
+    --tt-pos: 0rem;
+  }
+
+  /* Su telefono con `mobile: 'cards'`: ogni riga è una scheda e ogni cella una riga «etichetta:
+     valore» (l'etichetta è il `data-label` della cella). L'intestazione resta per i lettori di
+     schermo, fuori vista. Solo sotto i 640 px (639.98px: la stessa soglia del breakpoint `sm`) */
+  @media (max-width: 639.98px) {
+    :where(.fmc-table-cards) {
+      min-width: 0;
+    }
+
+    :where(.fmc-table-cards thead) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    :where(.fmc-table-cards, .fmc-table-cards tbody, .fmc-table-cards tr) {
+      display: block;
+    }
+
+    :where(.fmc-table-cards tbody tr) {
+      margin: 0.75rem;
+      border: 1px solid var(--brand-border);
+      border-radius: 0.75rem;
+    }
+
+    :where(.fmc-table-cards tbody td) {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.25rem 1rem;
+      width: auto;
+      text-align: right;
+      white-space: normal;
+    }
+
+    :where(.fmc-table-cards tbody tr > td:not(:last-child)) {
+      border-bottom: 1px solid var(--brand-border);
+    }
+
+    :where(.fmc-table-cards tbody td[data-label])::before {
+      content: attr(data-label);
+      font-size: 0.6875rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      text-align: left;
+      color: var(--brand-text-muted);
+    }
+
+    :where(.fmc-table-cards tbody td:not([data-label])) {
+      justify-content: flex-end;
+    }
+  }
+}

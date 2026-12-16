@@ -64,6 +64,27 @@ Da sapere:
 providers: [{ provide: FMC_FORM_TEXTS, useValue: FORM_TEXTS_IT }],
 ```
 
+Campi con ricerca (combobox ARIA: frecce per scorrere, **Invio sceglie senza inviare il form**, **Esc chiude l'elenco** e dentro una finestra non la chiude; il secondo Esc è della finestra):
+
+- `fmc-autocomplete-field`: chiave esterna con ricerca al posto della tendina (UI63). `[options]` come la select (`FmcOption`), `[maxRows]` (default 10). Filtra in locale senza accenti né maiuscole; il valore è quello dell'opzione, col suo tipo. Scrivere non cambia il valore: si sceglie con clic o Invio, o uscendo con un testo identico a un'opzione. Un altro testo all'uscita dà l'errore `autocompleteNoMatch` e il valore non cambia; svuotare il testo mette il valore a `null`.
+- `fmc-address-field`: campo «via» con suggerimenti di indirizzo (UI62, I07). Non dipende da `HttpClient`: `[suggest]` è una funzione del progetto, `(q) => Observable<FmcAddressSuggestion[]>`, che chiama l'endpoint dove gira `suggest()` di fmc-django. `(picked)` emette il suggerimento scelto (`label`, `street`, `street_number`, `city`, `postal_code`, `province_name`); il valore del controllo resta il testo scritto e lo cambia chi ospita il campo, riempiendo gli altri campi. Si cerca da 3 caratteri, 250 ms dopo l'ultimo tasto, annullando la richiesta precedente. Se il servizio non risponde, sotto il campo compare un avviso e il campo resta scrivibile.
+
+```html
+<fmc-address-field
+  label="Via"
+  formControlName="street"
+  [suggest]="suggest"
+  (picked)="fill($event)"
+/>
+<fmc-autocomplete-field
+  label="Amministratore"
+  formControlName="administrator"
+  [options]="administrators()"
+/>
+```
+
+I testi dei due campi stanno in un token a parte, `FMC_SEARCH_FIELD_TEXTS` (`noResults`, `loading`, `unavailable`, `noMatch`, `resultsAvailable`, `moreResults`). Stile: classi `fmc-combobox*` in `form.css`, righe da 44 px sul telefono.
+
 L'aspetto sta in un foglio da importare nel CSS globale del progetto, dopo i token:
 
 ```css
@@ -73,6 +94,39 @@ L'aspetto sta in un foglio da importare nel CSS globale del progetto, dopo i tok
 Token che il progetto deve definire: `--brand-field-text`, `--brand-field-bg`, `--brand-field-border`, `--brand-field-placeholder`, `--brand-field-radius`, `--brand-field-focus`, `--brand-field-ring`, `--brand-field-error`, `--brand-field-disabled-bg`, `--brand-field-readonly-border` e, per il fumetto del tooltip, `--brand-dark`. Facoltativo `--brand-field-required`: il colore dell'asterisco dei campi obbligatori, che di default è quello del testo (il rosso resta all'errore). Le icone dell'errore sono di Bootstrap Icons, che il progetto importa già (C06).
 
 I campi non usano i componenti di DaisyUI: il loro aspetto viene tutto da `form.css`. Un progetto può quindi spegnere `checkbox`, `select` e `textarea` di DaisyUI (fmcinfo lo fa: i nomi dei tipi di campo nel template del form generato facevano generare a Tailwind il CSS di quei componenti). **Finché un progetto li tiene spenti, i campi di `@fmc/ui/form` non devono usare le classi `checkbox`, `select` e `textarea` di DaisyUI**: resterebbero senza stile.
+
+## Tabella (`@fmc/ui/table`)
+
+Scheletro della tabella guidato da una configurazione (U03, UI65), su `table`, `badge`, `tooltip`, `btn`, `checkbox`, `loading` e `link` di DaisyUI e con icone di Bootstrap Icons (`bi bi-*`). Nessuna peer nuova (niente CDK) e nessun dominio dei progetti.
+
+```html
+<fmc-data-table
+  [columns]="columns"
+  [rows]="rows()"
+  [options]="options"
+  [loading]="loading()"
+  (edit)="openForm($event)"
+  (remove)="confirmDelete($event)"
+  (rowAction)="onAction($event)"
+>
+  <ng-template fmcCell="status" let-row let-value="value">…</ng-template>
+  <ng-template fmcRowDetail let-row>…</ng-template>
+</fmc-data-table>
+```
+
+- **Colonne** (`FmcColumn<T>`): `key` (con il punto per i campi annidati), `label`, `type` (`text`, `number`, `money`, `date`, `datetime`, `datetimestack`, `month`, `badge`, `state`, `dot`, `icon`, `image`, `link`, `download`, `downloads`, `list`), `align`, `minWidth`, `sub`, `mono`, `bold`, `suffix`, `preline`, `emptyLabel`, `states` e `labelKey` (con `FmcBadgeVariant`: `success`, `warning`, `error`, `info`, `neutral`, `primary`), `format`, `help`. Date, mesi e importi con le funzioni di Angular, nella lingua della pagina (`LOCALE_ID`): il progetto registra il locale con `registerLocaleData`. Formati nel token `FMC_TABLE_FORMATS`.
+- **Opzioni** (`FmcTableOptions<T>`): `label` (nome accessibile della tabella e della regione), `rowKey` (default `id`), `rowName`, `expandable`, `expandableWhen`, `expandMode` (`single` o `multiple`), `selectable`, `selectableRow`, `rowClass`, `mobile` (`scroll` o `cards`), `canView`, `canCopy`, `canEdit`, `canDelete`, `rowActions`, `emptyText`, `leadingLabel`.
+- **Azioni di riga** (`FmcRowAction<T>`: `key`, `label`, `icon`, `variant`, `visible`, `disabledReason`, `reasonDisplay`). Un'azione disabilitata dice sempre il motivo (UI65): `disabledReason` dà il testo, che sta in un contenitore con il suggerimento di DaisyUI (raggiungibile da tastiera e col tocco) e in un testo nascosto collegato con `aria-describedby`, oppure, con `reasonDisplay: 'text'`, come testo visibile accanto. Mai solo `title`.
+- **Una sola barra di scorrimento orizzontale**, gemella e incollata in fondo allo schermo: nessun antenato della tabella deve avere `overflow`.
+- Testi in inglese da tradurre con `FMC_TABLE_TEXTS`. Funzioni pure: `fmcTableMinWidth`, `FMC_COLUMN_MIN_WIDTH`, `fmcResolve`, `fmcActionState`, `fmcIsRowToggleClick`.
+- Il riordino delle righe non è nella tabella: si usa `@fmc/ui/reorder` su una tabella propria.
+
+```css
+@import '@fmc/ui/styles/table.css';
+@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-table.mjs';
+```
+
+Token: `--brand-bg`, `--brand-surface`, `--brand-border`, `--brand-text`, `--brand-text-muted`, `--brand-primary`, `--brand-primary-soft` (facoltativo), `--brand-{success,info,warning,error}-{bg,text}`, facoltativo `--brand-font-mono`.
 
 ## Cruscotto (`@fmc/ui/dashboard`)
 
@@ -175,6 +229,28 @@ Su `<dialog>` nativo con `showModal()`: il browser tiene il focus dentro e rende
 - `cancelled`: l'utente chiude senza salvare (dopo la conferma, se serviva); la pagina mette `visible` a falso. Dopo un salvataggio la pagina chiude da sé, senza conferma.
 - `hidden`: la finestra è chiusa, il momento di riportare il focus al pulsante che l'ha aperta.
 - Testi da tradurre nel progetto: `closeLabel`, `discardTitle`, `discardMessage`, `discardLabel`, `keepLabel`; `width` (default `min(960px, 96vw)`).
+
+`fmc-confirm-dialog`, finestra di conferma per eliminazione, conferma `409` e azioni di riga. `confirmed` e `cancelled` non chiudono da soli: la pagina mette `visible` a falso. Esc, X e clic fuori annullano (non c'è lavoro da perdere, a differenza di `fmc-form-dialog`).
+
+```html
+<fmc-confirm-dialog
+  header="Conferma eliminazione"
+  message="Eliminare il cliente?"
+  confirmLabel="Elimina"
+  cancelLabel="Annulla"
+  closeLabel="Chiudi"
+  [visible]="deleting()"
+  danger
+  [busy]="busy()"
+  [error]="error()"
+  (confirmed)="remove()"
+  (cancelled)="deleting.set(false)"
+>
+  <!-- contenuto della feature: dati del record, conflitti del 409 -->
+</fmc-confirm-dialog>
+```
+
+Con `danger` il focus iniziale è su «Annulla» e il pulsante di conferma è rosso; senza, il focus è sulla conferma. Con `busy` i pulsanti si spengono e la finestra non si chiude. `error` mostra il testo in un `role="alert"` (es. il `detail` del `400` di `ProtectedError`).
 
 Nei test (jsdom non ha `showModal()` e `close()`): `stubNativeDialog()` di `@fmc/ui/testing` nel file di setup (`setupFiles` del builder `@angular/build:unit-test`).
 
@@ -492,7 +568,7 @@ Quando esce una versione nuova di Angular dentro l'intervallo, si aggiunge alla 
 ## Struttura
 
 - `projects/fmc-ui/src/`: punto di ingresso principale, quasi vuoto.
-- `projects/fmc-ui/<parte>/`: un punto di ingresso per parte (`format`, `form`, `dialog`, `paginator`, `tabs`, `opening-hours`, `reorder`, `crop`, `feedback`, `dashboard`, `log`, `mfa`, `settings`, `files`, `http`, `testing`, `catalog`), ognuno con `ng-package.json` e `src/public-api.ts`.
+- `projects/fmc-ui/<parte>/`: un punto di ingresso per parte (`format`, `form`, `table`, `dialog`, `paginator`, `tabs`, `opening-hours`, `reorder`, `crop`, `feedback`, `dashboard`, `log`, `mfa`, `settings`, `files`, `http`, `testing`, `catalog`), ognuno con `ng-package.json` e `src/public-api.ts`.
 - Grafica solo con i token `--brand-*` e le classi `fmc-`; testi di default in inglese, senza `$localize`: il progetto li traduce (input, `texts`, `FMC_FORM_TEXTS`).
 
 ## Sviluppo

@@ -1,0 +1,151 @@
+/**
+ * Tipi di @fmc/ui/table: la configurazione che il progetto passa alla tabella. Niente dominio
+ * del progetto (K06): i nomi delle chiavi, le etichette e gli stati li scrive chi usa la tabella.
+ *
+ * Le righe sono oggetti qualsiasi (`T extends object`): la tabella le legge solo con le chiavi
+ * delle colonne (anche annidate, con il punto) e con `rowKey` (di default `id`).
+ */
+
+/** Colori dei badge e dei pallini: i nomi delle varianti di DaisyUI, con i token del sito. */
+export type FmcBadgeVariant = 'success' | 'warning' | 'error' | 'info' | 'neutral' | 'primary';
+
+export type FmcColumnType =
+  | 'text'
+  | 'number'
+  | 'money'
+  | 'date'
+  | 'datetime'
+  | 'datetimestack'
+  | 'month'
+  | 'badge'
+  | 'state'
+  | 'dot'
+  | 'icon'
+  | 'image'
+  | 'link'
+  | 'download'
+  | 'downloads'
+  | 'list';
+
+export type FmcAlign = 'left' | 'center' | 'right';
+
+export interface FmcColumn<T extends object = object> {
+  /** Campo della riga; con il punto per i campi annidati (`team.name`). */
+  key: string;
+  label: string;
+  /** Tipo di cella; senza, `text`. */
+  type?: FmcColumnType;
+  /** Senza, a destra per `number` e `money`, a sinistra per gli altri. */
+  align?: FmcAlign;
+  /** Larghezza minima in px; senza, quella del tipo (`FMC_COLUMN_MIN_WIDTH`). */
+  minWidth?: number;
+  /** `text`: chiave di un secondo testo, più piccolo e tenue, sotto il valore. */
+  sub?: string;
+  /** Testo a spaziatura fissa (codici). */
+  mono?: boolean;
+  bold?: boolean;
+  /** Testo aggiunto dopo il valore (` h`, ` kg`). Un'unità è un nome proprio: non va in i18n (G04). */
+  suffix?: string;
+  /** Conserva gli a capo del valore. */
+  preline?: boolean;
+  /** Testo (tenue) al posto di un valore vuoto. */
+  emptyLabel?: string;
+  /** `state`, `dot`, `datetimestack`: codice del valore → colore. */
+  states?: Record<string, FmcBadgeVariant>;
+  /** `state`, `dot`: chiave da cui leggere il testo (es. `status_display`); senza, il codice. */
+  labelKey?: string;
+  /** `datetimestack`: chiave del codice di stato mostrato come badge sotto data e ora. */
+  stateKey?: string;
+  /** `badge` (vero/falso): testi e colore del falso; senza, «Yes»/«No» di `FMC_TABLE_TEXTS`. */
+  trueLabel?: string;
+  falseLabel?: string;
+  falseVariant?: FmcBadgeVariant;
+  /** Testo della cella al posto di quello del tipo (tipi di testo, numeri, date). */
+  format?: (value: unknown, row: T) => string;
+  /** `date`, `datetime`, `datetimestack`, `month`: formato di `formatDate` al posto di quello di `FMC_TABLE_FORMATS`. */
+  dateFormat?: string;
+  /** `number`, `money`: cifre di `formatNumber` (es. `1.0-2`). */
+  digits?: string;
+  /** `money`: codice della valuta (es. `EUR`) al posto di quello di `FMC_TABLE_FORMATS`. */
+  currency?: string;
+  /** Aiuto dell'intestazione: un pallino «?» con il testo in un suggerimento. */
+  help?: string;
+  /** `link`, `download`, `downloads`: testo del collegamento; senza, il valore (o «Open»). */
+  linkLabel?: string;
+  /** `download`, `downloads`: icona (Bootstrap Icons, es. `file-pdf`); senza, `download`. */
+  linkIcon?: string;
+}
+
+/** Un documento di una colonna `downloads` (o il valore di una `download`). */
+export interface FmcDownloadDoc {
+  id?: string | number;
+  title?: string;
+  filename?: string;
+}
+
+export type FmcActionVariant = 'default' | 'primary' | 'success' | 'warning' | 'error' | 'info';
+
+/**
+ * Azione per riga oltre a vedi/copia/modifica/elimina. Un'azione disabilitata dice sempre il
+ * motivo (UI65): `disabledReason` restituisce il testo, e con il testo l'azione è disabilitata.
+ */
+export interface FmcRowAction<T extends object = object> {
+  key: string;
+  /** Nome del pulsante di sola icona (`aria-label`). */
+  label: string;
+  /** Icona di Bootstrap Icons senza prefisso (`shield-x`). */
+  icon: string;
+  variant?: FmcActionVariant;
+  /** Falso: l'azione non si disegna per quella riga. */
+  visible?: (row: T) => boolean;
+  /** Il motivo per cui la riga non può fare l'azione; `null` (o vuoto): si può. */
+  disabledReason?: (row: T) => string | null;
+  /** Dove si legge il motivo: nel suggerimento (default, per le icone) o come testo accanto. */
+  reasonDisplay?: 'tooltip' | 'text';
+}
+
+export type FmcRowPredicate<T extends object = object> = boolean | ((row: T) => boolean);
+
+export interface FmcTableOptions<T extends object = object> {
+  /** Nome accessibile della tabella e della regione che scorre (di solito il titolo della pagina). */
+  label?: string;
+  /** Campo che identifica la riga (selezione, righe aperte); di default `id`. */
+  rowKey?: string;
+  /** Nome di una riga per i lettori di schermo (selezione, espansione); senza, il numero. */
+  rowName?: (row: T) => string;
+  /** Righe che si aprono mostrando il dettaglio (`fmcRowDetail`). */
+  expandable?: boolean;
+  /** Solo le righe per cui è vero (es. solo se il messaggio è lungo). */
+  expandableWhen?: (row: T) => boolean;
+  /** `single`: aprendone una si chiude l'altra (default). */
+  expandMode?: 'single' | 'multiple';
+  selectable?: boolean;
+  /** Righe che non si possono scegliere: niente casella e fuori da «seleziona tutte». */
+  selectableRow?: (row: T) => boolean;
+  /** Classi in più per una riga (es. `line-through` per un annullato). */
+  rowClass?: (row: T) => string | null;
+  /** `scroll` (default): la tabella scorre di lato. `cards`: sul telefono ogni riga è una scheda. */
+  mobile?: 'scroll' | 'cards';
+  canView?: FmcRowPredicate<T>;
+  canCopy?: FmcRowPredicate<T>;
+  canEdit?: FmcRowPredicate<T>;
+  canDelete?: FmcRowPredicate<T>;
+  rowActions?: readonly FmcRowAction<T>[];
+  /** Testo della tabella vuota, al posto di quello di `FMC_TABLE_TEXTS`. */
+  emptyText?: string;
+  /** Nome (solo per i lettori di schermo) dell'intestazione della cella iniziale `fmcLeadingCell`. */
+  leadingLabel?: string;
+}
+
+/** Il clic su una colonna `download`/`downloads`: la riga, la colonna e il documento scelto. */
+export interface FmcDownloadEvent<T extends object = object> {
+  row: T;
+  column: FmcColumn<T>;
+  /** Il valore della cella (`download`) o il documento scelto (`downloads`). */
+  doc: unknown;
+}
+
+export interface FmcRowActionEvent<T extends object = object> {
+  action: FmcRowAction<T>;
+  row: T;
+}

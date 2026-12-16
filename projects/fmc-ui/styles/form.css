@@ -8,7 +8,8 @@
  *   --brand-field-text, -bg, -border, -placeholder, -radius, -focus, -ring, -error,
  *   -disabled-bg, -readonly-border, più --brand-dark; facoltativi -required (asterisco,
  *   altrimenti il colore del testo), -tip-bg e -tip-text (fumetto
- *   del tooltip, altrimenti --brand-dark e il fondo dei campi).
+ *   del tooltip, altrimenti --brand-dark e il fondo dei campi). Anche i campi con ricerca
+ *   (autocompletamento e indirizzo) usano solo questi token, più --brand-dark per l'ombra.
  * - Bordo e sfondo sempre visibili, segnaposto di colore diverso dal testo, focus con anello,
  *   errore con bordo e testo (mai solo il colore: c'è anche l'icona), sola lettura riconoscibile.
  */
@@ -415,6 +416,108 @@
     font-size: 0.85rem;
     color: var(--brand-field-text);
     overflow-wrap: anywhere;
+  }
+
+  /* Campi con ricerca (fmc-autocomplete-field, fmc-address-field): il campo è un .fmc-input e
+     l'elenco un riquadro sotto di lui, sopra il resto della pagina. Larghezza = quella del campo,
+     mai oltre: a 390 px niente scorrimento orizzontale, le righe lunghe vanno a capo. L'elenco
+     scorre da sé oltre i 18rem (o metà schermo), così non allunga la pagina né una finestra. */
+  :where(fmc-combobox-popup) {
+    display: contents;
+  }
+
+  :where(.fmc-combobox) {
+    position: relative;
+    min-width: 0;
+  }
+
+  :where(.fmc-combobox-popup) {
+    position: absolute;
+    inset-inline: 0;
+    top: calc(100% + 4px);
+    z-index: 30;
+    box-sizing: border-box;
+    max-height: min(18rem, 50vh);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    color: var(--brand-field-text);
+    background: var(--brand-field-bg);
+    border: 1px solid var(--brand-field-border);
+    border-radius: var(--brand-field-radius);
+    box-shadow: 0 6px 16px color-mix(in srgb, var(--brand-dark) 18%, transparent);
+  }
+
+  :where(.fmc-combobox-list) {
+    margin: 0;
+    padding: 0.25rem 0;
+    list-style: none;
+  }
+
+  /* Riga attiva e riga sotto il puntatore: sfondo e barra a sinistra (non solo il colore) */
+  :where(.fmc-combobox-option) {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.25rem;
+    padding: 0.4rem 0.75rem;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+    border-inline-start: 3px solid transparent;
+  }
+
+  :where(.fmc-combobox-option[aria-selected='true']),
+  :where(.fmc-combobox-option:not([aria-disabled='true']):hover) {
+    background: color-mix(in srgb, var(--brand-field-focus) 12%, var(--brand-field-bg));
+    border-inline-start-color: var(--brand-field-focus);
+  }
+
+  :where(.fmc-combobox-option[aria-disabled='true']) {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  :where(.fmc-combobox-option > .bi) {
+    flex: none;
+    color: var(--brand-field-placeholder);
+  }
+
+  :where(.fmc-combobox-message) {
+    margin: 0;
+    padding: 0.6rem 0.75rem;
+    font-size: 0.9rem;
+    color: var(--brand-field-placeholder);
+    overflow-wrap: anywhere;
+  }
+
+  :where(.fmc-combobox-list + .fmc-combobox-message) {
+    border-top: 1px solid var(--brand-field-border);
+  }
+
+  /* Annuncio per i lettori di schermo: fuori dalla vista, non dal lettore */
+  :where(.fmc-combobox-status) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Telefono e touch: righe alte 44 px (WCAG 2.5.5) */
+  @media (pointer: coarse), (max-width: 640px) {
+    :where(.fmc-combobox-option) {
+      min-height: 2.75rem;
+    }
+  }
+
+  /* Colori forzati: la riga attiva si riconosce dal contorno */
+  @media (forced-colors: active) {
+    :where(.fmc-combobox-option[aria-selected='true']) {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
   }
 
   /* Gruppo di campi (fmc-field-group): fieldset con titolo e un riquadro leggero. Il contenuto
