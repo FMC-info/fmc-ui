@@ -1,16 +1,10 @@
-import type { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
-
-/**
- * Requisiti della nuova password, gli stessi dei validatori di fmc-django (stesse classi di
- * caratteri: `isupper`, `islower`, `isdigit` di Python valgono anche per le lettere accentate).
- * Il controllo del browser serve a guidare chi scrive; l'ultima parola resta al server.
- */
+/** UI51: a hint for the checklist, never a validator that stops the form; the backend decides. */
 export interface FmcPasswordRule {
-  /** `minlength`, `uppercase`, `lowercase`, `digit`, `special`: la chiave del testo nei token. */
+  /** `minlength`, `uppercase`, `lowercase`, `digit` or `special`: the key of the text in the tokens. */
   key: string;
-  /** Testo proprio della regola: vince su quello del token (regole del progetto). */
+  /** Own text of the rule; wins over the token's. */
   label?: string;
-  /** Solo per `minlength`: la lunghezza, per il segnaposto `{min}` del testo. */
+  /** `minlength` only: fills the `{min}` placeholder. */
   min?: number;
   test: (value: string) => boolean;
 }
@@ -23,12 +17,11 @@ export interface FmcPasswordRulesOptions {
   special?: boolean;
 }
 
-// Gli stessi caratteri di `SpecialCharactersPasswordValidator`: trattino, spazio e simili no
+// Same characters as the Python `SpecialCharactersPasswordValidator`: hyphen and space are not special
 const SPECIAL = /[!@#$%^&*(),.?":{}|<>]/;
-// `\p{Uppercase}` e `\p{Lowercase}` sono le proprietà che Python usa per `isupper` e `islower`
+// The classes below match what Python uses for isupper, islower and isdigit, never wider than the server
 const UPPERCASE = /\p{Uppercase}/u;
 const LOWERCASE = /\p{Lowercase}/u;
-// Le cifre decimali di ogni alfabeto: un sottoinsieme di `isdigit`, quindi mai più largo del server
 const DIGIT = /\p{Nd}/u;
 
 export function fmcPasswordRules(
@@ -42,7 +35,7 @@ export function fmcPasswordRules(
     special = true,
   } = options;
   const rules: FmcPasswordRule[] = [
-    // Si contano i caratteri come fa Python (`len`), non le unità UTF-16
+    // Counted like Python `len`, not in UTF-16 units
     { key: 'minlength', min: minLength, test: (value) => [...value].length >= minLength },
   ];
   if (uppercase) rules.push({ key: 'uppercase', test: (value) => UPPERCASE.test(value) });
@@ -50,16 +43,4 @@ export function fmcPasswordRules(
   if (digit) rules.push({ key: 'digit', test: (value) => DIGIT.test(value) });
   if (special) rules.push({ key: 'special', test: (value) => SPECIAL.test(value) });
   return rules;
-}
-
-/** Errore `passwordRules`: la lista delle chiavi mancanti. Valore vuoto o nullo: nessun errore. */
-export function fmcPasswordRulesValidator(rules: readonly FmcPasswordRule[]): ValidatorFn {
-  return (control: AbstractControl): ValidationErrors | null => {
-    const value: unknown = control.value;
-    // Il vuoto lo segnala `required`: due errori per lo stesso campo confondono
-    if (value === null || value === undefined || value === '') return null;
-    const text = String(value);
-    const missing = rules.filter((rule) => !rule.test(text)).map((rule) => rule.key);
-    return missing.length ? { passwordRules: missing } : null;
-  };
 }

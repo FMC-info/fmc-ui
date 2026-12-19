@@ -34,19 +34,7 @@ import {
 import { FmcTemporaryPassword } from './temporary-password';
 import type { FmcCurrentUser, FmcUserRow, FmcUsersConfig } from './users-types';
 
-/*
- * Il pannello degli utenti per lo staff (U25, AU13, UI65), sopra `fmc-crud-page`: la pagina di
- * gestione dà elenco, filtri, form e ordinamento; qui si aggiungono le regole degli utenti
- * (gerarchia, sé stessi, campo di accesso) e le azioni con conferma. Le conferme sono una macchina
- * sola, il segnale `pending` con l'azione e il passo; una sola finestra di conferma, che cambia
- * testo quando il server risponde con qualcosa da proporre (le tracce di un utente da eliminare,
- * l'ultima risorsa per il reset).
- *
- * La password provvisoria (creazione e reset) sta in un solo segnale, `password`: si azzera alla
- * chiusura della finestra e alla distruzione della pagina, e non passa da toast, log, console,
- * archivi del browser né dall'output `saved`. La risposta del server si legge nel gestore e non
- * si conserva.
- */
+// U25/AU13/UI65 users panel on `fmc-crud-page`; one confirm dialog driven by the `pending` signal
 
 const TOAST_LIFE = 4000;
 const DISABLE = 'fmc-users-disable';
@@ -55,14 +43,14 @@ const RESET = 'fmc-users-reset-password';
 const MFA = 'fmc-users-mfa-reset';
 
 type Kind = 'disable' | 'enable' | 'delete' | 'reset' | 'mfa';
-/** `traces`: l'eliminazione rifiutata perché l'utente ha lasciato tracce; `lastResort`: reset di chi può recuperare da sé. */
+/** `traces`: delete refused because of traces; `lastResort`: reset of a user who can recover alone. */
 type Step = 'ask' | 'traces' | 'lastResort';
 
 interface Pending<T> {
   kind: Kind;
   step: Step;
   row: T;
-  /** Il motivo scritto dal server, per i passi che lo mostrano. */
+  /** Reason written by the server, for the steps that show it. */
   detail: string;
 }
 
@@ -80,12 +68,7 @@ const ACTION_KINDS = new Map<string, Kind>([
   [MFA, 'mfa'],
 ]);
 
-/**
- * Il pannello degli utenti. Il progetto lo monta in una rotta e gli dà `currentUser` (la sua
- * sessione); la pagina non conosce le rotte.
- *
- *   <fmc-users-page [currentUser]="me()" [config]="USERS" (saved)="…" />
- */
+/** Users panel: `<fmc-users-page [currentUser]="me()" [config]="USERS" (saved)="…" />`. */
 @Component({
   selector: 'fmc-users-page',
   imports: [FmcConfirmDialog, FmcCrudPage, FmcTemporaryPassword],
@@ -113,7 +96,6 @@ const ACTION_KINDS = new Map<string, Kind>([
         (rowAction)="onRowAction($event)"
       />
     } @else {
-      <!-- Il campo di accesso lo dice il server: finché non arriva l'elenco non si chiede -->
       <div class="fmc-users-waiting" role="status">
         <span class="loading loading-spinner" aria-hidden="true"></span>
         <span class="sr-only">{{ texts.waiting }}</span>
@@ -144,15 +126,15 @@ const ACTION_KINDS = new Map<string, Kind>([
   `,
 })
 export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
-  /** Chi è collegato: serve alla gerarchia (superuser, sé stessi). */
+  /** The signed-in user, for the hierarchy rules. */
   readonly currentUser = input.required<FmcCurrentUser | null>();
   readonly config = input<FmcUsersConfig<T>>({});
-  /** Contesto di ogni richiesta, per chi mostra da sé gli errori. */
+  /** Context of every request, for projects that show errors themselves. */
   readonly context = input<HttpContext | null>(null);
 
-  /** Dopo un salvataggio del form: la riga, senza `temporary_password`. */
+  /** After a form save: the row, never with `temporary_password`. */
   readonly saved = output<T>();
-  /** Un'azione di riga del progetto (`config.rowActions`) senza `action`: la esegue chi ospita la pagina. */
+  /** A project row action without `action`: the host runs it. */
   readonly rowAction = output<FmcRowActionEvent<T>>();
 
   private readonly api = inject(FmcCrudApi);
@@ -162,16 +144,12 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
   private readonly login = fmcLoginField();
   private readonly crud = viewChild<FmcCrudPage<T>>(FmcCrudPage);
 
-  /** Il form aperto ha modifiche non salvate (per il guard delle modifiche). */
+  /** The open form has unsaved changes. */
   readonly unsavedChanges: Signal<boolean> = computed(() => this.crud()?.unsavedChanges() ?? false);
 
   private readonly path = computed(() => this.config().path ?? 'users/');
 
-  /**
-   * La configurazione della pagina di gestione. Dipende solo dal campo di accesso e dalla
-   * configurazione del progetto: chi è collegato lo leggono le funzioni dentro, al bisogno, così
-   * un cambio di sessione non ricostruisce il form né azzera i filtri.
-   */
+  // Does not read currentUser directly, or a session change would rebuild the form and reset the filters
   protected readonly crudConfig = computed<FmcCrudConfig<T> | null>(() => {
     const login = this.login();
     if (!login) return null;
@@ -224,7 +202,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
       columns: fmcUsersColumns(login, t, config.columns),
       filters: fmcUsersFilters(login, t, config),
       canCreate: config.canCreate !== false,
-      // L'eliminazione ha le sue conferme (le tracce): la pagina di gestione emette e basta
+      // Delete has its own confirmations (traces): the crud page only emits
       externalDelete: true,
       paginated: true,
       pageSize: config.pageSize,
@@ -244,15 +222,12 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
     };
   });
 
-  // --- Conferme: una macchina a stati sola ---------------------------------------------------
-
   protected readonly pending = signal<Pending<T> | null>(null);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly view = computed<ConfirmView>(() => this.confirmView(this.pending()));
 
-  // --- Password provvisoria: l'unico posto dove vive ------------------------------------------
-
+  // U25/AU13: the temp password lives only here, cleared on close and destroy; never logged or emitted
   protected readonly password = signal<string | null>(null);
   protected readonly passwordUser = signal('');
 
@@ -260,17 +235,11 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
     this.destroyRef.onDestroy(() => this.closePassword());
   }
 
-  // --- Form ------------------------------------------------------------------------------------
-
-  /** Dopo il salvataggio la risposta si apre qui: la password va nella finestra, la riga a chi ascolta. */
   protected onSaved(response: unknown): void {
     const { temporary_password: temporary, ...row } = (response ?? {}) as Record<string, unknown>;
     if (typeof temporary === 'string' && temporary) this.showPassword(temporary, row);
-    // La risposta del server è la riga di un utente: il tipo lo promette chi configura la pagina
     this.saved.emit(row as unknown as T);
   }
-
-  // --- Azioni di riga --------------------------------------------------------------------------
 
   protected onRowAction(event: FmcRowActionEvent<T>): void {
     const kind = ACTION_KINDS.get(event.action.key);
@@ -281,7 +250,8 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
   protected ask(kind: Kind, row: T): void {
     if (this.busy()) return;
     this.error.set('');
-    this.pending.set({ kind, step: 'ask', row, detail: '' });
+    const step: Step = kind === 'reset' && row.email ? 'lastResort' : 'ask';
+    this.pending.set({ kind, step, row, detail: '' });
   }
 
   protected cancel(): void {
@@ -293,7 +263,6 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
   protected confirm(): void {
     const pending = this.pending();
     if (!pending || this.busy()) return;
-    // Le tracce di un utente già disattivato: non c'è altro da proporre, resta da chiudere
     if (this.isTracesOfDisabled(pending)) {
       this.cancel();
       return;
@@ -318,7 +287,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
       case 'disable':
         return this.api.update(path, id, { is_active: false }, context);
       case 'delete':
-        // Con le tracce l'eliminazione non si ripete: si disattiva
+        // With traces the delete is not repeated: the user is disabled
         return pending.step === 'traces'
           ? this.api.update(path, id, { is_active: false }, context)
           : this.api.remove(path, id, context);
@@ -340,8 +309,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
     if (pending.kind === 'reset') {
       const temporary = (response as { temporary_password?: unknown } | null)?.temporary_password;
       if (typeof temporary !== 'string' || !temporary) {
-        // La password vecchia potrebbe già non valere più e quella nuova non c'è: la finestra resta
-        // aperta e lo dice, così lo staff riprova invece di lasciare l'utente fuori
+        // A reset answered without a password must say so: the old one may already be invalid
         this.error.set(this.texts.genericError);
         return;
       }
@@ -362,7 +330,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
     if (
       pending.step === 'ask' &&
       ((pending.kind === 'delete' && status === 409 && body['code'] === 'user_has_traces') ||
-        // Il 409 del reset ha solo `detail`: l'utente ha l'email e può recuperare la password da solo
+        // AU13: the 409 of the reset has no `code`; here only if the email was added after the list was read
         (pending.kind === 'reset' && status === 409))
     ) {
       this.pending.set({
@@ -374,8 +342,6 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
     }
     this.error.set(fmcErrorDetail(err) ?? this.texts.genericError);
   }
-
-  // --- Testi delle finestre --------------------------------------------------------------------
 
   private isTracesOfDisabled(pending: Pending<T>): boolean {
     return pending.kind === 'delete' && pending.step === 'traces' && !pending.row.is_active;
@@ -463,7 +429,6 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
     }
   }
 
-  /** Il nome dell'utente nelle finestre: `userName` del progetto, o il campo di accesso. */
   private nameOf(row: object): string {
     const given = this.config().userName?.(row as T);
     if (given) return given;
@@ -475,20 +440,16 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
     return '';
   }
 
-  // --- Password provvisoria --------------------------------------------------------------------
-
   private showPassword(temporary: string, row: object): void {
     this.passwordUser.set(this.nameOf(row));
     this.password.set(temporary);
   }
 
-  /** La finestra chiede di chiudere (o la pagina muore): la password sparisce da qui. */
   protected closePassword(): void {
     this.password.set(null);
     this.passwordUser.set('');
   }
 
-  /** A finestra chiusa il focus non resta sul corpo della pagina: la pagina di gestione lo riporta. */
   protected restoreFocus(): void {
     this.crud()?.restoreFocus();
   }

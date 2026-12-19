@@ -20,27 +20,18 @@ import { FmcAuthApi } from './auth-api';
 import { FmcPasswordChecklist } from './password-checklist';
 import { fmcPasswordRules, type FmcPasswordRule } from './password-rules';
 
-/**
- * Pagina del cambio obbligato della password (AU08): attuale, nuova e conferma, con i requisiti
- * sotto la nuova. A cambio riuscito `changed` (la sessione è chiusa: il progetto porta
- * all'accesso); `signOut` lo esegue il progetto.
- *
- * Le password stanno solo nei campi del form: a cambio riuscito, o se la pagina viene distrutta,
- * il form si svuota (mai in archivi, indirizzo, log o segnali). Gli id dei campi sono fissi
- * (`fmc-forced-current`, `-new`, `-confirm`) perché i progetti e i loro test li ritrovino.
- * La pagina sta fuori dal layout dell'area riservata: una colonna stretta al centro.
- */
+// Forced password change page (AU08); passwords live only in the form, wiped on success and on destroy
 
 type Field = 'current' | 'next' | 'confirm';
 type Messages = Partial<Record<Field, string>>;
 
 const FIELDS: readonly Field[] = ['current', 'next', 'confirm'];
+// Fixed ids: projects and their tests look the fields up by them
 const IDS: Record<Field, string> = {
   current: 'fmc-forced-current',
   next: 'fmc-forced-new',
   confirm: 'fmc-forced-confirm',
 };
-// Campo del server → campo della pagina; gli altri errori 400 vanno nel riquadro in cima
 const SERVER_FIELDS: readonly (readonly [string, Field])[] = [
   ['current_password', 'current'],
   ['new_password', 'next'],
@@ -79,7 +70,6 @@ const SERVER_FIELDS: readonly (readonly [string, Field])[] = [
       line-height: 1.25;
       color: var(--brand-dark);
     }
-    /* Il titolo riceve il focus solo dal codice, a cambio riuscito: niente cornice */
     .fmc-auth-title:focus {
       outline: none;
     }
@@ -97,7 +87,7 @@ const SERVER_FIELDS: readonly (readonly [string, Field])[] = [
     .fmc-auth-actions .btn {
       max-width: 100%;
     }
-    /* X03: sul telefono i pulsanti salgono a 44 px, con la variabile che DaisyUI legge */
+    /* X03: buttons grow to 44 px on touch screens */
     @media (pointer: coarse) {
       .fmc-auth-actions .btn {
         --size: 2.75rem;
@@ -178,16 +168,16 @@ const SERVER_FIELDS: readonly (readonly [string, Field])[] = [
   `,
 })
 export class FmcForcedPasswordChange {
-  /** Requisiti della nuova password: quelli del progetto, o i cinque di fmc-django. */
+  /** Requirements shown under the new password (UI51); default are the five of fmc-django. */
   readonly rules = input<readonly FmcPasswordRule[]>(fmcPasswordRules());
-  /** Contesto delle richieste, perché gli interceptor del progetto le riconoscano. */
+  /** Context of the requests, so the project's interceptors recognise them. */
   readonly context = input<HttpContext | null>(null);
-  /** Il progetto sta chiudendo la sessione: «Esci» si spegne. */
+  /** The project is closing the session: sign-out is disabled. */
   readonly signingOut = input(false);
 
-  /** Password cambiata: il server ha chiuso la sessione, si accede di nuovo. */
+  /** Password changed: the server closed the session, the project goes to sign-in. */
   readonly changed = output<void>();
-  /** «Esci»: lo esegue il progetto. */
+  /** Sign-out request, run by the project. */
   readonly signOut = output<void>();
 
   private readonly api = inject(FmcAuthApi);
@@ -203,16 +193,15 @@ export class FmcForcedPasswordChange {
   });
   protected readonly busy = signal(false);
   protected readonly done = signal(false);
-  /** Riquadro in cima: errori che non appartengono a un campo (rete, limite, 5xx). */
   protected readonly alert = signal<string | null>(null);
-  /** Copia della nuova password per l'elenco dei requisiti; si svuota con il form. */
+  /** Copy of the new password for the checklist; wiped with the form. */
   protected readonly newValue = signal('');
 
-  // Prima del primo invio non si segnala niente: chi sta scrivendo non va rimproverato
+  // Nothing is flagged before the first submit
   private readonly attempted = signal(false);
   private readonly clientErrors = signal<Messages>({});
   private readonly serverErrors = signal<Messages>({});
-  /** L'errore del server vince su quello del controllo in locale, per lo stesso campo. */
+  // The server error wins over the local one for the same field
   protected readonly messages = computed<Messages>(() => ({
     ...this.clientErrors(),
     ...this.serverErrors(),
@@ -224,12 +213,11 @@ export class FmcForcedPasswordChange {
         .pipe(takeUntilDestroyed())
         .subscribe(() => this.edited(field));
     }
-    // Pagina distrutta (anche a richiesta in corso): nessuna password resta in memoria
     this.destroyRef.onDestroy(() => this.wipe());
   }
 
   protected submit(): void {
-    // Un solo invio alla volta: Invio e clic insieme non mandano due richieste
+    // One submit at a time: Enter and click together must not send two requests
     if (this.busy() || this.done()) return;
     this.attempted.set(true);
     this.alert.set(null);
@@ -251,8 +239,7 @@ export class FmcForcedPasswordChange {
       .setPassword(current, next, this.context() ?? undefined)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        // `next` e non `complete`: `takeUntilDestroyed` completa il flusso a pagina distrutta, e
-        // quello non è un successo (il 204 arriva come un solo valore, vuoto)
+        // `next`, not `complete`: takeUntilDestroyed completes the stream and that is not a success
         next: () => this.succeed(),
         error: (error: unknown) => this.refused(error),
       });
@@ -262,7 +249,7 @@ export class FmcForcedPasswordChange {
     this.wipe();
     this.busy.set(false);
     this.done.set(true);
-    // Il form sparisce con il focus dentro: il titolo lo raccoglie, e il messaggio si legge dopo
+    // The form disappears with the focus inside: the title takes it
     afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('h1')?.focus(), {
       injector: this.injector,
     });
@@ -271,7 +258,7 @@ export class FmcForcedPasswordChange {
 
   private refused(error: unknown): void {
     this.busy.set(false);
-    // Un errore che non è una risposta HTTP vale -1: né rete (0) né un corpo da mostrare
+    // -1: not an HTTP response, neither network (0) nor a body to show
     const status = error instanceof HttpErrorResponse ? error.status : -1;
     const body: unknown = error instanceof HttpErrorResponse ? error.error : null;
 
@@ -288,12 +275,10 @@ export class FmcForcedPasswordChange {
         return;
       }
     }
-    // Il corpo si mostra solo per 400 e 429, che il server scrive per l'utente: mai quello di un
-    // 5xx o di un proxy, che può nominare tabelle, percorsi o nomi interni
+    // The body of a 5xx or a proxy is never shown: it can name tables or paths
     const detail = status === 400 || status === 429 ? detailOf(body) : null;
     this.alert.set(detail ?? (status === 0 ? this.t.networkError : this.t.genericError));
-    // Il pulsante spento durante la richiesta ha perso il focus: lo si rimette, per riprovare da
-    // tastiera, ma non lo si toglie a chi nel frattempo è andato altrove
+    // The disabled button lost the focus: give it back unless the user went elsewhere
     afterNextRender(
       () => {
         const active = document.activeElement;
@@ -304,20 +289,18 @@ export class FmcForcedPasswordChange {
     );
   }
 
-  /** Controlli prima dell'invio, uno per campo, nell'ordine in cui si leggono. */
   private check(): Messages {
     const { current, next, confirm } = this.form.getRawValue();
     const errors: Messages = {};
+    // UI51: the requirements are only a hint in the checklist; the backend decides
     if (!current) errors.current = this.t.currentRequired;
     if (!next) errors.next = this.t.newRequired;
-    else if (!this.rules().every((rule) => rule.test(next))) errors.next = this.t.rulesNotMet;
     else if (next === current) errors.next = this.t.sameAsCurrent;
     if (!confirm) errors.confirm = this.t.confirmRequired;
     else if (confirm !== next) errors.confirm = this.t.mismatch;
     return errors;
   }
 
-  /** Chi corregge un campo vede sparire il suo errore, senza aspettare un altro invio. */
   private edited(field: Field): void {
     if (field === 'next') this.newValue.set(this.form.controls.next.value);
     if (this.serverErrors()[field]) {
@@ -330,14 +313,13 @@ export class FmcForcedPasswordChange {
     this.host.nativeElement.querySelector<HTMLElement>(`#${IDS[field]}`)?.focus();
   }
 
-  /** Svuota il form e la copia dell'elenco, senza emettere eventi. */
   private wipe(): void {
     this.form.reset({ current: '', next: '', confirm: '' }, { emitEvent: false });
     this.newValue.set('');
   }
 }
 
-/** I messaggi di un campo del 400 di DRF (lista di testi o un testo solo), uniti in uno. */
+/** DRF field messages (a list or one text) joined into one. */
 function fieldMessages(body: unknown, key: string): string | null {
   if (!body || typeof body !== 'object') return null;
   const value = (body as Record<string, unknown>)[key];

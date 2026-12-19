@@ -46,7 +46,7 @@ const ROWS = [ADMIN, ROSSI, BIANCHI, VERDI];
 const ME_SUPER: FmcCurrentUser = { id: 1, is_superuser: true };
 const ME_STAFF: FmcCurrentUser = { id: 2, is_superuser: false };
 
-// Valori finti, costruiti a pezzi: non sono segreti ma devono comportarsi come tali
+// Fake values built in pieces: not real secrets, but they must behave like them
 const TEMP = ['Zq7m', 'Wk3x', 'Pd9v'].join('-');
 const TEMP_2 = ['Hn4c', 'Ry8t', 'Lb2s'].join('-');
 const CREATED = user(9, 'nuovo', { last_login: null });
@@ -91,7 +91,6 @@ const refusal = (status: number) => ({ status, statusText: 'Refused' });
   `,
 })
 class Host {
-  /** Falso: la pagina è tolta, come quando si cambia rotta. */
   readonly alive = signal(true);
   readonly current = signal<FmcCurrentUser | null>(ME_SUPER);
   readonly config = signal<FmcUsersConfig<User>>({});
@@ -102,7 +101,6 @@ class Host {
 }
 
 interface Options {
-  /** `null`: nessun `FMC_LOGIN_FIELD`, la pagina lo legge da `config/`. */
   login?: 'email' | 'username' | null;
   current?: FmcCurrentUser | null;
   config?: FmcUsersConfig<User>;
@@ -153,12 +151,10 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
     host.current.set(options.current === undefined ? ME_SUPER : options.current);
     host.config.set(options.config ?? {});
     host.context.set(options.context ?? null);
-    // Nel documento: il focus delle finestre si legge solo lì
     document.body.appendChild(root());
     await settle();
   }
 
-  /** Toglie la pagina: lo stato e il DOM sono quelli di una distruzione vera (un cambio di rotta). */
   async function destroyPage(): Promise<void> {
     host.alive.set(false);
     await settle();
@@ -168,7 +164,7 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
     r.method === 'GET' && r.url === 'api/users/';
   const listRequest = (): TestRequest => http.expectOne(isList);
 
-  /** Risponde all'elenco; `check` guarda la richiesta prima della risposta (si consuma con `expectOne`). */
+  /** Answers the list; `check` inspects the request before the answer. */
   async function answerList(
     rows: readonly User[] = ROWS,
     check: (request: TestRequest) => void = () => undefined,
@@ -179,7 +175,7 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
     await settle();
   }
 
-  /** Risponde a ogni elenco chiesto, se ce n'è (dopo un'azione che può o no ricaricarlo). */
+  /** Answers every list asked, if any (an action may or may not reload it). */
   async function drainLists(rows: readonly User[] = ROWS): Promise<number> {
     const requests = http.match(isList);
     for (const request of requests) request.flush({ count: rows.length, results: rows });
@@ -192,15 +188,13 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
     await answerList(rows);
   }
 
-  // --- Tabella ---------------------------------------------------------------------------------
-
   const bodyRows = () => qa<HTMLTableRowElement>('tbody tr.fmc-table-row');
   const rowOf = (name: string) => bodyRows().find((row) => text(row.querySelector('td')) === name)!;
   const cellsOf = (name: string) => qa('td', rowOf(name)).map((cell) => text(cell));
   const headers = () => qa('thead th').map((th) => text(th));
   const button = (within: ParentNode, label: string) =>
     within.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
-  /** Il motivo per cui l'azione è spenta, come lo legge chi usa il mouse e chi usa il lettore di schermo. */
+  /** UI65: the reason an action is off, as mouse and screen-reader users read it. */
   function reasonOf(target: HTMLButtonElement): { tip: string | null; spoken: string | null } {
     const wrapper = target.closest('.fmc-disabled-reason');
     const id = target.getAttribute('aria-describedby');
@@ -223,7 +217,7 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
     input.dispatchEvent(new Event('input', { bubbles: true }));
     await settle();
   };
-  /** Sceglie una voce di una select dal suo testo: il valore di un'opzione è la sua posizione. */
+  /** Picks a select option by its text: the option value is its position. */
   const pick = async (select: HTMLSelectElement, label: string) => {
     const option = qa<HTMLOptionElement>('option', select).find((o) => text(o) === label)!;
     await choose(select, option.value);
@@ -231,8 +225,6 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
   const statusSelect = () => qa<HTMLSelectElement>('.fmc-crud-filters select')[0];
   const emailSelect = () => qa<HTMLSelectElement>('.fmc-crud-filters select')[1];
   const newButton = () => q<HTMLButtonElement>('.fmc-crud-new');
-
-  // --- Finestre --------------------------------------------------------------------------------
 
   const openDialogs = () => qa<HTMLDialogElement>('dialog[open]');
   const confirmDialog = () =>
@@ -252,20 +244,16 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
     );
 
-  /** Tutto ciò che i toast dicono, anche il dettaglio. */
   const toastsText = () => JSON.stringify(TestBed.inject(FmcToastService).messages());
   const toasts = () =>
     TestBed.inject(FmcToastService)
       .messages()
       .map((m) => m.summary);
 
-  /** Apre la finestra di conferma di un'azione della riga e aspetta. */
   async function ask(name: string, label: string): Promise<void> {
     await click(button(rowOf(name), label));
     expect(confirmDialog(), `the window of "${label}"`).toBeDefined();
   }
-
-  // --- Form ------------------------------------------------------------------------------------
 
   const control = (name: string) => q<HTMLInputElement>(`.fmc-form-dialog [id$="-${name}"]`);
   async function openForm(record: string | null): Promise<void> {
@@ -284,18 +272,13 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
   }
   const submitForm = () => click(q('.fmc-meta-submit'));
 
-  // --- Tracce della password -------------------------------------------------------------------
-
   const consoleText = () => JSON.stringify(consoleCalls.map((call) => call.map(String)));
   const occurrences = (secret: string) =>
     document.documentElement.outerHTML.split(secret).length - 1;
   const pageInstance = () =>
     fixture.debugElement.query(By.directive(FmcUsersPage)).componentInstance as object;
 
-  /**
-   * Le istanze che hanno visto la password, prese finché vivono: poi si controlla che non la
-   * tengano. Il form si chiude (e sparisce) prima che si guardi: lo ricorda `openForm`.
-   */
+  // Instances that saw the password, kept while alive; the form closes before the check: see `openForm`
   function watched(): object[] {
     const found: object[] = [pageInstance(), ...seenForms];
     for (const type of [FmcCrudPage, FmcTemporaryPassword]) {
@@ -305,7 +288,7 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
     return found;
   }
 
-  /** Il segreto non è nel DOM, negli attributi, nei campi, nel browser, nella console né nei toast. */
+  /** The secret is nowhere: DOM, attributes, fields, browser, console or toasts. */
   function expectNoTrace(secret: string, instances: readonly object[]): void {
     expect(document.documentElement.outerHTML, 'the page').not.toContain(secret);
     const fields = qa<HTMLInputElement>('input, textarea', document);
@@ -345,8 +328,6 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       TestBed.resetTestingModule();
     }
   });
-
-  // =============================================================================================
 
   describe('the list', () => {
     it('asks the first page of the users with the page size, and the order, of the configuration', async () => {
@@ -459,7 +440,7 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
     it('passes the HttpContext of the project to the list and to every request that follows', async () => {
       const context = new HttpContext().set(MARK, 'project');
       await open({ context });
-      // l'elenco già chiesto è stato risposto da open(): le richieste dopo portano lo stesso contesto
+      // The list was already answered by open(): later requests carry the same context
       await ask('rossi', '«actionDisable»');
       await click(confirmButton());
       const patch = http.expectOne({ method: 'PATCH', url: 'api/users/2/' });
@@ -617,7 +598,6 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
     };
     const ALL = [LABELS.edit, LABELS.remove, LABELS.disable, LABELS.reset, LABELS.mfa];
 
-    /** Le azioni della riga che sono accese e quelle spente con il loro motivo. */
     function actionsOf(name: string): { on: string[]; off: Record<string, string> } {
       const row = rowOf(name);
       const on: string[] = [];
@@ -628,7 +608,6 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
         if (!target.disabled) on.push(label);
         else {
           const { tip, spoken } = reasonOf(target);
-          // Lo stesso motivo per il mouse (suggerimento) e per il lettore di schermo
           expect(spoken, label).toBe(tip);
           off[label] = tip ?? '';
         }
@@ -1027,7 +1006,6 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       expect(toastsText()).not.toContain(TEMP);
       expect(consoleText()).not.toContain(TEMP);
       expect(browserTraces()).not.toContain(TEMP);
-      // Una volta sola in tutta la pagina: nel testo della finestra, non in un attributo
       expect(occurrences(TEMP)).toBe(1);
       await answerList();
     });
@@ -1099,7 +1077,7 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       expect(text(confirmButton())).toBe('«disableConfirm»');
       expect(text(cancelButton())).toBe('«cancel»');
       expect(confirmButton().classList).toContain('btn-error');
-      // si disattiva con cautela: il focus parte su «Annulla»
+      // A cautious action: the focus starts on Cancel
       expect(document.activeElement).toBe(cancelButton());
       await click(cancelButton());
       expect(confirmDialog()).toBeUndefined();
@@ -1423,7 +1401,6 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
           false,
         );
         http.expectNone((r) => r.method === 'PATCH');
-        // Resta solo da chiudere
         await click(cancelButton());
         expect(confirmDialog()).toBeUndefined();
         http.expectNone((r) => r.method !== 'GET');
@@ -1433,9 +1410,10 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
 
   describe('the password is reset', () => {
     const RESET = { method: 'POST', url: 'api/users/2/reset-password/' };
+    const openWithoutEmail = () => open({}, [ADMIN, { ...ROSSI, email: null }, BIANCHI, VERDI]);
 
     it('asks first, saying that the password stops working and the sessions end, with the name', async () => {
-      await open();
+      await openWithoutEmail();
       await ask('rossi', '«actionResetPassword»');
       expect(dialogTitle()).toBe('«resetTitle rossi»');
       expect(dialogText()).toContain('«resetMessage rossi»');
@@ -1446,7 +1424,7 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
     });
 
     it('sends an empty body, then opens the window of the password with the name of the user', async () => {
-      await open();
+      await openWithoutEmail();
       await ask('rossi', '«actionResetPassword»');
       await click(confirmButton());
       const request = http.expectOne(RESET);
@@ -1475,8 +1453,26 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       expect(host.saved).toEqual([]);
     });
 
-    it('says it is the last resort, with the reason of the server, when the user has an email (409)', async () => {
+    it('asks only once for a user with an email, already as the last resort, and sends confirm true', async () => {
       await open();
+      await ask('rossi', '«actionResetPassword»');
+      expect(openDialogs()).toHaveLength(1);
+      expect(dialogTitle()).toBe('«resetLastResortTitle rossi»');
+      expect(dialogText()).toContain('«resetLastResortMessage rossi»');
+      expect(text(confirmButton())).toBe('«resetLastResortConfirm»');
+      http.expectNone(RESET);
+      await click(confirmButton());
+      const request = http.expectOne(RESET);
+      expect(request.request.body).toEqual({ confirm: true });
+      request.flush({ temporary_password: TEMP });
+      await settle();
+      expect(confirmDialog()).toBeUndefined();
+      expect(text(passwordValue())).toBe(TEMP);
+      await drainLists();
+    });
+
+    it('says it is the last resort when the email was added meanwhile (409)', async () => {
+      await openWithoutEmail();
       await ask('rossi', '«actionResetPassword»');
       const before = confirmDialog()!;
       await click(confirmButton());
@@ -1486,16 +1482,14 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       await settle();
       expect(confirmDialog()).toBe(before);
       expect(openDialogs()).toHaveLength(1);
-      expect(dialogTitle()).toBe('«resetLastResortTitle»');
-      expect(dialogText()).toContain('«resetLastResortMessage');
-      expect(dialogText()).toContain('This user can recover the password by email.');
-      expect(dialogText()).toContain('rossi');
+      expect(dialogTitle()).toBe('«resetLastResortTitle rossi»');
+      expect(dialogText()).toContain('«resetLastResortMessage rossi»');
       expect(text(confirmButton())).toBe('«resetLastResortConfirm»');
       expect(passwordDialog()).toBeNull();
     });
 
-    it('sends again with confirm true after the last-resort question, then opens the window', async () => {
-      await open();
+    it('sends again with confirm true after that question, then opens the window', async () => {
+      await openWithoutEmail();
       await ask('rossi', '«actionResetPassword»');
       await click(confirmButton());
       http.expectOne(RESET).flush({ detail: 'Can recover it alone.' }, refusal(409));
@@ -1511,7 +1505,7 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
     });
 
     it('sends nothing more when the user cancels after the question', async () => {
-      await open();
+      await openWithoutEmail();
       await ask('rossi', '«actionResetPassword»');
       await click(confirmButton());
       http.expectOne(RESET).flush({ detail: 'Can recover it alone.' }, refusal(409));
@@ -1523,7 +1517,7 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
     });
 
     it('asks the plain question again, without confirm, after a cancelled last-resort question', async () => {
-      await open();
+      await openWithoutEmail();
       await ask('rossi', '«actionResetPassword»');
       await click(confirmButton());
       http.expectOne(RESET).flush({ detail: 'Can recover it alone.' }, refusal(409));
@@ -1537,7 +1531,7 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
     });
 
     it('shows a refusal of the hierarchy inside the window, and tries again with the same body', async () => {
-      await open();
+      await openWithoutEmail();
       await ask('rossi', '«actionResetPassword»');
       await click(confirmButton());
       http.expectOne(RESET).flush({ detail: 'You cannot change this user.' }, refusal(403));
@@ -1550,7 +1544,7 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
     });
 
     it('shows the refusal of the second sending, without a loop', async () => {
-      await open();
+      await openWithoutEmail();
       await ask('rossi', '«actionResetPassword»');
       await click(confirmButton());
       http.expectOne(RESET).flush({ detail: 'Can recover it alone.' }, refusal(409));
@@ -1578,7 +1572,7 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       await open();
       await ask('rossi', '«actionResetPassword»');
       await click(confirmButton());
-      // La password vecchia potrebbe già non valere più: il silenzio lascerebbe l'utente fuori
+      // The old password may no longer be valid: silence would lock the user out
       http.expectOne(RESET).flush({});
       await settle();
       expect(passwordDialog()).toBeNull();
@@ -1650,7 +1644,6 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       await settle();
       await drainLists();
       const instances = watched();
-      // Controllo del test: aperta, la finestra tiene la password
       expect(holdsSecret(instances[instances.length - 1], [TEMP])).toBe(true);
       await click(passwordButton('«close»'));
       await wait(0);
@@ -1686,7 +1679,7 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       http.expectOne(RESET).flush({ temporary_password: TEMP });
       await settle();
       await drainLists();
-      // Mentre la finestra è aperta l'elenco cambia (un filtro) e la riga non c'è più
+      // While the dialog is open the list changes (a filter) and the row is gone
       await pick(statusSelect(), '«disabled»');
       await answerList([BIANCHI]);
       expect(trigger.isConnected).toBe(false);

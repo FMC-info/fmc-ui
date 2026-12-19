@@ -9,7 +9,6 @@ import type { Scenario } from '../scenario';
 import { must, typeInto } from './helpers';
 
 const CHANGE_URL = 'api/auth/users/set_password/';
-// Un valore che rispetta tutti i requisiti di default, marcato come ogni dato
 const VALID = '‹Aa1!aaaaaaaa›';
 
 const checklist: Scenario = {
@@ -44,7 +43,7 @@ const forcedChange: Scenario = {
     await ctx.check('every field missing');
     write('‹old›', '‹a›', '‹b›');
     await submit();
-    await ctx.check('requirements not met, different confirmation');
+    await ctx.check('different confirmation');
     write(VALID, VALID, VALID);
     await submit();
     await ctx.check('same as the current one');
@@ -68,7 +67,7 @@ const forcedChange: Scenario = {
     ctx.http.expectOne(CHANGE_URL).flush(null, { status: 204, statusText: 'No Content' });
     await ctx.check('changed');
 
-    // Il campo di accesso non ha un componente: i suoi testi li mette in pagina il progetto
+    // The login field has no component: the project lays out its texts
     const texts = TestBed.inject(FMC_AUTH_TEXTS);
     for (const field of ['email', 'username']) {
       const view = fmcLoginFieldView(field, texts);

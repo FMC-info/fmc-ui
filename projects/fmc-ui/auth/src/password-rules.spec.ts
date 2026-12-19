@@ -1,9 +1,4 @@
-import { FormControl } from '@angular/forms';
-import {
-  fmcPasswordRules,
-  fmcPasswordRulesValidator,
-  type FmcPasswordRule,
-} from './password-rules';
+import { fmcPasswordRules, type FmcPasswordRule } from './password-rules';
 
 const GOOD = 'Abcdefghij1!';
 
@@ -70,7 +65,7 @@ describe('fmcPasswordRules', () => {
     for (const char of '!@#$%^&*(),.?":{}|<>') {
       expect(special.test(`a${char}b`), `special ${char}`).toBe(true);
     }
-    // Non sono speciali per il backend: trattino, trattino basso, spazio, apice, parentesi quadre
+    // Not special for the backend: hyphen, underscore, space, apostrophe, square brackets
     for (const char of "-_ '[]+=/\\~`;€") {
       expect(special.test(`a${char}b`), `not special ${char}`).toBe(false);
     }
@@ -81,32 +76,5 @@ describe('fmcPasswordRules', () => {
     const first = rules.map((r) => r.test(GOOD));
     expect(rules.map((r) => r.test(GOOD))).toEqual(first);
     expect(rules.map((r) => r.test(GOOD))).toEqual([true, true, true, true, true]);
-  });
-});
-
-describe('fmcPasswordRulesValidator', () => {
-  const validator = fmcPasswordRulesValidator(fmcPasswordRules());
-
-  it('says nothing about an empty or missing value (the required validator does)', () => {
-    expect(validator(new FormControl(''))).toBeNull();
-    expect(validator(new FormControl(null))).toBeNull();
-  });
-
-  it('is null when every rule is met', () => {
-    expect(validator(new FormControl(GOOD))).toBeNull();
-  });
-
-  it('lists the keys of the rules that are not met under passwordRules', () => {
-    expect(validator(new FormControl('abc'))).toEqual({
-      passwordRules: ['minlength', 'uppercase', 'digit', 'special'],
-    });
-    expect(validator(new FormControl('Abcdefghijkl1'))).toEqual({ passwordRules: ['special'] });
-  });
-
-  it('uses the rules it was given, including those of the project', () => {
-    const custom: FmcPasswordRule = { key: 'no-spaces', test: (v) => !v.includes(' ') };
-    const own = fmcPasswordRulesValidator([...fmcPasswordRules({ minLength: 4 }), custom]);
-    expect(own(new FormControl('Ab1! xx'))).toEqual({ passwordRules: ['no-spaces'] });
-    expect(own(new FormControl('Ab1!'))).toBeNull();
   });
 });

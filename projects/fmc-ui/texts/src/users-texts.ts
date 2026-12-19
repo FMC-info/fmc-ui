@@ -1,27 +1,16 @@
 import { InjectionToken } from '@angular/core';
 
-/**
- * Testi di `@fmc/ui/users` (il pannello degli utenti per lo staff e la finestra della password
- * provvisoria), con il default in inglese. Il progetto multilingua fornisce il token con tutti i
- * testi tradotti (tipo completo: un testo nuovo del pacchetto è un errore di compilazione finché il
- * progetto non lo traduce). Il file importa solo `@angular/core`, così `@fmc/ui/texts` resta
- * leggero. Segnaposto: `{name}` è il nome dell'utente (`userName` della configurazione) e `{detail}`
- * il messaggio che il server dà per un rifiuto.
- */
+/** Texts of `@fmc/ui/users` (G03); `{name}` is the user's name and `{detail}` the server's refusal message. */
 export interface FmcUsersTexts {
-  // Pagina
-  /** Titolo della pagina, se la configurazione non ne dà uno. */
+  /** Page title when the configuration gives none. */
   title: string;
-  /** Pulsante e finestra di creazione. */
   newLabel: string;
-  /** Il nome di un record nel titolo della finestra di modifica («Edit user»). */
+  /** Record name in the edit dialog title. */
   singular: string;
-  /** Attesa del campo di accesso (letto dal server), solo per i lettori di schermo. */
+  /** Screen-reader text while the login field is being read. */
   waiting: string;
 
-  // Colonne
   emailColumn: string;
-  /** Cella dell'email quando l'utente non ne ha una. */
   noEmail: string;
   statusColumn: string;
   active: string;
@@ -29,34 +18,28 @@ export interface FmcUsersTexts {
   staffColumn: string;
   superuserColumn: string;
   lastLoginColumn: string;
-  /** Cella dell'ultimo accesso quando l'utente non è mai entrato. */
   never: string;
 
-  // Filtri
   searchPlaceholder: string;
-  /** Voce vuota del filtro per stato. */
   statusAny: string;
-  /** Voce vuota del filtro per email, e le due scelte. */
   emailAny: string;
   emailWithout: string;
   emailWith: string;
 
-  // Azioni di riga (nome dei pulsanti di sola icona)
+  // Accessible names of the icon-only row buttons
   actionDisable: string;
   actionEnable: string;
   actionResetPassword: string;
   actionMfaReset: string;
 
-  // Motivi per cui un'azione è spenta (UI65)
-  /** Solo un superuser tocca un superuser. */
+  // UI65: reasons why an action is disabled
   reasonSuperuser: string;
   reasonSelfDisable: string;
   reasonSelfDelete: string;
-  /** Su sé stessi non si reimposta la password: rimanda al cambio della propria. */
+  /** Points to the user's own password change. */
   reasonSelfReset: string;
   reasonSelfMfa: string;
 
-  // Disattiva e riattiva
   disableTitle: string;
   disableMessage: string;
   disableConfirm: string;
@@ -66,50 +49,42 @@ export interface FmcUsersTexts {
   enableConfirm: string;
   enableDone: string;
 
-  // Elimina
   deleteTitle: string;
   deleteMessage: string;
   deleteConfirm: string;
   deleteDone: string;
-  /** L'utente ha lasciato tracce: la stessa finestra propone di disattivarlo. Con `{name}` e `{detail}`. */
+  /** The user left traces: same dialog, offers to disable instead; with `{name}` and `{detail}`. */
   tracesTitle: string;
   tracesMessage: string;
-  /** Lo stesso rifiuto per un utente già disattivato: non c'è altro da proporre. */
+  /** Same refusal for an already disabled user: nothing else to offer. */
   tracesDisabledMessage: string;
 
-  // Reimposta la password
   resetTitle: string;
   resetMessage: string;
   resetConfirm: string;
-  /** Il server rifiuta perché l'utente ha l'email e può recuperare la password da solo: ultima risorsa. */
+  /** The user has an email and can recover alone: reset is the last resort (AU13). */
   resetLastResortTitle: string;
   resetLastResortMessage: string;
   resetLastResortConfirm: string;
 
-  // Sblocca la doppia chiave
   mfaResetTitle: string;
   mfaResetMessage: string;
   mfaResetConfirm: string;
   mfaResetDone: string;
 
-  // Finestre di conferma
   cancel: string;
-  /** Errore quando il server non spiega il motivo. */
+  /** Shown when the server gives no reason. */
   genericError: string;
 
-  // Finestra della password provvisoria
   passwordTitle: string;
-  /** Con `{name}`. */
+  /** With `{name}`. */
   passwordIntro: string;
-  /** Senza il nome dell'utente. */
   passwordIntroNoName: string;
-  /** Dice che la password non si vedrà più. */
   passwordWarning: string;
   copy: string;
   copied: string;
-  /** La copia non è riuscita: la password resta leggibile e selezionabile. */
+  /** The password stays readable and selectable. */
   copyFailed: string;
-  /** Pulsante e X della finestra della password. */
   close: string;
 }
 
@@ -167,9 +142,9 @@ export const FMC_USERS_TEXTS_EN: FmcUsersTexts = {
   resetMessage:
     'The current password will stop working and every open session of {name} will be closed. A temporary password will be shown once.',
   resetConfirm: 'Reset password',
-  resetLastResortTitle: 'Reset the password anyway?',
+  resetLastResortTitle: 'Reset the password of {name}?',
   resetLastResortMessage:
-    '{detail} Reset it only as a last resort: {name} has an email and can recover the password alone.',
+    'Only as a last resort: {name} has an email and can recover the password alone. The current password will stop working, every open session will be closed and a temporary password will be shown once.',
   resetLastResortConfirm: 'Reset anyway',
 
   mfaResetTitle: 'Unlock two-step verification for {name}?',

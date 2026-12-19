@@ -3,15 +3,7 @@ import { FmcTemporaryPassword, FmcUsersPage, type FmcUserRow } from '@fmc/ui/use
 import type { Scenario, ScenarioContext } from '../scenario';
 import { must, mustAll, typeInto } from './helpers';
 
-/*
- * Il pannello degli utenti: l'attesa del campo di accesso, l'elenco (con e senza email, attivi e
- * disattivati, superuser e sé stessi, con i motivi delle azioni spente), il form, e ogni
- * conferma: disattiva, riattiva, elimina (anche con le tracce), reimposta la password (anche
- * come ultima risorsa), sblocca la doppia chiave, con gli errori e i toast. La finestra della
- * password provvisoria ha uno scenario suo, con la copia riuscita e fallita. I nomi, le email e la
- * password sono dati marcati; i testi sono quelli di FMC_USERS_TEXTS (e della tabella, del form,
- * delle finestre e della pagina di gestione).
- */
+// Users panel scenarios; names, emails and the password are marked data (‹...›)
 
 type Row = FmcUserRow & { username: string };
 
@@ -26,8 +18,6 @@ const row = (id: number, name: string, over: Partial<Row> = {}): Row => ({
   ...over,
 });
 
-// Nell'ordine in cui la pagina li disegna: chi è collegato, un attivo, un disattivato senza
-// email e mai entrato, un superuser
 const ROWS: Row[] = [
   row(1, 'admin', { is_superuser: true }),
   row(2, 'rossi'),
@@ -37,7 +27,6 @@ const ROWS: Row[] = [
 const ME_SUPERUSER = { id: 1, is_superuser: true };
 const ME_STAFF = { id: 2, is_superuser: false };
 
-// Un valore finto, costruito a pezzi, e marcato come ogni dato
 const TEMP = ['‹Zq7m', 'Wk3x', 'Pd9v›'].join('-');
 
 const META: FmcFormMetadata = {
@@ -57,7 +46,7 @@ const META: FmcFormMetadata = {
 const isList = (r: { method: string; url: string }) => r.method === 'GET' && r.url === 'api/users/';
 const NO_CONTENT = { status: 204, statusText: 'No content' };
 
-/** Il testo marcato di un'etichetta di un token, come lo scenario lo vede in un attributo. */
+/** Marked text of a token label, as the scenario sees it in an attribute. */
 const mark = (token: string, key: string): string => `«${token}.${key}»`;
 const users = (key: string): string => mark('FMC_USERS_TEXTS', key);
 const table = (key: string): string => mark('FMC_TABLE_TEXTS', key);
@@ -68,7 +57,7 @@ function server(ctx: ScenarioContext) {
       ctx.http.expectOne(isList).flush({ count: rows.length, results: rows });
       await ctx.settle();
     },
-    /** L'elenco, se la pagina lo ha ricaricato (non tutte le azioni lo fanno). */
+    /** Answers the list if the page reloaded it (not every action does). */
     async listIfAsked(rows: readonly Row[] = ROWS): Promise<void> {
       for (const request of ctx.http.match(isList)) {
         request.flush({ count: rows.length, results: rows });
@@ -94,7 +83,7 @@ const usersPage: Scenario = {
   async run(ctx) {
     const api = server(ctx);
 
-    // Il campo di accesso lo dice il server: finché non arriva non si chiede l'elenco
+    // The login field comes from the server: the list is not requested until it arrives
     let fixture = await ctx.mount(FmcUsersPage, { currentUser: ME_SUPERUSER });
     const root = fixture.nativeElement as HTMLElement;
     await ctx.check('waiting for the access field');
@@ -123,7 +112,6 @@ const usersPage: Scenario = {
     const remove = (id: number) => ({ method: 'DELETE', url: `api/users/${id}/` });
     const reset = (id: number) => ({ method: 'POST', url: `api/users/${id}/reset-password/` });
 
-    // Disattiva: la domanda, un rifiuto con il testo generico, poi riuscita
     await ask(1, users('actionDisable'));
     await ctx.check('asking to disable a user');
     await press(confirm());
@@ -134,7 +122,6 @@ const usersPage: Scenario = {
     await api.list([ROWS[0], { ...ROWS[1], is_active: false }, ROWS[2], ROWS[3]]);
     await ctx.check('disabled: a toast says so');
 
-    // Riattiva
     await ask(2, users('actionEnable'));
     await ctx.check('asking to enable a user');
     await press(confirm());
@@ -142,19 +129,17 @@ const usersPage: Scenario = {
     await api.list();
     await ctx.check('enabled: a toast says so');
 
-    // Reimposta la password: la domanda, l'ultima risorsa (409), la finestra della password
+    await ask(2, users('actionResetPassword'));
+    await ctx.check('asking to reset the password of a user without email');
+    await press(cancel());
     await ask(1, users('actionResetPassword'));
-    await ctx.check('asking to reset a password');
-    await press(confirm());
-    await api.answer(reset(2), { detail: '‹It can recover the password›' }, 409);
-    await ctx.check('the server says the user can recover it alone: the last resort');
+    await ctx.check('asking to reset the password of a user with an email: the last resort');
     await press(confirm());
     await api.answer(reset(2), { temporary_password: TEMP });
     await ctx.check('the window of the temporary password');
     await closePassword();
     await api.listIfAsked();
 
-    // Sblocca la doppia chiave
     await ask(1, users('actionMfaReset'));
     await ctx.check('asking to unlock the two-step verification');
     await press(confirm());
@@ -162,7 +147,6 @@ const usersPage: Scenario = {
     await api.list();
     await ctx.check('unlocked: a toast says so');
 
-    // Elimina: la domanda, le tracce (da disattivare), le tracce di uno già disattivato, riuscita
     const traces = { detail: '‹The user has left traces›', code: 'user_has_traces' };
     await ask(1, table('delete'));
     await ctx.check('asking to delete a user');
@@ -189,7 +173,6 @@ const usersPage: Scenario = {
     await api.list([ROWS[0], ROWS[2], ROWS[3]]);
     await ctx.check('deleted: a toast says so');
 
-    // Il form: nuovo (con la password provvisoria), poi la modifica
     await press(must<HTMLButtonElement>(root, '.fmc-crud-new'));
     ctx.http.expectOne({ method: 'OPTIONS', url: 'api/users/' }).flush(META);
     await ctx.settle();
@@ -211,7 +194,7 @@ const usersPage: Scenario = {
     await ctx.check('the form to edit a user');
     fixture.destroy();
 
-    // Chi è collegato non è superuser: su un superuser ogni azione è spenta, con il motivo
+    // UI65: a non-superuser sees every action off on a superuser, with the reason
     fixture = await ctx.mount(FmcUsersPage, { currentUser: ME_STAFF });
     await api.list();
     await ctx.check('who is signed in is not a superuser: the actions off on a superuser');

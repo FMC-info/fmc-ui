@@ -9,6 +9,13 @@ Lavori decisi ma rinviati a una versione successiva alla 0.7.0. Ogni voce dice d
 - **Perché è rinviata**: deciso per la 0.8.0; fino ad allora i progetti tengono i campi nativi come deroga temporanea.
 - **Correzione proposta**: calendario accessibile da tastiera, valore ISO solo verso l'API, anche con l'ora e come intervallo.
 
+## Requisiti della password letti dal backend
+
+- **File**: `projects/fmc-ui/auth/src/password-rules.ts`, `password-checklist.ts`, `forced-password-change.ts`, `auth-api.ts` (`FmcAuthConfig`).
+- **Problema**: i requisiti dell'elenco sono scritti nel frontend (default di fmc-django, o `[rules]` del progetto); se il backend li cambia (in bartolomeo la lunghezza minima viene dal `.env`), l'elenco indica cose sbagliate. Non blocca l'invio: decide il backend.
+- **Perché è rinviata**: prima fmc-django deve esporli nella configurazione pubblica (`GET api/auth/config/`).
+- **Correzione proposta**: il frontend legge i requisiti da `config/`, nella stessa lettura del campo di accesso; `[rules]` resta per chi li vuole diversi, e senza risposta l'elenco non si mostra.
+
 ## Il nome dei pulsanti «Remove» della doppia chiave è composto nel codice
 
 - **File**: `projects/fmc-ui/mfa/src/mfa-manage.ts` (`aria-label` = `t().remove` più il nome della passkey).

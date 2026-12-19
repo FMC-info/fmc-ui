@@ -15,7 +15,7 @@ const URL_SET_PASSWORD = 'api/auth/users/set_password/';
 const BAD_REQUEST = { status: 400, statusText: 'Bad Request' };
 const NO_CONTENT = { status: 204, statusText: 'No Content' };
 
-// Id dei tre campi: li fissa la pagina, i progetti e i test di accesso li ritrovano da qui
+// Field ids are fixed by the page; projects and their sign-in tests rely on them
 const CURRENT = 'fmc-forced-current';
 const NEW = 'fmc-forced-new';
 const CONFIRM = 'fmc-forced-confirm';
@@ -26,11 +26,7 @@ const SECRETS = [OLD_PASSWORD, NEW_PASSWORD];
 
 const MARK = new HttpContextToken<string>(() => 'none');
 
-/**
- * Cerca una password nello stato del componente: segnali, form, oggetti semplici e array. Le
- * istanze di classe (servizi, ElementRef, iniettori) non si attraversano: lì non sta lo stato
- * della pagina e porterebbero a mezza applicazione.
- */
+/** Looks for a password in the component state; class instances (services, injectors) are not walked. */
 function holdsSecret(root: object, secrets: string[]): boolean {
   const seen = new WeakSet<object>();
   const visit = (value: unknown, depth: number): boolean => {
@@ -50,7 +46,7 @@ function holdsSecret(root: object, secrets: string[]): boolean {
   return Object.values(root).some((item) => visit(item, 1));
 }
 
-/** Tutto ciò che il browser conserva: archivi, cookie e stato della cronologia. */
+/** Everything the browser keeps: storage, cookies and history state. */
 function browserStorage(): string {
   return JSON.stringify([
     Object.entries(localStorage),
@@ -73,7 +69,6 @@ describe('FmcForcedPasswordChange', () => {
         provideHttpClient(withXhr()),
         provideHttpClientTesting(),
         { provide: FMC_AUTH_TEXTS, useValue: MARKED_AUTH_TEXTS },
-        // Anche il pulsante «mostra password» dei campi ha il testo dal token: tutto è marcato
         { provide: FMC_FORM_TEXTS, useValue: markedTexts(FMC_FORM_TEXTS_EN) },
         { provide: FMC_API_BASE, useValue: apiBase },
       ],
@@ -88,7 +83,6 @@ describe('FmcForcedPasswordChange', () => {
     await settle();
   }
 
-  /** Lascia finire promesse, focus e rendering. */
   async function settle(): Promise<void> {
     for (let i = 0; i < 3; i++) {
       await new Promise((resolve) => setTimeout(resolve));
@@ -103,7 +97,6 @@ describe('FmcForcedPasswordChange', () => {
   const submitButton = (): HTMLButtonElement =>
     host.querySelector<HTMLButtonElement>('button[type="submit"]')!;
   const signOutButton = (): HTMLButtonElement => actionButtons()[1];
-  /** I pulsanti della pagina, senza gli occhi «mostra password» dei campi. */
   const actionButtons = (): HTMLButtonElement[] =>
     Array.from(host.querySelectorAll<HTMLButtonElement>('button')).filter(
       (b) => !b.hasAttribute('aria-controls'),
@@ -126,7 +119,6 @@ describe('FmcForcedPasswordChange', () => {
     await settle();
   }
 
-  /** Invio dalla tastiera: il browser manda `submit` al form. */
   async function pressEnter(): Promise<void> {
     host.querySelector('form')!.dispatchEvent(new Event('submit'));
     await settle();
@@ -201,7 +193,6 @@ describe('FmcForcedPasswordChange', () => {
       expect(buttons.map((b) => b.textContent!.trim())).toEqual(['«changeSubmit»', '«signOut»']);
       expect(buttons[0].getAttribute('type')).toBe('submit');
       expect(buttons[1].getAttribute('type')).toBe('button');
-      // Anche gli occhi dei campi non devono inviare il form
       for (const button of host.querySelectorAll('button')) {
         expect(button.getAttribute('type')).toBeTruthy();
       }
@@ -251,13 +242,15 @@ describe('FmcForcedPasswordChange', () => {
       http.expectNone(URL_SET_PASSWORD);
     });
 
-    it('refuses a new password that does not meet the rules', async () => {
+    it('sends a new password that does not meet the rules: the backend decides', async () => {
       await fill(OLD_PASSWORD, 'abc');
       await submit();
-      http.expectNone(URL_SET_PASSWORD);
-      expect(errorOf(NEW)).toBe('«rulesNotMet»');
-      expect(errorOf(CURRENT)).toBeNull();
-      expect(errorOf(CONFIRM)).toBeNull();
+      expect(errorOf(NEW)).toBeNull();
+      const req = http.expectOne(URL_SET_PASSWORD);
+      expect(req.request.body['new_password']).toBe('abc');
+      req.flush({ new_password: ['This password is too short.'] }, BAD_REQUEST);
+      await settle();
+      expect(errorOf(NEW)).toBe('This password is too short.');
       expect(document.activeElement).toBe(input(NEW));
     });
 
@@ -336,7 +329,6 @@ describe('FmcForcedPasswordChange', () => {
       await pressEnter();
       submitButton().click();
       await settle();
-      // expectOne fallisce se le richieste sono più di una
       http.expectOne(URL_SET_PASSWORD).flush(null, NO_CONTENT);
       await settle();
       expect(changed).toHaveBeenCalledTimes(1);
@@ -355,7 +347,7 @@ describe('FmcForcedPasswordChange', () => {
   });
 
   describe('with the rules of the project', () => {
-    it('uses the rules it is given for the checklist and for the check', async () => {
+    it('uses the rules it is given for the checklist', async () => {
       await create();
       fixture.componentRef.setInput(
         'rules',
@@ -410,7 +402,6 @@ describe('FmcForcedPasswordChange', () => {
 
     it('keeps no password in the page, in the component or in the browser', async () => {
       await sendValid();
-      // Controllo di sicurezza del test: prima del successo le password sono nei campi
       expect(input(NEW).value).toBe(NEW_PASSWORD);
       http.expectOne(URL_SET_PASSWORD).flush(null, NO_CONTENT);
       await settle();
@@ -548,13 +539,11 @@ describe('FmcForcedPasswordChange', () => {
     });
 
     it('gives the focus back to the submit button, which lost it while it was off', async () => {
-      // Nel documento: il focus si legge solo lì
       document.body.appendChild(host);
       await fill(OLD_PASSWORD, NEW_PASSWORD);
       submitButton().focus();
       await submit();
-      // jsdom lascia il focus su un pulsante spento, i browser lo portano sul corpo della pagina:
-      // lo si ottiene dando il focus a un elemento che poi sparisce
+      // jsdom keeps the focus on a disabled button, browsers move it to the body: simulate that
       const passing = document.body.appendChild(document.createElement('button'));
       passing.focus();
       passing.remove();
@@ -636,7 +625,6 @@ describe('FmcForcedPasswordChange', () => {
       await sendValid();
       const req = http.expectOne(URL_SET_PASSWORD);
       fixture.destroy();
-      // Una richiesta annullata non si può più completare: va bene anche questo
       if (!req.cancelled) req.flush(null, NO_CONTENT);
       await new Promise((resolve) => setTimeout(resolve));
       expect(changed).not.toHaveBeenCalled();
