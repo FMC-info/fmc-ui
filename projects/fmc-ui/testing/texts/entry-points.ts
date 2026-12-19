@@ -1,3 +1,4 @@
+import * as auth from '@fmc/ui/auth';
 import * as catalog from '@fmc/ui/catalog';
 import * as crop from '@fmc/ui/crop';
 import * as crud from '@fmc/ui/crud';
@@ -27,6 +28,7 @@ import type { EntryPointModule } from './marked-texts';
  * aggiunge qui con un import e una riga: se manca, `texts-coverage.spec.ts` fallisce dicendo quale.
  */
 export const ENTRY_POINT_MODULES: Readonly<Record<string, EntryPointModule>> = {
+  auth,
   catalog,
   crop,
   crud,

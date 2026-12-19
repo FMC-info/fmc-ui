@@ -1,4 +1,5 @@
 import type { Scenario } from '../scenario';
+import { authScenarios } from './auth';
 import { cropScenarios } from './crop';
 import { crudScenarios } from './crud';
 import { dashboardScenarios } from './dashboard';
@@ -28,6 +29,7 @@ import { tabsCoveredBy, tabsScenarios } from './tabs';
  * Senza una di queste tre cose `texts-coverage.spec.ts` fallisce con il nome della classe.
  */
 export const SCENARIOS: readonly Scenario[] = [
+  ...authScenarios,
   ...cropScenarios,
   ...crudScenarios,
   ...dashboardScenarios,

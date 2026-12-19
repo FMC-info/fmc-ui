@@ -7,6 +7,7 @@
  * li importava da lì continua a farlo.
  */
 
+export * from './auth-texts';
 export * from './crud-texts';
 export * from './crop-texts';
 export * from './dialog-texts';
