@@ -14,6 +14,7 @@ import * as paginator from '@fmc/ui/paginator';
 import * as reorder from '@fmc/ui/reorder';
 import * as settings from '@fmc/ui/settings';
 import * as table from '@fmc/ui/table';
+import * as users from '@fmc/ui/users';
 import * as texts from './public-api';
 
 type Exports = Readonly<Record<string, unknown>>;
@@ -67,6 +68,7 @@ const RE_EXPORTS: readonly { entryPoint: string; module: Exports; names: readonl
     names: ['FMC_APP_SETTINGS_TEXTS', 'FMC_APP_SETTINGS_TEXTS_EN', 'FMC_APP_SETTINGS_TEXTS_TOKEN'],
   },
   { entryPoint: 'table', module: table, names: ['FMC_TABLE_TEXTS', 'FMC_TABLE_TEXTS_EN'] },
+  { entryPoint: 'users', module: users, names: ['FMC_USERS_TEXTS', 'FMC_USERS_TEXTS_EN'] },
 ];
 
 const tokensOf = (module: Exports): string[] =>
@@ -119,6 +121,7 @@ describe('@fmc/ui/texts', () => {
         [texts.FMC_APP_SETTINGS_TEXTS_TOKEN, texts.FMC_APP_SETTINGS_TEXTS_EN],
         [texts.FMC_TABLE_TEXTS, texts.FMC_TABLE_TEXTS_EN],
         [texts.FMC_TOAST_TEXTS, texts.FMC_TOAST_TEXTS_EN],
+        [texts.FMC_USERS_TEXTS, texts.FMC_USERS_TEXTS_EN],
       ];
       for (const [token, expected] of pairs) {
         expect(TestBed.inject(token)).toBe(expected);

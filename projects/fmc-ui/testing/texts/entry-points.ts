@@ -20,6 +20,7 @@ import * as table from '@fmc/ui/table';
 import * as tabs from '@fmc/ui/tabs';
 import * as testing from '@fmc/ui/testing';
 import * as texts from '@fmc/ui/texts';
+import * as users from '@fmc/ui/users';
 import type { EntryPointModule } from './marked-texts';
 
 /**
@@ -50,4 +51,5 @@ export const ENTRY_POINT_MODULES: Readonly<Record<string, EntryPointModule>> = {
   tabs,
   testing,
   texts,
+  users,
 };

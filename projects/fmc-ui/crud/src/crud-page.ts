@@ -526,8 +526,10 @@ export class FmcCrudPage<T extends object = object> {
   /**
    * Chiusa la finestra il focus torna a chi l'ha aperta (lo fa la finestra); se non c'è più (la riga
    * si è ridisegnata o eliminata), a «Nuovo» o, senza, alla tabella: mai al corpo della pagina.
+   * Pubblico per chi ospita finestre sue (la pagina degli utenti): a finestra chiusa chiama questo,
+   * che non fa niente se il focus è già al suo posto.
    */
-  protected restoreFocus(): void {
+  restoreFocus(): void {
     if (this.focusIsLost()) this.focusStart(true);
   }
 

@@ -15,6 +15,7 @@ import { reorderScenarios } from './reorder';
 import { settingsScenarios } from './settings';
 import { tableScenarios } from './table';
 import { tabsCoveredBy, tabsScenarios } from './tabs';
+import { usersScenarios } from './users';
 
 /**
  * Il registro degli scenari. Per un componente nuovo (`@fmc/ui/users`, `@fmc/ui/auth`...):
@@ -45,6 +46,7 @@ export const SCENARIOS: readonly Scenario[] = [
   ...settingsScenarios,
   ...tableScenarios,
   ...tabsScenarios,
+  ...usersScenarios,
 ];
 
 /** Componenti che non hanno uno scenario proprio: la classe → lo scenario che li monta davvero. */

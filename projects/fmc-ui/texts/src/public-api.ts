@@ -22,3 +22,4 @@ export * from './search-field-texts';
 export * from './settings-texts';
 export * from './table-texts';
 export * from './toast-texts';
+export * from './users-texts';
