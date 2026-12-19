@@ -4,7 +4,7 @@ import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { FmcFormDialog } from '@fmc/ui/dialog';
 import { FmcAutocompleteField } from './autocomplete-field';
 import { fmcFold } from './combobox-base';
-import { FMC_SEARCH_FIELD_TEXTS, FMC_SEARCH_FIELD_TEXTS_EN } from './search-field-texts';
+import { FMC_SEARCH_FIELD_TEXTS, FMC_SEARCH_FIELD_TEXTS_EN } from '@fmc/ui/texts';
 import type { FmcOption } from './select-field';
 
 @Component({

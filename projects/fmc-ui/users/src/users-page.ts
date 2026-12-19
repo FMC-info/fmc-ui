@@ -1,0 +1,456 @@
+import type { HttpContext } from '@angular/common/http';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+  type Signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { fmcLoginField } from '@fmc/ui/auth';
+import {
+  fmcErrorDetail,
+  FmcCrudPage,
+  type FmcCrudConfig,
+  type FmcCrudRowAction,
+} from '@fmc/ui/crud';
+import { FmcConfirmDialog } from '@fmc/ui/dialog';
+import { FmcToastService } from '@fmc/ui/feedback';
+import { FmcCrudApi } from '@fmc/ui/http';
+import { fmcTableFormat, type FmcRowActionEvent } from '@fmc/ui/table';
+import { FMC_USERS_TEXTS } from '@fmc/ui/texts';
+import type { Observable } from 'rxjs';
+import {
+  fmcLockedUserFields,
+  fmcUserRestrictions,
+  fmcUsersColumns,
+  fmcUsersFilters,
+} from './users-logic';
+import { FmcTemporaryPassword } from './temporary-password';
+import type { FmcCurrentUser, FmcUserRow, FmcUsersConfig } from './users-types';
+
+// U25/AU13/UI65 users panel on `fmc-crud-page`; one confirm dialog driven by the `pending` signal
+
+const TOAST_LIFE = 4000;
+const DISABLE = 'fmc-users-disable';
+const ENABLE = 'fmc-users-enable';
+const RESET = 'fmc-users-reset-password';
+const MFA = 'fmc-users-mfa-reset';
+
+type Kind = 'disable' | 'enable' | 'delete' | 'reset' | 'mfa';
+/** `traces`: delete refused because of traces; `lastResort`: reset of a user who can recover alone. */
+type Step = 'ask' | 'traces' | 'lastResort';
+
+interface Pending<T> {
+  kind: Kind;
+  step: Step;
+  row: T;
+  /** Reason written by the server, for the steps that show it. */
+  detail: string;
+}
+
+interface ConfirmView {
+  header: string;
+  message: string;
+  confirmLabel: string;
+  danger: boolean;
+}
+
+const ACTION_KINDS = new Map<string, Kind>([
+  [DISABLE, 'disable'],
+  [ENABLE, 'enable'],
+  [RESET, 'reset'],
+  [MFA, 'mfa'],
+]);
+
+/** Users panel: `<fmc-users-page [currentUser]="me()" [config]="USERS" (saved)="…" />`. */
+@Component({
+  selector: 'fmc-users-page',
+  imports: [FmcConfirmDialog, FmcCrudPage, FmcTemporaryPassword],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: `
+    :host {
+      display: block;
+      min-width: 0;
+    }
+    .fmc-users-waiting {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 1.5rem 1rem;
+      color: var(--brand-text-muted);
+    }
+  `,
+  template: `
+    @if (crudConfig(); as crudConfig) {
+      <fmc-crud-page
+        [config]="crudConfig"
+        [context]="context()"
+        (saved)="onSaved($event)"
+        (removeRequested)="ask('delete', $event)"
+        (rowAction)="onRowAction($event)"
+      />
+    } @else {
+      <div class="fmc-users-waiting" role="status">
+        <span class="loading loading-spinner" aria-hidden="true"></span>
+        <span class="sr-only">{{ texts.waiting }}</span>
+      </div>
+    }
+
+    <fmc-confirm-dialog
+      [visible]="pending() !== null"
+      [header]="view().header"
+      [message]="view().message"
+      [confirmLabel]="view().confirmLabel"
+      [cancelLabel]="texts.cancel"
+      [closeLabel]="texts.close"
+      [danger]="view().danger"
+      [busy]="busy()"
+      [error]="error()"
+      (confirmed)="confirm()"
+      (cancelled)="cancel()"
+      (hidden)="restoreFocus()"
+    />
+
+    <fmc-temporary-password
+      [password]="password()"
+      [user]="passwordUser()"
+      (closed)="closePassword()"
+      (hidden)="restoreFocus()"
+    />
+  `,
+})
+export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
+  /** The signed-in user, for the hierarchy rules. */
+  readonly currentUser = input.required<FmcCurrentUser | null>();
+  readonly config = input<FmcUsersConfig<T>>({});
+  /** Context of every request, for projects that show errors themselves. */
+  readonly context = input<HttpContext | null>(null);
+
+  /** After a form save: the row, never with `temporary_password`. */
+  readonly saved = output<T>();
+  /** A project row action without `action`: the host runs it. */
+  readonly rowAction = output<FmcRowActionEvent<T>>();
+
+  private readonly api = inject(FmcCrudApi);
+  private readonly toasts = inject(FmcToastService);
+  private readonly destroyRef = inject(DestroyRef);
+  protected readonly texts = inject(FMC_USERS_TEXTS);
+  private readonly login = fmcLoginField();
+  private readonly crud = viewChild<FmcCrudPage<T>>(FmcCrudPage);
+
+  /** The open form has unsaved changes. */
+  readonly unsavedChanges: Signal<boolean> = computed(() => this.crud()?.unsavedChanges() ?? false);
+
+  private readonly path = computed(() => this.config().path ?? 'users/');
+
+  // Does not read currentUser directly, or a session change would rebuild the form and reset the filters
+  protected readonly crudConfig = computed<FmcCrudConfig<T> | null>(() => {
+    const login = this.login();
+    if (!login) return null;
+    const config = this.config();
+    const t = this.texts;
+    const restrictions = (row: T) => fmcUserRestrictions(row, this.currentUser(), t);
+
+    const rowActions: FmcCrudRowAction<T>[] = [
+      {
+        key: DISABLE,
+        label: t.actionDisable,
+        icon: 'person-dash',
+        variant: 'warning',
+        visible: (row) => row.is_active,
+        disabledReason: (row) => restrictions(row).toggleActive,
+      },
+      {
+        key: ENABLE,
+        label: t.actionEnable,
+        icon: 'person-check',
+        variant: 'success',
+        visible: (row) => !row.is_active,
+        disabledReason: (row) => restrictions(row).toggleActive,
+      },
+      {
+        key: RESET,
+        label: t.actionResetPassword,
+        icon: 'key',
+        disabledReason: (row) => restrictions(row).resetPassword,
+      },
+      ...(config.mfaReset === false
+        ? []
+        : [
+            {
+              key: MFA,
+              label: t.actionMfaReset,
+              icon: 'shield-lock',
+              disabledReason: (row: T) => restrictions(row).mfaReset,
+            },
+          ]),
+      ...(config.rowActions ?? []),
+    ];
+
+    return {
+      title: config.title ?? t.title,
+      subtitle: config.subtitle,
+      path: this.path(),
+      singular: t.singular,
+      newLabel: t.newLabel,
+      columns: fmcUsersColumns(login, t, config.columns),
+      filters: fmcUsersFilters(login, t, config),
+      canCreate: config.canCreate !== false,
+      // Delete has its own confirmations (traces): the crud page only emits
+      externalDelete: true,
+      paginated: true,
+      pageSize: config.pageSize,
+      defaultOrdering: config.defaultOrdering,
+      form: {
+        ...config.form,
+        lockedFieldsFor: (record) => [
+          ...fmcLockedUserFields(this.currentUser(), record, login.field),
+          ...(config.form?.lockedFieldsFor?.(record) ?? []),
+        ],
+      },
+      table: {
+        editDisabledReason: (row) => restrictions(row).edit,
+        deleteDisabledReason: (row) => restrictions(row).remove,
+      },
+      rowActions,
+    };
+  });
+
+  protected readonly pending = signal<Pending<T> | null>(null);
+  protected readonly busy = signal(false);
+  protected readonly error = signal('');
+  protected readonly view = computed<ConfirmView>(() => this.confirmView(this.pending()));
+
+  // U25/AU13: the temp password lives only here, cleared on close and destroy; never logged or emitted
+  protected readonly password = signal<string | null>(null);
+  protected readonly passwordUser = signal('');
+
+  constructor() {
+    this.destroyRef.onDestroy(() => this.closePassword());
+  }
+
+  protected onSaved(response: unknown): void {
+    const { temporary_password: temporary, ...row } = (response ?? {}) as Record<string, unknown>;
+    if (typeof temporary === 'string' && temporary) this.showPassword(temporary, row);
+    this.saved.emit(row as unknown as T);
+  }
+
+  protected onRowAction(event: FmcRowActionEvent<T>): void {
+    const kind = ACTION_KINDS.get(event.action.key);
+    if (kind) this.ask(kind, event.row);
+    else this.rowAction.emit(event);
+  }
+
+  protected ask(kind: Kind, row: T): void {
+    if (this.busy()) return;
+    this.error.set('');
+    const step: Step = kind === 'reset' && row.email ? 'lastResort' : 'ask';
+    this.pending.set({ kind, step, row, detail: '' });
+  }
+
+  protected cancel(): void {
+    if (this.busy()) return;
+    this.pending.set(null);
+    this.error.set('');
+  }
+
+  protected confirm(): void {
+    const pending = this.pending();
+    if (!pending || this.busy()) return;
+    if (this.isTracesOfDisabled(pending)) {
+      this.cancel();
+      return;
+    }
+    this.busy.set(true);
+    this.error.set('');
+    this.send(pending)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response) => this.succeeded(pending, response),
+        error: (err: unknown) => this.failed(pending, err),
+      });
+  }
+
+  private send(pending: Pending<T>): Observable<unknown> {
+    const path = this.path();
+    const id = pending.row.id;
+    const context = this.context() ?? undefined;
+    switch (pending.kind) {
+      case 'enable':
+        return this.api.update(path, id, { is_active: true }, context);
+      case 'disable':
+        return this.api.update(path, id, { is_active: false }, context);
+      case 'delete':
+        // With traces the delete is not repeated: the user is disabled
+        return pending.step === 'traces'
+          ? this.api.update(path, id, { is_active: false }, context)
+          : this.api.remove(path, id, context);
+      case 'reset':
+        return this.api.action(
+          path,
+          id,
+          'reset-password',
+          pending.step === 'lastResort' ? { confirm: true } : {},
+          context,
+        );
+      case 'mfa':
+        return this.api.action(path, id, 'mfa-reset', {}, context);
+    }
+  }
+
+  private succeeded(pending: Pending<T>, response: unknown): void {
+    this.busy.set(false);
+    if (pending.kind === 'reset') {
+      const temporary = (response as { temporary_password?: unknown } | null)?.temporary_password;
+      if (typeof temporary !== 'string' || !temporary) {
+        // A reset answered without a password must say so: the old one may already be invalid
+        this.error.set(this.texts.genericError);
+        return;
+      }
+      this.pending.set(null);
+      this.showPassword(temporary, pending.row);
+      return;
+    }
+    this.pending.set(null);
+    this.toasts.add({ severity: 'success', summary: this.doneText(pending), life: TOAST_LIFE });
+    this.crud()?.reload({ restoreFocus: true });
+  }
+
+  private failed(pending: Pending<T>, err: unknown): void {
+    this.busy.set(false);
+    const { status, error } = (err ?? {}) as { status?: number; error?: unknown };
+    const body = (error && typeof error === 'object' ? error : {}) as Record<string, unknown>;
+    const detail = typeof body['detail'] === 'string' ? body['detail'] : '';
+    if (
+      pending.step === 'ask' &&
+      ((pending.kind === 'delete' && status === 409 && body['code'] === 'user_has_traces') ||
+        // AU13: the 409 of the reset has no `code`; here only if the email was added after the list was read
+        (pending.kind === 'reset' && status === 409))
+    ) {
+      this.pending.set({
+        ...pending,
+        step: pending.kind === 'delete' ? 'traces' : 'lastResort',
+        detail,
+      });
+      return;
+    }
+    this.error.set(fmcErrorDetail(err) ?? this.texts.genericError);
+  }
+
+  private isTracesOfDisabled(pending: Pending<T>): boolean {
+    return pending.kind === 'delete' && pending.step === 'traces' && !pending.row.is_active;
+  }
+
+  private doneText(pending: Pending<T>): string {
+    const t = this.texts;
+    switch (pending.kind) {
+      case 'enable':
+        return t.enableDone;
+      case 'disable':
+        return t.disableDone;
+      case 'delete':
+        return pending.step === 'traces' ? t.disableDone : t.deleteDone;
+      default:
+        return t.mfaResetDone;
+    }
+  }
+
+  private confirmView(pending: Pending<T> | null): ConfirmView {
+    const t = this.texts;
+    if (!pending) return { header: '', message: '', confirmLabel: t.close, danger: false };
+    const values = { name: this.nameOf(pending.row), detail: pending.detail };
+    const say = (template: string): string => fmcTableFormat(template, values);
+    switch (pending.kind) {
+      case 'disable':
+        return {
+          header: say(t.disableTitle),
+          message: say(t.disableMessage),
+          confirmLabel: t.disableConfirm,
+          danger: true,
+        };
+      case 'enable':
+        return {
+          header: say(t.enableTitle),
+          message: say(t.enableMessage),
+          confirmLabel: t.enableConfirm,
+          danger: false,
+        };
+      case 'delete':
+        if (this.isTracesOfDisabled(pending)) {
+          return {
+            header: say(t.tracesTitle),
+            message: say(t.tracesDisabledMessage),
+            confirmLabel: t.close,
+            danger: false,
+          };
+        }
+        if (pending.step === 'traces') {
+          return {
+            header: say(t.tracesTitle),
+            message: say(t.tracesMessage),
+            confirmLabel: t.disableConfirm,
+            danger: true,
+          };
+        }
+        return {
+          header: say(t.deleteTitle),
+          message: say(t.deleteMessage),
+          confirmLabel: t.deleteConfirm,
+          danger: true,
+        };
+      case 'reset':
+        if (pending.step === 'lastResort') {
+          return {
+            header: say(t.resetLastResortTitle),
+            message: say(t.resetLastResortMessage),
+            confirmLabel: t.resetLastResortConfirm,
+            danger: true,
+          };
+        }
+        return {
+          header: say(t.resetTitle),
+          message: say(t.resetMessage),
+          confirmLabel: t.resetConfirm,
+          danger: true,
+        };
+      case 'mfa':
+        return {
+          header: say(t.mfaResetTitle),
+          message: say(t.mfaResetMessage),
+          confirmLabel: t.mfaResetConfirm,
+          danger: false,
+        };
+    }
+  }
+
+  private nameOf(row: object): string {
+    const given = this.config().userName?.(row as T);
+    if (given) return given;
+    const fields = row as Record<string, unknown>;
+    for (const key of [this.login()?.field ?? 'email', 'username', 'email']) {
+      const value = fields[key];
+      if (typeof value === 'string' && value.trim()) return value.trim();
+    }
+    return '';
+  }
+
+  private showPassword(temporary: string, row: object): void {
+    this.passwordUser.set(this.nameOf(row));
+    this.password.set(temporary);
+  }
+
+  protected closePassword(): void {
+    this.password.set(null);
+    this.passwordUser.set('');
+  }
+
+  protected restoreFocus(): void {
+    this.crud()?.restoreFocus();
+  }
+}

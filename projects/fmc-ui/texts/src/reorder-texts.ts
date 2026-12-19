@@ -26,13 +26,3 @@ export const FMC_REORDER_TEXTS_EN: FmcReorderTexts = {
 export const FMC_REORDER_TEXTS = new InjectionToken<FmcReorderTexts>('FMC_REORDER_TEXTS', {
   factory: () => FMC_REORDER_TEXTS_EN,
 });
-
-/** Mette i valori al posto dei segnaposto `{chiave}` di un testo. */
-export function fmcReorderFormat(
-  template: string,
-  values: Record<string, string | number>,
-): string {
-  return template.replace(/\{(\w+)\}/g, (match, key: string) =>
-    key in values ? String(values[key]) : match,
-  );
-}

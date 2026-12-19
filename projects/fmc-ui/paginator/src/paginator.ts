@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
+import { FMC_PAGINATOR_TEXTS } from '@fmc/ui/texts';
 
 /**
  * Paginatore delle liste, senza PrimeNG, con l'aspetto del `p-paginator` di prima: resoconto
@@ -10,8 +19,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output, signal } f
  * Emette `pageChange` con pagina e righe: cambiando le righe per pagina si riparte dalla prima.
  * Prima, precedente, successiva e ultima non si disabilitano davvero (`aria-disabled` e clic
  * ignorato): con `disabled` il focus, arrivati all'ultima pagina, cadrebbe sul body.
- * I testi sono input con il default in inglese, da tradurre nel progetto; in `report` e
- * `pageLabel` i segnaposto `{page}`, `{pages}`, `{total}` li sostituisce il componente.
+ * In `report` e `pageLabel` i segnaposto `{page}`, `{pages}`, `{total}` li sostituisce il componente.
  */
 
 export interface FmcPageChange {
@@ -263,22 +271,25 @@ let nextId = 0;
   `,
 })
 export class FmcPaginator {
+  // G03: default texts from the token; declared before the inputs that read it
+  private readonly texts = inject(FMC_PAGINATOR_TEXTS);
+
   readonly page = input(1);
   readonly pageSize = input(50);
   readonly total = input(0);
   readonly pageSizeOptions = input<number[]>([]);
-  readonly report = input('Page {page} of {pages} · {total} items');
-  readonly navLabel = input('Pagination');
-  readonly firstLabel = input('First page');
-  readonly prevLabel = input('Previous page');
-  readonly nextLabel = input('Next page');
-  readonly lastLabel = input('Last page');
-  readonly pageLabel = input('Page {page}');
-  readonly sizeLabel = input('Rows per page');
-  readonly gotoLabel = input('Go to page');
-  readonly gotoButton = input('Go');
+  readonly report = input(this.texts.report);
+  readonly navLabel = input(this.texts.nav);
+  readonly firstLabel = input(this.texts.first);
+  readonly prevLabel = input(this.texts.prev);
+  readonly nextLabel = input(this.texts.next);
+  readonly lastLabel = input(this.texts.last);
+  readonly pageLabel = input(this.texts.page);
+  readonly sizeLabel = input(this.texts.size);
+  readonly gotoLabel = input(this.texts.goto);
+  readonly gotoButton = input(this.texts.gotoButton);
   /** Numero fuori da 1…ultima; `{pages}` è l'ultima pagina. */
-  readonly gotoError = input('Enter a page from 1 to {pages}.');
+  readonly gotoError = input(this.texts.gotoError);
 
   readonly pageChange = output<FmcPageChange>();
 

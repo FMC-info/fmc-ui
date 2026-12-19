@@ -8,7 +8,8 @@ import {
   fmcIconClass,
   fmcToNumber,
 } from './cell-values';
-import { FMC_TABLE_FORMATS_DEFAULT, FMC_TABLE_TEXTS_EN, fmcTableFormat } from './table-texts';
+import { FMC_TABLE_TEXTS_EN } from '@fmc/ui/texts';
+import { FMC_TABLE_FORMATS_DEFAULT, fmcTableFormat } from './table-format';
 import type { FmcColumn } from './table-types';
 
 registerLocaleData(localeIt);

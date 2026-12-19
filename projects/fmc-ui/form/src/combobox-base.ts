@@ -9,9 +9,9 @@ import {
   signal,
   type Signal,
 } from '@angular/core';
+import { FMC_SEARCH_FIELD_TEXTS } from '@fmc/ui/texts';
 import { FmcFieldBase } from './field-base';
 import { fmcOptionId, type FmcComboRow } from './combobox-popup';
-import { FMC_SEARCH_FIELD_TEXTS } from './search-field-texts';
 
 /**
  * Testo senza accenti, maiuscole e spazi doppi o ai lati: «Perù» e «  peru » sono lo stesso testo.

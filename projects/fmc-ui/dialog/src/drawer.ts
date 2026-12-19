@@ -1,4 +1,12 @@
-import { booleanAttribute, ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import {
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  input,
+  output,
+} from '@angular/core';
+import { FMC_DIALOG_TEXTS } from '@fmc/ui/texts';
 import { CloseTrigger } from './close-guard';
 import { FmcDialog } from './dialog';
 
@@ -28,10 +36,13 @@ import { FmcDialog } from './dialog';
   `,
 })
 export class FmcDrawer {
+  // G03: default texts from the token; declared before the inputs that read it
+  private readonly texts = inject(FMC_DIALOG_TEXTS);
+
   readonly visible = input(false, { transform: booleanAttribute });
   readonly header = input('');
   readonly width = input('min(300px, 85vw)');
-  readonly closeLabel = input('Close');
+  readonly closeLabel = input(this.texts.close);
   readonly panelClass = input('');
 
   readonly closed = output<CloseTrigger>();

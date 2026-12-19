@@ -6,7 +6,8 @@ import { By } from '@angular/platform-browser';
 import { fmcMoveItem } from './move-item';
 import { FmcReorderButtons, FmcReorderEvent, FmcReorderList, FmcReorderRow } from './reorder';
 import { FmcReorderCatalog } from './reorder-catalog';
-import { FMC_REORDER_TEXTS, FMC_REORDER_TEXTS_EN, fmcReorderFormat } from './reorder-texts';
+import { FMC_REORDER_TEXTS, FMC_REORDER_TEXTS_EN } from '@fmc/ui/texts';
+import { fmcReorderFormat } from './reorder-format';
 
 interface Row {
   id: number;

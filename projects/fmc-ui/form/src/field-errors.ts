@@ -1,5 +1,5 @@
 import type { ValidationErrors } from '@angular/forms';
-import type { FmcFormTexts } from './form-texts';
+import type { FmcFormTexts } from '@fmc/ui/texts';
 
 /** Come scrive il campo i valori nei messaggi: numeri e date nella lingua della pagina. */
 export interface FmcErrorContext {

@@ -7,6 +7,7 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { FMC_TOAST_TEXTS } from '@fmc/ui/texts';
 
 /**
  * Toast con l'esito delle operazioni (U10), senza PrimeNG. `FmcToastService.add()` ha la stessa
@@ -202,9 +203,12 @@ const TOKENS: Record<FmcToastSeverity, string> = {
   `,
 })
 export class FmcToast {
+  // G03: default texts from the token; declared before the inputs that read it
+  private readonly texts = inject(FMC_TOAST_TEXTS);
+
   /** Distanza dall'alto (es. sotto una barra fissa). */
   readonly top = input('16px');
-  readonly closeLabel = input('Close');
+  readonly closeLabel = input(this.texts.close);
   /** Nella pagina invece che fisso in alto a destra (catalogo statico). */
   readonly inline = input(false, { transform: booleanAttribute });
 

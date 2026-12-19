@@ -89,6 +89,7 @@ const CONFIG: FmcCrudConfig<Row> = {
       (createRequested)="events.create = events.create + 1"
       (editRequested)="events.edit.push($event)"
       (copyRequested)="events.copy.push($event)"
+      (removeRequested)="events.remove.push($event)"
       (rowAction)="events.action.push($event)"
       (selectionChange)="events.selection.push($event)"
       (saved)="events.saved.push($event)"
@@ -120,6 +121,7 @@ class Host {
     create: 0,
     edit: [] as Row[],
     copy: [] as Row[],
+    remove: [] as Row[],
     action: [] as FmcRowActionEvent<Row>[],
     selection: [] as Row[][],
     saved: [] as unknown[],
@@ -476,6 +478,56 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
     });
   });
 
+  describe('the free search of the list (U27)', () => {
+    const withSearch = (placeholder?: string) =>
+      create((h) =>
+        h.config.set({
+          ...CONFIG,
+          filters: [{ key: 'q', label: 'Name or code', type: 'search', placeholder }],
+        }),
+      );
+
+    it('shows only the placeholder, which is also the accessible name of the field', async () => {
+      await withSearch('Search by name or code');
+      await answer();
+      const input = searchInput();
+      expect(input.type).toBe('search');
+      expect(input.getAttribute('placeholder')).toBe('Search by name or code');
+      expect(input.labels).toHaveLength(1);
+      expect(input.labels![0].textContent?.trim()).toBe('Search by name or code');
+      expect(input.labels![0].classList).toContain('fmc-field-label-hidden');
+      expect(q('.fmc-crud-filters').textContent).not.toContain('Name or code ');
+    });
+
+    it('takes both from the texts of the package without a placeholder', async () => {
+      await withSearch();
+      await answer();
+      expect(searchInput().getAttribute('placeholder')).toBe('Search…');
+      expect(searchInput().labels![0].textContent?.trim()).toBe('Search…');
+    });
+
+    it('asks after a pause, like a text filter, and names the filter in an error of the server', async () => {
+      await withSearch();
+      await answer();
+      await typeInto(searchInput(), 'ros');
+      expect(lists()).toHaveLength(0);
+      await wait(450);
+      await settle();
+      const request = listRequest();
+      expect(param(request, 'q')).toBe('ros');
+      request.flush({ q: ['Too short.'] }, { status: 400, statusText: 'Bad request' });
+      await settle();
+      expect(text('.fmc-crud-error')).toContain('Name or code: Too short.');
+    });
+
+    it('leaves the text filter with its visible label', async () => {
+      await open();
+      expect(searchInput().type).toBe('text');
+      expect(searchInput().labels![0].textContent?.trim()).toBe('Search');
+      expect(searchInput().labels![0].classList).not.toContain('fmc-field-label-hidden');
+    });
+  });
+
   describe('Reset (UI65)', () => {
     const resetButton = () => q<HTMLButtonElement>('.fmc-crud-reset-button');
 
@@ -748,6 +800,53 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       await answer();
     });
 
+    it('locks the fields of the open record, and sends none of them', async () => {
+      const seen: unknown[] = [];
+      const two = { ...META.actions!.PUT!, status: { type: 'string', label: 'Status' } };
+      await create((h) =>
+        h.config.set({
+          ...CONFIG,
+          form: {
+            lockedFields: ['status'],
+            lockedFieldsFor: (record) => {
+              seen.push(record?.['id'] ?? null);
+              return record?.['id'] === 1 ? ['name'] : [];
+            },
+          },
+        }),
+      );
+      await answer();
+      await click(button('Edit', bodyRows()[0]));
+      optionsRequest('api/clients/1/').flush({ actions: { PUT: two } });
+      await settle();
+      expect(nameInput().disabled).toBe(true);
+      expect(q<HTMLInputElement>('fmc-meta-form [id$="-status"]').disabled).toBe(true);
+      await click(q('.fmc-meta-cancel'));
+
+      await click(q('.fmc-crud-new'));
+      optionsRequest().flush({ actions: { POST: two } });
+      await settle();
+      expect(nameInput().disabled).toBe(false);
+      expect(q<HTMLInputElement>('fmc-meta-form [id$="-status"]').disabled).toBe(true);
+      expect(seen).toContain(1);
+      expect(seen).toContain(null);
+    });
+
+    it('tells who hosts it when the open form has unsaved changes', async () => {
+      await open();
+      const page = fixture.debugElement.children[0].componentInstance as FmcCrudPage<Row>;
+      expect(page.unsavedChanges()).toBe(false);
+      await click(q('.fmc-crud-new'));
+      optionsRequest().flush(META);
+      await settle();
+      expect(page.unsavedChanges()).toBe(false);
+      await typeInto(nameInput(), 'Verdi');
+      expect(page.unsavedChanges()).toBe(true);
+      await click(q('.fmc-meta-cancel'));
+      await click(q('.fmc-form-dialog-discard'));
+      expect(page.unsavedChanges()).toBe(false);
+    });
+
     it('puts the own content of a section of the page inside the form', async () => {
       await open();
       await click(q('.fmc-crud-new'));
@@ -858,6 +957,28 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       await settle();
       await answer([ROWS[1]]);
       expect(document.activeElement).toBe(q('.fmc-table-scroll'));
+    });
+
+    it('only asks the page with externalDelete: no window and no request', async () => {
+      await create((h) => h.config.set({ ...CONFIG, externalDelete: true }));
+      await answer();
+      await click(button('Delete', bodyRows()[1]));
+      expect(host.events.remove).toEqual([ROWS[1]]);
+      expect(confirmDialog().hasAttribute('open')).toBe(false);
+      http.expectNone((r) => r.method === 'DELETE');
+    });
+
+    it('reload({ restoreFocus: true }) puts the focus on «New» when the button of the page is gone', async () => {
+      await create((h) => h.config.set({ ...CONFIG, externalDelete: true }));
+      await answer();
+      const trigger = button('Delete', bodyRows()[0]);
+      trigger.focus();
+      const page = fixture.debugElement.children[0].componentInstance as FmcCrudPage<Row>;
+      page.reload({ restoreFocus: true });
+      await settle();
+      await answer([ROWS[1]]);
+      expect(trigger.isConnected).toBe(false);
+      expect(document.activeElement).toBe(q('.fmc-crud-new'));
     });
 
     it('gives the focus back to the button on «Cancel», and to «New» if the row went away meanwhile', async () => {

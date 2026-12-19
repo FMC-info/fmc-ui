@@ -137,6 +137,9 @@ export interface FmcTableOptions<T extends object = object> {
   canCopy?: FmcRowPredicate<T>;
   canEdit?: FmcRowPredicate<T>;
   canDelete?: FmcRowPredicate<T>;
+  /** Why the row cannot be edited or deleted (UI65): the button stays, disabled, with the reason. */
+  editDisabledReason?: (row: T) => string | null;
+  deleteDisabledReason?: (row: T) => string | null;
   rowActions?: readonly FmcRowAction<T>[];
   /** Testo della tabella vuota, al posto di quello di `FMC_TABLE_TEXTS`. */
   emptyText?: string;

@@ -16,6 +16,7 @@ import {
 } from '@angular/core';
 import { FmcDialog } from '@fmc/ui/dialog';
 import type { FmcImageCropResult } from '@fmc/ui/form';
+import { FMC_CROP_TEXTS, type FmcCropTexts } from '@fmc/ui/texts';
 import { ImageCropperComponent, type LoadedImage } from 'ngx-image-cropper';
 import {
   FMC_CROP_ZOOM_MAX,
@@ -29,7 +30,6 @@ import {
   type FmcCropSize,
 } from './crop-frame';
 import { FmcCropError, fmcCropPrepareSource, fmcCropRenderArea } from './crop-output';
-import { FMC_CROP_TEXTS, type FmcCropTexts } from './crop-texts';
 
 let nextId = 0;
 

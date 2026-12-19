@@ -28,6 +28,8 @@ jobs:
       - run: npm run check:version
       - run: npm test
       - run: npm run build
+      # @fmc/ui/texts holds only tokens: a project imports it in its initial bundle
+      - run: npm run check:texts
       - run: npm run pack
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -57,6 +59,20 @@ jobs:
         # @angular/cdk (reorder) and ngx-image-cropper (crop) are installed in later steps, to prove
         # the rest builds without them.
         run: npm install ../fmc-ui-*.tgz "chart.js@^4" "qrcode@^1.5"
+      - name: Give the texts at the application level from @fmc/ui/texts and build
+        working-directory: compat
+        # G03: the first grep proves the texts are in main-*.js, or the second one would pass by itself
+        run: |
+          config=src/app/app.config.ts
+          grep -q "providers: \[" "$config"
+          sed -i "1i import { FMC_CRUD_TEXTS, FMC_CRUD_TEXTS_EN, FMC_DIALOG_TEXTS, FMC_DIALOG_TEXTS_EN } from '@fmc/ui/texts';" "$config"
+          sed -i "s/providers: \[/providers: [{ provide: FMC_DIALOG_TEXTS, useValue: FMC_DIALOG_TEXTS_EN }, { provide: FMC_CRUD_TEXTS, useValue: FMC_CRUD_TEXTS_EN }, /" "$config"
+          npx ng build
+          grep -l "Leave without saving" dist/compat/browser/main-*.js
+          if grep -lE "fmc-dialog-box|fmc-crud-page|fmc-data-table" dist/compat/browser/*.js; then
+            echo "@fmc/ui/texts brings the code of the components in the bundle"
+            exit 1
+          fi
       - name: Use every entry point
         working-directory: compat
         run: |
@@ -81,6 +97,10 @@ jobs:
           sed -i "1i import { FmcDataTable } from '@fmc/ui/table';\nexport const FMC_TABLE_CHECK = FmcDataTable;" "$app"
           sed -i "1i import { FmcMetaForm } from '@fmc/ui/meta-form';\nexport const FMC_META_FORM_CHECK = FmcMetaForm;" "$app"
           sed -i "1i import { FmcCrudPage } from '@fmc/ui/crud';\nexport const FMC_CRUD_CHECK = FmcCrudPage;" "$app"
+          sed -i "1i import { FmcForcedPasswordChange } from '@fmc/ui/auth';\nexport const FMC_AUTH_CHECK = FmcForcedPasswordChange;" "$app"
+          sed -i "1i import { FmcUsersPage } from '@fmc/ui/users';\nexport const FMC_USERS_CHECK = FmcUsersPage;" "$app"
+          # The guard has no router in the package: the router of the app must accept its type
+          sed -i "1i import type { CanDeactivateFn } from '@angular/router';\nimport { fmcUnsavedChangesGuard } from '@fmc/ui/dialog';\nexport const FMC_GUARD_CHECK: CanDeactivateFn<unknown> = fmcUnsavedChangesGuard;" "$app"
           echo "@import '@fmc/ui/styles/dashboard.css';" >> src/styles.css
           echo "@import '@fmc/ui/styles/log.css';" >> src/styles.css
           echo "@import '@fmc/ui/styles/tabs.css';" >> src/styles.css

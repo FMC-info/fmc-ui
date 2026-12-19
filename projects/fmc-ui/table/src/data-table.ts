@@ -19,6 +19,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { FMC_TABLE_TEXTS } from '@fmc/ui/texts';
 import {
   FmcBadge,
   fmcBadgeOf,
@@ -39,7 +40,7 @@ import {
   fmcTableMinWidth,
   type FmcSortState,
 } from './table-logic';
-import { FMC_TABLE_FORMATS, FMC_TABLE_TEXTS, fmcTableFormat } from './table-texts';
+import { FMC_TABLE_FORMATS, fmcTableFormat } from './table-format';
 import type {
   FmcActionVariant,
   FmcAlign,
@@ -418,8 +419,19 @@ export class FmcDataTable<T extends object = object> {
   protected actionState(item: ActionItem<T>, row: T): FmcActionState {
     if (item.action) return fmcActionState(item.action, row);
     const allowed = item.allowed;
-    const visible = typeof allowed === 'function' ? allowed(row) : !!allowed;
-    return { visible, disabled: false, reason: null };
+    const { editDisabledReason, deleteDisabledReason } = this.options();
+    return fmcActionState(
+      {
+        visible: typeof allowed === 'function' ? allowed : () => !!allowed,
+        disabledReason:
+          item.builtin === 'edit'
+            ? editDisabledReason
+            : item.builtin === 'delete'
+              ? deleteDisabledReason
+              : undefined,
+      },
+      row,
+    );
   }
 
   protected actionClass(variant: FmcActionVariant): string {

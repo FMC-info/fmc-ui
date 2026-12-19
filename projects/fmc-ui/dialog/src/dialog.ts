@@ -4,12 +4,14 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  inject,
   input,
   output,
   signal,
   viewChild,
   ViewEncapsulation,
 } from '@angular/core';
+import { FMC_DIALOG_TEXTS } from '@fmc/ui/texts';
 import { CloseTrigger, decideClose } from './close-guard';
 
 let nextId = 0;
@@ -135,13 +137,16 @@ const FOCUSABLE =
   `,
 })
 export class FmcDialog {
+  // G03: default texts from the token; declared before the inputs that read it
+  private readonly texts = inject(FMC_DIALOG_TEXTS);
+
   readonly visible = input(false, { transform: booleanAttribute });
   readonly header = input('');
   readonly width = input('min(520px, 96vw)');
   /** Falso mentre la finestra è occupata: niente X, Esc e clic fuori non chiudono. */
   readonly closable = input(true, { transform: booleanAttribute });
   readonly closeOnBackdrop = input(true, { transform: booleanAttribute });
-  readonly closeLabel = input('Close');
+  readonly closeLabel = input(this.texts.close);
   readonly inline = input(false, { transform: booleanAttribute });
   /** `start`: pannello sul lato sinistro, alto come lo schermo (fmc-drawer). */
   readonly placement = input<'center' | 'start'>('center');

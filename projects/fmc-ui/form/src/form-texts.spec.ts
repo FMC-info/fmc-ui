@@ -2,7 +2,7 @@ import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { FmcCheckboxGroupField } from './checkbox-group-field';
-import { FMC_FORM_TEXTS, FMC_FORM_TEXTS_EN, type FmcFormTexts } from './form-texts';
+import { FMC_FORM_TEXTS, FMC_FORM_TEXTS_EN, type FmcFormTexts } from '@fmc/ui/texts';
 import { FmcPasswordField } from './password-field';
 
 // Testi del progetto dal token; l'input del campo, se c'è, vince sul token

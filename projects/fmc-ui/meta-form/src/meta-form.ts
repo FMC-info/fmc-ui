@@ -46,6 +46,7 @@ import {
 } from '@fmc/ui/form';
 import { FmcCrudApi, type FmcId } from '@fmc/ui/http';
 import type { FmcHoursServerErrors } from '@fmc/ui/opening-hours';
+import { FMC_META_FORM_TEXTS } from '@fmc/ui/texts';
 import {
   catchError,
   distinctUntilChanged,
@@ -77,7 +78,6 @@ import {
 } from './meta-logic';
 import { FmcMetaHoursField } from './meta-hours-field';
 import { FmcConflicts, FmcFormSection } from './meta-templates';
-import { FMC_META_FORM_TEXTS } from './meta-texts';
 import type {
   FmcAddressSearch,
   FmcFieldChoice,

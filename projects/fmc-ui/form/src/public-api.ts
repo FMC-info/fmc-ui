@@ -9,7 +9,14 @@
  * del server sul campo) vince sempre.
  */
 
-export * from './form-texts';
+export {
+  FMC_FORM_TEXTS,
+  FMC_FORM_TEXTS_EN,
+  FMC_SEARCH_FIELD_TEXTS,
+  FMC_SEARCH_FIELD_TEXTS_EN,
+  type FmcFormTexts,
+  type FmcSearchFieldTexts,
+} from '@fmc/ui/texts';
 export * from './field-errors';
 export * from './field-base';
 export * from './field-tip';
@@ -21,7 +28,6 @@ export * from './number-field';
 export * from './date-parts';
 export * from './date-field';
 export * from './select-field';
-export * from './search-field-texts';
 export * from './autocomplete-field';
 export { fmcFold } from './combobox-base';
 export * from './address-field';

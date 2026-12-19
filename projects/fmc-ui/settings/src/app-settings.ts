@@ -19,6 +19,7 @@ import {
   FmcTextField,
   FmcTextareaField,
 } from '@fmc/ui/form';
+import { FMC_APP_SETTINGS_TEXTS_TOKEN, type FmcAppSettingsTexts } from '@fmc/ui/texts';
 
 /**
  * Pagina delle Impostazioni dello staff: posta in uscita e destinatari delle notifiche.
@@ -27,7 +28,6 @@ import {
  * che è cambiato: così un campo non toccato non sovrascrive un valore modificato altrove. La
  * password non torna mai dal server (c'è solo `mail_password_set`): il campo parte vuoto e si
  * invia solo se compilato, perché vuoto significa «tieni quella salvata».
- * I testi sono un input con il default in inglese: il progetto passa le traduzioni.
  */
 
 /** Come arrivano le impostazioni dall'API. */
@@ -58,61 +58,6 @@ interface FormValues {
 }
 
 type FieldName = keyof FormValues;
-
-export interface FmcAppSettingsTexts {
-  loading: string;
-  loadError: string;
-  mailTitle: string;
-  host: string;
-  port: string;
-  username: string;
-  password: string;
-  passwordSet: string;
-  passwordNotSet: string;
-  useTls: string;
-  useSsl: string;
-  fromEmail: string;
-  simulateSend: string;
-  simulateSendHelp: string;
-  notifyTitle: string;
-  recipients: string;
-  recipientsHelp: string;
-  save: string;
-  saving: string;
-  cancel: string;
-  saved: string;
-  saveError: string;
-  showPassword: string;
-  hidePassword: string;
-}
-
-export const FMC_APP_SETTINGS_TEXTS: FmcAppSettingsTexts = {
-  loading: 'Loading settings…',
-  loadError: 'The settings could not be loaded.',
-  mailTitle: 'Outgoing mail',
-  host: 'SMTP server',
-  port: 'Port',
-  username: 'Username',
-  password: 'Password',
-  // Al massimo 40 caratteri: più lunghi andrebbero nel fumetto e lo stato non si vedrebbe
-  passwordSet: 'Saved. Leave empty to keep it.',
-  passwordNotSet: 'Not saved. Leave empty for no password.',
-  useTls: 'Use TLS',
-  useSsl: 'Use SSL',
-  fromEmail: 'Sender address',
-  simulateSend: 'Simulate sending',
-  simulateSendHelp: 'Emails are really sent, but only to the sender, not to the recipients.',
-  notifyTitle: 'Contact notifications',
-  recipients: 'Recipients',
-  recipientsHelp: 'One email address per line.',
-  save: 'Save',
-  saving: 'Saving…',
-  cancel: 'Cancel',
-  saved: 'Settings saved.',
-  saveError: 'The settings could not be saved.',
-  showPassword: 'Show password',
-  hidePassword: 'Hide password',
-};
 
 const SETTINGS_URL = 'api/manage/system/settings/';
 const FIELDS: readonly FieldName[] = [
@@ -299,16 +244,17 @@ function toValues(data: FmcAppSettingsData): FormValues {
   `,
 })
 export class FmcAppSettings {
-  /** Testi tradotti dal progetto; quelli mancanti restano in inglese. */
+  /** Partial texts: they win over `FMC_APP_SETTINGS_TEXTS_TOKEN`, key by key. */
   readonly texts = input<Partial<FmcAppSettingsTexts>>({});
 
+  private readonly base = inject(FMC_APP_SETTINGS_TEXTS_TOKEN);
   private readonly http = inject(HttpClient);
   // Prefisso del progetto (es. la lingua) davanti all'indirizzo relativo
   private readonly url = fmcApiUrl(inject(FMC_API_BASE), SETTINGS_URL);
   private readonly toast = inject(FmcToastService);
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly t = computed(() => ({ ...FMC_APP_SETTINGS_TEXTS, ...this.texts() }));
+  protected readonly t = computed(() => ({ ...this.base, ...this.texts() }));
   protected readonly loading = signal(true);
   protected readonly loadFailed = signal(false);
   protected readonly saving = signal(false);

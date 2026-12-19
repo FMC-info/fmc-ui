@@ -19,8 +19,9 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { FMC_REORDER_TEXTS } from '@fmc/ui/texts';
 import { fmcMoveItem } from './move-item';
-import { FMC_REORDER_TEXTS, fmcReorderFormat } from './reorder-texts';
+import { fmcReorderFormat } from './reorder-format';
 
 /**
  * Riordino delle righe di una tabella (o di un elenco) con trascinamento e con pulsanti Su e Giù.

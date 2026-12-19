@@ -31,7 +31,6 @@ import { FmcConflicts, FmcFormSection, FmcMetaForm } from '@fmc/ui/meta-form';
 import { FmcPaginator, type FmcPageChange } from '@fmc/ui/paginator';
 import {
   FMC_TABLE_FORMATS,
-  FMC_TABLE_TEXTS,
   FmcCell,
   FmcDataTable,
   FmcRowDetail,
@@ -40,6 +39,7 @@ import {
   type FmcDownloadEvent,
   type FmcRowActionEvent,
 } from '@fmc/ui/table';
+import { FMC_CRUD_TEXTS, FMC_TABLE_TEXTS } from '@fmc/ui/texts';
 import {
   catchError,
   distinctUntilChanged,
@@ -69,7 +69,6 @@ import {
   type FmcCrudParams,
   type FmcCrudParamValue,
 } from './crud-logic';
-import { FMC_CRUD_TEXTS } from './crud-texts';
 import type { FmcCrudConfig, FmcCrudFilter, FmcCrudRowAction } from './crud-types';
 
 /** Righe per richiesta quando si caricano le scelte di un filtro: si scorrono tutte le pagine. */
@@ -155,6 +154,8 @@ export class FmcCrudPage<T extends object = object> {
   readonly editRequested = output<T>();
   /** Con `externalForm`: la copia di una riga come nuovo record. */
   readonly copyRequested = output<T>();
+  /** With `externalDelete`: deleting a row. */
+  readonly removeRequested = output<T>();
   /** Un'azione di riga senza `action`: la esegue chi ospita la pagina. */
   readonly rowAction = output<FmcRowActionEvent<T>>();
   readonly selectionChange = output<T[]>();
@@ -275,6 +276,15 @@ export class FmcCrudPage<T extends object = object> {
     prefill: Record<string, unknown> | null;
   } | null>(null);
   protected readonly formDirty = signal(false);
+  /** U29: the host reads it for `fmcTrackUnsavedChanges`; the page does not register it itself. */
+  readonly unsavedChanges = this.formDirty.asReadonly();
+  // A computed, not a template call: a new array on every render would rebuild the form
+  protected readonly formLocked = computed<readonly string[]>(() => {
+    const form = this.config().form;
+    const own = form?.lockedFields ?? [];
+    const state = this.formState();
+    return form?.lockedFieldsFor && state ? [...own, ...form.lockedFieldsFor(state.record)] : own;
+  });
   protected readonly formTitle = computed(() => {
     const config = this.config();
     return this.formState()?.record
@@ -373,7 +383,9 @@ export class FmcCrudPage<T extends object = object> {
   }
 
   /** Ricarica l'elenco com'è (stessi filtri, stessa pagina). */
-  reload(): void {
+  reload(options: { restoreFocus?: boolean } = {}): void {
+    // For hosts that ran a row action themselves: if its button vanishes, focus goes to "New" or the table
+    if (options.restoreFocus) this.focusAfterLoad = 'restore';
     this.reloadTick.update((n) => n + 1);
   }
 
@@ -509,7 +521,8 @@ export class FmcCrudPage<T extends object = object> {
    * Chiusa la finestra il focus torna a chi l'ha aperta (lo fa la finestra); se non c'è più (la riga
    * si è ridisegnata o eliminata), a «Nuovo» o, senza, alla tabella: mai al corpo della pagina.
    */
-  protected restoreFocus(): void {
+  // Public: hosts with their own dialogs (the users page) call it when theirs closes
+  restoreFocus(): void {
     if (this.focusIsLost()) this.focusStart(true);
   }
 
@@ -558,6 +571,10 @@ export class FmcCrudPage<T extends object = object> {
   // --- Eliminazione e azioni di riga ---------------------------------------------------------
 
   protected askDelete(row: T): void {
+    if (this.config().externalDelete) {
+      this.removeRequested.emit(row);
+      return;
+    }
     this.confirmError.set('');
     this.pending.set({ kind: 'delete', row });
   }

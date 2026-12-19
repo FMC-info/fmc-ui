@@ -6,7 +6,7 @@ import { By } from '@angular/platform-browser';
 import { FmcDataTable } from './data-table';
 import { fmcTableMinWidth } from './table-logic';
 import { FmcCell, FmcLeadingCell, FmcRowDetail } from './table-templates';
-import { FMC_TABLE_TEXTS, FMC_TABLE_TEXTS_EN } from './table-texts';
+import { FMC_TABLE_TEXTS, FMC_TABLE_TEXTS_EN } from '@fmc/ui/texts';
 import type {
   FmcColumn,
   FmcDownloadEvent,
@@ -547,6 +547,30 @@ describe('@fmc/ui/table, FmcDataTable', () => {
       host.options.set({ canEdit: (r) => r.id !== 2 });
       await update();
       expect(qa('button[aria-label="Edit"]').length).toBe(2);
+    });
+
+    it('keeps an own edit or delete the row cannot do, disabled, with its reason like any other action', async () => {
+      host.options.set({
+        canEdit: true,
+        canDelete: (r) => r.id !== 3,
+        editDisabledReason: (r) => (r.id === 1 ? 'Only a superuser' : null),
+        deleteDisabledReason: () => 'It is you',
+      });
+      await update();
+      const edit = q<HTMLButtonElement>('button[aria-label="Edit"]', actionsOf(0));
+      expect(edit.disabled).toBe(true);
+      expect(edit.closest('.tooltip')?.getAttribute('data-tip')).toBe('Only a superuser');
+      expect(q(`#${edit.getAttribute('aria-describedby')}`, root()).textContent).toBe(
+        'Only a superuser',
+      );
+      edit.click();
+      expect(host.events.edit).toEqual([]);
+
+      const free = q<HTMLButtonElement>('button[aria-label="Edit"]', actionsOf(1));
+      expect(free.disabled).toBe(false);
+      expect(q<HTMLButtonElement>('button[aria-label="Delete"]', actionsOf(1)).disabled).toBe(true);
+      // A reason does not bring back a button that `canDelete` hides
+      expect(q('button[aria-label="Delete"]', actionsOf(2))).toBeNull();
     });
   });
 

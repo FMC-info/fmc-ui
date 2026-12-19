@@ -1,31 +1,17 @@
 import { InjectionToken } from '@angular/core';
+import { FMC_PAGINATOR_TEXTS_EN, type FmcPaginatorTexts } from './paginator-texts';
 
-/** I testi del paginatore sotto la tabella; i segnaposto `{page}`, `{pages}`, `{total}` li sostituisce il paginatore. */
-export interface FmcCrudPaginatorTexts {
-  /** Resoconto, con `{page}`, `{pages}` e `{total}`. */
-  report: string;
-  nav: string;
-  first: string;
-  prev: string;
-  next: string;
-  last: string;
-  /** Nome del pulsante di una pagina, con `{page}`. */
-  page: string;
-  size: string;
-  goto: string;
-  gotoButton: string;
-  /** Pagina fuori intervallo, con `{pages}`. */
-  gotoError: string;
-}
+/** Same shape as `FMC_PAGINATOR_TEXTS`: a project can provide one object to both. */
+export type FmcCrudPaginatorTexts = FmcPaginatorTexts;
 
 /**
  * Testi di @fmc/ui/crud. Il default è in inglese e senza `$localize`: il progetto li traduce
  * fornendo il token `FMC_CRUD_TEXTS` con un oggetto completo (un testo nuovo del pacchetto diventa
  * un errore di compilazione finché il progetto non lo traduce). Segnaposto: `{singular}` è il nome
  * di un record (`singular` della configurazione), `{name}` il nome di quello scelto (o `{singular}`
- * se non ne ha), `{label}` l'etichetta di un filtro. I testi della tabella, del form e delle finestre
- * restano ai loro token (`FMC_TABLE_TEXTS`, `FMC_META_FORM_TEXTS`).
+ * se non ne ha), `{label}` l'etichetta di un filtro.
  */
+// The page passes these texts to its parts; the parts' own tokens apply only outside the CRUD page
 export interface FmcCrudTexts {
   /** Nome della barra dei filtri per i lettori di schermo. */
   filters: string;
@@ -105,19 +91,7 @@ export const FMC_CRUD_TEXTS_EN: FmcCrudTexts = {
   retry: 'Try again',
   empty: 'No items to show.',
   downloadName: 'download',
-  paginator: {
-    report: 'Page {page} of {pages} · {total} items',
-    nav: 'Pagination',
-    first: 'First page',
-    prev: 'Previous page',
-    next: 'Next page',
-    last: 'Last page',
-    page: 'Page {page}',
-    size: 'Rows per page',
-    goto: 'Go to page',
-    gotoButton: 'Go',
-    gotoError: 'Enter a page from 1 to {pages}.',
-  },
+  paginator: FMC_PAGINATOR_TEXTS_EN,
 };
 
 export const FMC_CRUD_TEXTS = new InjectionToken<FmcCrudTexts>('FMC_CRUD_TEXTS', {

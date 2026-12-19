@@ -8,7 +8,7 @@
  */
 
 export * from './meta-types';
-export * from './meta-texts';
+export { FMC_META_FORM_TEXTS, FMC_META_FORM_TEXTS_EN, type FmcMetaFormTexts } from '@fmc/ui/texts';
 export * from './meta-logic';
 export * from './meta-templates';
 // FmcMetaHoursField non si esporta: così il campo orari resta in un file a parte, caricato con `@defer`

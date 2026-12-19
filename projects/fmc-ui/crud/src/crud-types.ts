@@ -17,7 +17,8 @@ import type {
  * `<dominio>.config.ts` di poche righe (U02).
  */
 
-export type FmcCrudFilterType = 'text' | 'select' | 'date' | 'datetime-range';
+/** `search`: free search of the list (U27), like `text` but with no visible label. */
+export type FmcCrudFilterType = 'text' | 'search' | 'select' | 'date' | 'datetime-range';
 
 /** Un filtro della barra: diventa un parametro di query con il valore scritto o scelto. */
 export interface FmcCrudFilter {
@@ -69,6 +70,8 @@ export interface FmcCrudFormOptions {
   dependencies?: readonly FmcFieldDependency[];
   groupNotes?: Readonly<Record<string, string>>;
   lockedFields?: readonly string[];
+  /** Extra locked fields for the open record (`null` on create or copy), added to `lockedFields`. */
+  lockedFieldsFor?: (record: Readonly<Record<string, unknown>> | null) => readonly string[];
   /** Larghezza della finestra (CSS); senza, `min(960px, 96vw)`. */
   width?: string;
 }
@@ -106,6 +109,8 @@ export interface FmcCrudConfig<T extends object = object> {
   canCopy?: FmcRowPredicate<T>;
   /** Il form lo fa chi ospita la pagina: `createRequested`, `editRequested` e `copyRequested` al posto della finestra. */
   externalForm?: boolean;
+  /** The host deletes: the button emits `removeRequested`, with no dialog or request. */
+  externalDelete?: boolean;
 
   /** Elenco paginato (`page`, `page_size`) con il paginatore sotto la tabella. */
   paginated?: boolean;

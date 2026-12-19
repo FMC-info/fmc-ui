@@ -23,8 +23,8 @@ import {
   type ControlValueAccessor,
   type ValidationErrors,
 } from '@angular/forms';
+import { FMC_FORM_TEXTS } from '@fmc/ui/texts';
 import { fmcErrorMessage, formatIsoDate } from './field-errors';
-import { FMC_FORM_TEXTS } from './form-texts';
 
 let nextId = 0;
 

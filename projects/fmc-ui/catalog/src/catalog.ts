@@ -12,9 +12,20 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
+import {
+  FMC_LOGIN_FIELD,
+  FmcAuthApi,
+  FmcForcedPasswordChange,
+  FmcPasswordChecklist,
+} from '@fmc/ui/auth';
 import { FmcCrudPage } from '@fmc/ui/crud';
 import { FmcChart, FmcStatCard } from '@fmc/ui/dashboard';
-import { FmcConfirmDialog, FmcFormDialog } from '@fmc/ui/dialog';
+import {
+  FmcConfirmDialog,
+  FmcFormDialog,
+  FmcUnsavedChanges,
+  FmcUnsavedChangesDialog,
+} from '@fmc/ui/dialog';
 import { FmcToastService, FmcToast } from '@fmc/ui/feedback';
 import { formatDuration, formatHours, parseDuration } from '@fmc/ui/format';
 import { FmcCrudApi } from '@fmc/ui/http';
@@ -41,14 +52,17 @@ import {
 } from '@fmc/ui/form';
 import { FmcLogDetail } from '@fmc/ui/log';
 import { FmcOpeningHoursField, type FmcWeeklyHours } from '@fmc/ui/opening-hours';
+import { FmcUsersPage } from '@fmc/ui/users';
 import {
   ACTION_OPTIONS,
   BASIC_COLUMNS,
   CARDS_OPTIONS,
+  CATALOG_AUTH_API,
   CRUD_DEFAULT_FILTER,
   CRUD_EMBEDDED,
   CRUD_EMPTY,
   CRUD_FILTERED,
+  CURRENT_USER,
   CUSTOM_COLUMNS,
   CUSTOM_OPTIONS,
   EMBEDDED_FILTERS,
@@ -69,6 +83,7 @@ import {
   SINGLE_OPTIONS,
   STATE_COLUMNS,
   TEXT_COLUMNS,
+  USERS_CONFIG,
   suggestAddresses,
   suggestOffline,
   type CatalogRow,
@@ -173,6 +188,10 @@ function hoursWeek(days: Record<string, unknown>): FmcWeeklyHours {
     FmcMetaForm,
     FmcFormSection,
     FmcCrudPage,
+    FmcUsersPage,
+    FmcForcedPasswordChange,
+    FmcPasswordChecklist,
+    FmcUnsavedChangesDialog,
     FmcCheckboxField,
     FmcCheckboxGroupField,
     FmcDateField,
@@ -187,7 +206,11 @@ function hoursWeek(days: Record<string, unknown>): FmcWeeklyHours {
   ],
   // Accesso finto alle API: il form dai metadati e la pagina di gestione non fanno richieste vere
   // e il progetto che monta il catalogo non ha bisogno di `provideHttpClient`
-  providers: [{ provide: FmcCrudApi, useClass: FmcCatalogCrudApi }],
+  providers: [
+    { provide: FmcCrudApi, useClass: FmcCatalogCrudApi },
+    { provide: FmcAuthApi, useValue: CATALOG_AUTH_API },
+    { provide: FMC_LOGIN_FIELD, useValue: 'username' },
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   // Senza incapsulamento: lo stile deve raggiungere i componenti di esempio (es. la finestra)
   encapsulation: ViewEncapsulation.None,
@@ -465,6 +488,16 @@ export class FmcCatalog {
   protected readonly crudEmpty = CRUD_EMPTY;
   protected readonly crudEmbedded = CRUD_EMBEDDED;
   protected readonly embeddedFilters = EMBEDDED_FILTERS;
+
+  protected readonly currentUser = CURRENT_USER;
+  protected readonly usersConfig = USERS_CONFIG;
+  private readonly changes = inject(FmcUnsavedChanges);
+
+  // Opens the question as the guard of a dirty page would; nobody really leaves here
+  protected askToLeave(): void {
+    const stop = this.changes.track(() => true);
+    void Promise.resolve(this.changes.confirmLeave()).finally(stop);
+  }
 
   protected metaSaved(body: unknown): void {
     this.metaBody.set(JSON.stringify(body, null, 2));

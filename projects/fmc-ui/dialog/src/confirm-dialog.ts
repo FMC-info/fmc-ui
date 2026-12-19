@@ -8,6 +8,7 @@ import {
   input,
   output,
 } from '@angular/core';
+import { FMC_DIALOG_TEXTS } from '@fmc/ui/texts';
 import { FmcDialog } from './dialog';
 
 /**
@@ -29,8 +30,6 @@ import { FmcDialog } from './dialog';
  *   `ProtectedError` con i record collegati.
  * - Il contenuto proiettato sta sotto il messaggio: l'elenco dei conflitti del `409`, i dati del
  *   record da eliminare o un campo da compilare lo fornisce la feature (K02).
- *
- * I testi sono input con il default in inglese; i progetti passano i propri.
  */
 @Component({
   selector: 'fmc-confirm-dialog',
@@ -95,13 +94,16 @@ import { FmcDialog } from './dialog';
   `,
 })
 export class FmcConfirmDialog {
+  // G03: default texts from the token; declared before the inputs that read it
+  private readonly texts = inject(FMC_DIALOG_TEXTS);
+
   readonly visible = input(false, { transform: booleanAttribute });
   /** Titolo della finestra (alias `header`, come le altre finestre; `title` sarebbe anche un attributo nativo che mostra un suggerimento sull'host). */
   readonly heading = input('', { alias: 'header' });
   readonly message = input('');
-  readonly confirmLabel = input('Confirm');
-  readonly cancelLabel = input('Cancel');
-  readonly closeLabel = input('Close');
+  readonly confirmLabel = input(this.texts.confirm);
+  readonly cancelLabel = input(this.texts.cancel);
+  readonly closeLabel = input(this.texts.close);
   /** Azione distruttiva: pulsante `btn-error` e focus iniziale su «Annulla». */
   readonly danger = input(false, { transform: booleanAttribute });
   /** Richiesta in corso: pulsanti spenti e niente chiusura con Esc, X o clic fuori. */

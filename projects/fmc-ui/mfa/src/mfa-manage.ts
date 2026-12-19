@@ -15,11 +15,12 @@ import {
 import { firstValueFrom } from 'rxjs';
 import { FmcDialog } from '@fmc/ui/dialog';
 import { FmcToastService } from '@fmc/ui/feedback';
+import { FMC_MFA_TEXTS_TOKEN, type FmcMfaTexts } from '@fmc/ui/texts';
 import { FmcMfaBackupCodes } from './backup-codes';
+import { fmcMfaTexts } from './merge-texts';
 import { FmcMfaApi, FmcMfaMethod, FmcMfaPasskey, FmcMfaStatus, fmcApiDetail } from './mfa-api';
 import { FmcMfaSetup } from './mfa-setup';
 import { FMC_MFA_BASE_STYLES } from './mfa-styles';
-import { FmcMfaTexts, fmcMfaTexts } from './mfa-texts';
 
 /**
  * La doppia chiave dell'utente collegato (AU03): app di autenticazione, passkey e codici di
@@ -234,14 +235,16 @@ type Pending = { kind: 'totp' } | { kind: 'passkey'; passkey: FmcMfaPasskey };
   `,
 })
 export class FmcMfaManage implements OnInit {
+  /** Partial texts: they win over `FMC_MFA_TEXTS_TOKEN`, key by key. */
   readonly texts = input<Partial<FmcMfaTexts> | null>(null);
 
+  private readonly base = inject(FMC_MFA_TEXTS_TOKEN);
   private readonly api = inject(FmcMfaApi);
   private readonly toast = inject(FmcToastService);
   private readonly injector = inject(Injector);
   private readonly title = viewChild<ElementRef<HTMLElement>>('title');
 
-  protected readonly t = computed(() => fmcMfaTexts(this.texts()));
+  protected readonly t = computed(() => fmcMfaTexts(this.texts(), this.base));
   protected readonly titleId = `fmc-mfa-manage-${nextId++}`;
   protected readonly status = signal<FmcMfaStatus | null>(null);
   protected readonly adding = signal<FmcMfaMethod[] | null>(null);

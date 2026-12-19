@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import type { FmcAuthApi } from '@fmc/ui/auth';
 import type { FmcCrudConfig } from '@fmc/ui/crud';
 import type { FmcAddressSuggestion } from '@fmc/ui/form';
 import {
@@ -10,6 +11,7 @@ import {
 } from '@fmc/ui/http';
 import type { FmcFormCell, FmcFormMetadata } from '@fmc/ui/meta-form';
 import type { FmcColumn, FmcTableOptions } from '@fmc/ui/table';
+import type { FmcCurrentUser, FmcUserRow, FmcUsersConfig } from '@fmc/ui/users';
 import { of, throwError, type Observable } from 'rxjs';
 
 /**
@@ -582,7 +584,8 @@ export const CRUD_FILTERED: FmcCrudConfig<CatalogRow> = {
   newLabel: 'New customer',
   columns: CRUD_COLUMNS,
   filters: [
-    { key: 'search', label: 'Search' },
+    // U27: only the placeholder shows, and it also names the field
+    { key: 'search', label: 'Search', type: 'search', placeholder: 'Search by name, city or code' },
     { key: 'status', label: 'Status', type: 'select', options: STATUS_CHOICES },
     { key: 'date_from', label: 'Customer since', type: 'date' },
   ],
@@ -643,6 +646,51 @@ export const CRUD_EMBEDDED: FmcCrudConfig<CatalogRow> = {
 /** I filtri che la pagina che ospita l'elenco incorporato dà con `externalFilters`. */
 export const EMBEDDED_FILTERS: Readonly<Record<string, string>> = { status: 'active' };
 
+const USERS_PATH = 'catalog/users/';
+
+const catalogUser = (id: number, username: string, over: Partial<FmcUserRow> = {}): FmcUserRow => ({
+  id,
+  username,
+  email: null,
+  is_active: true,
+  is_staff: true,
+  is_superuser: false,
+  last_login: '2026-12-14T08:15:00',
+  ...over,
+});
+
+// The signed-in user is "anna", not a superuser: disabled actions show their reason (UI65)
+export const CURRENT_USER: FmcCurrentUser = { id: 1 };
+export const USERS: readonly FmcUserRow[] = [
+  catalogUser(1, 'anna', { email: 'anna@example.com' }),
+  catalogUser(2, 'bruno', { email: 'bruno@example.com', is_superuser: true }),
+  catalogUser(3, 'carla', { is_staff: false, last_login: null }),
+  catalogUser(4, 'dario', { is_staff: false, is_active: false }),
+];
+export const USERS_CONFIG: FmcUsersConfig = { path: USERS_PATH };
+
+const USERS_META: FmcFormMetadata = {
+  actions: {
+    POST: {
+      username: { type: 'string', label: 'Username', required: true, max_length: 150 },
+      email: { type: 'email', label: 'Email', max_length: 100, allow_null: true },
+      is_active: { type: 'boolean', label: 'Active', initial: true },
+      is_staff: { type: 'boolean', label: 'Staff' },
+      is_superuser: { type: 'boolean', label: 'Superuser' },
+    },
+  },
+};
+
+const sampleTemporary = () => ({
+  temporary_password: ['Demo', 'only', 'n0t', 'Real'].join('-'),
+});
+
+/** Fake `FmcAuthApi`: the password change always succeeds, with no requests. */
+export const CATALOG_AUTH_API: Pick<FmcAuthApi, 'config' | 'setPassword'> = {
+  config: () => of({ login_field: 'username' }),
+  setPassword: () => of(undefined),
+};
+
 /**
  * `FmcCrudApi` finto del catalogo: risponde subito (niente rete) con le righe di `ROWS`, filtrate per
  * `search`, `status` e `date_from`, ordinate per `ordering` e divise in pagine. Il catalogo lo
@@ -651,6 +699,9 @@ export const EMBEDDED_FILTERS: Readonly<Record<string, string>> = { status: 'act
 @Injectable()
 export class FmcCatalogCrudApi extends FmcCrudApi {
   override list<T>(path: string, params: FmcQueryParams = {}): Observable<FmcPage<T>> {
+    if (path === USERS_PATH) {
+      return of({ count: USERS.length, results: [...USERS] as unknown as T[] });
+    }
     if (path !== 'catalog/customers/') return of({ count: 0, results: [] });
     const text = (key: string) => String(params[key] ?? '').toLowerCase();
     const search = text('search');
@@ -677,8 +728,8 @@ export class FmcCatalogCrudApi extends FmcCrudApi {
     return of({ count: rows.length, results: results as unknown as T[] });
   }
 
-  override options<T = unknown>(): Observable<T> {
-    return of(META as unknown as T);
+  override options<T = unknown>(path: string): Observable<T> {
+    return of((path === USERS_PATH ? USERS_META : META) as unknown as T);
   }
 
   override get<T>(path: string, id: FmcId): Observable<T> {
@@ -686,7 +737,8 @@ export class FmcCatalogCrudApi extends FmcCrudApi {
   }
 
   override create<T>(path: string, body: unknown): Observable<T> {
-    return of(body as T);
+    const created = path === USERS_PATH ? { ...(body as object), ...sampleTemporary() } : body;
+    return of(created as T);
   }
 
   override update<T>(path: string, id: FmcId, body: unknown): Observable<T> {
@@ -697,8 +749,8 @@ export class FmcCatalogCrudApi extends FmcCrudApi {
     return of(undefined);
   }
 
-  override action<T>(): Observable<T> {
-    return of({} as T);
+  override action<T>(_path: string, _id: FmcId | null, name: string): Observable<T> {
+    return of((name === 'reset-password' ? sampleTemporary() : {}) as T);
   }
 
   override download(): Observable<FmcDownload> {

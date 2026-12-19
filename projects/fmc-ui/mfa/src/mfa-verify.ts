@@ -14,8 +14,9 @@ import {
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { FmcTextField } from '@fmc/ui/form';
+import { FMC_MFA_TEXTS_TOKEN, type FmcMfaTexts } from '@fmc/ui/texts';
+import { fmcMfaTexts } from './merge-texts';
 import { FmcMfaApi, FmcMfaMethod, fmcApiDetail } from './mfa-api';
-import { FmcMfaTexts, fmcMfaTexts } from './mfa-texts';
 import { FMC_MFA_BASE_STYLES } from './mfa-styles';
 import { FMC_WEBAUTHN } from './webauthn';
 
@@ -134,6 +135,7 @@ import { FMC_WEBAUTHN } from './webauthn';
 export class FmcMfaVerify {
   readonly ticket = input.required<string>();
   readonly methods = input.required<FmcMfaMethod[]>();
+  /** Partial texts: they win over `FMC_MFA_TEXTS_TOKEN`, key by key. */
   readonly texts = input<Partial<FmcMfaTexts> | null>(null);
 
   /** Sessione aperta: la pagina prosegue come dopo un login riuscito. */
@@ -141,10 +143,11 @@ export class FmcMfaVerify {
   /** «Torna all'accesso»: si torna a email e password. */
   readonly backToLogin = output<void>();
 
+  private readonly base = inject(FMC_MFA_TEXTS_TOKEN);
   private readonly api = inject(FmcMfaApi);
   private readonly webauthn = inject(FMC_WEBAUTHN);
 
-  protected readonly t = computed(() => fmcMfaTexts(this.texts()));
+  protected readonly t = computed(() => fmcMfaTexts(this.texts(), this.base));
   protected readonly titleId = `fmc-mfa-verify-${nextId++}`;
   protected readonly hasTotp = computed(() => this.methods().includes('totp'));
   protected readonly hasPasskey = computed(() => this.methods().includes('passkey'));
