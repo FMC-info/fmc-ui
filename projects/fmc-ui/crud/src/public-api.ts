@@ -10,6 +10,11 @@
  */
 
 export * from './crud-types';
-export * from './crud-texts';
+export {
+  FMC_CRUD_TEXTS,
+  FMC_CRUD_TEXTS_EN,
+  type FmcCrudPaginatorTexts,
+  type FmcCrudTexts,
+} from '@fmc/ui/texts';
 export * from './crud-logic';
 export * from './crud-page';

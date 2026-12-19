@@ -4,7 +4,7 @@
  * la importa, e solo dentro la finestra, caricata con `import()` alla prima immagine. Il progetto
  * registra `provideFmcImageCropper()` e importa `@fmc/ui/styles/crop.css`.
  */
-export * from './crop-texts';
+export { FMC_CROP_TEXTS, FMC_CROP_TEXTS_EN, type FmcCropTexts } from '@fmc/ui/texts';
 export * from './crop-frame';
 export * from './crop-output';
 export * from './crop-service';

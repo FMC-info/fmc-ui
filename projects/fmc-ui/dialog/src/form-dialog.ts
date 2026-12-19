@@ -1,4 +1,12 @@
-import { booleanAttribute, ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import {
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  input,
+  output,
+} from '@angular/core';
+import { FMC_DIALOG_TEXTS } from '@fmc/ui/texts';
 import { CloseGuard, CloseTrigger } from './close-guard';
 import { FmcDialog } from './dialog';
 
@@ -13,7 +21,9 @@ import { FmcDialog } from './dialog';
  * c'è nel form: `dirty` lo dice chi la usa. `cancelled` chiede alla pagina di chiuderla (mettere
  * `visible` a falso); `hidden` arriva a finestra chiusa, per riportare il focus al pulsante che
  * l'ha aperta. Dopo un salvataggio la pagina chiude da sé mettendo `visible` a falso, senza
- * conferma. I testi sono input con il default in inglese.
+ * conferma. I testi (la X e la domanda) vengono da `FMC_DIALOG_TEXTS`, con il default in inglese;
+ * `closeLabel`, `discardTitle`, `discardMessage`, `discardLabel` e `keepLabel` li cambiano per una
+ * finestra sola.
  */
 @Component({
   selector: 'fmc-form-dialog',
@@ -65,17 +75,20 @@ import { FmcDialog } from './dialog';
   `,
 })
 export class FmcFormDialog {
+  // Dichiarato prima degli input: i suoi valori sono i default dei testi
+  private readonly texts = inject(FMC_DIALOG_TEXTS);
+
   readonly visible = input(false, { transform: booleanAttribute });
   readonly heading = input('', { alias: 'header' });
   /** Il form ha modifiche non salvate: chiudere con Esc, X o «Annulla» chiede conferma. */
   readonly dirty = input(false, { transform: booleanAttribute });
   readonly width = input('min(960px, 96vw)');
   readonly inline = input(false, { transform: booleanAttribute });
-  readonly closeLabel = input('Close');
-  readonly discardTitle = input('Close without saving?');
-  readonly discardMessage = input('Unsaved changes will be lost.');
-  readonly discardLabel = input('Close without saving');
-  readonly keepLabel = input('Keep editing');
+  readonly closeLabel = input(this.texts.close);
+  readonly discardTitle = input(this.texts.discardTitle);
+  readonly discardMessage = input(this.texts.discardMessage);
+  readonly discardLabel = input(this.texts.discard);
+  readonly keepLabel = input(this.texts.keep);
 
   /** L'utente vuole chiudere senza salvare (con o senza conferma): la pagina mette `visible` a falso. */
   readonly cancelled = output<void>();

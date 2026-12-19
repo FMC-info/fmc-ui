@@ -14,9 +14,10 @@ import {
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { FmcTextField } from '@fmc/ui/form';
+import { FMC_MFA_TEXTS_TOKEN, type FmcMfaTexts } from '@fmc/ui/texts';
 import { FmcMfaBackupCodes } from './backup-codes';
+import { fmcMfaTexts } from './merge-texts';
 import { FmcMfaApi, FmcMfaMethod, fmcApiDetail } from './mfa-api';
-import { FmcMfaTexts, fmcMfaTexts } from './mfa-texts';
 import { FMC_MFA_BASE_STYLES } from './mfa-styles';
 import { fmcIsAppCode } from './mfa-verify';
 import { FMC_QR_MATRIX, FMC_WEBAUTHN, fmcQrPath } from './webauthn';
@@ -243,6 +244,7 @@ export class FmcMfaSetup {
   /** Ticket di configurazione del login; vuoto per l'utente collegato. */
   readonly ticket = input<string | null>(null);
   readonly methods = input<FmcMfaMethod[]>(['totp', 'passkey']);
+  /** Testi da cambiare rispetto a `FMC_MFA_TEXTS_TOKEN`: vincono sul token, voce per voce. */
   readonly texts = input<Partial<FmcMfaTexts> | null>(null);
 
   readonly done = output<void>();
@@ -250,13 +252,14 @@ export class FmcMfaSetup {
   /** «Torna all'accesso» nella prima configurazione (ticket scaduto o ripensamento). */
   readonly backToLogin = output<void>();
 
+  private readonly base = inject(FMC_MFA_TEXTS_TOKEN);
   private readonly api = inject(FmcMfaApi);
   private readonly webauthn = inject(FMC_WEBAUTHN);
   private readonly qrMatrix = inject(FMC_QR_MATRIX);
   private readonly injector = inject(Injector);
   private readonly title = viewChild<ElementRef<HTMLElement>>('title');
 
-  protected readonly t = computed(() => fmcMfaTexts(this.texts()));
+  protected readonly t = computed(() => fmcMfaTexts(this.texts(), this.base));
   protected readonly titleId = `fmc-mfa-setup-${nextId++}`;
   protected readonly choices = computed(() =>
     this.methods().filter((m) => m !== 'passkey' || this.webauthn.supported()),

@@ -73,10 +73,3 @@ export const FMC_OPENING_HOURS_TEXTS = new InjectionToken<FmcOpeningHoursTexts>(
   'FMC_OPENING_HOURS_TEXTS',
   { factory: () => FMC_OPENING_HOURS_TEXTS_EN },
 );
-
-/** Mette i valori al posto dei segnaposto `{chiave}` di un testo. */
-export function fmcHoursFormat(template: string, values: Record<string, string | number>): string {
-  return template.replace(/\{(\w+)\}/g, (match, key: string) =>
-    key in values ? String(values[key]) : match,
-  );
-}

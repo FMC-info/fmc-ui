@@ -16,8 +16,8 @@ import {
   type FmcImageCropRequest,
   type FmcImageCropResult,
 } from '@fmc/ui/form';
+import { FMC_CROP_TEXTS } from '@fmc/ui/texts';
 import { fmcCropSupport } from './crop-output';
-import { FMC_CROP_TEXTS } from './crop-texts';
 
 /** Quanto si aspetta, al massimo, che la libreria finisca di caricare prima di distruggerla. */
 export const FMC_CROP_RELEASE_MS = 10_000;

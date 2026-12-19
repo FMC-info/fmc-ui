@@ -30,5 +30,5 @@ export {
   FMC_OPENING_HOURS_TEXTS,
   FMC_OPENING_HOURS_TEXTS_EN,
   type FmcOpeningHoursTexts,
-} from './hours-texts';
+} from '@fmc/ui/texts';
 export { FmcOpeningHoursField } from './opening-hours-field';

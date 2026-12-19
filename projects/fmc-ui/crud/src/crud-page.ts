@@ -31,7 +31,6 @@ import { FmcConflicts, FmcFormSection, FmcMetaForm } from '@fmc/ui/meta-form';
 import { FmcPaginator, type FmcPageChange } from '@fmc/ui/paginator';
 import {
   FMC_TABLE_FORMATS,
-  FMC_TABLE_TEXTS,
   FmcCell,
   FmcDataTable,
   FmcRowDetail,
@@ -40,6 +39,7 @@ import {
   type FmcDownloadEvent,
   type FmcRowActionEvent,
 } from '@fmc/ui/table';
+import { FMC_CRUD_TEXTS, FMC_TABLE_TEXTS } from '@fmc/ui/texts';
 import {
   catchError,
   distinctUntilChanged,
@@ -69,7 +69,6 @@ import {
   type FmcCrudParams,
   type FmcCrudParamValue,
 } from './crud-logic';
-import { FMC_CRUD_TEXTS } from './crud-texts';
 import type { FmcCrudConfig, FmcCrudFilter, FmcCrudRowAction } from './crud-types';
 
 /** Righe per richiesta quando si caricano le scelte di un filtro: si scorrono tutte le pagine. */

@@ -1,5 +1,6 @@
 import { formatCurrency, formatDate, formatNumber, getCurrencySymbol } from '@angular/common';
-import type { FmcTableFormats, FmcTableTexts } from './table-texts';
+import type { FmcTableTexts } from '@fmc/ui/texts';
+import type { FmcTableFormats } from './table-format';
 import type { FmcBadgeVariant, FmcColumn } from './table-types';
 
 /**

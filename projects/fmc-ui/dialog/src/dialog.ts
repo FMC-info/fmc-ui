@@ -4,12 +4,14 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  inject,
   input,
   output,
   signal,
   viewChild,
   ViewEncapsulation,
 } from '@angular/core';
+import { FMC_DIALOG_TEXTS } from '@fmc/ui/texts';
 import { CloseTrigger, decideClose } from './close-guard';
 
 let nextId = 0;
@@ -39,6 +41,9 @@ const FOCUSABLE =
  *
  * Il contenuto si mostra solo a finestra aperta; i pulsanti in fondo vanno in un elemento con
  * l'attributo `fmcDialogActions`. `--fmc-dialog-body-padding` toglie i margini del corpo.
+ *
+ * Il nome della X viene da `FMC_DIALOG_TEXTS` (default in inglese, tradotto dal progetto con il
+ * token); `closeLabel` lo cambia per una finestra sola.
  */
 @Component({
   selector: 'fmc-dialog',
@@ -135,13 +140,16 @@ const FOCUSABLE =
   `,
 })
 export class FmcDialog {
+  // Dichiarato prima degli input: il suo valore è il default di `closeLabel`
+  private readonly texts = inject(FMC_DIALOG_TEXTS);
+
   readonly visible = input(false, { transform: booleanAttribute });
   readonly header = input('');
   readonly width = input('min(520px, 96vw)');
   /** Falso mentre la finestra è occupata: niente X, Esc e clic fuori non chiudono. */
   readonly closable = input(true, { transform: booleanAttribute });
   readonly closeOnBackdrop = input(true, { transform: booleanAttribute });
-  readonly closeLabel = input('Close');
+  readonly closeLabel = input(this.texts.close);
   readonly inline = input(false, { transform: booleanAttribute });
   /** `start`: pannello sul lato sinistro, alto come lo schermo (fmc-drawer). */
   readonly placement = input<'center' | 'start'>('center');

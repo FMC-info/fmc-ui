@@ -19,6 +19,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { FMC_TABLE_TEXTS } from '@fmc/ui/texts';
 import {
   FmcBadge,
   fmcBadgeOf,
@@ -39,7 +40,7 @@ import {
   fmcTableMinWidth,
   type FmcSortState,
 } from './table-logic';
-import { FMC_TABLE_FORMATS, FMC_TABLE_TEXTS, fmcTableFormat } from './table-texts';
+import { FMC_TABLE_FORMATS, fmcTableFormat } from './table-format';
 import type {
   FmcActionVariant,
   FmcAlign,

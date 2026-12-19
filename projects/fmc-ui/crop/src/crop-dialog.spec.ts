@@ -5,7 +5,7 @@ import type { FmcImageCropResult } from '@fmc/ui/form';
 import { ImageCropperComponent } from 'ngx-image-cropper';
 import { FmcCropDialog } from './crop-dialog';
 import { fmcCropZoomFrame } from './crop-frame';
-import { FMC_CROP_TEXTS_EN } from './crop-texts';
+import { FMC_CROP_TEXTS_EN } from '@fmc/ui/texts';
 
 type Box = { x1: number; y1: number; x2: number; y2: number };
 

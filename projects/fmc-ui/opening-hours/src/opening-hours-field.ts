@@ -19,6 +19,8 @@ import {
   provideFieldAccessor,
   provideFieldValidator,
 } from '@fmc/ui/form';
+import { FMC_OPENING_HOURS_TEXTS } from '@fmc/ui/texts';
+import { fmcHoursFormat } from './hours-format';
 import {
   FMC_DEFAULT_INTERVAL,
   FMC_WEEKDAYS,
@@ -38,7 +40,6 @@ import {
   type FmcWeekday,
   type FmcWeeklyHours,
 } from './hours-logic';
-import { FMC_OPENING_HOURS_TEXTS, fmcHoursFormat } from './hours-texts';
 
 interface IntervalView {
   index: number;

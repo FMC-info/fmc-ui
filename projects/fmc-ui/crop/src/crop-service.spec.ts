@@ -1,7 +1,7 @@
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FMC_IMAGE_CROPPER, type FmcImageCropper } from '@fmc/ui/form';
-import { FMC_CROP_TEXTS_EN } from './crop-texts';
+import { FMC_CROP_TEXTS_EN } from '@fmc/ui/texts';
 import {
   FMC_CROP_RELEASE_MS,
   FmcImageCropperService,

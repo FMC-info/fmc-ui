@@ -6,7 +6,7 @@ import { By } from '@angular/platform-browser';
 import { FmcDataTable } from './data-table';
 import { fmcTableMinWidth } from './table-logic';
 import { FmcCell, FmcLeadingCell, FmcRowDetail } from './table-templates';
-import { FMC_TABLE_TEXTS, FMC_TABLE_TEXTS_EN } from './table-texts';
+import { FMC_TABLE_TEXTS, FMC_TABLE_TEXTS_EN } from '@fmc/ui/texts';
 import type {
   FmcColumn,
   FmcDownloadEvent,

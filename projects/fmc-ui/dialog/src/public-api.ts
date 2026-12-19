@@ -1,3 +1,4 @@
+export { FMC_DIALOG_TEXTS, FMC_DIALOG_TEXTS_EN, type FmcDialogTexts } from '@fmc/ui/texts';
 export * from './close-guard';
 export * from './confirm-dialog';
 export * from './dialog';

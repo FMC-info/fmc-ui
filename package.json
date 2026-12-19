@@ -8,6 +8,7 @@
     "test": "ng test @fmc/ui --watch=false",
     "pack": "npm pack ./dist/fmc/ui --pack-destination .",
     "check:version": "node scripts/check-version.mjs",
+    "check:texts": "node scripts/check-texts-entry.mjs",
     "format:check": "prettier --check ."
   },
   "private": true,

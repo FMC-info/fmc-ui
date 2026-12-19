@@ -8,7 +8,7 @@ import {
   FmcAddressField,
   type FmcAddressSuggestion,
 } from './address-field';
-import { FMC_SEARCH_FIELD_TEXTS, FMC_SEARCH_FIELD_TEXTS_EN } from './search-field-texts';
+import { FMC_SEARCH_FIELD_TEXTS, FMC_SEARCH_FIELD_TEXTS_EN } from '@fmc/ui/texts';
 
 const ROMA: FmcAddressSuggestion = {
   label: 'Via Roma 10, 20100 Milano (Milano)',

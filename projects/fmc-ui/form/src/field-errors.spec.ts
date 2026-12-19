@@ -6,7 +6,7 @@ import { FmcCheckboxGroupField } from './checkbox-group-field';
 import { FmcDateField } from './date-field';
 import { fmcErrorMessage, formatIsoDate, type FmcErrorContext } from './field-errors';
 import { FmcFileField } from './file-field';
-import { FMC_FORM_TEXTS_EN as T } from './form-texts';
+import { FMC_FORM_TEXTS_EN as T } from '@fmc/ui/texts';
 import { FmcNumberField } from './number-field';
 import { FmcSelectField } from './select-field';
 import { FmcTextField } from './text-field';

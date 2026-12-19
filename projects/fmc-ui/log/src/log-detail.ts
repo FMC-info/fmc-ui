@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { FMC_LOG_TEXTS } from '@fmc/ui/texts';
 
 /** Una modifica di campo; `label` manca nelle righe vecchie copiate. */
 export interface FmcLogChange {
@@ -43,8 +44,10 @@ export function hasFmcLogDetail(detail: FmcLogDetailData | null | undefined): bo
 /**
  * Dettaglio di una riga del log di audit (fmc-django): azione, descrizione, tabella delle
  * modifiche (prima e dopo) e istantanea dei dati. Solo presentazione: la pagina della lista resta
- * del progetto. I titoli della tabella sono input con il default in inglese, da tradurre nel
- * progetto. I valori arrivano già oscurati dal backend (`[REDACTED]`): qui non si filtra niente.
+ * del progetto. I titoli della tabella vengono da `FMC_LOG_TEXTS` (default in inglese, tradotto
+ * dal progetto con il token); gli input `changesLabel`, `fieldLabel`, `oldLabel` e `newLabel` li
+ * cambiano per un componente solo. I valori arrivano già oscurati dal backend (`[REDACTED]`): qui
+ * non si filtra niente.
  */
 @Component({
   selector: 'fmc-log-detail',
@@ -102,6 +105,9 @@ export function hasFmcLogDetail(detail: FmcLogDetailData | null | undefined): bo
   `,
 })
 export class FmcLogDetail {
+  // Dichiarato prima degli input: i suoi valori sono i default dei titoli
+  private readonly texts = inject(FMC_LOG_TEXTS);
+
   readonly detail = input.required<FmcLogDetailData>();
   /** Gravità della riga (I, W, E, S, F; C nelle righe vecchie): colore dell'azione. */
   readonly type = input('');
@@ -111,10 +117,10 @@ export class FmcLogDetail {
    */
   readonly message = input<string | null | undefined>(null);
   /** Nome della tabella delle modifiche per i lettori di schermo. */
-  readonly changesLabel = input('Changes');
-  readonly fieldLabel = input('Field');
-  readonly oldLabel = input('Before');
-  readonly newLabel = input('After');
+  readonly changesLabel = input(this.texts.changes);
+  readonly fieldLabel = input(this.texts.field);
+  readonly oldLabel = input(this.texts.before);
+  readonly newLabel = input(this.texts.after);
 
   protected readonly badgeClass = computed(() => BADGE[FMC_LOG_SEVERITY[this.type()] ?? 'info']);
   protected readonly changes = computed(() => this.detail().changes ?? []);

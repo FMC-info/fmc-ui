@@ -7,6 +7,7 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { FMC_TOAST_TEXTS } from '@fmc/ui/texts';
 
 /**
  * Toast con l'esito delle operazioni (U10), senza PrimeNG. `FmcToastService.add()` ha la stessa
@@ -23,6 +24,9 @@ import {
  * modale (`<dialog>` con `showModal()`) è aperta resterebbe sotto e non verrebbe annunciato.
  * Si mandano a finestra chiusa (come l'esito di un salvataggio); gli errori di un form restano
  * sul form.
+ *
+ * Il nome della X viene da `FMC_TOAST_TEXTS` (default in inglese, tradotto dal progetto con il
+ * token); `closeLabel` lo cambia per un contenitore solo.
  */
 
 export type FmcToastSeverity = 'success' | 'info' | 'warn' | 'error';
@@ -202,9 +206,12 @@ const TOKENS: Record<FmcToastSeverity, string> = {
   `,
 })
 export class FmcToast {
+  // Dichiarato prima degli input: il suo valore è il default di `closeLabel`
+  private readonly texts = inject(FMC_TOAST_TEXTS);
+
   /** Distanza dall'alto (es. sotto una barra fissa). */
   readonly top = input('16px');
-  readonly closeLabel = input('Close');
+  readonly closeLabel = input(this.texts.close);
   /** Nella pagina invece che fisso in alto a destra (catalogo statico). */
   readonly inline = input(false, { transform: booleanAttribute });
 

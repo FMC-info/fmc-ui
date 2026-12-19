@@ -4,14 +4,16 @@ import {
   Component,
   computed,
   ElementRef,
+  inject,
   input,
   output,
   signal,
   viewChild,
 } from '@angular/core';
 import { downloadBlob } from '@fmc/ui/files';
+import { FMC_MFA_TEXTS_TOKEN, type FmcMfaTexts } from '@fmc/ui/texts';
+import { fmcMfaTexts } from './merge-texts';
 import { FMC_MFA_BASE_STYLES } from './mfa-styles';
-import { FmcMfaTexts, fmcMfaTexts } from './mfa-texts';
 
 /**
  * I codici di riserva appena creati, mostrati una volta sola: elenco in carattere fisso, copia
@@ -72,10 +74,12 @@ import { FmcMfaTexts, fmcMfaTexts } from './mfa-texts';
 })
 export class FmcMfaBackupCodes {
   readonly codes = input.required<string[]>();
+  /** Testi da cambiare rispetto a `FMC_MFA_TEXTS_TOKEN`: vincono sul token, voce per voce. */
   readonly texts = input<Partial<FmcMfaTexts> | null>(null);
   readonly done = output<void>();
 
-  protected readonly t = computed(() => fmcMfaTexts(this.texts()));
+  private readonly base = inject(FMC_MFA_TEXTS_TOKEN);
+  protected readonly t = computed(() => fmcMfaTexts(this.texts(), this.base));
   protected readonly copied = signal(false);
   protected readonly titleId = `fmc-mfa-backup-${nextId++}`;
   private readonly title = viewChild<ElementRef<HTMLElement>>('title');
