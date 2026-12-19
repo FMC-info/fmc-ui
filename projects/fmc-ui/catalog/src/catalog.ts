@@ -204,8 +204,8 @@ function hoursWeek(days: Record<string, unknown>): FmcWeeklyHours {
     FmcTextareaField,
     FmcTimeField,
   ],
-  // Accesso finto alle API: form dai metadati, pagina di gestione, utenti e cambio della password non
-  // fanno richieste vere e il progetto che monta il catalogo non ha bisogno di `provideHttpClient`
+  // Accesso finto alle API: il form dai metadati e la pagina di gestione non fanno richieste vere
+  // e il progetto che monta il catalogo non ha bisogno di `provideHttpClient`
   providers: [
     { provide: FmcCrudApi, useClass: FmcCatalogCrudApi },
     { provide: FmcAuthApi, useValue: CATALOG_AUTH_API },
@@ -489,12 +489,11 @@ export class FmcCatalog {
   protected readonly crudEmbedded = CRUD_EMBEDDED;
   protected readonly embeddedFilters = EMBEDDED_FILTERS;
 
-  // ── Utenti, cambio obbligato e modifiche non salvate ──────────────────────────────────────
   protected readonly currentUser = CURRENT_USER;
   protected readonly usersConfig = USERS_CONFIG;
   private readonly changes = inject(FmcUnsavedChanges);
 
-  /** Apre la domanda come farebbe il guard di una pagina con modifiche; qui non si esce davvero. */
+  // Opens the question as the guard of a dirty page would; nobody really leaves here
   protected askToLeave(): void {
     const stop = this.changes.track(() => true);
     void Promise.resolve(this.changes.confirmLeave()).finally(stop);

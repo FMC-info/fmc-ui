@@ -235,7 +235,7 @@ type Pending = { kind: 'totp' } | { kind: 'passkey'; passkey: FmcMfaPasskey };
   `,
 })
 export class FmcMfaManage implements OnInit {
-  /** Testi da cambiare rispetto a `FMC_MFA_TEXTS_TOKEN`: vincono sul token, voce per voce. */
+  /** Partial texts: they win over `FMC_MFA_TEXTS_TOKEN`, key by key. */
   readonly texts = input<Partial<FmcMfaTexts> | null>(null);
 
   private readonly base = inject(FMC_MFA_TEXTS_TOKEN);

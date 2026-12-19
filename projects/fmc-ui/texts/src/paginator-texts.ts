@@ -1,25 +1,20 @@
 import { InjectionToken } from '@angular/core';
 
-/**
- * Testi del paginatore, con il default in inglese. Il progetto li traduce fornendo il token
- * `FMC_PAGINATOR_TEXTS` con un oggetto completo; un input passato al componente vince sul token.
- * Segnaposto: `{page}`, `{pages}` e `{total}` li sostituisce il paginatore. Sotto la tabella delle
- * pagine CRUD lo stesso oggetto si fornisce anche come `paginator` di `FMC_CRUD_TEXTS`.
- */
+/** An input passed to the paginator wins over this token; the same object also fits `FMC_CRUD_TEXTS.paginator`. */
 export interface FmcPaginatorTexts {
-  /** Resoconto, con `{page}`, `{pages}` e `{total}`. */
+  /** Summary, with `{page}`, `{pages}` and `{total}`. */
   report: string;
   nav: string;
   first: string;
   prev: string;
   next: string;
   last: string;
-  /** Nome del pulsante di una pagina, con `{page}`. */
+  /** Name of a page button, with `{page}`. */
   page: string;
   size: string;
   goto: string;
   gotoButton: string;
-  /** Pagina fuori intervallo, con `{pages}`. */
+  /** Page out of range, with `{pages}`. */
   gotoError: string;
 }
 

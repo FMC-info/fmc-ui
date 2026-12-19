@@ -28,8 +28,6 @@ import { FMC_APP_SETTINGS_TEXTS_TOKEN, type FmcAppSettingsTexts } from '@fmc/ui/
  * che è cambiato: così un campo non toccato non sovrascrive un valore modificato altrove. La
  * password non torna mai dal server (c'è solo `mail_password_set`): il campo parte vuoto e si
  * invia solo se compilato, perché vuoto significa «tieni quella salvata».
- * I testi vengono da `FMC_APP_SETTINGS_TEXTS_TOKEN` (default in inglese, tradotto dal progetto con
- * il token); l'input `texts`, parziale, vince sul token voce per voce.
  */
 
 /** Come arrivano le impostazioni dall'API. */
@@ -246,7 +244,7 @@ function toValues(data: FmcAppSettingsData): FormValues {
   `,
 })
 export class FmcAppSettings {
-  /** Testi da cambiare rispetto a `FMC_APP_SETTINGS_TEXTS_TOKEN`: vincono sul token, voce per voce. */
+  /** Partial texts: they win over `FMC_APP_SETTINGS_TEXTS_TOKEN`, key by key. */
   readonly texts = input<Partial<FmcAppSettingsTexts>>({});
 
   private readonly base = inject(FMC_APP_SETTINGS_TEXTS_TOKEN);

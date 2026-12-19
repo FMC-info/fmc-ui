@@ -19,10 +19,7 @@ import { FMC_PAGINATOR_TEXTS } from '@fmc/ui/texts';
  * Emette `pageChange` con pagina e righe: cambiando le righe per pagina si riparte dalla prima.
  * Prima, precedente, successiva e ultima non si disabilitano davvero (`aria-disabled` e clic
  * ignorato): con `disabled` il focus, arrivati all'ultima pagina, cadrebbe sul body.
- * I testi vengono da `FMC_PAGINATOR_TEXTS` (default in inglese, tradotto dal progetto con il
- * token); gli input `report`, `navLabel`... li cambiano per un paginatore solo, come fa la pagina
- * CRUD con i suoi. In `report` e `pageLabel` i segnaposto `{page}`, `{pages}`, `{total}` li
- * sostituisce il componente.
+ * In `report` e `pageLabel` i segnaposto `{page}`, `{pages}`, `{total}` li sostituisce il componente.
  */
 
 export interface FmcPageChange {
@@ -274,7 +271,7 @@ let nextId = 0;
   `,
 })
 export class FmcPaginator {
-  // Dichiarato prima degli input: i suoi valori sono i default dei testi
+  // G03: default texts from the token; declared before the inputs that read it
   private readonly texts = inject(FMC_PAGINATOR_TEXTS);
 
   readonly page = input(1);

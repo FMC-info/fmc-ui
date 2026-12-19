@@ -1,10 +1,11 @@
 import { InjectionToken } from '@angular/core';
 
 /**
- * Testi dei componenti della doppia chiave, con il default in inglese. Il progetto li traduce
- * fornendo il token `FMC_MFA_TEXTS_TOKEN` con un oggetto completo, oppure con l'input `texts` dei
- * componenti (un oggetto parziale, unito al token e vincente). `{n}` lo sostituisce il componente.
+ * Testi dei componenti della doppia chiave, con il default in inglese. Il progetto passa le
+ * traduzioni con l'input `texts` (un oggetto parziale, unito a questi). `{n}` lo sostituisce il
+ * componente.
  */
+// G03: the project can also translate with a full object in `FMC_MFA_TEXTS_TOKEN`; `texts` wins over it
 export interface FmcMfaTexts {
   verifyTitle: string;
   verifyIntro: string;
@@ -139,10 +140,7 @@ export const FMC_MFA_TEXTS_EN: FmcMfaTexts = {
   removed: 'Method removed.',
 };
 
-/**
- * Il default in inglese, come oggetto: così lo esportava il pacchetto prima del token, e così
- * resta per chi lo importa. Il token per tradurre è `FMC_MFA_TEXTS_TOKEN`.
- */
+/** English default as an object, kept for importers; to translate, provide `FMC_MFA_TEXTS_TOKEN`. */
 export const FMC_MFA_TEXTS: FmcMfaTexts = FMC_MFA_TEXTS_EN;
 
 export const FMC_MFA_TEXTS_TOKEN = new InjectionToken<FmcMfaTexts>('FMC_MFA_TEXTS_TOKEN', {

@@ -1,15 +1,14 @@
 import { FmcLogDetail, type FmcLogDetailData } from '@fmc/ui/log';
 import type { Scenario } from '../scenario';
 
-// I dati del log sono marcati: arrivano già scritti dal backend. I titoli della tabella delle
-// modifiche sono del componente (dei token).
+// Log data is marked: the backend already wrote it; the changes table titles come from tokens.
 
 const FULL: FmcLogDetailData = {
   action: '‹Update›',
   info: '‹Changed the address›',
   changes: [
     { field: 'street', label: '‹Street›', old: '‹Via Roma›', new: '‹Via Rosa›' },
-    // Senza etichetta si legge il nome del campo, che è un dato del backend
+    // Without a label the field name is shown, which is backend data
     { field: '‹note›', old: null, new: '‹Added›' },
     { field: 'vat', label: '‹VAT›', old: '‹1›', new: '' },
   ],

@@ -1,22 +1,15 @@
 import { InjectionToken } from '@angular/core';
 
-/**
- * Testi delle finestre (`fmc-dialog`, `fmc-confirm-dialog`, `fmc-form-dialog`, `fmc-drawer`,
- * `fmc-unsaved-changes-dialog`), con il default in inglese. Il progetto li traduce fornendo il token `FMC_DIALOG_TEXTS` con un oggetto
- * completo; un input passato alla finestra (`closeLabel`, `confirmLabel`...) vince sul token.
- */
+/** An input passed to a dialog (`closeLabel`, `confirmLabel`...) wins over this token. */
 export interface FmcDialogTexts {
-  /** Nome della X che chiude una finestra. */
   close: string;
-  /** Pulsanti di una finestra di conferma. */
   confirm: string;
   cancel: string;
-  /** «Chiudere senza salvare?» del form in finestra: titolo, messaggio e i due pulsanti. */
   discardTitle: string;
   discardMessage: string;
   discard: string;
   keep: string;
-  /** «Uscire senza salvare?» di `fmc-unsaved-changes-dialog`, al cambio di pagina (U29). */
+  // U29: texts of `fmc-unsaved-changes-dialog`
   leaveTitle: string;
   leaveMessage: string;
   leave: string;

@@ -41,9 +41,6 @@ const FOCUSABLE =
  *
  * Il contenuto si mostra solo a finestra aperta; i pulsanti in fondo vanno in un elemento con
  * l'attributo `fmcDialogActions`. `--fmc-dialog-body-padding` toglie i margini del corpo.
- *
- * Il nome della X viene da `FMC_DIALOG_TEXTS` (default in inglese, tradotto dal progetto con il
- * token); `closeLabel` lo cambia per una finestra sola.
  */
 @Component({
   selector: 'fmc-dialog',
@@ -140,7 +137,7 @@ const FOCUSABLE =
   `,
 })
 export class FmcDialog {
-  // Dichiarato prima degli input: il suo valore è il default di `closeLabel`
+  // G03: default texts from the token; declared before the inputs that read it
   private readonly texts = inject(FMC_DIALOG_TEXTS);
 
   readonly visible = input(false, { transform: booleanAttribute });

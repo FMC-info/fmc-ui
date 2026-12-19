@@ -21,9 +21,7 @@ import { FmcDialog } from './dialog';
  * c'è nel form: `dirty` lo dice chi la usa. `cancelled` chiede alla pagina di chiuderla (mettere
  * `visible` a falso); `hidden` arriva a finestra chiusa, per riportare il focus al pulsante che
  * l'ha aperta. Dopo un salvataggio la pagina chiude da sé mettendo `visible` a falso, senza
- * conferma. I testi (la X e la domanda) vengono da `FMC_DIALOG_TEXTS`, con il default in inglese;
- * `closeLabel`, `discardTitle`, `discardMessage`, `discardLabel` e `keepLabel` li cambiano per una
- * finestra sola.
+ * conferma.
  */
 @Component({
   selector: 'fmc-form-dialog',
@@ -75,7 +73,7 @@ import { FmcDialog } from './dialog';
   `,
 })
 export class FmcFormDialog {
-  // Dichiarato prima degli input: i suoi valori sono i default dei testi
+  // G03: default texts from the token; declared before the inputs that read it
   private readonly texts = inject(FMC_DIALOG_TEXTS);
 
   readonly visible = input(false, { transform: booleanAttribute });

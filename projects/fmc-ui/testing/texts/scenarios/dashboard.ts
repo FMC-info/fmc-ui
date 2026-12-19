@@ -6,8 +6,7 @@ import {
 } from '@fmc/ui/dashboard';
 import type { Scenario } from '../scenario';
 
-// jsdom non disegna su canvas: Chart.js è una classe finta. Del grafico resta nel DOM la tabella
-// dei dati per i lettori di schermo, ed è lì che stanno i testi.
+// jsdom has no canvas: Chart.js is a fake, the texts live in the data table for screen readers.
 class FakeChart {
   update(): void {
     return;

@@ -17,6 +17,7 @@ import type {
  * `<dominio>.config.ts` di poche righe (U02).
  */
 
+/** `search`: free search of the list (U27), like `text` but with no visible label. */
 export type FmcCrudFilterType = 'text' | 'search' | 'select' | 'date' | 'datetime-range';
 
 /** Un filtro della barra: diventa un parametro di query con il valore scritto o scelto. */
@@ -24,14 +25,9 @@ export interface FmcCrudFilter {
   /** Nome del parametro di query (`search`, `status`); per `datetime-range` l'inizio. */
   key: string;
   label: string;
-  /**
-   * Senza, `text`: ricerca per testo, che parte dopo una breve pausa dall'ultimo tasto. `search` è
-   * la ricerca libera della lista (U27): come `text` ma con `type="search"` e senza etichetta
-   * visibile; si vede solo il segnaposto, che è anche il nome accessibile. `label` serve allora
-   * solo a nominare il filtro in un errore del server.
-   */
+  /** Senza, `text`: ricerca per testo, che parte dopo una breve pausa dall'ultimo tasto. */
   type?: FmcCrudFilterType;
-  /** `text`, `search`: suggerimento nel campo (es. la sintassi dei caratteri jolly); senza, quello di `FMC_CRUD_TEXTS`. */
+  /** `text`: suggerimento nel campo (es. la sintassi dei caratteri jolly); senza, quello di `FMC_CRUD_TEXTS`. */
   placeholder?: string;
   /** `select`: le scelte scritte nella configurazione. */
   options?: readonly FmcOption[];
@@ -74,7 +70,7 @@ export interface FmcCrudFormOptions {
   dependencies?: readonly FmcFieldDependency[];
   groupNotes?: Readonly<Record<string, string>>;
   lockedFields?: readonly string[];
-  /** Campi bloccati in più che dipendono dal record aperto (`null` in creazione o copia); si sommano a `lockedFields`. */
+  /** Extra locked fields for the open record (`null` on create or copy), added to `lockedFields`. */
   lockedFieldsFor?: (record: Readonly<Record<string, unknown>> | null) => readonly string[];
   /** Larghezza della finestra (CSS); senza, `min(960px, 96vw)`. */
   width?: string;
@@ -113,7 +109,7 @@ export interface FmcCrudConfig<T extends object = object> {
   canCopy?: FmcRowPredicate<T>;
   /** Il form lo fa chi ospita la pagina: `createRequested`, `editRequested` e `copyRequested` al posto della finestra. */
   externalForm?: boolean;
-  /** L'eliminazione la fa chi ospita la pagina: il pulsante emette `removeRequested`, senza finestra né richiesta. */
+  /** The host deletes: the button emits `removeRequested`, with no dialog or request. */
   externalDelete?: boolean;
 
   /** Elenco paginato (`page`, `page_size`) con il paginatore sotto la tabella. */

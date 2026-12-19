@@ -3,12 +3,11 @@ import { firstValueFrom } from 'rxjs';
 import { FMC_AUTH_TEXTS, type FmcAuthTexts } from '@fmc/ui/texts';
 import { FmcAuthApi, type FmcAuthConfig, type FmcLoginField } from './auth-api';
 
-/** Il progetto che già conosce il campo di accesso lo fornisce qui: nessuna richiesta a `config/`. */
+/** A project that already knows the login field provides it here: no request to `config/`. */
 export const FMC_LOGIN_FIELD = new InjectionToken<FmcLoginField | null>('FMC_LOGIN_FIELD', {
   factory: () => null,
 });
 
-/** Come si disegna il campo di accesso e i testi del recupero, per l'email o il nome utente. */
 export interface FmcLoginFieldView {
   field: FmcLoginField;
   label: string;
@@ -18,9 +17,8 @@ export interface FmcLoginFieldView {
   recoverySent: string;
 }
 
-/** Funzione pura: un campo sconosciuto vale come nome utente. */
 export function fmcLoginFieldView(field: string, texts: FmcAuthTexts): FmcLoginFieldView {
-  // Un backend più nuovo del pacchetto: il campo di testo funziona sempre, quello email no
+  // A newer backend may send an unknown field: a text input always works, an email one does not
   if (field === 'email') {
     return {
       field: 'email',
@@ -41,18 +39,13 @@ export function fmcLoginFieldView(field: string, texts: FmcAuthTexts): FmcLoginF
   };
 }
 
-/**
- * Una sola lettura di `config/` per applicazione (sta nell'iniettore radice): più pagine che la
- * chiedono insieme condividono la stessa richiesta. Un errore non si ricorda, così la chiamata
- * dopo ci riprova.
- */
+/** One read of `config/` per app, shared by concurrent pages; a failure is not remembered. */
 @Injectable({ providedIn: 'root' })
 class LoginFieldStore {
   private readonly api = inject(FmcAuthApi);
   private confirmed: string | null = null;
   private pending: Promise<string> | null = null;
 
-  /** Il campo letto dal server; se la richiesta fallisce `email`, senza ricordarlo. */
   read(): Promise<string> {
     if (this.confirmed !== null) return Promise.resolve(this.confirmed);
     this.pending ??= this.fetch();
@@ -63,13 +56,11 @@ class LoginFieldStore {
     try {
       const config: Partial<FmcAuthConfig> | null = await firstValueFrom(this.api.config());
       const field = config?.login_field;
-      // Un 200 che non è la configurazione (backend più vecchio, l'index.html dell'app): come un
-      // errore, o resterebbe il nome utente per tutta la vita della pagina
+      // A 200 that is not the configuration (old backend, index.html) counts as a failure, not remembered
       if (typeof field !== 'string' || !field) return 'email';
       this.confirmed = field;
       return field;
     } catch {
-      // Senza risposta la pagina deve restare usabile: l'email è il default del backend
       return 'email';
     } finally {
       this.pending = null;
@@ -77,11 +68,7 @@ class LoginFieldStore {
   }
 }
 
-/**
- * Da chiamare in un contesto di iniezione. Con `FMC_LOGIN_FIELD` subito; altrimenti legge
- * `config/` una volta sola per tutta l'app, `null` finché non arriva; se fallisce vale `'email'`
- * e una chiamata successiva ci riprova.
- */
+/** Call in an injection context: `null` until the field arrives; `'email'` if the read fails. */
 export function fmcLoginField(): Signal<FmcLoginFieldView | null> {
   const texts = inject(FMC_AUTH_TEXTS);
   const given = inject(FMC_LOGIN_FIELD);

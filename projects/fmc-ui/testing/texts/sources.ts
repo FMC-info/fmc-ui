@@ -2,15 +2,10 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import * as ts from 'typescript';
 
-/*
- * Lettura dei sorgenti del pacchetto per i test sui testi: quali sono i punti di ingresso, quali
- * le classi con `@Component`, i loro modelli. I percorsi partono dalla radice del repository, la
- * cartella da cui girano i test (come `crud-style.spec.ts`).
- */
-
+// Paths start from the repository root, the folder the tests run from.
 export const PACKAGE_ROOT = 'projects/fmc-ui';
 
-/** Le cartelle dei punti di ingresso secondari: quelle con un `ng-package.json`. */
+/** Secondary entry points are the folders with an `ng-package.json`. */
 export function entryPointFolders(): string[] {
   return readdirSync(PACKAGE_ROOT, { withFileTypes: true })
     .filter(
@@ -32,7 +27,6 @@ export interface SourceFile {
   path: string;
 }
 
-/** I file `.ts` del codice del pacchetto (`<punto di ingresso>/src`), senza gli spec. */
 export function sourceFiles(): SourceFile[] {
   return entryPointFolders().flatMap((entryPoint) => {
     const src = `${PACKAGE_ROOT}/${entryPoint}/src`;
@@ -50,7 +44,7 @@ export function parseSource(
   return ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
 }
 
-/** Il valore di un letterale di stringa (anche con apici inversi, senza `${}`), o `null`. */
+/** Template literals count only without `${}`. */
 export function stringValue(node: ts.Node | undefined): string | null {
   if (!node) return null;
   if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
@@ -61,18 +55,13 @@ function propertyName(name: ts.PropertyName): string | null {
   return ts.isIdentifier(name) || ts.isStringLiteral(name) ? name.text : null;
 }
 
-/** Una classe con `@Component`, con ciò che serve per cercarvi i testi scritti fissi. */
 export interface SourceComponent {
   className: string;
-  /** Il selettore, utile per cercare il componente nel DOM di uno scenario. */
   selector: string;
   entryPoint: string;
   file: string;
-  /** Il modello scritto nel decoratore, con la riga in cui comincia; `null` se è in un file. */
   inlineTemplate: { text: string; line: number } | null;
-  /** Percorso del file `.html` del modello, se c'è. */
   templateFile: string | null;
-  /** Gli attributi fissi dell'elemento (`host: { 'aria-label': '...' }`). */
   staticHost: Record<string, string>;
 }
 
@@ -80,7 +69,6 @@ function decoratorsOf(node: ts.Node): readonly ts.Decorator[] {
   return ts.canHaveDecorators(node) ? (ts.getDecorators(node) ?? []) : [];
 }
 
-/** Le classi con `@Component` di un file, esportate o no. */
 export function componentsOfSource(file: SourceFile, text?: string): SourceComponent[] {
   const source = parseSource(file.path, text);
   const found: SourceComponent[] = [];
@@ -138,12 +126,10 @@ export function componentsOfSource(file: SourceFile, text?: string): SourceCompo
   return found;
 }
 
-/** Tutte le classi con `@Component` del codice del pacchetto, catalogo compreso. */
 export function discoverComponents(): SourceComponent[] {
   return sourceFiles().flatMap((file) => componentsOfSource(file));
 }
 
-/** Il testo del modello di un componente: scritto nel decoratore o nel file `.html`. */
 export function templateOf(component: SourceComponent): { text: string; line: number } | null {
   if (component.inlineTemplate) return component.inlineTemplate;
   if (component.templateFile)

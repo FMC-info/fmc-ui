@@ -23,11 +23,7 @@ import * as texts from '@fmc/ui/texts';
 import * as users from '@fmc/ui/users';
 import type { EntryPointModule } from './marked-texts';
 
-/**
- * Tutti i punti di ingresso del pacchetto, per nome della cartella: da qui il test legge gli
- * export (i token dei testi). Un punto di ingresso nuovo (una cartella con `ng-package.json`) si
- * aggiunge qui con un import e una riga: se manca, `texts-coverage.spec.ts` fallisce dicendo quale.
- */
+/** A new entry point must be added here, or texts-coverage.spec.ts fails naming it. */
 export const ENTRY_POINT_MODULES: Readonly<Record<string, EntryPointModule>> = {
   auth,
   catalog,

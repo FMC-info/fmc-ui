@@ -24,13 +24,11 @@ describe('FmcPasswordChecklist', () => {
   }
 
   const items = (): HTMLLIElement[] => Array.from(host.querySelectorAll('li'));
-  /** Il testo della regola, senza lo stato a voce. */
   const label = (item: HTMLElement): string => {
     const copy = item.cloneNode(true) as HTMLElement;
     copy.querySelectorAll('.sr-only').forEach((node) => node.remove());
     return copy.textContent!.replace(/\s+/g, ' ').trim();
   };
-  /** Lo stato a voce, quello che il lettore di schermo legge dopo la regola. */
   const state = (item: HTMLElement): string =>
     item.querySelector('.sr-only')?.textContent?.trim() ?? '';
 
@@ -57,7 +55,7 @@ describe('FmcPasswordChecklist', () => {
       '«ruleUnmet»',
       '«ruleUnmet»',
     ]);
-    // L'icona è solo decorazione: nascosta ai lettori di schermo
+    // The icon is decoration only
     const icons = host.querySelectorAll('li i');
     expect(icons.length).toBeGreaterThan(0);
     for (const icon of icons) expect(icon.getAttribute('aria-hidden')).toBe('true');

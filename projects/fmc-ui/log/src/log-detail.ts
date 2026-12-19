@@ -44,10 +44,7 @@ export function hasFmcLogDetail(detail: FmcLogDetailData | null | undefined): bo
 /**
  * Dettaglio di una riga del log di audit (fmc-django): azione, descrizione, tabella delle
  * modifiche (prima e dopo) e istantanea dei dati. Solo presentazione: la pagina della lista resta
- * del progetto. I titoli della tabella vengono da `FMC_LOG_TEXTS` (default in inglese, tradotto
- * dal progetto con il token); gli input `changesLabel`, `fieldLabel`, `oldLabel` e `newLabel` li
- * cambiano per un componente solo. I valori arrivano già oscurati dal backend (`[REDACTED]`): qui
- * non si filtra niente.
+ * del progetto. I valori arrivano già oscurati dal backend (`[REDACTED]`): qui non si filtra niente.
  */
 @Component({
   selector: 'fmc-log-detail',
@@ -105,7 +102,7 @@ export function hasFmcLogDetail(detail: FmcLogDetailData | null | undefined): bo
   `,
 })
 export class FmcLogDetail {
-  // Dichiarato prima degli input: i suoi valori sono i default dei titoli
+  // G03: default texts from the token; declared before the inputs that read it
   private readonly texts = inject(FMC_LOG_TEXTS);
 
   readonly detail = input.required<FmcLogDetailData>();

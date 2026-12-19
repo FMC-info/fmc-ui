@@ -31,7 +31,6 @@ describe('isFmcPasswordChangeRequired', () => {
   });
 
   it('is false for another status, even with the same code', () => {
-    // Un 401 vuol dire «non collegato»: il cambio obbligato esiste solo a sessione aperta
     expect(isFmcPasswordChangeRequired(failure(401, { code: 'password_change_required' }))).toBe(
       false,
     );
@@ -88,7 +87,6 @@ describe('fmcMustChangePassword', () => {
   });
 
   it('does not treat other truthy values as true', () => {
-    // Solo il booleano `true` manda alla pagina del cambio: «true» come testo o `1` no
     for (const flag of ['true', 'yes', 1, {}, []]) {
       expect(fmcMustChangePassword({ password_change_required: flag })).toBe(false);
     }

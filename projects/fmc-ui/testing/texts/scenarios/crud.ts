@@ -3,15 +3,6 @@ import type { FmcFormMetadata } from '@fmc/ui/meta-form';
 import type { Scenario, ScenarioContext } from '../scenario';
 import { captureDownloads, choose, must, mustAll, typeInto } from './helpers';
 
-/*
- * La pagina di gestione: elenco in attesa, con righe, vuoto e non caricato; filtri di ogni tipo
- * con «Reset» spento e acceso; paginatore con il salto a pagina e il suo errore; form in finestra
- * (nuovo, «chiudere senza salvare?», errori del server, salvato); dettaglio; eliminazione con
- * attesa, errore e riuscita; azioni di riga con e senza conferma; download che fallisce; i toast.
- * Titoli, etichette e dati della configurazione sono marcati; i testi della pagina sono quelli di
- * FMC_CRUD_TEXTS (e della tabella, del paginatore, del form e delle finestre).
- */
-
 interface Row {
   id: number;
   name: string;
@@ -76,7 +67,6 @@ const METADATA: FmcFormMetadata = {
 const isList = (r: { method: string; url: string }) =>
   r.method === 'GET' && r.url === 'api/clients/';
 
-/** Le richieste della pagina, con la risposta del server. */
 function server(ctx: ScenarioContext) {
   return {
     async list(rows: Row[], count = rows.length): Promise<void> {
@@ -103,7 +93,6 @@ const crudPage: Scenario = {
   async run(ctx) {
     const api = server(ctx);
 
-    // Un elenco che non si carica, poi uno vuoto
     let fixture = await ctx.mount(FmcCrudPage, { config: CONFIG });
     await ctx.check('loading the list');
     await api.failList();
@@ -115,11 +104,10 @@ const crudPage: Scenario = {
     await ctx.check('an empty list');
     fixture.destroy();
 
-    // La pagina con le righe
     fixture = await ctx.mount(FmcCrudPage, { config: CONFIG });
     const root = fixture.nativeElement as HTMLElement;
     const row = (index: number) => mustAll(root, 'tbody tr.fmc-table-row')[index];
-    // Nell'ordine in cui la pagina li disegna: le azioni della configurazione, poi quelle proprie
+    // Same order the page draws them: configured actions, then its own
     const actions = (index: number) =>
       mustAll<HTMLButtonElement>(row(index), 'button.fmc-row-action');
     const ACTION = { reset: 0, ping: 1, note: 2, view: 3, copy: 4, edit: 5, delete: 6 };
@@ -135,7 +123,6 @@ const crudPage: Scenario = {
     must<HTMLButtonElement>(root, '.fmc-paginator-goto-button').click();
     await ctx.check('the page jump refused a page out of range');
 
-    // Il form: nuovo, chiusura con modifiche, errore del server, salvato
     must<HTMLButtonElement>(root, '.fmc-crud-new').click();
     await ctx.settle();
     ctx.http.expectOne({ method: 'OPTIONS', url: 'api/clients/' }).flush(METADATA);
@@ -160,7 +147,6 @@ const crudPage: Scenario = {
     await api.list(ROWS, 600);
     await ctx.check('saved: the dialog is closed and a toast says so');
 
-    // La modifica di un record: il titolo è un altro; senza modifiche si chiude subito
     actions(0)[ACTION.edit].click();
     await ctx.settle();
     ctx.http.expectOne({ method: 'OPTIONS', url: 'api/clients/1/' }).flush(METADATA);
@@ -170,7 +156,6 @@ const crudPage: Scenario = {
     must<HTMLButtonElement>(root, '.fmc-meta-cancel').click();
     await ctx.settle();
 
-    // Il dettaglio in sola lettura
     actions(0)[ACTION.view].click();
     await ctx.settle();
     must(root, 'dialog[open] .fmc-crud-detail-item');
@@ -178,7 +163,6 @@ const crudPage: Scenario = {
     mustAll<HTMLButtonElement>(root, '.fmc-dialog-close').at(-1)?.click();
     await ctx.settle();
 
-    // Eliminazione: domanda, attesa, errore con dettaglio, errore senza, riuscita
     actions(0)[ACTION.delete].click();
     await ctx.settle();
     must(root, 'fmc-confirm-dialog dialog[open]');
@@ -199,7 +183,6 @@ const crudPage: Scenario = {
     await api.list(ROWS, 600);
     await ctx.check('deleted: a toast says so');
 
-    // Azione con conferma, poi senza conferma
     actions(0)[ACTION.reset].click();
     await ctx.settle();
     must(root, 'fmc-confirm-dialog dialog[open]');
@@ -221,13 +204,12 @@ const crudPage: Scenario = {
     await api.refuse({ method: 'POST', url: 'api/clients/1/ping/' }, {}, 500);
     await ctx.check('an action without confirmation failed: an error toast');
 
-    // Il file di una colonna che non si scarica
     must<HTMLButtonElement>(row(0), '.fmc-cell-download').click();
     await ctx.settle();
     await api.refuse({ method: 'GET', url: 'api/clients/1/download/' }, new Blob(['x']), 500);
     await ctx.check('the download failed: an error toast');
 
-    // Il file arriva ma il server non dice come si chiama: il nome lo dà il pacchetto
+    // The server sends no file name: the package supplies it
     const downloads = captureDownloads();
     try {
       must<HTMLButtonElement>(row(0), '.fmc-cell-download').click();

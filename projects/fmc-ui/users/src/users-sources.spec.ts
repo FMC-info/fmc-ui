@@ -1,14 +1,13 @@
 /// <reference types="node" />
 import { readdirSync, readFileSync } from 'node:fs';
 
-// Regole che si leggono nei sorgenti, non nel comportamento: nessuna dipendenza dalle rotte (il
-// pacchetto non le conosce) e nessun posto dove una password provvisoria potrebbe restare
+// Source rules: no dependency on routes and no place where a temporary password could stay
 const FOLDER = 'projects/fmc-ui/users/src';
 
 const sources = readdirSync(FOLDER)
   .filter((name) => name.endsWith('.ts') && !name.endsWith('.spec.ts') && name !== 'test-texts.ts')
   .map((name) => ({ name, text: readFileSync(`${FOLDER}/${name}`, 'utf8') }))
-  // Senza i commenti, che parlano di ciò che il codice non fa
+  // Comments are stripped: they talk about what the code does not do
   .map(({ name, text }) => ({
     name,
     code: text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, ''),

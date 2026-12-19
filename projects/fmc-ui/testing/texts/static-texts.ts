@@ -22,15 +22,10 @@ import {
 import * as ts from 'typescript';
 import { parseSource, stringValue, type SourceComponent } from './sources';
 
-/*
- * Controllo statico dei sorgenti (G03): niente testo scritto fisso in un modello e niente testo
- * come valore di default di un `input()`. Complementare a quello a run time di
- * `texts-coverage.spec.ts`: questo vede anche ciò che nessuno scenario mostra.
- */
+// G03 static check: it also sees what no scenario shows, unlike texts-coverage.spec.ts.
 
 const HAS_LETTERS = /\p{L}/u;
 
-/** Gli attributi (statici o legati) che si leggono come testo, e gli input dei componenti che lo sono. */
 export const TEXT_ATTRIBUTE_NAMES: ReadonlySet<string> = new Set([
   'aria-label',
   'title',
@@ -44,7 +39,7 @@ export const TEXT_ATTRIBUTE_NAMES: ReadonlySet<string> = new Set([
   'aria-placeholder',
   'aria-braillelabel',
   'aria-brailleroledescription',
-  // Input dei componenti del pacchetto che prendono un testo da mostrare
+  // Component inputs that take a text to show
   'header',
   'heading',
   'help',
@@ -55,7 +50,6 @@ export const TEXT_ATTRIBUTE_NAMES: ReadonlySet<string> = new Set([
 ]);
 
 export interface StaticFinding {
-  /** `file:line` (la riga del modello dentro il file). */
   at: string;
   owner: string;
   kind: 'text' | 'attribute' | 'literal' | 'parse error' | 'input';
@@ -65,16 +59,9 @@ export interface StaticFinding {
 export const formatFinding = (finding: StaticFinding): string =>
   `  ${finding.at}  ${finding.owner}  ${finding.kind}: ${JSON.stringify(finding.text)}`;
 
-// ── Modelli ─────────────────────────────────────────────────────────────────────
-
 const OUTPUT_OPERATORS = new Set(['+', '??', '||', '&&']);
 
-/**
- * Le stringhe che un'espressione può dare in uscita, cioè quelle che finirebbero a schermo: i due
- * rami di `a ? 'x' : 'y'`, i lati di `??`, `||`, `&&` e `+`, il primo termine di una pipe, il testo
- * fra le parentesi graffe (`Totale: {{ n }}`). Non lo sono gli argomenti di una chiamata, i
- * confronti, le chiavi, i formati di una pipe (`date: 'short'`): sono nomi, non testi.
- */
+/** Only strings that reach the screen: call arguments, comparisons, keys and pipe formats are names. */
 export function outputStrings(ast: AST): string[] {
   if (ast instanceof ASTWithSource) return outputStrings(ast.ast);
   if (ast instanceof LiteralPrimitive) return typeof ast.value === 'string' ? [ast.value] : [];
@@ -101,7 +88,7 @@ export function outputStrings(ast: AST): string[] {
 class FixedTextVisitor extends TmplAstRecursiveVisitor {
   readonly findings: { line: number; kind: StaticFinding['kind']; text: string }[] = [];
 
-  /** `text` è ciò che si mostra (le lettere si cercano qui); `shown` come si scrive nel rapporto. */
+  /** Letters are searched in `text`; `shown` is how the report prints it. */
   private add(line: number, kind: StaticFinding['kind'], text: string, shown = text.trim()): void {
     if (HAS_LETTERS.test(text)) this.findings.push({ line, kind, text: shown });
   }
@@ -146,7 +133,6 @@ class FixedTextVisitor extends TmplAstRecursiveVisitor {
   }
 }
 
-/** I testi scritti fissi in un modello; `lineOffset` è la riga in cui comincia dentro il file. */
 export function fixedTextsInTemplate(
   template: string,
   owner: string,
@@ -174,10 +160,7 @@ export function fixedTextsInTemplate(
   ];
 }
 
-/**
- * Gli attributi dell'elemento (`host`) che sono testi: quelli fissi (`'aria-label': '...'`) e i
- * letterali dentro quelli legati (`'[attr.aria-label]': "open() ? 'Close' : …"`).
- */
+/** Fixed host attributes and the literals inside bound ones (`'[attr.aria-label]': "a ? 'x' : …"`). */
 export function fixedTextsInHost(component: SourceComponent): StaticFinding[] {
   return Object.entries(component.staticHost).flatMap(([key, value]) => {
     const bound = /^\[(?:attr\.)?([\w-]+)\]$/.exec(key);
@@ -196,13 +179,7 @@ export function fixedTextsInHost(component: SourceComponent): StaticFinding[] {
   });
 }
 
-// ── Input ───────────────────────────────────────────────────────────────────────
-
-/**
- * Gli `input()` con un letterale che non è un testo: larghezze CSS, varianti, tipo di un
- * `<input>`... `Classe.input` → il valore atteso. Se il valore cambia (o diventa un testo), il
- * test fallisce e chi lo cambia deve guardare questa lista.
- */
+/** `Class.input` to its expected non-text value: a changed value fails the test on purpose. */
 export const TECHNICAL_INPUTS: Readonly<Record<string, { value: string; why: string }>> = {
   'FmcChart.type': { value: 'bar', why: 'chart type, a name of Chart.js' },
   'FmcChart.height': { value: '320px', why: 'CSS height' },
@@ -222,14 +199,12 @@ export const TECHNICAL_INPUTS: Readonly<Record<string, { value: string; why: str
 
 export interface InputFinding {
   at: string;
-  /** `Classe.input`. */
   key: string;
   value: string;
-  /** `unlisted`: un testo non previsto; `changed`: nell'elenco con un altro valore. */
+  /** `unlisted` is an unexpected text; `changed` is listed with another value. */
   problem: 'unlisted' | 'changed';
 }
 
-/** Le costanti di stringa del file (`const LABEL = 'Close'`), per seguire `input(LABEL)`. */
 function stringConstants(source: ts.SourceFile): Map<string, string> {
   const constants = new Map<string, string>();
   for (const statement of source.statements) {
@@ -244,7 +219,6 @@ function stringConstants(source: ts.SourceFile): Map<string, string> {
   return constants;
 }
 
-/** Gli `input()` e `model()` con un letterale con lettere che non sono nell'elenco dei tecnici. */
 export function fixedInputsIn(
   path: string,
   text?: string,

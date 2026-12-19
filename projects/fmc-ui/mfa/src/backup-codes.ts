@@ -74,7 +74,7 @@ import { FMC_MFA_BASE_STYLES } from './mfa-styles';
 })
 export class FmcMfaBackupCodes {
   readonly codes = input.required<string[]>();
-  /** Testi da cambiare rispetto a `FMC_MFA_TEXTS_TOKEN`: vincono sul token, voce per voce. */
+  /** Partial texts: they win over `FMC_MFA_TEXTS_TOKEN`, key by key. */
   readonly texts = input<Partial<FmcMfaTexts> | null>(null);
   readonly done = output<void>();
 

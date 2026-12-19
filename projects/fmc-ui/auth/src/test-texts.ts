@@ -1,10 +1,6 @@
 import { FMC_AUTH_TEXTS_EN, type FmcAuthTexts } from '@fmc/ui/texts';
 
-/**
- * Solo per gli spec. Testi di prova: ogni valore diventa `«chiave»` (con ` {min}` accodato dove
- * il testo inglese ha il segnaposto), così un test riconosce da quale chiave arriva un testo e
- * trova subito quelli scritti nel componente invece di prenderli dal token.
- */
+/** Specs only: every text becomes `«key»`, so a test spots a text typed in the component. */
 export function markedTexts<T extends object>(base: T): T {
   return Object.fromEntries(
     Object.entries(base).map(([key, value]) => [
@@ -16,7 +12,7 @@ export function markedTexts<T extends object>(base: T): T {
 
 export const MARKED_AUTH_TEXTS: FmcAuthTexts = markedTexts(FMC_AUTH_TEXTS_EN);
 
-/** Tutto il testo visibile o letto da un lettore di schermo (testo e attributi), senza i `«...»`. */
+/** All visible or screen-reader text (content and attributes) left once the `«...»` marks are removed. */
 export function textOutsideMarks(host: HTMLElement): string[] {
   const left: string[] = [];
   const check = (text: string | null | undefined): void => {

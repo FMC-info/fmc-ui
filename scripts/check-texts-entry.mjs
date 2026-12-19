@@ -1,7 +1,4 @@
-// Checks the built @fmc/ui/texts entry point (run it after `npm run build`):
-// 1. the file exists and imports nothing but @angular/core (static, dynamic and re-exports);
-// 2. it holds no component or directive (it is only tokens, types and defaults);
-// 3. no other entry point creates a token of texts: they import it from @fmc/ui/texts.
+// G03: run after `npm run build`; a project imports @fmc/ui/texts in its initial bundle, so it must stay light
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
 const FESM = new URL('../dist/fmc/ui/fesm2022/', import.meta.url);

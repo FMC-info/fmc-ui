@@ -24,14 +24,9 @@ import {
 import { classesWithoutScenario, COVERED_BY, EXEMPT, SCENARIOS } from './scenarios';
 import { discoverComponents, entryPointFolders, type SourceComponent } from './sources';
 
-/*
- * G03: nessun testo scritto fisso in un componente. Ogni scenario monta un componente con i token
- * di testi al posto dei default (ogni stringa diventa «TOKEN.chiave») e dati marcati ‹così›; tolti
- * i marcatori, nel DOM di ogni stato non deve restare nessuna lettera. Le lettere che restano sono
- * testi scritti dentro il componente. Per un componente nuovo vedi `scenarios/index.ts`.
- */
+// G03 run-time check: letters left after stripping the markers are texts written in a component.
 
-// Componenti finti, per provare che il controllo sa fallire
+// Fake components prove that the check can fail
 @Component({
   selector: 'fmc-fake-text',
   template: '<p>Save the form</p>',
@@ -56,11 +51,7 @@ class FakeToken {
   protected readonly texts = inject(FMC_TABLE_TEXTS);
 }
 
-/**
- * Testi dei token che non stanno mai in una pagina e che nessuno stato può mostrare: la chiave e
- * il motivo. Tenerla corta: un testo nuovo che non si vede in nessuno stato è uno stato da
- * aggiungere a uno scenario, non una voce di questa lista.
- */
+/** Keep it short: a text never shown is a state to add to a scenario, not an entry here. */
 const NOT_IN_THE_PAGE: Readonly<Record<string, string>> = {};
 
 const fake = (component: string, type: new () => unknown): Scenario => ({
@@ -108,7 +99,7 @@ describe('texts in the components (G03), at run time', () => {
           'FMC_REORDER_TEXTS',
         ]),
       );
-      // Non sono testi: formati, loader, base degli indirizzi...
+      // Not texts: formats, loaders, address bases...
       expect(names).not.toContain('FMC_TABLE_FORMATS');
       expect(names.some((name) => !name.includes('_TEXTS'))).toBe(false);
       expect(new Set(tokens.map((token) => token.token)).size).toBe(tokens.length);
@@ -216,7 +207,7 @@ describe('texts in the components (G03), at run time', () => {
       expect(fixedTextIn('820 B · 12 KB · 1,5 MB')).toBeNull();
       expect(fixedTextIn('Gennaiox')).not.toBeNull();
       expect(fixedTextIn('Domani')).not.toBeNull();
-      // L'unità vale dopo un numero, non da sola
+      // The unit counts after a number, not alone
       expect(fixedTextIn('MB')).not.toBeNull();
     });
 
@@ -306,8 +297,7 @@ describe('texts in the components (G03), at run time', () => {
     it('are all taken from a token, in every state of every component', () => {
       const byComponent = new Map(reports.map((report) => [report.component, report]));
 
-      // Ogni scenario deve davvero mostrare il suo componente, e chi è «coperto da» un altro
-      // deve stare nel DOM di quello
+      // A component «covered by» another scenario must be in that scenario's DOM
       const problems = reports.flatMap((report) => report.problems);
       for (const report of reports) {
         if (!report.mounted.has(report.component)) {
@@ -339,7 +329,7 @@ describe('texts in the components (G03), at run time', () => {
         (key) => !shown.has(key) && !(key in NOT_IN_THE_PAGE),
       );
       expect(never, 'texts of the tokens that no state of any scenario shows').toEqual([]);
-      // Nessuna voce dell'elenco delle eccezioni è diventata inutile
+      // No entry of the exceptions list has become useless
       const known = new Set(tokenKeys(tokens));
       expect(
         Object.keys(NOT_IN_THE_PAGE).filter((key) => !known.has(key) || shown.has(key)),

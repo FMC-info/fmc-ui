@@ -68,17 +68,14 @@ const openingHours: Scenario = {
     await ctx.check('errors of the server on a day and on an interval');
     host.server.set(null);
 
-    // Copia di un giorno su altri: il riquadro, poi l'annuncio a copia fatta
     mustAll<HTMLButtonElement>(root, '.fmc-hours-copy-trigger')[0].click();
     await ctx.check('the copy panel');
     mustAll<HTMLButtonElement>(root, '.fmc-hours-link')[0].click();
-    // «Copia» si accende dopo la scelta dei giorni
     await ctx.settle();
     must<HTMLButtonElement>(root, '.fmc-hours-action-primary').click();
     await ctx.settle();
     await ctx.check('copied: announced');
 
-    // Un intervallo tolto
     mustAll<HTMLButtonElement>(root, '.fmc-hours-remove')[0].click();
     await ctx.settle();
     await ctx.check('an interval removed: announced');

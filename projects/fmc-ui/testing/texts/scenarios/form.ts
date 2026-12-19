@@ -22,14 +22,7 @@ import { NEVER, of, throwError, type Observable } from 'rxjs';
 import type { Scenario } from '../scenario';
 import { choose, chooseFiles, halfWritten, must, typeInto } from './helpers';
 
-/*
- * I campi del form. Ogni scenario mostra un tipo di campo in tutti i suoi stati: aiuto, fumetto,
- * segnaposto, obbligatorio, ogni errore che il campo sa scrivere (a campo toccato), errore del
- * server, disabilitato, sola lettura. Le etichette e i dati sono marcati ‹così›; i testi dei campi
- * (errori, «Select…», pulsanti) non si passano: sono quelli di FMC_FORM_TEXTS.
- */
-
-// ── Testo, testo lungo, numero ───────────────────────────────────────────────────
+// Field texts (errors, «Select…», buttons) are not passed: they come from FMC_FORM_TEXTS (G03).
 
 @Component({
   imports: [ReactiveFormsModule, FmcTextField],
@@ -131,8 +124,6 @@ class NumberHost {
   });
 }
 
-// ── Data e ora ───────────────────────────────────────────────────────────────────
-
 @Component({
   imports: [ReactiveFormsModule, FmcDateField],
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -205,8 +196,6 @@ class TimeHost {
     half: new FormControl<string | null>(null),
   });
 }
-
-// ── Scelte ───────────────────────────────────────────────────────────────────────
 
 const ONE_TWO: FmcOption<number>[] = [
   { value: 1, label: '‹One›' },
@@ -368,8 +357,6 @@ class PasswordHost {
 })
 class GroupHost {}
 
-// ── File ─────────────────────────────────────────────────────────────────────────
-
 @Component({
   imports: [ReactiveFormsModule, FmcFileField],
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -407,8 +394,6 @@ class FileHost {
     req: new FormControl<File | null>(null, Validators.required),
   });
 }
-
-// ── Campi con ricerca ────────────────────────────────────────────────────────────
 
 const CITIES: FmcOption<number>[] = [
   { value: 1, label: '‹Roma›' },
@@ -491,8 +476,6 @@ class SearchHost {
     wait: new FormControl<string | null>(null),
   });
 }
-
-// ── Scenari ──────────────────────────────────────────────────────────────────────
 
 const textField: Scenario = {
   component: 'FmcTextField',
@@ -601,7 +584,7 @@ const fieldGroup: Scenario = {
 const fileField: Scenario = {
   component: 'FmcFileField',
   async run(ctx) {
-    // jsdom non crea indirizzi per le anteprime
+    // jsdom creates no object URLs for previews
     const original = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
     URL.createObjectURL = (blob: Blob | MediaSource) => `blob:${(blob as File).name}`;
     URL.revokeObjectURL = () => undefined;
@@ -670,7 +653,7 @@ const addressField: Scenario = {
     for (const id of ['ad-hit', 'ad-none', 'ad-down', 'ad-wait']) {
       typeInto(must<HTMLInputElement>(root, `#${id}`), '‹via›');
     }
-    // Il campo aspetta una pausa dall'ultimo tasto prima di chiedere i suggerimenti
+    // The field waits for a pause after the last key before asking for suggestions
     await ctx.check('searching');
     await ctx.wait(300);
     await ctx.check('results, no results, service not available, still searching');
@@ -693,7 +676,7 @@ export const formScenarios: readonly Scenario[] = [
   addressField,
 ];
 
-/** Componenti che i campi montano da sé: la classe → lo scenario che li mostra. */
+/** Components the fields mount by themselves: class name to the scenario that shows it. */
 export const formCoveredBy: Readonly<Record<string, string>> = {
   FmcFieldFrame: 'FmcTextField',
   FmcFieldTip: 'FmcTextField',

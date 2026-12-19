@@ -39,7 +39,6 @@ describe('fmcLoginFieldView', () => {
   });
 
   it('treats an unknown field as the username', () => {
-    // Un backend più nuovo del pacchetto: il campo di testo funziona sempre, quello email no
     expect(fmcLoginFieldView('phone', MARKED_AUTH_TEXTS)).toEqual(
       fmcLoginFieldView('username', MARKED_AUTH_TEXTS),
     );
@@ -54,7 +53,7 @@ describe('fmcLoginFieldView', () => {
   it('answers the username recovery with a text that reveals nothing about the user', () => {
     const view = fmcLoginFieldView('username', FMC_AUTH_TEXTS_EN);
     expect(view.recoverySent).toBe(FMC_AUTH_TEXTS_EN.recoveryUsernameSent);
-    // Rimanda all'amministratore e non promette una mail: l'utente può non averla
+    // Points to the administrator and promises no email: the user may have none
     expect(view.recoverySent).toMatch(/administrator/i);
     expect(view.recoverySent).not.toMatch(/\b(exists?|registered|not found|unknown|sent to)\b/i);
     expect(view.recoverySent).not.toBe(fmcLoginFieldView('email', FMC_AUTH_TEXTS_EN).recoverySent);
@@ -83,7 +82,7 @@ describe('fmcLoginField', () => {
   }
 
   const read = () => TestBed.runInInjectionContext(() => fmcLoginField());
-  /** Lascia finire le promesse e le sottoscrizioni dopo il flush. */
+  /** Lets promises and subscriptions finish after the flush. */
   const settle = () => new Promise<void>((resolve) => setTimeout(resolve));
 
   afterEach(() => http.verify());
@@ -129,7 +128,6 @@ describe('fmcLoginField', () => {
     setup();
     const first = read();
     const second = read();
-    // expectOne fallisce se le richieste sono due
     http.expectOne(URL_CONFIG).flush({ login_field: 'username' });
     await settle();
     expect(first()?.field).toBe('username');
@@ -161,7 +159,7 @@ describe('fmcLoginField', () => {
   });
 
   it('treats an answer without a login_field as a failure, and does not remember it', async () => {
-    // Un 200 che non è la configurazione: un backend più vecchio o l'index.html dell'app
+    // A 200 that is not the configuration: an older backend or the app's index.html
     for (const body of [{}, { login_field: null }, { login_field: '' }, null, []]) {
       TestBed.resetTestingModule();
       setup();

@@ -61,8 +61,7 @@ jobs:
         run: npm install ../fmc-ui-*.tgz "chart.js@^4" "qrcode@^1.5"
       - name: Give the texts at the application level from @fmc/ui/texts and build
         working-directory: compat
-        # A project gives its texts in app.config.ts: they must not bring the components with them.
-        # First the proof that the texts are where the check looks, then that no component is.
+        # G03: the first grep proves the texts are in main-*.js, or the second one would pass by itself
         run: |
           config=src/app/app.config.ts
           grep -q "providers: \[" "$config"

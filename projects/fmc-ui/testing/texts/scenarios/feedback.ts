@@ -17,7 +17,7 @@ const toast: Scenario = {
     await ctx.check('empty');
     const service = TestBed.inject(FmcToastService);
     for (const severity of ['success', 'info', 'warn', 'error'] as const) {
-      // `life: 0` li lascia finché non si chiudono: nessun timer in sospeso
+      // `life: 0` keeps toasts open: no pending timer
       service.add({ severity, summary: `‹Summary ${severity}›`, detail: '‹Detail›', life: 0 });
     }
     await ctx.check('one toast of each severity, with a detail');

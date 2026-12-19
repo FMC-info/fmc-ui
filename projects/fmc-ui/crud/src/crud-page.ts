@@ -154,7 +154,7 @@ export class FmcCrudPage<T extends object = object> {
   readonly editRequested = output<T>();
   /** Con `externalForm`: la copia di una riga come nuovo record. */
   readonly copyRequested = output<T>();
-  /** Con `externalDelete`: l'eliminazione di una riga. */
+  /** With `externalDelete`: deleting a row. */
   readonly removeRequested = output<T>();
   /** Un'azione di riga senza `action`: la esegue chi ospita la pagina. */
   readonly rowAction = output<FmcRowActionEvent<T>>();
@@ -276,12 +276,9 @@ export class FmcCrudPage<T extends object = object> {
     prefill: Record<string, unknown> | null;
   } | null>(null);
   protected readonly formDirty = signal(false);
-  /**
-   * Il form aperto ha modifiche non salvate: lo legge chi ospita la pagina per il guard delle
-   * modifiche (`fmcTrackUnsavedChanges`), che la pagina non registra da sé.
-   */
+  /** U29: the host reads it for `fmcTrackUnsavedChanges`; the page does not register it itself. */
   readonly unsavedChanges = this.formDirty.asReadonly();
-  // Un signal e non una chiamata nel template: un elenco nuovo a ogni disegno ricostruirebbe il form
+  // A computed, not a template call: a new array on every render would rebuild the form
   protected readonly formLocked = computed<readonly string[]>(() => {
     const form = this.config().form;
     const own = form?.lockedFields ?? [];
@@ -385,12 +382,9 @@ export class FmcCrudPage<T extends object = object> {
     });
   }
 
-  /**
-   * Ricarica l'elenco com'è (stessi filtri, stessa pagina). Con `restoreFocus`, per chi ha eseguito
-   * da sé un'azione di riga: se il suo pulsante sparisce con le righe nuove il focus va su «Nuovo»
-   * o sulla tabella, mai sul corpo della pagina.
-   */
+  /** Ricarica l'elenco com'è (stessi filtri, stessa pagina). */
   reload(options: { restoreFocus?: boolean } = {}): void {
+    // For hosts that ran a row action themselves: if its button vanishes, focus goes to "New" or the table
     if (options.restoreFocus) this.focusAfterLoad = 'restore';
     this.reloadTick.update((n) => n + 1);
   }
@@ -416,7 +410,7 @@ export class FmcCrudPage<T extends object = object> {
     return fmcTableFormat(template, { label: filter.label });
   }
 
-  /** Un filtro di testo (`text`, `search`) parte dopo una pausa dall'ultimo tasto; gli altri subito. */
+  /** Un filtro di testo parte dopo una pausa dall'ultimo tasto; gli altri subito. */
   protected setFilter(key: string, value: unknown, immediate: boolean): void {
     const text = value === null || value === undefined ? '' : String(value);
     this.filterValues.update((values) => ({ ...values, [key]: text }));
@@ -526,9 +520,8 @@ export class FmcCrudPage<T extends object = object> {
   /**
    * Chiusa la finestra il focus torna a chi l'ha aperta (lo fa la finestra); se non c'è più (la riga
    * si è ridisegnata o eliminata), a «Nuovo» o, senza, alla tabella: mai al corpo della pagina.
-   * Pubblico per chi ospita finestre sue (la pagina degli utenti): a finestra chiusa chiama questo,
-   * che non fa niente se il focus è già al suo posto.
    */
+  // Public: hosts with their own dialogs (the users page) call it when theirs closes
   restoreFocus(): void {
     if (this.focusIsLost()) this.focusStart(true);
   }

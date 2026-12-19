@@ -244,7 +244,7 @@ export class FmcMfaSetup {
   /** Ticket di configurazione del login; vuoto per l'utente collegato. */
   readonly ticket = input<string | null>(null);
   readonly methods = input<FmcMfaMethod[]>(['totp', 'passkey']);
-  /** Testi da cambiare rispetto a `FMC_MFA_TEXTS_TOKEN`: vincono sul token, voce per voce. */
+  /** Partial texts: they win over `FMC_MFA_TEXTS_TOKEN`, key by key. */
   readonly texts = input<Partial<FmcMfaTexts> | null>(null);
 
   readonly done = output<void>();

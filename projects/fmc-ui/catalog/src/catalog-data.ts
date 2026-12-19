@@ -584,7 +584,7 @@ export const CRUD_FILTERED: FmcCrudConfig<CatalogRow> = {
   newLabel: 'New customer',
   columns: CRUD_COLUMNS,
   filters: [
-    // Ricerca libera (U27): si vede solo il segnaposto, che dà anche il nome al campo
+    // U27: only the placeholder shows, and it also names the field
     { key: 'search', label: 'Search', type: 'search', placeholder: 'Search by name, city or code' },
     { key: 'status', label: 'Status', type: 'select', options: STATUS_CHOICES },
     { key: 'date_from', label: 'Customer since', type: 'date' },
@@ -646,8 +646,6 @@ export const CRUD_EMBEDDED: FmcCrudConfig<CatalogRow> = {
 /** I filtri che la pagina che ospita l'elenco incorporato dà con `externalFilters`. */
 export const EMBEDDED_FILTERS: Readonly<Record<string, string>> = { status: 'active' };
 
-// ── Utenti e cambio obbligato della password ───────────────────────────────────
-
 const USERS_PATH = 'catalog/users/';
 
 const catalogUser = (id: number, username: string, over: Partial<FmcUserRow> = {}): FmcUserRow => ({
@@ -661,7 +659,7 @@ const catalogUser = (id: number, username: string, over: Partial<FmcUserRow> = {
   ...over,
 });
 
-/** Chi è collegato è «anna», che non è superuser: si vedono le azioni spente con il motivo (UI65). */
+// The signed-in user is "anna", not a superuser: disabled actions show their reason (UI65)
 export const CURRENT_USER: FmcCurrentUser = { id: 1 };
 export const USERS: readonly FmcUserRow[] = [
   catalogUser(1, 'anna', { email: 'anna@example.com' }),
@@ -683,12 +681,11 @@ const USERS_META: FmcFormMetadata = {
   },
 };
 
-/** Una password provvisoria inventata, con la forma di quelle di fmc-django. */
 const sampleTemporary = () => ({
   temporary_password: ['Demo', 'only', 'n0t', 'Real'].join('-'),
 });
 
-/** `FmcAuthApi` finto: il cambio della password riesce sempre, senza richieste. */
+/** Fake `FmcAuthApi`: the password change always succeeds, with no requests. */
 export const CATALOG_AUTH_API: Pick<FmcAuthApi, 'config' | 'setPassword'> = {
   config: () => of({ login_field: 'username' }),
   setPassword: () => of(undefined),
@@ -696,9 +693,8 @@ export const CATALOG_AUTH_API: Pick<FmcAuthApi, 'config' | 'setPassword'> = {
 
 /**
  * `FmcCrudApi` finto del catalogo: risponde subito (niente rete) con le righe di `ROWS`, filtrate per
- * `search`, `status` e `date_from`, ordinate per `ordering` e divise in pagine, e con gli utenti di
- * `USERS`. Il catalogo lo fornisce al posto di quello su `HttpClient`, così non serve
- * `provideHttpClient`.
+ * `search`, `status` e `date_from`, ordinate per `ordering` e divise in pagine. Il catalogo lo
+ * fornisce al posto di quello su `HttpClient`, così non serve `provideHttpClient`.
  */
 @Injectable()
 export class FmcCatalogCrudApi extends FmcCrudApi {

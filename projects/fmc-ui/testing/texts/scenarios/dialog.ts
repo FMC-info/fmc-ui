@@ -11,8 +11,7 @@ import {
 import type { Scenario } from '../scenario';
 import { must } from './helpers';
 
-// I testi dei pulsanti e della X non si passano: sono quelli del componente, cioè dei token.
-// Si passano solo i dati (titolo, messaggio), marcati.
+// Button and close texts come from the tokens: only data (title, message) is passed, marked.
 
 @Component({
   imports: [FmcDialog],
@@ -118,7 +117,6 @@ const formDialog: Scenario = {
     await ctx.check('open');
     host.dirty.set(true);
     await ctx.settle();
-    // Esc con modifiche non salvate: la domanda «chiudere senza salvare?»
     host.dialog().requestClose('escape');
     await ctx.settle();
     must(fixture.nativeElement, '.fmc-form-dialog-confirm dialog[open] .fmc-form-dialog-keep');

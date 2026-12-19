@@ -137,11 +137,7 @@ export interface FmcTableOptions<T extends object = object> {
   canCopy?: FmcRowPredicate<T>;
   canEdit?: FmcRowPredicate<T>;
   canDelete?: FmcRowPredicate<T>;
-  /**
-   * Il motivo per cui la riga non si può modificare o eliminare, come `disabledReason` di
-   * `FmcRowAction`: con il testo il pulsante resta, spento, e dice il perché (UI65); `null` = si può.
-   * Vale solo dove `canEdit` o `canDelete` mostrano il pulsante.
-   */
+  /** Why the row cannot be edited or deleted (UI65): the button stays, disabled, with the reason. */
   editDisabledReason?: (row: T) => string | null;
   deleteDisabledReason?: (row: T) => string | null;
   rowActions?: readonly FmcRowAction<T>[];

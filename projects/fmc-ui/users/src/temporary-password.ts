@@ -13,31 +13,18 @@ import { FmcDialog } from '@fmc/ui/dialog';
 import { fmcTableFormat } from '@fmc/ui/table';
 import { FMC_USERS_TEXTS } from '@fmc/ui/texts';
 
-/*
- * La finestra della password provvisoria: si mostra una volta sola e non resta da nessuna parte.
- * La password arriva solo dall'input `password` di chi ospita la finestra; qui dentro nessun
- * segnale la ricopia. Alla richiesta di chiusura (Esc, X, «Chiudi») la finestra la toglie subito
- * dalla vista, anche se chi ospita tarda a toglierla dall'input, e a distruzione avvenuta non la
- * mostra più. Il clic fuori non chiude: un clic sbagliato farebbe perdere una password che non si
- * rivede. Niente console, archivi del browser, indirizzo né toast.
- */
+// U25/AU13: the password is shown once and no signal copies it; the click outside does not close
 
 type CopyOutcome = 'copied' | 'failed' | null;
 
-/**
- * Lo stato di una password mostrata. Si azzera da solo quando l'input cambia (`n` sale): una
- * copia ancora in corso di una password che non c'è più non deve parlare della nuova.
- */
+/** Resets when the input changes (`n` grows): the copy outcome belongs to the password copied. */
 interface View {
   n: number;
   dismissed: boolean;
   copy: CopyOutcome;
 }
 
-/**
- * Finestra della password provvisoria. Aperta quando `password` c'è; `closed` una volta per
- * chiusura; `hidden` a finestra chiusa. Chi ospita, a `closed`, toglie la password dall'input.
- */
+/** Temporary password dialog; on `closed` the host must clear the `password` input. */
 @Component({
   selector: 'fmc-temporary-password',
   imports: [FmcDialog],
@@ -54,8 +41,6 @@ interface View {
     .fmc-password-body p {
       margin: 0;
     }
-    /* Carattere fisso (l'uno e la elle si distinguono), grande, selezionabile con un clic e che
-       va a capo anche a 390 px */
     .fmc-password-value {
       display: block;
       padding: 12px 16px;
@@ -74,7 +59,7 @@ interface View {
       font-size: 0.875rem;
       color: var(--brand-text-muted);
     }
-    /* X03: sul telefono i pulsanti salgono a 44 px, con la variabile che DaisyUI legge */
+    /* X03: buttons grow to 44 px on touch screens */
     @media (pointer: coarse) {
       .fmc-password-actions .btn {
         --size: 2.75rem;
@@ -119,13 +104,13 @@ interface View {
   `,
 })
 export class FmcTemporaryPassword {
-  /** La password da mostrare; `null` = finestra chiusa. */
+  /** The password to show; `null` = dialog closed. */
   readonly password = input<string | null>(null);
-  /** Il nome dell'utente a cui si dà la password. */
+  /** Name of the user the password is for. */
   readonly user = input('');
-  /** L'utente chiede di chiudere (Esc, la X, «Chiudi»). */
+  /** The user asked to close (Esc, X, Close). */
   readonly closed = output<void>();
-  /** La finestra è chiusa. */
+  /** The dialog is closed. */
   readonly hidden = output<void>();
 
   protected readonly t = inject(FMC_USERS_TEXTS);
@@ -140,10 +125,7 @@ export class FmcTemporaryPassword {
   });
   private readonly gone = signal(false);
 
-  /**
-   * L'unico punto dove la password si legge: nulla se la finestra è stata chiusa o distrutta.
-   * Vuota o `null` vale come nessuna password.
-   */
+  // The only place the password is read: nothing once the dialog is dismissed or destroyed
   protected readonly shown = computed(() =>
     this.gone() || this.state().dismissed ? null : this.password() || null,
   );
@@ -158,11 +140,10 @@ export class FmcTemporaryPassword {
   });
 
   constructor() {
-    // Distrutta mentre è aperta: la vista smette di leggere l'input, che resta di chi l'ha dato
     inject(DestroyRef).onDestroy(() => this.gone.set(true));
   }
 
-  /** Una sola richiesta di chiusura per password: i clic che seguono prima del ridisegno non contano. */
+  // One close request per password: clicks before the redraw do not count
   protected requestClose(): void {
     if (!this.shown()) return;
     this.state.update((view) => ({ ...view, dismissed: true }));
@@ -173,7 +154,6 @@ export class FmcTemporaryPassword {
     const secret = this.shown();
     if (!secret) return;
     const generation = this.state().n;
-    // L'esito vale solo per la password che si è copiata, e solo se la finestra c'è ancora
     const finish = (outcome: CopyOutcome): void => {
       if (this.gone() || this.state().n !== generation) return;
       this.state.update((view) => ({ ...view, copy: outcome }));
@@ -184,7 +164,7 @@ export class FmcTemporaryPassword {
         () => finish('failed'),
       );
     } catch {
-      // Niente appunti (contesto non sicuro, permesso negato): la password resta da copiare a mano
+      // No clipboard (insecure context): the password stays to be copied by hand
       finish('failed');
     }
   }

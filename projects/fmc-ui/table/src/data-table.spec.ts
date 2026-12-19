@@ -569,7 +569,7 @@ describe('@fmc/ui/table, FmcDataTable', () => {
       const free = q<HTMLButtonElement>('button[aria-label="Edit"]', actionsOf(1));
       expect(free.disabled).toBe(false);
       expect(q<HTMLButtonElement>('button[aria-label="Delete"]', actionsOf(1)).disabled).toBe(true);
-      // Il motivo non fa comparire un pulsante che `canDelete` nasconde
+      // A reason does not bring back a button that `canDelete` hides
       expect(q('button[aria-label="Delete"]', actionsOf(2))).toBeNull();
     });
   });

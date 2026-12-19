@@ -2,12 +2,6 @@ import { FmcAppSettings, type FmcAppSettingsData } from '@fmc/ui/settings';
 import type { Scenario } from '../scenario';
 import { must, typeInto } from './helpers';
 
-/*
- * Le impostazioni dello staff: attesa, errore di caricamento, il form (password salvata o no,
- * invio simulato), salvataggio in corso, errori del server sul campo e nel messaggio generale,
- * errore generico, salvato. I valori delle impostazioni sono dati marcati.
- */
-
 const URL_SETTINGS = 'api/manage/system/settings/';
 
 const DATA: FmcAppSettingsData = {
@@ -26,20 +20,17 @@ const DATA: FmcAppSettingsData = {
 const settings: Scenario = {
   component: 'FmcAppSettings',
   async run(ctx) {
-    // Attesa e caricamento che fallisce
     let fixture = await ctx.mount(FmcAppSettings);
     await ctx.check('loading the settings');
     ctx.http.expectOne(URL_SETTINGS).flush({}, { status: 500, statusText: 'Server error' });
     await ctx.check('the settings could not be loaded');
     fixture.destroy();
 
-    // Nessuna password salvata
     fixture = await ctx.mount(FmcAppSettings);
     ctx.http.expectOne(URL_SETTINGS).flush({ ...DATA, mail_password_set: false });
     await ctx.check('the form, with no password saved');
     fixture.destroy();
 
-    // Il form con la password salvata; poi l'invio simulato acceso
     fixture = await ctx.mount(FmcAppSettings);
     const root = fixture.nativeElement as HTMLElement;
     ctx.http.expectOne(URL_SETTINGS).flush(DATA);
@@ -49,7 +40,6 @@ const settings: Scenario = {
     must<HTMLInputElement>(root, '#fmc-settings-simulate').click();
     await ctx.check('simulated sending is on: its notice is always visible');
 
-    // Salvataggio: in corso, rifiutato dal server, fallito, riuscito
     typeInto(must<HTMLInputElement>(root, '#fmc-settings-host'), '‹smtp.other.org›');
     must<HTMLButtonElement>(root, 'button[type="submit"]').click();
     await ctx.check('saving');

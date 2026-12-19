@@ -14,8 +14,7 @@ import { FmcDialog } from './dialog';
  * Pannello laterale (menu del gestionale su mobile, U06): `fmc-dialog` sul lato sinistro, alto
  * come lo schermo. Esc, la X e il clic fuori lo chiudono (emette `closed`, la pagina mette
  * `visible` a falso); il focus resta dentro finché è aperto e alla chiusura torna al pulsante
- * che l'ha aperto, se era ancora dentro il pannello. Colori con `panelClass`. Il nome della X
- * viene da `FMC_DIALOG_TEXTS`; `closeLabel` lo cambia per un pannello solo.
+ * che l'ha aperto, se era ancora dentro il pannello. Colori con `panelClass`.
  */
 @Component({
   selector: 'fmc-drawer',
@@ -37,7 +36,7 @@ import { FmcDialog } from './dialog';
   `,
 })
 export class FmcDrawer {
-  // Dichiarato prima degli input: il suo valore è il default di `closeLabel`
+  // G03: default texts from the token; declared before the inputs that read it
   private readonly texts = inject(FMC_DIALOG_TEXTS);
 
   readonly visible = input(false, { transform: booleanAttribute });

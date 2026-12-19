@@ -19,11 +19,7 @@ import * as texts from './public-api';
 
 type Exports = Readonly<Record<string, unknown>>;
 
-/**
- * Chi riesporta ciascun token (con il suo default `_EN` e, dove c'è, l'oggetto di default): lo
- * stesso oggetto di `@fmc/ui/texts`, non una copia, perché un progetto che fornisce il token
- * importandolo da un punto di ingresso lo fornisce anche agli altri.
- */
+// Each entry point must re-export the very same token object, not a copy: providing it from one entry covers all
 const RE_EXPORTS: readonly { entryPoint: string; module: Exports; names: readonly string[] }[] = [
   { entryPoint: 'auth', module: auth, names: ['FMC_AUTH_TEXTS', 'FMC_AUTH_TEXTS_EN'] },
   { entryPoint: 'crop', module: crop, names: ['FMC_CROP_TEXTS', 'FMC_CROP_TEXTS_EN'] },

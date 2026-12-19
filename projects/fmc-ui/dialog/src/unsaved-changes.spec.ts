@@ -8,7 +8,7 @@ import {
 } from './unsaved-changes';
 import { FmcUnsavedChangesDialog } from './unsaved-changes-dialog';
 
-// Le modifiche stanno fuori dai componenti: così il test le cambia anche senza averne l'istanza
+// The dirty state lives outside the components, so the tests can flip it without an instance
 const dirty = signal(false);
 const parentDirty = signal(false);
 
@@ -67,13 +67,13 @@ describe('unsaved changes when leaving a page (U29)', () => {
   async function settle(): Promise<void> {
     for (let i = 0; i < 4; i++) {
       fixture.detectChanges();
-      // Non `whenStable()`: con la domanda aperta la navigazione è in corso e non finirebbe mai
+      // Not `whenStable()`: with the question open the navigation never ends
       await new Promise((resolve) => setTimeout(resolve));
     }
     fixture.detectChanges();
   }
 
-  /** Va a `url` senza aspettare la fine: con la domanda aperta la navigazione resta in corso. */
+  /** Goes to `url` without waiting for the end: with the question open the navigation stays pending. */
   async function go(url: string): Promise<{ done: Promise<boolean> }> {
     const done = router.navigateByUrl(url);
     await settle();
@@ -301,7 +301,7 @@ describe('unsaved changes when leaving a page (U29)', () => {
       const changes = TestBed.inject(FmcUnsavedChanges);
       dirty.set(true);
       expect(unload()).toBe(true);
-      // Un'uscita con un indirizzo intero non finisce: la pagina muore prima
+      // A full-address exit never ends: the page dies first
       void changes.leaveWithoutAsking(() => new Promise<void>(() => undefined));
       expect(unload()).toBe(false);
     });

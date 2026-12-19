@@ -30,10 +30,6 @@ import { FmcDialog } from './dialog';
  *   `ProtectedError` con i record collegati.
  * - Il contenuto proiettato sta sotto il messaggio: l'elenco dei conflitti del `409`, i dati del
  *   record da eliminare o un campo da compilare lo fornisce la feature (K02).
- *
- * I testi dei pulsanti e della X vengono da `FMC_DIALOG_TEXTS` (default in inglese, tradotto dal
- * progetto con il token); `confirmLabel`, `cancelLabel` e `closeLabel` li cambiano per una finestra
- * sola, come fa la pagina CRUD con i suoi.
  */
 @Component({
   selector: 'fmc-confirm-dialog',
@@ -98,7 +94,7 @@ import { FmcDialog } from './dialog';
   `,
 })
 export class FmcConfirmDialog {
-  // Dichiarato prima degli input: i suoi valori sono i default dei testi
+  // G03: default texts from the token; declared before the inputs that read it
   private readonly texts = inject(FMC_DIALOG_TEXTS);
 
   readonly visible = input(false, { transform: booleanAttribute });

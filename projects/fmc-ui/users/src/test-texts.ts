@@ -2,12 +2,7 @@ import { isSignal } from '@angular/core';
 import { AbstractControl } from '@angular/forms';
 import { FMC_USERS_TEXTS_EN, type FmcUsersTexts } from '@fmc/ui/texts';
 
-/**
- * Solo per gli spec. Testi di prova: ogni valore diventa `«chiave {segnaposto}»`, come negli
- * scenari dei testi, così un test riconosce da quale chiave arriva un testo e trova subito quelli
- * scritti nel componente invece di prenderli dal token. Il segnaposto `{name}` lo sostituisce il
- * componente: `«disableTitle {name}»` diventa `«disableTitle rossi»`.
- */
+/** Specs only: every text becomes `«key {placeholder}»`, so a test spots a text typed in the component. */
 export function markedTexts<T extends object>(base: T): T {
   return Object.fromEntries(
     Object.entries(base).map(([key, value]) => {
@@ -19,10 +14,7 @@ export function markedTexts<T extends object>(base: T): T {
 
 export const MARKED_USERS_TEXTS: FmcUsersTexts = markedTexts(FMC_USERS_TEXTS_EN);
 
-/**
- * Tutto il testo visibile o letto da un lettore di schermo (testo e attributi), senza i pezzi
- * marcati `«...»` dei testi e `‹...›` dei dati di prova.
- */
+/** Visible or screen-reader text left once the `«...»` text marks and `‹...›` data marks are removed. */
 export function textOutsideMarks(host: ParentNode): string[] {
   const left: string[] = [];
   const check = (text: string | null | undefined): void => {
@@ -42,18 +34,11 @@ export function textOutsideMarks(host: ParentNode): string[] {
   return left;
 }
 
-// Chi non è nostro non si attraversa: nodi, finestre, iniettori, il client HTTP e il suo banco di
-// prova (che tiene le richieste del test, e con esse le risposte di prova)
+// Not walked: DOM, injectors and the HTTP client with its test backend (which holds the test responses)
 const NOT_OURS =
   /^(Window|Document|Injector|R3Injector|NodeInjector|EnvironmentInjector|ChainedInjector|ElementRef|ViewRef|ComponentRef|Renderer|DomRenderer|HttpClient|HttpHandler|HttpBackend|HttpXhr|HttpClientTestingBackend|TestRequest|HttpInterceptor|ApplicationRef|NgZone|Console|TestBedImpl|ComponentFixture|DebugElement)/;
 
-/**
- * Cerca un segreto nello stato di un oggetto: segnali (anche quelli calcolati), form, oggetti
- * semplici, array e istanze di classe (componenti, servizi che la pagina possiede), ma non il DOM
- * né i servizi dell'applicazione. Una richiesta di un segnale che non si può leggere (un input
- * obbligatorio non ancora dato) si salta. `ignore`: per nome di classe, le proprietà da non
- * guardare (l'input di un componente figlio lo tiene chi glielo ha dato, non il figlio).
- */
+/** Looks for a secret in an object's state; `ignore` lists, by class name, properties owned by someone else. */
 export function holdsSecret(
   root: object,
   secrets: readonly string[],
@@ -78,7 +63,7 @@ export function holdsSecret(
     if (value instanceof Map || value instanceof Set) {
       return [...value.values()].some((item) => visit(item, depth + 1));
     }
-    // Il compilatore può dare alla classe un `_` davanti e un numero in fondo
+    // The compiler may prefix the class name with `_` and suffix a number
     const name = (Object.getPrototypeOf(value)?.constructor?.name ?? '')
       .replace(/^_+/, '')
       .replace(/\d+$/, '');
@@ -98,7 +83,7 @@ export function holdsSecret(
   return visit(root, 0);
 }
 
-/** Tutto ciò che il browser conserva: archivi, cookie, cronologia, indirizzo e titolo. */
+/** Everything the browser keeps: storage, cookies, history, address and title. */
 export function browserTraces(): string {
   return JSON.stringify([
     Object.entries(localStorage),

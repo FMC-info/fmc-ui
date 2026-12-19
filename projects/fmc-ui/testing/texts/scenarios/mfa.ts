@@ -12,16 +12,10 @@ import {
 import type { Scenario, ScenarioContext } from '../scenario';
 import { captureDownloads, must, mustAll, typeInto } from './helpers';
 
-/*
- * La doppia chiave: secondo passo del login (codice dell'app, codice di riserva, passkey),
- * attivazione di un metodo (scelta, QR e chiave, passkey, codici di riserva), gestione (stato,
- * rimozione con conferma, nuovi codici, errori). Codici, chiavi e nomi delle passkey sono dati
- * marcati; ogni testo del componente è quello del suo token.
- */
+// Codes, keys and passkey names are marked data; every component text comes from its token.
 
 const BASE = 'api/auth/mfa/';
 
-/** Il browser finto: si decide dallo scenario se sa usare le passkey e se l'utente le annulla. */
 class FakeWebAuthn implements FmcWebAuthn {
   isSupported = true;
   fail = false;
@@ -59,7 +53,6 @@ const verify: Scenario = {
     must<HTMLFormElement>(root, 'form').dispatchEvent(new Event('submit'));
     await ctx.check('the code is required');
 
-    // Alla sesta cifra il codice parte da solo
     typeInto(must<HTMLInputElement>(root, '#fmc-mfa-code'), '000000');
     await ctx.settle();
     ctx.http.expectOne(`${BASE}verify/`).flush(refuse('‹Invalid code›'), BAD_REQUEST);
@@ -84,7 +77,6 @@ const verify: Scenario = {
     await ctx.check('the server failed');
     fixture.destroy();
 
-    // Solo passkey
     const only = await ctx.mount(FmcMfaVerify, { ticket: 'T2', methods: ['passkey'] });
     await ctx.check('only a passkey');
     only.destroy();
@@ -125,18 +117,15 @@ const setup: Scenario = {
     await ctx.check('the backup codes, shown once');
     fixture.destroy();
 
-    // Per l'utente collegato, senza ticket: «Indietro» dalla scelta
     fixture = await ctx.mount(FmcMfaSetup, { ticket: null, methods: ['totp', 'passkey'] });
     await ctx.check('the choice of a method, for a user who is signed in');
     fixture.destroy();
 
-    // Solo passkey, e il browser non le sa usare
     webauthn.isSupported = false;
     fixture = await ctx.mount(FmcMfaSetup, { ticket: null, methods: ['passkey'] });
     await ctx.check('only passkeys, and the browser does not support them');
     fixture.destroy();
 
-    // Solo passkey: il nome, poi la richiesta del browser che l'utente annulla
     webauthn.isSupported = true;
     webauthn.fail = true;
     fixture = await ctx.mount(FmcMfaSetup, { ticket: 'S1', methods: ['passkey'] });
@@ -206,7 +195,6 @@ const UNAVAILABLE: FmcMfaStatus = {
   backup_codes_left: 0,
 };
 
-/** Risponde a ogni richiesta dello stato (dopo un'azione la pagina lo rilegge). */
 function answerStatus(ctx: ScenarioContext, status: FmcMfaStatus): void {
   for (const request of ctx.http.match((r) => r.method === 'GET' && r.url === BASE)) {
     request.flush(status);
@@ -224,7 +212,7 @@ const manage: Scenario = {
     answerStatus(ctx, FULL);
     await ctx.check('the status: app, passkeys, backup codes, a method is required');
 
-    // Rimozione dell'app: domanda e rifiuto del server (l'ultimo metodo non si toglie)
+    // The server refuses to remove the last method
     must<HTMLButtonElement>(root, '.fmc-mfa-block .btn-error').click();
     await ctx.settle();
     must(root, 'dialog[open] .fmc-mfa-confirm-actions');
@@ -236,7 +224,6 @@ const manage: Scenario = {
       .flush(refuse('‹Keep one›'), BAD_REQUEST);
     await ctx.check('the server refused the removal');
 
-    // Rimozione di una passkey
     must<HTMLButtonElement>(root, '.fmc-mfa-passkeys .btn-error').click();
     await ctx.settle();
     must<HTMLButtonElement>(root, '.fmc-mfa-confirm-actions .btn-error').click();
@@ -248,7 +235,6 @@ const manage: Scenario = {
     answerStatus(ctx, FULL);
     await ctx.check('a passkey removed: a toast says so');
 
-    // Nuovi codici di riserva
     const blocks = root.querySelectorAll<HTMLElement>('.fmc-mfa-block');
     must<HTMLButtonElement>(blocks[blocks.length - 1], 'button').click();
     await ctx.settle();
@@ -261,7 +247,6 @@ const manage: Scenario = {
     must<HTMLButtonElement>(root, '.btn-primary').click();
     await ctx.settle();
 
-    // Una passkey nuova: il form e il toast d'esito
     const add = must(root, '.bi-plus-lg').closest('button');
     if (!add) throw new Error('the button to add a passkey is missing');
     add.click();
@@ -277,7 +262,6 @@ const manage: Scenario = {
     await ctx.check('the passkey is added: a toast says so');
     fixture.destroy();
 
-    // Niente di registrato, metodi spenti sul sito, stato che non si carica
     fixture = await ctx.mount(FmcMfaManage);
     answerStatus(ctx, NOTHING_YET);
     await ctx.check('no method set up yet');

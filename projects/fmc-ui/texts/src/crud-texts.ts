@@ -1,7 +1,7 @@
 import { InjectionToken } from '@angular/core';
 import { FMC_PAGINATOR_TEXTS_EN, type FmcPaginatorTexts } from './paginator-texts';
 
-/** I testi del paginatore sotto la tabella: gli stessi di `FMC_PAGINATOR_TEXTS`, un progetto può fornire lo stesso oggetto a tutti e due. */
+/** Same shape as `FMC_PAGINATOR_TEXTS`: a project can provide one object to both. */
 export type FmcCrudPaginatorTexts = FmcPaginatorTexts;
 
 /**
@@ -9,10 +9,9 @@ export type FmcCrudPaginatorTexts = FmcPaginatorTexts;
  * fornendo il token `FMC_CRUD_TEXTS` con un oggetto completo (un testo nuovo del pacchetto diventa
  * un errore di compilazione finché il progetto non lo traduce). Segnaposto: `{singular}` è il nome
  * di un record (`singular` della configurazione), `{name}` il nome di quello scelto (o `{singular}`
- * se non ne ha), `{label}` l'etichetta di un filtro. Questi testi li passa la pagina CRUD ai suoi
- * pezzi (tabella, form, finestre, paginatore); i token dei singoli componenti (`FMC_TABLE_TEXTS`,
- * `FMC_META_FORM_TEXTS`, `FMC_DIALOG_TEXTS`...) valgono per chi li usa fuori dalla pagina CRUD.
+ * se non ne ha), `{label}` l'etichetta di un filtro.
  */
+// The page passes these texts to its parts; the parts' own tokens apply only outside the CRUD page
 export interface FmcCrudTexts {
   /** Nome della barra dei filtri per i lettori di schermo. */
   filters: string;

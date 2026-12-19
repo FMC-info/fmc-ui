@@ -5,7 +5,7 @@ import { FMC_USERS_TEXTS } from '@fmc/ui/texts';
 import { FmcTemporaryPassword } from './temporary-password';
 import { browserTraces, holdsSecret, MARKED_USERS_TEXTS, textOutsideMarks } from './test-texts';
 
-// Valori finti, costruiti a pezzi: non sono segreti ma devono comportarsi come tali
+// Fake values built in pieces: not real secrets, but they must behave like them
 const TEMP = ['Zq7m', 'Wk3x', 'Pd9v'].join('-');
 const OTHER = ['Hn4c', 'Ry8t', 'Lb2s'].join('-');
 
@@ -25,11 +25,9 @@ const OTHER = ['Hn4c', 'Ry8t', 'Lb2s'].join('-');
   `,
 })
 class Host {
-  /** Falso: il componente è tolto dalla pagina, come quando si cambia rotta. */
   readonly alive = signal(true);
   readonly password = signal<string | null>(null);
   readonly user = signal('rossi');
-  /** Come fa la pagina: alla richiesta di chiusura toglie la password. */
   clearOnClose = true;
   closed = 0;
   hidden = 0;
@@ -40,7 +38,6 @@ class Host {
   }
 }
 
-/** Gli appunti di prova; `restore` rimette com'erano. */
 function stubClipboard(writeText: (text: string) => Promise<void>): () => void {
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
   return () => {
@@ -72,12 +69,10 @@ describe('FmcTemporaryPassword', () => {
     fixture = TestBed.createComponent(Host);
     host = fixture.componentInstance;
     root = fixture.nativeElement as HTMLElement;
-    // Nel documento: il focus delle finestre si legge solo lì
     document.body.appendChild(root);
     await settle();
   }
 
-  /** Toglie il componente dalla pagina: lo stato e il DOM sono quelli di una distruzione vera. */
   const destroy = async (): Promise<void> => {
     host.alive.set(false);
     await settle();
@@ -156,7 +151,6 @@ describe('FmcTemporaryPassword', () => {
       expect(dialog().getAttribute('aria-labelledby')).toBe(title.id);
       const value = valueElement()!;
       expect(value.textContent!.trim()).toBe(TEMP);
-      // Carattere fisso (si leggono bene l'uno e la elle) e mai tradotta dal browser
       expect(value.tagName === 'CODE' || value.classList.contains('font-mono')).toBe(true);
       expect(value.getAttribute('translate')).toBe('no');
       expect(getComputedStyle(value).userSelect).not.toBe('none');
@@ -231,7 +225,6 @@ describe('FmcTemporaryPassword', () => {
       expect(writeText).toHaveBeenCalledWith(TEMP);
       expect(statusText()).toBe('«copied»');
       expect(status()!.getAttribute('role')).toBe('status');
-      // Dire la copia non toglie la password dalla vista, né il focus dal pulsante
       expect(valueElement()!.textContent!.trim()).toBe(TEMP);
       expect(document.activeElement).toBe(copyButton());
       expect(isOpen()).toBe(true);
@@ -359,7 +352,6 @@ describe('FmcTemporaryPassword', () => {
     });
 
     it('leaves nothing of the password in the component, the page, the console or the browser', async () => {
-      // Controllo del test: aperta, la password è nello stato del componente
       expect(holdsSecret(instance(), [TEMP])).toBe(true);
       closeButton().click();
       await settle();
@@ -501,7 +493,7 @@ describe('FmcTemporaryPassword', () => {
     it('keeps no copy of its own: only the input the project gave it', async () => {
       const component = instance();
       await destroy();
-      // L'input `password` lo tiene chi l'ha dato (la pagina); ogni altra copia sarebbe del componente
+      // The `password` input belongs to the host; any other copy would be the component's
       expect(holdsSecret(component, [TEMP], { FmcTemporaryPassword: ['password'] })).toBe(false);
     });
 

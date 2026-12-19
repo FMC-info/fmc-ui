@@ -2,12 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { FMC_AUTH_TEXTS } from '@fmc/ui/texts';
 import { fmcPasswordRules, type FmcPasswordRule } from './password-rules';
 
-/**
- * Elenco dei requisiti della nuova password, spuntati mentre si scrive. Lo stato non sta solo nel
- * colore né nell'icona: ogni voce porta anche «soddisfatto» o «non soddisfatto» a voce, per i
- * lettori di schermo. Ogni voce è una regione `aria-live` letta per intero, così chi scrive sente
- * solo le voci che cambiano. Solo token `--brand-*`.
- */
+/** UI51 checklist: each item states met or not met in words, not only in colour or icon. */
 @Component({
   selector: 'fmc-password-checklist',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -77,7 +72,6 @@ export class FmcPasswordChecklist {
     }));
   });
 
-  /** Il testo proprio della regola vince su quello del token; una chiave sconosciuta si mostra com'è. */
   private labelOf(rule: FmcPasswordRule): string {
     if (rule.label) return rule.label;
     switch (rule.key) {

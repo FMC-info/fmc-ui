@@ -1,21 +1,6 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { DestroyRef, inject, Injectable, isDevMode, PLATFORM_ID, signal } from '@angular/core';
 
-/*
- * Modifiche non salvate al cambio di pagina (U29): la pagina dice se ne ha
- * (`fmcTrackUnsavedChanges`), la rotta ha il guard (`fmcUnsavedChangesGuard`) e il layout ha la
- * finestra (`<fmc-unsaved-changes-dialog />`, una volta sola). Mai `window.confirm`.
- *
- *   { path: 'customers', component: Customers, canDeactivate: [fmcUnsavedChangesGuard] }
- *
- *   constructor() { fmcTrackUnsavedChanges(() => this.form.dirty); }
- *
- * Il pacchetto non importa `@angular/router`, nemmeno per i tipi: il guard è una funzione senza
- * argomenti, che il router accetta come `CanDeactivateFn`. Così chi usa le finestre senza il router
- * non deve installarlo.
- */
-
-/** Una domanda aperta: chi aspetta la risposta e come dargliela. */
 interface Question {
   readonly answer: Promise<boolean>;
   readonly resolve: (leave: boolean) => void;
@@ -29,21 +14,16 @@ export class FmcUnsavedChanges {
   private readonly askingState = signal(false);
   private dialogs = 0;
   private question: Question | null = null;
-  /** Uscite volute in corso (`leaveWithoutAsking`): finché ce n'è una non si chiede niente. */
+  // Wanted exits in progress (`leaveWithoutAsking`): nothing is asked while one runs
   private passing = 0;
 
-  /** La domanda è aperta: la legge la finestra. */
   readonly asking = this.askingState.asReadonly();
 
-  /**
-   * Registra chi sa se ci sono modifiche e restituisce la funzione che lo toglie. In un componente
-   * si usa `fmcTrackUnsavedChanges`, che lo toglie da sola.
-   */
+  /** Registers a dirty check and returns the function that removes it. */
   track(dirty: () => boolean): () => void {
-    // Una funzione nuova ogni volta: la stessa registrata due volte deve contare due volte
+    // A new function each time: the same one registered twice must count twice
     const tracker = () => dirty();
-    // L'ascolto c'è solo mentre serve: una pagina che ascolta `beforeunload` può perdere la cache
-    // del browser per «Indietro»
+    // Listen to `beforeunload` only while needed: a page that listens can lose the back/forward cache
     if (!this.trackers.size) this.listen(true);
     this.trackers.add(tracker);
     return () => {
@@ -55,11 +35,7 @@ export class FmcUnsavedChanges {
     return [...this.trackers].some((dirty) => dirty());
   }
 
-  /**
-   * Si può lasciare la pagina? Subito `true` se non c'è niente da perdere; altrimenti la risposta
-   * dell'utente. Con la domanda già aperta chi chiede ancora (un'altra navigazione, il guard della
-   * pagina che la contiene) aspetta la stessa risposta: una finestra sola.
-   */
+  /** Whoever asks while the question is open shares its answer: one dialog only. */
   confirmLeave(): boolean | Promise<boolean> {
     if (this.passing || !this.hasChanges()) return true;
     if (this.question) return this.question.answer;
@@ -70,7 +46,7 @@ export class FmcUnsavedChanges {
             'Put <fmc-unsaved-changes-dialog /> once in the layout.',
         );
       }
-      // Senza finestra si resta: perdere il lavoro in silenzio è peggio di non uscire
+      // No dialog registered: stay, because losing work silently is worse than not leaving
       return false;
     }
     let resolve!: (leave: boolean) => void;
@@ -80,26 +56,15 @@ export class FmcUnsavedChanges {
     return answer;
   }
 
-  /** «Resta sulla pagina». */
   stay(): void {
     this.settle(false);
   }
 
-  /** «Esci senza salvare». */
   leave(): void {
     this.settle(true);
   }
 
-  /**
-   * Esce senza chiedere: sessione scaduta che riporta all'accesso, uscita voluta dall'utente. Vale
-   * solo finché la promessa di `navigate` non finisce, poi la pagina è di nuovo protetta (anche se
-   * la navigazione non riesce). Una domanda già aperta si chiude.
-   *
-   *   changes.leaveWithoutAsking(() => router.navigate(['/login']));
-   *
-   * Per un indirizzo intero (`location.assign`), dove anche il browser chiederebbe, si passa una
-   * promessa che non finisce: `() => new Promise(() => location.assign(url))`.
-   */
+  // For a full address (`location.assign`) pass a promise that never ends: the browser asks there too
   async leaveWithoutAsking<T>(navigate: () => Promise<T>): Promise<T> {
     this.passing++;
     this.settle(false);
@@ -110,12 +75,12 @@ export class FmcUnsavedChanges {
     }
   }
 
-  /** La finestra del layout dice che c'è; restituisce la funzione da chiamare quando sparisce. */
+  /** Called by the dialog in the layout; returns the function to call when it goes away. */
   registerDialog(): () => void {
     this.dialogs++;
     return () => {
       this.dialogs--;
-      // Nessuno può più rispondere: la navigazione non deve restare in attesa per sempre
+      // Nobody can answer any more: the navigation must not wait forever
       if (!this.dialogs) this.settle(false);
     };
   }
@@ -133,21 +98,17 @@ export class FmcUnsavedChanges {
     else this.view.removeEventListener('beforeunload', this.beforeUnload);
   }
 
-  // Chiusura della scheda o ricarica: qui il browser non permette altro che il suo avviso
+  // Tab close or reload: the browser allows only its own warning here
   private readonly beforeUnload = (event: Event): void => {
     if (!this.passing && this.hasChanges()) event.preventDefault();
   };
 }
 
-/**
- * Nel costruttore di un componente (o in un altro contesto di iniezione): `dirty` dice se ha
- * modifiche non salvate, e si legge solo quando serve (`form.dirty` va bene anche se non è un
- * segnale). Vale finché il componente vive.
- */
+/** Call in an injection context: `dirty` is read only when needed and tracked until the component dies. */
 export function fmcTrackUnsavedChanges(dirty: () => boolean): void {
   inject(DestroyRef).onDestroy(inject(FmcUnsavedChanges).track(dirty));
 }
 
-/** Guard `canDeactivate` delle rotte con modifiche da non perdere. */
+// U29: no `@angular/router` import, not even for types: with no arguments it still fits `CanDeactivateFn`
 export const fmcUnsavedChangesGuard = (): boolean | Promise<boolean> =>
   inject(FmcUnsavedChanges).confirmLeave();

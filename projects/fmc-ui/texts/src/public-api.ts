@@ -1,11 +1,4 @@
-/*
- * @fmc/ui/texts: i testi di tutti i componenti, con il default in inglese. Qui stanno solo i token
- * (`FMC_*_TEXTS`), i loro tipi e i default (`FMC_*_TEXTS_EN`): niente componenti, niente logica,
- * niente altro che `@angular/core`. Così un progetto che traduce i testi li importa da un punto
- * solo e un progetto multilingua non carica nessun componente per tradurli. Ogni punto di
- * ingresso dei componenti riesporta i suoi token con lo stesso nome e lo stesso oggetto: chi
- * li importava da lì continua a farlo.
- */
+// G03: only tokens, types and defaults, importing only `@angular/core` (checked by check-texts-entry.mjs)
 
 export * from './auth-texts';
 export * from './crud-texts';

@@ -2,8 +2,6 @@ import { FmcPaginator } from '@fmc/ui/paginator';
 import type { Scenario } from '../scenario';
 import { must } from './helpers';
 
-// Nessun input di testo: etichette e resoconto sono quelli del componente (dei token).
-
 const paginator: Scenario = {
   component: 'FmcPaginator',
   async run(ctx) {
@@ -15,7 +13,6 @@ const paginator: Scenario = {
     fixture.componentRef.setInput('page', 4);
     await ctx.check('many pages, with the page jump and the rows per page');
 
-    // Pagina fuori da 1…ultima, poi vuota: l'errore sotto il campo
     const root = fixture.nativeElement as HTMLElement;
     const field = root.querySelector<HTMLInputElement>('.fmc-paginator-goto-input');
     const jump = root.querySelector<HTMLButtonElement>('.fmc-paginator-goto-button');

@@ -10,9 +10,9 @@ export function fmcTableFormat(template: string, values: Record<string, string |
 /**
  * Formati di date e importi, nella lingua della pagina (`LOCALE_ID`): il progetto che vuole altri
  * formati fornisce il token; una colonna può sempre usare i suoi (`dateFormat`, `digits`,
- * `currency`). I formati sono quelli di `formatDate` di Angular. Non sono testi: per questo non
- * stanno in `@fmc/ui/texts`.
+ * `currency`). I formati sono quelli di `formatDate` di Angular.
  */
+// Formats, not texts: they stay here and not in `@fmc/ui/texts`
 export interface FmcTableFormats {
   date: string;
   datetime: string;

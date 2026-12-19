@@ -135,7 +135,7 @@ import { FMC_WEBAUTHN } from './webauthn';
 export class FmcMfaVerify {
   readonly ticket = input.required<string>();
   readonly methods = input.required<FmcMfaMethod[]>();
-  /** Testi da cambiare rispetto a `FMC_MFA_TEXTS_TOKEN`: vincono sul token, voce per voce. */
+  /** Partial texts: they win over `FMC_MFA_TEXTS_TOKEN`, key by key. */
   readonly texts = input<Partial<FmcMfaTexts> | null>(null);
 
   /** Sessione aperta: la pagina prosegue come dopo un login riuscito. */

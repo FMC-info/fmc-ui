@@ -37,7 +37,6 @@ const ALL_SUPERUSER = {
   mfaReset: T.reasonSuperuser,
 };
 const ALL_SELF = {
-  // La modifica di sé stessi è permessa: i campi si bloccano nel form
   edit: null,
   toggleActive: T.reasonSelfDisable,
   remove: T.reasonSelfDelete,
@@ -85,7 +84,6 @@ describe('fmcUserRestrictions', () => {
   it('gives every action the reason «only a superuser» on a superuser, for who is not one', () => {
     const row = user(3, { is_superuser: true });
     expect(fmcUserRestrictions(row, ME_STAFF, T)).toEqual(ALL_SUPERUSER);
-    // Un campo mancante vale come non superuser
     expect(fmcUserRestrictions(row, { id: 5 }, T)).toEqual(ALL_SUPERUSER);
   });
 
@@ -105,7 +103,6 @@ describe('fmcUserRestrictions', () => {
   });
 
   it('gives the reason of oneself before the one of the superuser, and lets oneself edit', () => {
-    // Una sessione che non sa più di non essere superuser: la riga è sé stessi e superuser
     expect(fmcUserRestrictions(user(1, { is_superuser: true }), { id: 1 }, T)).toEqual(ALL_SELF);
   });
 
@@ -117,7 +114,7 @@ describe('fmcUserRestrictions', () => {
   });
 
   it('points the reason of the password reset to the change of one’s own password', () => {
-    // Il motivo non è un rifiuto secco: dice dove si fa (il testo del token lo dice nella lingua)
+    // The reason is not a flat refusal: it says where to do it
     expect(fmcUserRestrictions(user(1), ME_SUPER, T).resetPassword).toBe('«reasonSelfReset»');
   });
 });

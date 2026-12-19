@@ -9,13 +9,7 @@ import {
 } from './static-texts';
 import { discoverComponents, sourceFiles, templateOf, type SourceComponent } from './sources';
 
-/*
- * G03, controllo statico: nei sorgenti del pacchetto (spec, catalogo e `*-catalog.ts` esclusi,
- * perché sono pagine per chi sviluppa, in inglese per scelta scritta nel README) nessun
- * `input('Testo')` e nessun testo scritto in un modello. I testi vengono dai token (G03); gli
- * input tecnici (larghezze, varianti, tipi) stanno in un elenco esplicito in `static-texts.ts`.
- * Il controllo a run time, che vede anche gli stati dei componenti, è `texts-coverage.spec.ts`.
- */
+// G03 static check: no fixed text in sources; catalog pages are English on purpose and skipped.
 
 const isDevelopersPage = (path: string): boolean =>
   path.includes('/catalog/') || path.endsWith('-catalog.ts');

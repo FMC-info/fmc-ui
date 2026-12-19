@@ -477,7 +477,7 @@ describe('@fmc/ui/catalog', () => {
     expect(rows).toHaveLength(4);
     const button = (row: number, label: string) =>
       rows[row].querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
-    // Sé stessa e il superuser: spente, con il motivo
+    // Own row and the superuser: disabled, with the reason
     expect(button(0, 'Delete').disabled).toBe(true);
     expect(button(1, 'Edit').disabled).toBe(true);
     expect(button(1, 'Edit').closest('.tooltip')!.getAttribute('data-tip')).toContain('superuser');

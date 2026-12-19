@@ -3,11 +3,7 @@ import { FMC_DIALOG_TEXTS } from '@fmc/ui/texts';
 import { FmcDialog } from './dialog';
 import { FmcUnsavedChanges } from './unsaved-changes';
 
-/**
- * «Uscire senza salvare?»: la finestra del guard `fmcUnsavedChangesGuard` (U29). Va messa una volta
- * sola nel layout, accanto al `<router-outlet />`. Il focus parte su «Resta», la scelta che non perde
- * niente; Esc, la X e il clic fuori vogliono dire la stessa cosa. Testi da `FMC_DIALOG_TEXTS`.
- */
+/** Dialog of `fmcUnsavedChangesGuard` (U29): once in the layout; Esc, X and backdrop all mean "stay". */
 @Component({
   selector: 'fmc-unsaved-changes-dialog',
   imports: [FmcDialog],

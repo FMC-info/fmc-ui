@@ -1,6 +1,5 @@
 import { InjectionToken } from '@angular/core';
 
-/** Testi di `fmc-app-settings` (le Impostazioni dello staff). */
 export interface FmcAppSettingsTexts {
   loading: string;
   loadError: string;
@@ -56,16 +55,9 @@ export const FMC_APP_SETTINGS_TEXTS_EN: FmcAppSettingsTexts = {
   hidePassword: 'Hide password',
 };
 
-/**
- * Il default in inglese, come oggetto: così lo esportava il pacchetto prima del token, e così
- * resta per chi lo importa. Il token per tradurre è `FMC_APP_SETTINGS_TEXTS_TOKEN`.
- */
+/** English default as an object, kept for importers; to translate, provide `FMC_APP_SETTINGS_TEXTS_TOKEN`. */
 export const FMC_APP_SETTINGS_TEXTS: FmcAppSettingsTexts = FMC_APP_SETTINGS_TEXTS_EN;
 
-/**
- * Il progetto traduce le Impostazioni fornendo questo token con un oggetto completo; l'input
- * `texts` (parziale) del componente vince sul token, voce per voce.
- */
 export const FMC_APP_SETTINGS_TEXTS_TOKEN = new InjectionToken<FmcAppSettingsTexts>(
   'FMC_APP_SETTINGS_TEXTS_TOKEN',
   { factory: () => FMC_APP_SETTINGS_TEXTS_EN },

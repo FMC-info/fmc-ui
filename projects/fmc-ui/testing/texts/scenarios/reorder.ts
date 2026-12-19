@@ -31,7 +31,6 @@ import { mustAll } from './helpers';
   `,
 })
 class ReorderHost {
-  // La terza riga non ha un nome: si legge il suo numero
   readonly rows = signal<FmcReorderItem[]>([
     { id: 1, name: '‹Alpha›' },
     { id: 2, name: '‹Beta›' },
@@ -39,7 +38,6 @@ class ReorderHost {
   ]);
   readonly disabled = signal(false);
 
-  // Il progetto applica subito l'ordine proposto
   onReordered(event: FmcReorderEvent): void {
     const byId = new Map(this.rows().map((row) => [row.id, row]));
     this.rows.set(event.ids.map((id) => byId.get(id)!));
@@ -54,13 +52,12 @@ const reorderButtons: Scenario = {
     const host = fixture.componentInstance;
     await ctx.check('rows with their buttons');
 
-    // L'annuncio ai lettori di schermo arriva dopo un attimo (LiveAnnouncer)
+    // LiveAnnouncer speaks after a short delay
     mustAll<HTMLButtonElement>(root, '.fmc-reorder-button')[3].click();
     await ctx.settle();
     await ctx.wait(150);
     await ctx.check('a row moved: announced');
 
-    // Il salvataggio fallisce: il progetto rimette l'ordine di prima
     const before = host.rows();
     mustAll<HTMLButtonElement>(root, '.fmc-reorder-button')[1].click();
     await ctx.settle();

@@ -1,51 +1,39 @@
-/*
- * Piccoli aiuti per pilotare i componenti dagli scenari, come fanno gli spec di ogni componente.
- * Quando un elemento che serve non c'è, falliscono con il suo selettore: lo scenario si ferma e
- * il rapporto lo dice, invece di saltare uno stato in silenzio.
- */
+// A missing element throws with its selector, so a state is never skipped silently.
 
-/** L'elemento che corrisponde al selettore, o un errore. */
 export function must<T extends Element = HTMLElement>(root: ParentNode, selector: string): T {
   const element = root.querySelector<T>(selector);
   if (!element) throw new Error(`element not found: ${selector}`);
   return element;
 }
 
-/** Tutti gli elementi che corrispondono al selettore; almeno uno, o un errore. */
 export function mustAll<T extends Element = HTMLElement>(root: ParentNode, selector: string): T[] {
   const elements = Array.from(root.querySelectorAll<T>(selector));
   if (!elements.length) throw new Error(`no element found: ${selector}`);
   return elements;
 }
 
-/** L'utente scrive nel campo. */
 export function typeInto(input: HTMLInputElement | HTMLTextAreaElement, value: string): void {
   input.value = value;
   input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-/** L'utente sceglie una voce di una select. */
 export function choose(select: HTMLSelectElement, value: string): void {
   select.value = value;
   select.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
-/** Il browser dice che il campo ha un valore scritto a metà (jsdom non conosce `badInput`). */
+/** jsdom does not know `badInput`, so fake a half-written value. */
 export function halfWritten(input: HTMLInputElement): void {
   Object.defineProperty(input, 'validity', { value: { badInput: true }, configurable: true });
   input.dispatchEvent(new Event('blur'));
 }
 
-/** L'utente sceglie dei file in un campo `type=file`. */
 export function chooseFiles(input: HTMLInputElement, ...files: File[]): void {
   Object.defineProperty(input, 'files', { value: files, configurable: true });
   input.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
-/**
- * Cattura il nome dei file che il componente fa scaricare (`downloadBlob` crea un `<a download>` e
- * lo clicca): il nome è un testo del pacchetto come gli altri. Chiamare `restore()` alla fine.
- */
+/** Captures downloaded file names (a clicked `<a download>`); call `restore()` at the end. */
 export function captureDownloads(): { names: string[]; restore: () => void } {
   const names: string[] = [];
   const original = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };

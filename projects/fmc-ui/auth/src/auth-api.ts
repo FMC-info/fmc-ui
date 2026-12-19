@@ -3,21 +3,15 @@ import { inject, Injectable } from '@angular/core';
 import { type Observable } from 'rxjs';
 import { FMC_API_BASE, fmcApiUrl } from '@fmc/ui/http';
 
-/** Campo con cui si accede: l'email o il nome utente. */
+/** Field used to sign in. */
 export type FmcLoginField = 'email' | 'username';
 
-/** Risposta pubblica di `api/auth/config/`. Un valore sconosciuto vale come nome utente. */
+/** Public answer of `api/auth/config/`; an unknown value counts as username. */
 export interface FmcAuthConfig {
   login_field: string;
 }
 
-/**
- * Chiamate alle API di accesso di fmc-django (AU08): configurazione pubblica e cambio della
- * password. Gli indirizzi sono relativi (A14), preceduti da `FMC_API_BASE` solo se il progetto lo
- * dà, e senza `withCredentials`: la sessione viaggia sullo stesso sito. Il `HttpContext` del
- * progetto passa com'è, così i suoi interceptor riconoscono queste richieste (per esempio per
- * non rimandare all'accesso un 401 della password sbagliata).
- */
+/** Auth API calls (AU08); the project's HttpContext passes through so its interceptors recognise them. */
 @Injectable({ providedIn: 'root' })
 export class FmcAuthApi {
   private readonly http = inject(HttpClient);
@@ -27,9 +21,9 @@ export class FmcAuthApi {
     return this.http.get<FmcAuthConfig>(`${this.base}config/`, { context });
   }
 
-  /** 204 e la sessione si chiude; 400 con `current_password` o `new_password`; 429 possibile. */
+  /** 204 closes the session; 400 names `current_password` or `new_password`. */
   setPassword(current: string, next: string, context?: HttpContext): Observable<void> {
-    // Le password vanno come sono scritte, spazi compresi: il server le confronta così
+    // Passwords are sent untrimmed: the server compares them as typed
     return this.http.post<void>(
       `${this.base}users/set_password/`,
       { current_password: current, new_password: next },

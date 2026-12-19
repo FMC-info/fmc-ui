@@ -48,5 +48,4 @@ const tabs: Scenario = {
 
 export const tabsScenarios: readonly Scenario[] = [tabGroup, tabs];
 
-/** Ogni scheda del gruppo è un `fmc-tab` dentro `fmc-tab-group`. */
 export const tabsCoveredBy: Readonly<Record<string, string>> = { FmcTab: 'FmcTabGroup' };

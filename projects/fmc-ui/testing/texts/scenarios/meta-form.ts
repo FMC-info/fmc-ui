@@ -11,12 +11,7 @@ import {
 import type { Scenario } from '../scenario';
 import { choose, must, typeInto } from './helpers';
 
-/*
- * Il form dai metadati: caricamento, errore di caricamento, un campo per ogni tipo, sezioni con
- * nota, segreto già salvato, limite di un file, scelte a cascata (attesa, caricamento, vuote,
- * errore), orari (anche l'errore del `@defer`), invio non valido, errore 400 sul campo e nel
- * messaggio generale, conferma del 409 e errore generico. I testi dei metadati sono dati marcati.
- */
+// Metadata texts are marked data; the form's own texts come from the tokens.
 
 const FIELDS: NonNullable<FmcFormMetadata['actions']>['POST'] = {
   name: {
@@ -143,7 +138,6 @@ const metaForm: Scenario = {
   component: 'FmcMetaForm',
   manualDeferBlocks: true,
   async run(ctx) {
-    // Metadati in arrivo, poi non arrivati
     let fixture = await ctx.mount(MetaHost);
     await ctx.check('loading the metadata');
     ctx.http
@@ -152,7 +146,6 @@ const metaForm: Scenario = {
     await ctx.check('the metadata could not be loaded');
     fixture.destroy();
 
-    // Il form di un record
     fixture = await ctx.mount(MetaHost, { recordId: 5, record: RECORD });
     const root = fixture.nativeElement as HTMLElement;
     ctx.http.expectOne({ method: 'OPTIONS', url: 'api/clients/5/' }).flush(METADATA);
@@ -164,8 +157,7 @@ const metaForm: Scenario = {
     await ctx.check('the opening hours could not be loaded');
     await blocks[0].render(DeferBlockState.Complete);
 
-    // Select a cascata: prima attendono il campo che le pilota, poi caricano, poi risultano vuote
-    // o non si caricano
+    // Cascading selects wait for the driving field, then load, then come back empty or fail
     choose(must<HTMLSelectElement>(root, '[id$="-kind"]'), '0');
     await ctx.wait(250);
     await ctx.check('cascading selects: loading the choices');
@@ -175,12 +167,10 @@ const metaForm: Scenario = {
     ctx.http.expectOne((r) => r.url === 'api/towns/').flush({ count: 0, results: [] });
     await ctx.check('cascading selects: the choices could not be loaded; no choices');
 
-    // Invio con il form non valido
     typeInto(must<HTMLInputElement>(root, '[id$="-name"]'), '');
     must<HTMLButtonElement>(root, '.fmc-meta-submit').click();
     await ctx.check('submit with the form not valid');
 
-    // Il server rifiuta dei campi (400), poi chiede una conferma (409), poi sbaglia (500)
     typeInto(must<HTMLInputElement>(root, '[id$="-name"]'), '‹Rossi SRL›');
     must<HTMLButtonElement>(root, '.fmc-meta-submit').click();
     await ctx.check('saving');
@@ -194,7 +184,7 @@ const metaForm: Scenario = {
     );
     await ctx.check('the server refused some fields (400), with a message of its own');
 
-    // Solo campi rifiutati: il messaggio generale lo scrive il form
+    // Only refused fields: the form writes the general message itself
     must<HTMLButtonElement>(root, '.fmc-meta-submit').click();
     await ctx.settle();
     ctx.http
@@ -231,7 +221,7 @@ const metaForm: Scenario = {
 
 export const metaFormScenarios: readonly Scenario[] = [metaForm];
 
-/** Il campo degli orari lo carica il form con `@defer`. */
+/** The form loads the opening hours field with `@defer`. */
 export const metaFormCoveredBy: Readonly<Record<string, string>> = {
   FmcMetaHoursField: 'FmcMetaForm',
 };

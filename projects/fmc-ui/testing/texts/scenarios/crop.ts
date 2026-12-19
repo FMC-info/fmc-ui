@@ -4,17 +4,12 @@ import { By } from '@angular/platform-browser';
 import { FmcImageCropperService, provideFmcImageCropper } from '@fmc/ui/crop';
 import type { FmcImageCropResult } from '@fmc/ui/form';
 import { ImageCropperComponent } from 'ngx-image-cropper';
-// La finestra non è esportata: il punto di ingresso la carica con `import()` alla prima immagine
+// The dialog is not exported: the entry point loads it with `import()`
 import { FmcCropDialog } from '../../../crop/src/crop-dialog';
 import type { Scenario, ScenarioContext } from '../scenario';
 import { must } from './helpers';
 
-/*
- * La finestra di ritaglio, montata come fanno i suoi spec: al posto di `image-cropper` una
- * copia finta (jsdom non carica le immagini) e un browser finto che «decodifica» l'immagine.
- * I testi dei rifiuti non stanno nel DOM: la finestra li restituisce in `finished` e il servizio
- * nel risultato, e qui si controllano come `message`.
- */
+// Rejection texts are not in the DOM: they come from `finished` or the service result, checked as `message`.
 
 interface Box {
   x1: number;
@@ -26,7 +21,7 @@ interface Box {
 @Component({
   selector: 'image-cropper',
   providers: [{ provide: ImageCropperComponent, useExisting: forwardRef(() => StubCropper) }],
-  // Come la libreria vera, che mette il nome del riquadro su questo elemento
+  // Like the real library, which puts the frame name on this element
   template:
     '<div class="ngx-ic-cropper" tabindex="0" [attr.aria-label]="cropperFrameAriaLabel()"></div>',
 })
@@ -47,7 +42,6 @@ class StubCropper {
   crop = () => undefined;
 }
 
-/** L'immagine che «decodifica» il browser: dimensioni e riuscita si decidono dallo scenario. */
 class FakeImage {
   static width = 800;
   static height = 800;
@@ -97,7 +91,7 @@ async function open(
       aspectRatio: 1,
       maxSize: 1024,
     },
-    // Un'immagine che non si legge si rifiuta subito: si ascolta prima del primo disegno
+    // An unreadable image is rejected at once: listen before the first render
     (created) => created.componentInstance.finished.subscribe((result) => results.push(result)),
   );
   return { fixture, results };
@@ -106,7 +100,6 @@ async function open(
 const stubOf = (fixture: ComponentFixture<unknown>): StubCropper | null =>
   (fixture.debugElement.query(By.directive(StubCropper))?.componentInstance as StubCropper) ?? null;
 
-/** Il testo di un rifiuto, come lo restituisce la finestra o il servizio. */
 function refusal(
   ctx: ScenarioContext,
   state: string,
@@ -133,7 +126,6 @@ const cropDialog: Scenario = {
       toBlob: vi.spyOn(HTMLCanvasElement.prototype, 'toBlob'),
     };
     try {
-      // L'immagine che si carica, poi pronta, poi al lavoro
       let { fixture, results } = await open(ctx, 800, 800);
       await until(ctx, () => stubOf(fixture) !== null, 'the cropper appears');
       const cropper = stubOf(fixture)!;
@@ -164,7 +156,6 @@ const cropDialog: Scenario = {
       await until(ctx, () => results.length > 0, 'the area is cut');
       fixture.destroy();
 
-      // Rifiuti: la libreria non mostra l'immagine, il browser non la legge, è troppo piccola
       ({ fixture, results } = await open(ctx, 800, 800));
       await until(ctx, () => stubOf(fixture) !== null, 'the cropper appears');
       stubOf(fixture)!.loadImageFailed.emit();
@@ -182,8 +173,6 @@ const cropDialog: Scenario = {
       refusal(ctx, 'refused: the image is too small', results[0]);
       fixture.destroy();
 
-      // Il servizio che apre la finestra: formati che non si ritagliano, file che non è un'immagine,
-      // pezzo di codice che non si carica
       const service = TestBed.inject(FmcImageCropperService);
       const base = { aspectRatio: 1, maxSize: 1024 };
       refusal(
