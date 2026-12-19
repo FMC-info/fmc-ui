@@ -1,5 +1,13 @@
 import { ChangeDetectionStrategy, Component, signal, viewChild } from '@angular/core';
-import { FmcConfirmDialog, FmcDialog, FmcDrawer, FmcFormDialog } from '@fmc/ui/dialog';
+import { TestBed } from '@angular/core/testing';
+import {
+  FmcConfirmDialog,
+  FmcDialog,
+  FmcDrawer,
+  FmcFormDialog,
+  FmcUnsavedChanges,
+  FmcUnsavedChangesDialog,
+} from '@fmc/ui/dialog';
 import type { Scenario } from '../scenario';
 import { must } from './helpers';
 
@@ -127,4 +135,25 @@ const drawer: Scenario = {
   },
 };
 
-export const dialogScenarios: readonly Scenario[] = [dialog, confirmDialog, formDialog, drawer];
+const unsavedChanges: Scenario = {
+  component: 'FmcUnsavedChangesDialog',
+  async run(ctx) {
+    const fixture = await ctx.mount(FmcUnsavedChangesDialog);
+    const changes = TestBed.inject(FmcUnsavedChanges);
+    changes.track(() => true);
+    await ctx.check('closed');
+    void changes.confirmLeave();
+    await ctx.settle();
+    must(fixture.nativeElement, 'dialog[open] .fmc-unsaved-stay');
+    await ctx.check('asking to leave the page');
+    changes.stay();
+  },
+};
+
+export const dialogScenarios: readonly Scenario[] = [
+  dialog,
+  confirmDialog,
+  formDialog,
+  drawer,
+  unsavedChanges,
+];

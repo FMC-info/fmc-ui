@@ -1,8 +1,8 @@
 import { InjectionToken } from '@angular/core';
 
 /**
- * Testi delle finestre (`fmc-dialog`, `fmc-confirm-dialog`, `fmc-form-dialog`, `fmc-drawer`), con
- * il default in inglese. Il progetto li traduce fornendo il token `FMC_DIALOG_TEXTS` con un oggetto
+ * Testi delle finestre (`fmc-dialog`, `fmc-confirm-dialog`, `fmc-form-dialog`, `fmc-drawer`,
+ * `fmc-unsaved-changes-dialog`), con il default in inglese. Il progetto li traduce fornendo il token `FMC_DIALOG_TEXTS` con un oggetto
  * completo; un input passato alla finestra (`closeLabel`, `confirmLabel`...) vince sul token.
  */
 export interface FmcDialogTexts {
@@ -16,6 +16,11 @@ export interface FmcDialogTexts {
   discardMessage: string;
   discard: string;
   keep: string;
+  /** «Uscire senza salvare?» di `fmc-unsaved-changes-dialog`, al cambio di pagina (U29). */
+  leaveTitle: string;
+  leaveMessage: string;
+  leave: string;
+  stay: string;
 }
 
 export const FMC_DIALOG_TEXTS_EN: FmcDialogTexts = {
@@ -26,6 +31,10 @@ export const FMC_DIALOG_TEXTS_EN: FmcDialogTexts = {
   discardMessage: 'Unsaved changes will be lost.',
   discard: 'Close without saving',
   keep: 'Keep editing',
+  leaveTitle: 'Leave without saving?',
+  leaveMessage: 'This page has unsaved changes: if you leave, they will be lost.',
+  leave: 'Leave without saving',
+  stay: 'Stay on the page',
 };
 
 export const FMC_DIALOG_TEXTS = new InjectionToken<FmcDialogTexts>('FMC_DIALOG_TEXTS', {

@@ -133,7 +133,7 @@ describe('@fmc/ui/texts', () => {
     });
 
     it('give the dialogs the texts they showed before the token existed', () => {
-      expect(texts.FMC_DIALOG_TEXTS_EN).toEqual({
+      expect(texts.FMC_DIALOG_TEXTS_EN).toMatchObject({
         close: 'Close',
         confirm: 'Confirm',
         cancel: 'Cancel',

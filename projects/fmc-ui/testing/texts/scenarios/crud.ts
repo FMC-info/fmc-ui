@@ -40,6 +40,7 @@ const CONFIG: FmcCrudConfig<Row> = {
   ],
   filters: [
     { key: 'search', label: '‹Search›' },
+    { key: 'free', label: '‹Free›', type: 'search' },
     {
       key: 'kind',
       label: '‹Kind›',
