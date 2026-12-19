@@ -18,7 +18,39 @@ Si importa dai punti di ingresso separati, mai dal principale: `import { formatD
 
 Durate `HH:MM` (D48, `@fmc/ui/format`): `formatDuration(minuti)` → `01:30` (ore a due cifre, anche oltre 99, `-03:00` se negativa, `''` se non è un numero), `formatHours(ore)` → `01:45` da ore decimali, `parseDuration(testo)` → minuti da `HH:MM`, `HH:MM:SS` o `D HH:MM:SS` (`null` se non valido).
 
-Lingua: il pacchetto non usa `$localize`. Tutti i testi propri dei componenti hanno il default in inglese e il progetto li passa tradotti (input dei componenti, `texts` di `mfa` e `settings`, token `FMC_FORM_TEXTS` per i campi). Dalla 0.4.0; fino alla 0.3.0 i default erano in italiano.
+## Testi (`@fmc/ui/texts`)
+
+Il pacchetto non usa `$localize`. Ogni testo di un componente (visibile, `aria-label`, segnaposto, messaggio) viene da un **token tipizzato** con il default in inglese; nessun testo è scritto fisso in un componente (due test del pacchetto lo controllano). Il progetto li fornisce **tutti, in un file solo**, a livello dell'applicazione, dove li vedono anche le finestre aperte da un servizio:
+
+```ts
+// core/ui/fmc-texts.ts
+import { FMC_DIALOG_TEXTS, FMC_PAGINATOR_TEXTS, type FmcDialogTexts } from '@fmc/ui/texts';
+
+const DIALOG_TEXTS: FmcDialogTexts = { close: 'Chiudi', cancel: 'Annulla' /* … tutte */ };
+export const FMC_TEXT_PROVIDERS: Provider[] = [
+  { provide: FMC_DIALOG_TEXTS, useValue: DIALOG_TEXTS },
+  // lo stesso oggetto dei testi della pagina di gestione
+  { provide: FMC_PAGINATOR_TEXTS, useValue: CRUD_TEXTS.paginator },
+];
+
+// app.config.ts
+export const appConfig: ApplicationConfig = { providers: [...FMC_TEXT_PROVIDERS] };
+```
+
+`@fmc/ui/texts` contiene **solo** token, tipi e default e importa solo `@angular/core`: in `app.config.ts` non porta nel pacchetto iniziale il codice dei componenti. Gli altri punti di ingresso riesportano i loro token (lo stesso oggetto): gli import di prima continuano a valere. Un testo passato dalla pagina come input vince sempre sul token. I tipi sono completi: un testo nuovo è un errore di compilazione finché il progetto non lo fornisce. In un progetto multilingua i testi si scrivono con `$localize`.
+
+| Token                                                            | Componenti                                                                                                      |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `FMC_DIALOG_TEXTS`                                               | `fmc-dialog`, `fmc-confirm-dialog`, `fmc-form-dialog`, `fmc-drawer`, `fmc-unsaved-changes-dialog` (dalla 0.7.0) |
+| `FMC_PAGINATOR_TEXTS`                                            | `fmc-paginator` fuori dalla pagina di gestione (dalla 0.7.0)                                                    |
+| `FMC_TOAST_TEXTS`                                                | la X di `fmc-toast` (dalla 0.7.0)                                                                               |
+| `FMC_LOG_TEXTS`                                                  | `fmc-log-detail` (dalla 0.7.0)                                                                                  |
+| `FMC_MFA_TEXTS_TOKEN`                                            | doppia chiave (dalla 0.7.0; `FMC_MFA_TEXTS` resta l'oggetto di default)                                         |
+| `FMC_APP_SETTINGS_TEXTS_TOKEN`                                   | impostazioni (dalla 0.7.0; `FMC_APP_SETTINGS_TEXTS` resta l'oggetto di default)                                 |
+| `FMC_USERS_TEXTS`, `FMC_AUTH_TEXTS`                              | utenti e password provvisoria, cambio obbligato e campo di accesso (dalla 0.7.0)                                |
+| `FMC_FORM_TEXTS`, `FMC_SEARCH_FIELD_TEXTS`                       | campi dei form, campi con ricerca                                                                               |
+| `FMC_TABLE_TEXTS`, `FMC_CRUD_TEXTS`, `FMC_META_FORM_TEXTS`       | tabella, pagina di gestione (con il suo paginatore e le sue finestre), form dai metadati                        |
+| `FMC_OPENING_HOURS_TEXTS`, `FMC_REORDER_TEXTS`, `FMC_CROP_TEXTS` | orari, riordino, ritaglio                                                                                       |
 
 ## Campi dei form (`@fmc/ui/form`)
 
@@ -198,6 +230,8 @@ export const CLIENTS: FmcCrudConfig<Client> = {
 };
 ```
 
+- **Ricerca libera** (`type: 'search'`, U27): `{ key: 'search', label: 'Cerca', type: 'search', placeholder: 'Cerca per nome o codice' }` è un campo `type="search"` che mostra solo il segnaposto, usato anche come nome accessibile; `label` nomina il filtro solo in un errore del server. Il filtro `text` resta con la sua etichetta visibile.
+- **Azioni non permesse su una riga**: `table.editDisabledReason(row)` e `table.deleteDisabledReason(row)` tengono il pulsante, spento, con il motivo (UI65). `form.lockedFieldsFor(record)` blocca campi secondo il record aperto (`null` in creazione), in più a `lockedFields`. `externalDelete` lascia l'eliminazione a chi ospita la pagina (`removeRequested`). `unsavedChanges` (segnale) dice se il form aperto ha modifiche non salvate, per `fmcTrackUnsavedChanges`. Chi esegue da sé un'azione di riga ricarica con `reload({ restoreFocus: true })` e, chiusa una sua finestra, chiama `restoreFocus()`.
 - **Elenco**: `FmcCrudApi.list` con `fmcListParams`; una richiesta nuova annulla la precedente (A18); cambiare filtri, ordinamento, righe per pagina o `externalFilters` riporta alla pagina 1. `fixedParams` vincono su `defaultFilters`, filtri propri ed `externalFilters`, non su `page`, `page_size` e `ordering` quando la pagina li imposta (elenco paginato, ordinamento attivo; altrimenti passa il valore fisso; `defaultOrdering` è l'ordinamento di partenza, non fisso); `defaultFilters` sono i valori di partenza, anche dopo «Reset» (spento, con il motivo, finché i filtri non cambiano: UI65). Filtri `text` (con attesa), `select` (`options` o `optionsPath` + `optionMap`), `date`, `datetime-range` (`key` e `keyTo`). Ordinamento: colonne `sortable`, parametro `ordering`, `defaultOrdering`.
 - **Scrittura**: nuovo, modifica e copia in `fmc-form-dialog` con `fmc-meta-form` (`form`: `cells`, `dependencies`, `groupNotes`, `lockedFields`, `width`); con modifiche non salvate la chiusura chiede conferma (U05); esito con un toast e ricarica. Con `externalForm` la pagina emette `createRequested`, `editRequested` e `copyRequested` e non apre niente. Eliminazione con `fmc-confirm-dialog` (`danger`); un `400` mostra il `detail` del server nella finestra. Azioni di riga (`FmcCrudRowAction`): con `action` il POST a `<path><id>/<action>/` (con `confirm` facoltativo); senza `action` solo `(rowAction)`. Download delle colonne `download` e `downloads` con il nome del backend (D50): `<path><id>/download/` o `downloadPath`. `canView` apre il dettaglio in sola lettura.
 - `embedded`: senza intestazione né filtri propri, filtri dalla pagina con `externalFilters` (UI66). `deleteName(row)` dà il nome nelle conferme. `context` passa un `HttpContext` alle richieste, per l'interceptor degli errori. `reload()` e `clearSelection()` sono pubblici; output `saved` e `removed`.
@@ -309,7 +343,7 @@ Su `<dialog>` nativo con `showModal()`: il browser tiene il focus dentro e rende
 - `dirty` lo calcola la pagina (per un form reattivo `form.dirty`, che cambia solo con le azioni dell'utente).
 - `cancelled`: l'utente chiude senza salvare (dopo la conferma, se serviva); la pagina mette `visible` a falso. Dopo un salvataggio la pagina chiude da sé, senza conferma.
 - `hidden`: la finestra è chiusa, il momento di riportare il focus al pulsante che l'ha aperta.
-- Testi da tradurre nel progetto: `closeLabel`, `discardTitle`, `discardMessage`, `discardLabel`, `keepLabel`; `width` (default `min(960px, 96vw)`).
+- Testi da `FMC_DIALOG_TEXTS`; per una finestra sola gli input `closeLabel`, `discardTitle`, `discardMessage`, `discardLabel`, `keepLabel`. `width` (default `min(960px, 96vw)`).
 
 `fmc-confirm-dialog`, finestra di conferma per eliminazione, conferma `409` e azioni di riga. `confirmed` e `cancelled` non chiudono da soli: la pagina mette `visible` a falso. Esc, X e clic fuori annullano (non c'è lavoro da perdere, a differenza di `fmc-form-dialog`).
 
@@ -333,11 +367,45 @@ Su `<dialog>` nativo con `showModal()`: il browser tiene il focus dentro e rende
 
 Con `danger` il focus iniziale è su «Annulla» e il pulsante di conferma è rosso; senza, il focus è sulla conferma. Con `busy` i pulsanti si spengono e la finestra non si chiude. `error` mostra il testo in un `role="alert"` (es. il `detail` del `400` di `ProtectedError`).
 
+### Modifiche non salvate al cambio di pagina (U29)
+
+Il guard chiede con la finestra dell'app, mai con `window.confirm`. Tre pezzi:
+
+```ts
+// la rotta
+{ path: 'customers', component: Customers, canDeactivate: [fmcUnsavedChangesGuard] }
+
+// la pagina: si legge solo quando serve, `form.dirty` va bene anche se non è un segnale
+constructor() {
+  fmcTrackUnsavedChanges(() => this.form.dirty);
+}
+```
+
+```html
+<!-- il layout, una volta sola, accanto al router-outlet -->
+<fmc-unsaved-changes-dialog />
+```
+
+- Senza modifiche si esce subito. Con modifiche: il focus parte su «Resta», Esc e la X vogliono dire resta; una sola domanda anche con due navigazioni o due guard insieme.
+- Alla chiusura della scheda o al ricaricamento il browser mostra il suo avviso (`beforeunload`), solo con modifiche: è l'unico caso in cui non permette altro.
+- Una pagina con `fmc-crud-page` o `fmc-users-page`: `fmcTrackUnsavedChanges(() => this.page()?.unsavedChanges() ?? false)`, con `page` un `viewChild`. La pagina di gestione non si registra da sé: chi aggiorna il pacchetto senza mettere il guard non vede nessun cambiamento.
+- **Uscita voluta** (sessione scaduta che riporta all'accesso, «Esci»): passa senza domanda e chiude quella eventualmente aperta. Vale solo finché la navigazione non finisce, poi la pagina è di nuovo protetta. **L'interceptor della sessione scaduta deve usarla**, o l'utente resta davanti alla domanda con la sessione già chiusa:
+
+  ```ts
+  inject(FmcUnsavedChanges).leaveWithoutAsking(() => router.navigate(['/login']));
+  // un indirizzo intero: la promessa non finisce, così non chiede nemmeno il browser
+  changes.leaveWithoutAsking(() => new Promise(() => location.assign(url)));
+  ```
+
+- Senza `<fmc-unsaved-changes-dialog />` nella pagina si resta dove si è, con un errore in console in sviluppo.
+- Con il tasto Indietro del browser e il router di Angular, `withRouterConfig({ canceledNavigationResolution: 'computed' })` tiene in ordine la cronologia quando l'utente resta.
+- Il pacchetto non importa `@angular/router`: il guard è una funzione che il router accetta come `CanDeactivateFn`.
+
 Nei test (jsdom non ha `showModal()` e `close()`): `stubNativeDialog()` di `@fmc/ui/testing` nel file di setup (`setupFiles` del builder `@angular/build:unit-test`).
 
 ## Esito delle operazioni (`@fmc/ui/feedback`)
 
-Toast senza PrimeNG. `fmc-toast` una volta nel layout (`top` per la distanza dall'alto, `closeLabel` da tradurre); gli scheletri chiamano `FmcToastService.add()` con la stessa forma di `MessageService` di PrimeNG:
+Toast senza PrimeNG. `fmc-toast` una volta nel layout (`top` per la distanza dall'alto; il nome della X da `FMC_TOAST_TEXTS`); gli scheletri chiamano `FmcToastService.add()` con la stessa forma di `MessageService` di PrimeNG:
 
 ```ts
 inject(FmcToastService).add({
@@ -367,7 +435,7 @@ Il contenitore non sta nel top layer: un toast mandato mentre una finestra modal
 
 Sul telefono (`pointer: coarse`) pulsanti, select e campo hanno un'area di tocco di 44×44 px senza cambiare aspetto (alti 40 px; select e campo stanno dentro un `label` senza testo, classe `fmc-paginator-field`).
 
-`pageChange` porta pagina e righe; cambiando le righe si riparte dalla prima. Testi da tradurre nel progetto: `report`, `pageLabel` (segnaposto `{page}`, `{pages}`, `{total}`), `navLabel`, `firstLabel`, `prevLabel`, `nextLabel`, `lastLabel`, `sizeLabel`, `gotoLabel`, `gotoButton`, `gotoError` (segnaposto `{pages}`). Token: `--brand-bg`, `--brand-surface`, `--brand-text`, `--brand-text-muted`, `--brand-primary-soft`, `--brand-field-*` (facoltativi).
+`pageChange` porta pagina e righe; cambiando le righe si riparte dalla prima. Testi da `FMC_PAGINATOR_TEXTS`; per un paginatore solo gli input `report`, `pageLabel` (segnaposto `{page}`, `{pages}`, `{total}`), `navLabel`, `firstLabel`, `prevLabel`, `nextLabel`, `lastLabel`, `sizeLabel`, `gotoLabel`, `gotoButton`, `gotoError` (segnaposto `{pages}`). Token: `--brand-bg`, `--brand-surface`, `--brand-text`, `--brand-text-muted`, `--brand-primary-soft`, `--brand-field-*` (facoltativi).
 
 ## Schede (`@fmc/ui/tabs`)
 
@@ -590,9 +658,70 @@ Pagine sulle API della doppia chiave di fmc-django (`api/auth/mfa/`). Servono `p
 - `fmc-mfa-setup [ticket] [methods] (done) (cancelled) (backToLogin)`: attivazione dell'app di autenticazione o di una passkey. Con il ticket e `setup_required` è la prima configurazione obbligatoria, e la conferma apre la sessione. Alla prima attivazione mostra i codici di riserva una volta.
 - `fmc-mfa-manage`: pagina dell'utente collegato (metodi, passkey, codici rimasti, codici nuovi, rimozione con conferma). Usa `FmcToastService`: serve `fmc-toast` nel layout.
 
-Le passkey usano le funzioni WebAuthn del browser (`PublicKeyCredential.parse*OptionsFromJSON`); se mancano, la scelta della passkey non compare (e se era l'unico metodo permesso lo dice un avviso). Il QR è un SVG disegnato dal componente con i moduli di `qrcode.create`, senza `innerHTML`; `qrcode` è CommonJS: per togliere l'avviso della build si aggiunge `"allowedCommonJsDependencies": ["qrcode"]` alle opzioni di build. Nei test si sostituiscono i token `FMC_WEBAUTHN` e `FMC_QR_MATRIX`. Tutti i testi stanno nell'input `texts` (`FMC_MFA_TEXTS` per i default inglesi). Al cambio di passo il focus va sul titolo del passo nuovo.
+Le passkey usano le funzioni WebAuthn del browser (`PublicKeyCredential.parse*OptionsFromJSON`); se mancano, la scelta della passkey non compare (e se era l'unico metodo permesso lo dice un avviso). Il QR è un SVG disegnato dal componente con i moduli di `qrcode.create`, senza `innerHTML`; `qrcode` è CommonJS: per togliere l'avviso della build si aggiunge `"allowedCommonJsDependencies": ["qrcode"]` alle opzioni di build. Nei test si sostituiscono i token `FMC_WEBAUTHN` e `FMC_QR_MATRIX`. I testi vengono dal token `FMC_MFA_TEXTS_TOKEN`; l'input `texts` (parziale) vince voce per voce (`FMC_MFA_TEXTS` è l'oggetto con i default inglesi). Al cambio di passo il focus va sul titolo del passo nuovo.
 
 I componenti di `mfa` e `settings` usano classi di DaisyUI e Tailwind nei template (`alert`, `btn`, `card`, `loading`, `sr-only`): il progetto le genera solo se legge i file del pacchetto, con `@source "../node_modules/@fmc/ui/fesm2022/fmc-ui-mfa.mjs";` (e `fmc-ui-settings.mjs`) nel suo CSS. Token usati: `--brand-bg`, `--brand-border`, `--brand-dark`, `--brand-primary`, `--brand-surface`, `--brand-text-muted`, `--brand-font-heading`, `--brand-font-mono`.
+
+## Cambio obbligato della password e campo di accesso (`@fmc/ui/auth`)
+
+Per le API di accesso di fmc-django 0.7.0 (U26, AU08). Le pagine di accesso, recupero e Profilo restano del progetto: qui ci sono solo i pezzi comuni. Il pacchetto non mette interceptor né rotte.
+
+```ts
+// interceptor: l'API risponde 403 `password_change_required` finché la password non si cambia
+if (isFmcPasswordChangeRequired(error)) void router.navigate(['/change-password']);
+
+// guard delle rotte riservate: il profilo lo dice con `password_change_required`
+if (fmcMustChangePassword(user)) return router.createUrlTree(['/change-password']);
+
+// la pagina, fuori dal layout dell'area riservata
+@Component({
+  imports: [FmcForcedPasswordChange],
+  template: `<fmc-forced-password-change
+    [rules]="rules"
+    (changed)="backToLogin()"
+    (signOut)="auth.logout()"
+  />`,
+})
+```
+
+- `fmc-forced-password-change`: password attuale, nuova e conferma, requisiti spuntati mentre si scrive (UI51), errori del server sul campo; unica altra azione «Sign out», che esegue il progetto (`[signingOut]` la spegne durante l'attesa). Dopo il cambio **il server chiude la sessione**: a `(changed)` il progetto pulisce la sessione locale e porta all'accesso. Nessuna password resta nella pagina. `[context]` passa un `HttpContext` per l'interceptor. Il 403 del cambio obbligato non va trattato come sessione scaduta.
+- Requisiti: `fmcPasswordRules({ minLength, uppercase, lowercase, digit, special })`, di default quelli dei validatori di fmc-django (12 caratteri, maiuscola, minuscola, cifra, speciale). **Devono essere quelli di `AUTH_PASSWORD_VALIDATORS` del progetto**: quelli che solo il server sa controllare (password comune, simile all'email) arrivano come errore del campo. `fmc-password-checklist` (`value`, `rules`) e `fmcPasswordRulesValidator(rules)` servono anche alle pagine del progetto.
+- Campo di accesso: `fmcLoginField()` (in un contesto di iniezione) restituisce un `Signal<FmcLoginFieldView | null>` con `field`, `label`, `type`, `autocomplete`, `recoveryIntro` e `recoverySent`. Lo legge da `api/auth/config/` una volta sola per applicazione (`null` finché non arriva; se la richiesta fallisce vale l'email), o dal progetto senza richieste: `{ provide: FMC_LOGIN_FIELD, useValue: 'username' }`. Con il nome utente `recoverySent` è sempre lo stesso testo, che rimanda all'amministratore senza dire se l'utente esiste.
+
+```html
+@if (login(); as l) {
+<fmc-text-field [label]="l.label" [type]="l.type" [autocomplete]="l.autocomplete" … />
+}
+```
+
+Testi: `FMC_AUTH_TEXTS`. Stile: `@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-auth.mjs';` e `form.css`.
+
+## Utenti (`@fmc/ui/users`)
+
+Il pannello degli utenti per lo staff (U25, AU13) sulle basi `UserManageViewSetBase` e `UserManageSerializerBase` di fmc-django 0.7.0, sopra `fmc-crud-page`.
+
+```html
+<fmc-users-page [currentUser]="me()" [config]="USERS" (saved)="refreshMe($event)" />
+```
+
+```ts
+protected readonly me = computed(() => this.auth.currentUser()); // { id, is_superuser } o null
+protected readonly USERS: FmcUsersConfig = { path: 'account/users/' }; // tutto è facoltativo
+```
+
+```python
+# il viewset del progetto: senza questi parametri il filtro non filtra
+filter_map = {"search": ("username__icontains", "email__icontains"), "is_active": "is_active", "without_email": "email__isnull"}
+```
+
+- **Elenco**: campo di accesso, email (se il campo di accesso è un altro), colonne del progetto (`columns`), stato, staff, superuser, ultimo accesso. Filtri: ricerca, attivi e disattivati, senza email, più quelli del progetto (`filters`). Nomi dei parametri con `searchKey`, `activeKey`, `withoutEmailKey` (`false` toglie il filtro).
+- **Form** dai metadati: il campo di accesso si adatta da solo. Bloccati `is_staff` e `is_superuser` per chi non è superuser e, su sé stessi, campo di accesso, email, stato e superuser.
+- **Azioni** con conferma: disattiva e riattiva, elimina (se l'API risponde `user_has_traces` la stessa finestra propone di disattivare), reimposta la password (sul 409 dice che è l'ultima risorsa, perché l'utente ha l'email, e rimanda con `confirm: true`), sblocca la doppia chiave (`mfaReset: false` la toglie). Quelle non permesse (un superuser per chi non lo è, sé stessi) si vedono spente con il motivo (UI65). Le regole vere restano quelle del server.
+- **Password provvisoria** (creazione e reset): una volta sola, in una finestra con «Copy» e l'avviso che non si vedrà più; chiusa, sparisce. Non passa da toast, console, URL, memoria del browser né da `(saved)`. Il progetto non deve registrare i corpi delle risposte nel suo interceptor.
+- `rowActions` del progetto: con `action` le esegue la pagina, senza arrivano in `(rowAction)`. `unsavedChanges` per il guard.
+- Finestra da sola: `fmc-temporary-password` (`password`, `user`, `(closed)`).
+
+Servono `provideFmcCrudApi({ prefix })` e `<fmc-toast>`. Testi: `FMC_USERS_TEXTS`, più quelli di `crud`, `table`, `meta-form`, `form` e `dialog`. Stile: gli stessi fogli della pagina di gestione e `@source` di `fmc-ui-users.mjs`.
 
 ## File (`@fmc/ui/files`)
 
@@ -610,11 +739,11 @@ Il link resta nella pagina mentre si clicca (Firefox non scarica da un link stac
 
 ## Impostazioni (`@fmc/ui/settings`)
 
-`fmc-app-settings`: pagina dello staff su `api/manage/system/settings/` (GET e PATCH), con posta in uscita e destinatari delle notifiche dei contatti. Invia solo i campi cambiati; la password non si rilegge mai (`mail_password_set` dice se c'è) e lasciata vuota resta quella salvata. Errori sotto il campo, `detail` in cima, esito con `FmcToastService`. Testi nell'input `texts` (`FMC_APP_SETTINGS_TEXTS`, default in inglese).
+`fmc-app-settings`: pagina dello staff su `api/manage/system/settings/` (GET e PATCH), con posta in uscita e destinatari delle notifiche dei contatti. Invia solo i campi cambiati; la password non si rilegge mai (`mail_password_set` dice se c'è) e lasciata vuota resta quella salvata. Errori sotto il campo, `detail` in cima, esito con `FmcToastService`. Testi dal token `FMC_APP_SETTINGS_TEXTS_TOKEN`; l'input `texts` (parziale) vince voce per voce.
 
 ## Pagina-catalogo (`@fmc/ui/catalog`)
 
-`fmc-catalog` mostra ogni componente del pacchetto in ogni stato con i token del sito (S11): ogni tipo di campo in sei stati (normale, compilato, obbligatorio con aiuto, errore, disabilitato, sola lettura), campi con ricerca (`fmc-autocomplete-field`, `fmc-address-field`), pulsanti, etichette, messaggi, tabella nativa, tabella dei dati (`table`: ogni tipo di colonna, azioni con il motivo, righe espandibili e scelte, attesa, tabella vuota, celle proprie, ordinamento, 360 px e schede), finestra con un form, finestre di conferma (`fmc-confirm-dialog`), form dai metadati (`meta-form`), pagina di gestione (`crud`: con filtri, con un filtro di partenza, vuota, incorporata), paginatore, schede (`tabs`, le due varianti), riordino delle righe (`reorder`, sezione da proiettare), ritaglio delle immagini (`crop`, sezione da proiettare), toast, schede numeriche, grafici (anche a barre orizzontali), durate (`format`) e dettaglio del log. È una pagina per chi sviluppa: testi in inglese, mai servita ai visitatori.
+`fmc-catalog` mostra ogni componente del pacchetto in ogni stato con i token del sito (S11): ogni tipo di campo in sei stati (normale, compilato, obbligatorio con aiuto, errore, disabilitato, sola lettura), campi con ricerca (`fmc-autocomplete-field`, `fmc-address-field`), pulsanti, etichette, messaggi, tabella nativa, tabella dei dati (`table`: ogni tipo di colonna, azioni con il motivo, righe espandibili e scelte, attesa, tabella vuota, celle proprie, ordinamento, 360 px e schede), finestra con un form, finestre di conferma (`fmc-confirm-dialog`), form dai metadati (`meta-form`), pagina di gestione (`crud`: con filtri, con un filtro di partenza, vuota, incorporata), utenti (`users`), cambio obbligato della password (`auth`), domanda delle modifiche non salvate, paginatore, schede (`tabs`, le due varianti), riordino delle righe (`reorder`, sezione da proiettare), ritaglio delle immagini (`crop`, sezione da proiettare), toast, schede numeriche, grafici (anche a barre orizzontali), durate (`format`) e dettaglio del log. È una pagina per chi sviluppa: testi in inglese, mai servita ai visitatori.
 
 Il form dai metadati e la pagina di gestione leggono da un `FmcCrudApi` finto che il catalogo fornisce da sé (`providers` del componente): risponde subito con cinque righe inventate, quindi il progetto che monta il catalogo non ha bisogno di `provideHttpClient` e la pagina non fa nessuna richiesta vera. Nell'app filtri, ordinamento, pagine e il form di «New customer» si provano; nel file statico (senza JavaScript) le righe sono già nella pagina ma le liste dei campi con ricerca, le righe aperte e le finestre restano chiuse.
 
@@ -642,7 +771,9 @@ La libreria si costruisce con la versione principale di Angular più vecchia anc
 | 0.4.x        | Angular 22, TypeScript 6   | 22 (dichiarato fino alla 24: `>=22 <25`) |
 | 0.2.x-0.3.x  | Angular 21, TypeScript 5.9 | 21, 22 (dichiarato fino alla 23)         |
 
-`@angular/cdk` (peer facoltativa, solo per `@fmc/ui/reorder`) ha lo stesso intervallo di Angular e la versione abbinata a quella dell'app; il job `compat` costruisce l'app prima senza il CDK e senza `ngx-image-cropper` (tutto il resto, catalogo, `table`, `meta-form` e `crud` compresi, con i loro fogli di stile) e poi con il CDK e `reorder`.
+`@angular/cdk` (peer facoltativa, solo per `@fmc/ui/reorder`) ha lo stesso intervallo di Angular e la versione abbinata a quella dell'app; il job `compat` costruisce l'app prima senza il CDK e senza `ngx-image-cropper` (tutto il resto, catalogo, `table`, `meta-form`, `crud`, `users` e `auth` compresi, con i loro fogli di stile) e poi con il CDK e `reorder`. Prima ancora costruisce l'app con i soli testi di `@fmc/ui/texts` in `app.config.ts` e controlla che nel pacchetto non ci sia il codice dei componenti.
+
+`@fmc/ui/auth` e `@fmc/ui/users` (dalla 0.7.0) vogliono fmc-django 0.7.0 o dopo; gli altri punti di ingresso non cambiano richieste.
 
 `ngx-image-cropper` (peer facoltativa, solo per `@fmc/ui/crop`) ha un intervallo suo, `>=9.1.7 <10` (la versione con cui il ritaglio è stato scritto e provato fino alla prossima MAJOR: è una libreria di terzi, non segue Angular); il job `compat` prova l'app senza la libreria e poi con la libreria e `crop`.
 
@@ -651,8 +782,9 @@ Quando esce una versione nuova di Angular dentro l'intervallo, si aggiunge alla 
 ## Struttura
 
 - `projects/fmc-ui/src/`: punto di ingresso principale, quasi vuoto.
-- `projects/fmc-ui/<parte>/`: un punto di ingresso per parte (`format`, `form`, `meta-form`, `table`, `crud`, `dialog`, `paginator`, `tabs`, `opening-hours`, `reorder`, `crop`, `feedback`, `dashboard`, `log`, `mfa`, `settings`, `files`, `http`, `testing`, `catalog`), ognuno con `ng-package.json` e `src/public-api.ts`.
-- Grafica solo con i token `--brand-*` e le classi `fmc-`; testi di default in inglese, senza `$localize`: il progetto li traduce (input, `texts`, `FMC_FORM_TEXTS`).
+- `projects/fmc-ui/<parte>/`: un punto di ingresso per parte (`format`, `form`, `meta-form`, `table`, `crud`, `dialog`, `paginator`, `tabs`, `opening-hours`, `reorder`, `crop`, `feedback`, `dashboard`, `log`, `mfa`, `auth`, `users`, `settings`, `files`, `http`, `texts`, `testing`, `catalog`), ognuno con `ng-package.json` e `src/public-api.ts`.
+- Grafica solo con i token `--brand-*` e le classi `fmc-`. Testi solo dai token di `projects/fmc-ui/texts/`, con il default in inglese, senza `$localize`.
+- Un componente nuovo vuole uno scenario in `projects/fmc-ui/testing/texts/scenarios/` che lo mostri in ogni stato: senza, `texts-coverage.spec.ts` fallisce con il suo nome; con un testo scritto fisso, fallisce con il testo. `fixed-texts.spec.ts` controlla i sorgenti.
 
 ## Sviluppo
 
@@ -660,8 +792,11 @@ Quando esce una versione nuova di Angular dentro l'intervallo, si aggiunge alla 
 npm ci
 npm test
 npm run build
+npm run check:texts
 npm run format:check
 ```
+
+`check:texts`, dopo la build, controlla che `@fmc/ui/texts` importi solo `@angular/core` e che nessun altro punto di ingresso crei un token di testi.
 
 ## Rilascio
 

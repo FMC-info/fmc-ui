@@ -1,8 +1,27 @@
 # Lavori futuri
 
-Lavori decisi ma rinviati a una versione successiva alla 0.6.0. Ogni voce dice dove, qual è il problema, perché è rinviata e come si corregge.
+Lavori decisi ma rinviati a una versione successiva alla 0.7.0. Ogni voce dice dove, qual è il problema, perché è rinviata e come si corregge.
 
-Il punto sul testo «Retry» del CHANGELOG (era «Try again» in `crud-texts.ts`) è stato corretto nella 0.6.0 e non è qui.
+## Campo data con il selettore del giorno (U31)
+
+- **File**: `projects/fmc-ui/form/src/date-field.ts`.
+- **Problema**: `fmc-date-field` usa i controlli nativi (`date`, `datetime-local`), che hanno la lingua e il formato del browser e non della pagina.
+- **Perché è rinviata**: deciso per la 0.8.0; fino ad allora i progetti tengono i campi nativi come deroga temporanea.
+- **Correzione proposta**: calendario accessibile da tastiera, valore ISO solo verso l'API, anche con l'ora e come intervallo.
+
+## Il nome dei pulsanti «Remove» della doppia chiave è composto nel codice
+
+- **File**: `projects/fmc-ui/mfa/src/mfa-manage.ts` (`aria-label` = `t().remove` più il nome della passkey).
+- **Problema**: il nome dipende dall'ordine delle parole della lingua; per alcune lingue serve un testo intero con `{name}`.
+- **Perché è rinviata**: una chiave nuova in `FmcMfaTexts` è un errore di compilazione per i progetti che la traducono; in italiano e in inglese l'ordine è giusto.
+- **Correzione proposta**: chiave `removeNamed` («Remove {name}») nella prima versione che cambia già `FmcMfaTexts`.
+
+## La finestra di conferma non può nascondere il pulsante di conferma
+
+- **File**: `projects/fmc-ui/dialog/src/confirm-dialog.ts`, usata da `projects/fmc-ui/users/src/users-page.ts`.
+- **Problema**: quando un utente già disattivato non si può eliminare non c'è niente da confermare, ma la finestra disegna sempre i due pulsanti: lì sono «Cancel» e «Close», e chiudono tutti e due.
+- **Perché è rinviata**: nessun flusso si blocca, e un input nuovo in una finestra usata ovunque va pensato con le altre.
+- **Correzione proposta**: `confirmLabel` a `null` = solo «Annulla», rinominato «Chiudi».
 
 ## Il suggerimento disabilitato non ha ruolo né nome
 

@@ -459,6 +459,58 @@ describe('@fmc/ui/catalog', () => {
     expect(names(3)).toEqual(['Alpha S.r.l.', 'Delta & Figli']);
   });
 
+  it('shows the free search of a list with the placeholder only (U27)', async () => {
+    const page = await render();
+    const input = page.querySelector<HTMLInputElement>(
+      '[aria-labelledby="fmc-catalog-crud"] input[type="search"]',
+    )!;
+    expect(input.placeholder).toBe('Search by name, city or code');
+    expect(input.labels![0].classList).toContain('fmc-field-label-hidden');
+  });
+
+  it('shows the users panel with the reasons, and the temporary password once', async () => {
+    const fixture = await mount();
+    const host = fixture.nativeElement.querySelector(
+      '[aria-labelledby="fmc-catalog-users"]',
+    ) as HTMLElement;
+    const rows = [...host.querySelectorAll<HTMLElement>('tbody tr.fmc-table-row')];
+    expect(rows).toHaveLength(4);
+    const button = (row: number, label: string) =>
+      rows[row].querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+    // Sé stessa e il superuser: spente, con il motivo
+    expect(button(0, 'Delete').disabled).toBe(true);
+    expect(button(1, 'Edit').disabled).toBe(true);
+    expect(button(1, 'Edit').closest('.tooltip')!.getAttribute('data-tip')).toContain('superuser');
+    button(2, 'Reset password').click();
+    await settle(fixture);
+    host
+      .querySelector<HTMLButtonElement>('fmc-users-page > fmc-confirm-dialog .btn-error')!
+      .click();
+    await settle(fixture);
+    const shown = host.querySelector('fmc-temporary-password [translate="no"]')!.textContent!;
+    expect(shown).toContain('Demo');
+    host.querySelector<HTMLButtonElement>('fmc-temporary-password .fmc-dialog-close')!.click();
+    await settle(fixture);
+    expect(host.textContent).not.toContain(shown);
+  });
+
+  it('shows the forced password change and the question of the unsaved changes', async () => {
+    const fixture = await mount();
+    const page = fixture.nativeElement as HTMLElement;
+    const auth = page.querySelector('[aria-labelledby="fmc-catalog-auth"]')!;
+    expect(auth.querySelectorAll('fmc-forced-password-change fmc-password-field')).toHaveLength(3);
+    expect(auth.querySelectorAll('.fmc-checklist-met').length).toBeGreaterThan(0);
+    const unsaved = page.querySelector('[aria-labelledby="fmc-catalog-unsaved"]')!;
+    const dialog = unsaved.querySelector('dialog')!;
+    expect(dialog.hasAttribute('open')).toBe(false);
+    unsaved.querySelector<HTMLButtonElement>('button.btn-outline')!.click();
+    await settle(fixture);
+    expect(dialog.hasAttribute('open')).toBe(true);
+    unsaved.querySelector<HTMLButtonElement>('.fmc-unsaved-stay')!.click();
+    await settle(fixture);
+    expect(dialog.hasAttribute('open')).toBe(false);
+  });
+
   // Il catalogo monta il form e la pagina di gestione in un'app di sola build, senza `provideHttpClient`:
   // l'accesso alle API è quello finto del catalogo (nel suo `providers`), mai una richiesta vera
   it('gives the form and the page its own fake API, never a request', async () => {

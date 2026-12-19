@@ -929,6 +929,41 @@
     </div>
   </section>
 
+  <section aria-labelledby="fmc-catalog-users">
+    <h2 id="fmc-catalog-users">Users panel (&#64;fmc/ui/users)</h2>
+    <p class="fmc-catalog-state">
+      Signed in as “anna”, staff but not superuser: the actions that are not allowed on herself and
+      on the superuser “bruno” are off, with the reason. In the app, “New user” and “Reset password”
+      open the window that shows the temporary password once (an invented one).
+    </p>
+    <div class="fmc-catalog-crud">
+      <fmc-users-page [currentUser]="currentUser" [config]="usersConfig" />
+    </div>
+  </section>
+
+  <section aria-labelledby="fmc-catalog-auth">
+    <h2 id="fmc-catalog-auth">Forced password change (&#64;fmc/ui/auth)</h2>
+    <p class="fmc-catalog-state">
+      The only page open to a user with a temporary password, with the requirements checked while
+      typing; “Sign out” is done by the project.
+    </p>
+    <fmc-forced-password-change (changed)="ignore()" (signOut)="ignore()" />
+    <h3>Requirements, some already met</h3>
+    <fmc-password-checklist value="Sample" />
+  </section>
+
+  <section aria-labelledby="fmc-catalog-unsaved">
+    <h2 id="fmc-catalog-unsaved">Unsaved changes (&#64;fmc/ui/dialog)</h2>
+    <p class="fmc-catalog-state">
+      The question of <code>fmcUnsavedChangesGuard</code> when leaving a page with changes. It opens
+      only in the app.
+    </p>
+    <button type="button" class="btn btn-outline btn-sm" (click)="askToLeave()">
+      Leave the page
+    </button>
+    <fmc-unsaved-changes-dialog />
+  </section>
+
   <section aria-labelledby="fmc-catalog-paginator">
     <h2 id="fmc-catalog-paginator">Paginator (&#64;fmc/ui/paginator)</h2>
     <h3>Middle page</h3>
