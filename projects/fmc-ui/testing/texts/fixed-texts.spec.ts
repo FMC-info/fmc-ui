@@ -191,5 +191,20 @@ describe('texts written in the sources (G03), static', () => {
         'aria-label="Fixed"',
       ]);
     });
+
+    it('sees a fixed text in a bound attribute of the host', () => {
+      const component = {
+        className: 'Fake',
+        file: 'fake.ts',
+        staticHost: {
+          '[attr.aria-label]': "open() ? 'Close' : texts.open",
+          '[title]': 'label()',
+          '[class.on]': "state() === 'on'",
+        },
+      } as unknown as SourceComponent;
+      expect(fixedTextsInHost(component).map((finding) => finding.text)).toEqual([
+        '[attr.aria-label]="Close"',
+      ]);
+    });
   });
 });

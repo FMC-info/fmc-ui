@@ -174,6 +174,9 @@ export const TEXT_ATTRIBUTES = [
   'aria-valuetext',
   'aria-roledescription',
   'aria-description',
+  'aria-placeholder',
+  'aria-braillelabel',
+  'aria-brailleroledescription',
   'label',
 ] as const;
 

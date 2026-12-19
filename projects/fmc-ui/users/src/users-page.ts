@@ -337,12 +337,19 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
 
   private succeeded(pending: Pending<T>, response: unknown): void {
     this.busy.set(false);
-    this.pending.set(null);
     if (pending.kind === 'reset') {
       const temporary = (response as { temporary_password?: unknown } | null)?.temporary_password;
-      if (typeof temporary === 'string' && temporary) this.showPassword(temporary, pending.row);
+      if (typeof temporary !== 'string' || !temporary) {
+        // La password vecchia potrebbe già non valere più e quella nuova non c'è: la finestra resta
+        // aperta e lo dice, così lo staff riprova invece di lasciare l'utente fuori
+        this.error.set(this.texts.genericError);
+        return;
+      }
+      this.pending.set(null);
+      this.showPassword(temporary, pending.row);
       return;
     }
+    this.pending.set(null);
     this.toasts.add({ severity: 'success', summary: this.doneText(pending), life: TOAST_LIFE });
     this.crud()?.reload({ restoreFocus: true });
   }

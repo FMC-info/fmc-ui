@@ -1574,14 +1574,19 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       expect(passwordDialog()).toBeNull();
     });
 
-    it('does not open a window for an answer without a password', async () => {
+    it('says so, and can try again, when the answer has no password', async () => {
       await open();
       await ask('rossi', '«actionResetPassword»');
       await click(confirmButton());
+      // La password vecchia potrebbe già non valere più: il silenzio lascerebbe l'utente fuori
       http.expectOne(RESET).flush({});
       await settle();
       expect(passwordDialog()).toBeNull();
-      expect(confirmDialog()).toBeUndefined();
+      expect(dialogAlert()).toContain('«genericError»');
+      await click(confirmButton());
+      http.expectOne(RESET).flush({ temporary_password: TEMP });
+      await settle();
+      expect(text(passwordValue())).toBe(TEMP);
       await drainLists();
     });
 

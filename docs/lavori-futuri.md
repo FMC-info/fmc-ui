@@ -23,6 +23,20 @@ Lavori decisi ma rinviati a una versione successiva alla 0.7.0. Ogni voce dice d
 - **Perché è rinviata**: nessun flusso si blocca, e un input nuovo in una finestra usata ovunque va pensato con le altre.
 - **Correzione proposta**: `confirmLabel` a `null` = solo «Annulla», rinominato «Chiudi».
 
+## Il guard delle modifiche conta tutte le pagine vive
+
+- **File**: `projects/fmc-ui/dialog/src/unsaved-changes.ts` (`hasChanges`, `confirmLeave`, `leaveWithoutAsking`).
+- **Problema**: il guard chiede se una qualunque pagina registrata ha modifiche, non solo quella che si lascia: con una `RouteReuseStrategy` che tiene in memoria una pagina con modifiche, ogni altra navigazione protetta chiede di nuovo. Una finestra messa in un contenitore nascosto conta come presente. `leaveWithoutAsking` con una promessa che non finisce, se la pagina non esce davvero, spegne il guard fino alla ricarica.
+- **Perché è rinviata**: nessun progetto usa una `RouteReuseStrategy`, e gli altri due casi sono usi sbagliati, scritti nel README.
+- **Correzione proposta**: legare la registrazione al componente che il router passa al guard; un metodo a parte per l'uscita con un indirizzo intero, che vale per un solo `beforeunload`.
+
+## I test dei testi non guardano le direttive
+
+- **File**: `projects/fmc-ui/testing/texts/sources.ts` (`componentsOfSource`).
+- **Problema**: si cercano solo le classi con `@Component`: un `aria-label` fisso nell'`host` di una `@Directive` si vede solo se uno scenario la monta.
+- **Perché è rinviata**: oggi nessuna direttiva del pacchetto ha testi nell'`host`.
+- **Correzione proposta**: leggere anche `@Directive` nel solo controllo statico.
+
 ## Il suggerimento disabilitato non ha ruolo né nome
 
 - **File**: `projects/fmc-ui/table/src/data-table.html` righe 180-184 e lo span del «Reset» in `projects/fmc-ui/crud/src/crud-page.html`.

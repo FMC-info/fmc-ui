@@ -393,11 +393,13 @@ constructor() {
 
   ```ts
   inject(FmcUnsavedChanges).leaveWithoutAsking(() => router.navigate(['/login']));
-  // un indirizzo intero: la promessa non finisce, così non chiede nemmeno il browser
+  // un indirizzo intero: la promessa non finisce, così non chiede nemmeno il browser. Solo se la
+  // pagina esce davvero: per uno scaricamento il guard resterebbe spento fino alla ricarica
   changes.leaveWithoutAsking(() => new Promise(() => location.assign(url)));
   ```
 
-- Senza `<fmc-unsaved-changes-dialog />` nella pagina si resta dove si è, con un errore in console in sviluppo.
+- `<fmc-unsaved-changes-dialog />` sta **sempre** nel layout: mai in un `@if`, in un pannello chiuso o in un contenitore nascosto, o la domanda si apre dove nessuno la vede. Se manca, con modifiche si resta dove si è, con un errore in console in sviluppo.
+- Contano le modifiche di **tutte** le pagine vive registrate, non solo di quella che si lascia: si registra la pagina della rotta, non un componente del layout. Una `RouteReuseStrategy` che tiene in memoria una pagina con modifiche la fa contare ancora.
 - Con il tasto Indietro del browser e il router di Angular, `withRouterConfig({ canceledNavigationResolution: 'computed' })` tiene in ordine la cronologia quando l'utente resta.
 - Il pacchetto non importa `@angular/router`: il guard è una funzione che il router accetta come `CanDeactivateFn`.
 
@@ -717,7 +719,7 @@ filter_map = {"search": ("username__icontains", "email__icontains"), "is_active"
 - **Elenco**: campo di accesso, email (se il campo di accesso è un altro), colonne del progetto (`columns`), stato, staff, superuser, ultimo accesso. Filtri: ricerca, attivi e disattivati, senza email, più quelli del progetto (`filters`). Nomi dei parametri con `searchKey`, `activeKey`, `withoutEmailKey` (`false` toglie il filtro).
 - **Form** dai metadati: il campo di accesso si adatta da solo. Bloccati `is_staff` e `is_superuser` per chi non è superuser e, su sé stessi, campo di accesso, email, stato e superuser.
 - **Azioni** con conferma: disattiva e riattiva, elimina (se l'API risponde `user_has_traces` la stessa finestra propone di disattivare), reimposta la password (sul 409 dice che è l'ultima risorsa, perché l'utente ha l'email, e rimanda con `confirm: true`), sblocca la doppia chiave (`mfaReset: false` la toglie). Quelle non permesse (un superuser per chi non lo è, sé stessi) si vedono spente con il motivo (UI65). Le regole vere restano quelle del server.
-- **Password provvisoria** (creazione e reset): una volta sola, in una finestra con «Copy» e l'avviso che non si vedrà più; chiusa, sparisce. Non passa da toast, console, URL, memoria del browser né da `(saved)`. Il progetto non deve registrare i corpi delle risposte nel suo interceptor.
+- **Password provvisoria** (creazione e reset): una volta sola, in una finestra con «Copy» e l'avviso che non si vedrà più; chiusa, sparisce. Non passa da toast, console, URL, archivi del browser (`localStorage`, `sessionStorage`) né da `(saved)`. «Copy» la mette negli appunti del sistema, che la pagina non può svuotare: con la cronologia degli appunti accesa (Windows) resta lì. Il progetto non registra i corpi delle risposte nel suo interceptor e non mette la pagina in un `@if` che si spegne mentre rilegge la sessione: la finestra sparirebbe con la password, e servirebbe un altro reset.
 - `rowActions` del progetto: con `action` le esegue la pagina, senza arrivano in `(rowAction)`. `unsavedChanges` per il guard.
 - Finestra da sola: `fmc-temporary-password` (`password`, `user`, `(closed)`).
 

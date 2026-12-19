@@ -292,6 +292,16 @@ export class FmcForcedPasswordChange {
     // 5xx o di un proxy, che può nominare tabelle, percorsi o nomi interni
     const detail = status === 400 || status === 429 ? detailOf(body) : null;
     this.alert.set(detail ?? (status === 0 ? this.t.networkError : this.t.genericError));
+    // Il pulsante spento durante la richiesta ha perso il focus: lo si rimette, per riprovare da
+    // tastiera, ma non lo si toglie a chi nel frattempo è andato altrove
+    afterNextRender(
+      () => {
+        const active = document.activeElement;
+        if (active && active !== document.body) return;
+        this.host.nativeElement.querySelector<HTMLElement>('button[type="submit"]')?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   /** Controlli prima dell'invio, uno per campo, nell'ordine in cui si leggono. */

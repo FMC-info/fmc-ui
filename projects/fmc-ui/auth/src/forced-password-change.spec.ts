@@ -547,6 +547,34 @@ describe('FmcForcedPasswordChange', () => {
       expect(changed).not.toHaveBeenCalled();
     });
 
+    it('gives the focus back to the submit button, which lost it while it was off', async () => {
+      // Nel documento: il focus si legge solo lì
+      document.body.appendChild(host);
+      await fill(OLD_PASSWORD, NEW_PASSWORD);
+      submitButton().focus();
+      await submit();
+      // jsdom lascia il focus su un pulsante spento, i browser lo portano sul corpo della pagina:
+      // lo si ottiene dando il focus a un elemento che poi sparisce
+      const passing = document.body.appendChild(document.createElement('button'));
+      passing.focus();
+      passing.remove();
+      expect(document.activeElement).toBe(document.body);
+      http.expectOne(URL_SET_PASSWORD).flush({}, { status: 500, statusText: 'Server Error' });
+      await settle();
+      expect(document.activeElement).toBe(submitButton());
+      host.remove();
+    });
+
+    it('does not take the focus from where the user went meanwhile', async () => {
+      document.body.appendChild(host);
+      await sendValid();
+      input(CONFIRM).focus();
+      http.expectOne(URL_SET_PASSWORD).flush({}, { status: 500, statusText: 'Server Error' });
+      await settle();
+      expect(document.activeElement).toBe(input(CONFIRM));
+      host.remove();
+    });
+
     it('puts the alert away when it sends again', async () => {
       await sendValid();
       http.expectOne(URL_SET_PASSWORD).flush({}, { status: 500, statusText: 'Server Error' });

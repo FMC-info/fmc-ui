@@ -160,6 +160,22 @@ describe('fmcLoginField', () => {
     expect(again()?.field).toBe('username');
   });
 
+  it('treats an answer without a login_field as a failure, and does not remember it', async () => {
+    // Un 200 che non è la configurazione: un backend più vecchio o l'index.html dell'app
+    for (const body of [{}, { login_field: null }, { login_field: '' }, null, []]) {
+      TestBed.resetTestingModule();
+      setup();
+      const view = read();
+      http.expectOne(URL_CONFIG).flush(body);
+      await settle();
+      expect(view()?.field, JSON.stringify(body)).toBe('email');
+      const again = read();
+      http.expectOne(URL_CONFIG).flush({ login_field: 'username' });
+      await settle();
+      expect(again()?.field).toBe('username');
+    }
+  });
+
   it('puts the API base of the project in front of the address', async () => {
     setup([{ provide: FMC_API_BASE, useValue: '/it' }]);
     read();

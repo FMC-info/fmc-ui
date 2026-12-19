@@ -1,7 +1,7 @@
 import { inject, Injectable, InjectionToken, signal, type Signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { FMC_AUTH_TEXTS, type FmcAuthTexts } from '@fmc/ui/texts';
-import { FmcAuthApi, type FmcLoginField } from './auth-api';
+import { FmcAuthApi, type FmcAuthConfig, type FmcLoginField } from './auth-api';
 
 /** Il progetto che già conosce il campo di accesso lo fornisce qui: nessuna richiesta a `config/`. */
 export const FMC_LOGIN_FIELD = new InjectionToken<FmcLoginField | null>('FMC_LOGIN_FIELD', {
@@ -61,9 +61,13 @@ class LoginFieldStore {
 
   private async fetch(): Promise<string> {
     try {
-      const config = await firstValueFrom(this.api.config());
-      this.confirmed = config.login_field;
-      return this.confirmed;
+      const config: Partial<FmcAuthConfig> | null = await firstValueFrom(this.api.config());
+      const field = config?.login_field;
+      // Un 200 che non è la configurazione (backend più vecchio, l'index.html dell'app): come un
+      // errore, o resterebbe il nome utente per tutta la vita della pagina
+      if (typeof field !== 'string' || !field) return 'email';
+      this.confirmed = field;
+      return field;
     } catch {
       // Senza risposta la pagina deve restare usabile: l'email è il default del backend
       return 'email';

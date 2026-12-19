@@ -41,6 +41,9 @@ export const TEXT_ATTRIBUTE_NAMES: ReadonlySet<string> = new Set([
   'aria-valuetext',
   'aria-roledescription',
   'aria-description',
+  'aria-placeholder',
+  'aria-braillelabel',
+  'aria-brailleroledescription',
   // Input dei componenti del pacchetto che prendono un testo da mostrare
   'header',
   'heading',
@@ -171,16 +174,26 @@ export function fixedTextsInTemplate(
   ];
 }
 
-/** Gli attributi fissi dell'elemento (`host: { 'aria-label': '...' }`) che sono testi. */
+/**
+ * Gli attributi dell'elemento (`host`) che sono testi: quelli fissi (`'aria-label': '...'`) e i
+ * letterali dentro quelli legati (`'[attr.aria-label]': "open() ? 'Close' : …"`).
+ */
 export function fixedTextsInHost(component: SourceComponent): StaticFinding[] {
-  return Object.entries(component.staticHost)
-    .filter(([key, value]) => TEXT_ATTRIBUTE_NAMES.has(key) && HAS_LETTERS.test(value))
-    .map(([key, value]) => ({
-      at: component.file,
-      owner: component.className,
-      kind: 'attribute' as const,
-      text: `${key}="${value}"`,
-    }));
+  return Object.entries(component.staticHost).flatMap(([key, value]) => {
+    const bound = /^\[(?:attr\.)?([\w-]+)\]$/.exec(key);
+    if (!TEXT_ATTRIBUTE_NAMES.has(bound ? bound[1] : key)) return [];
+    const texts = bound
+      ? [...value.matchAll(/'([^']*)'|"([^"]*)"/g)].map((m) => m[1] ?? m[2])
+      : [value];
+    return texts
+      .filter((text) => HAS_LETTERS.test(text))
+      .map((text) => ({
+        at: component.file,
+        owner: component.className,
+        kind: 'attribute' as const,
+        text: `${key}="${text}"`,
+      }));
+  });
 }
 
 // ── Input ───────────────────────────────────────────────────────────────────────
