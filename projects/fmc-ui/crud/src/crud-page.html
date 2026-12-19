@@ -62,6 +62,20 @@
             />
           }
         }
+        @case ('search') {
+          <!-- Ricerca libera (U27): si vede solo il segnaposto; l'etichetta, nascosta, ha lo stesso
+               testo e dà il nome al campo, perché il segnaposto da solo non basta ai lettori di schermo -->
+          <fmc-text-field
+            class="fmc-crud-filter"
+            type="search"
+            labelHidden
+            [fieldId]="fieldId(f.key)"
+            [label]="f.placeholder ?? texts.search"
+            [placeholder]="f.placeholder ?? texts.search"
+            [ngModel]="filterValues()[f.key] || null"
+            (ngModelChange)="setFilter(f.key, $event, false)"
+          />
+        }
         @default {
           <fmc-text-field
             class="fmc-crud-filter"
@@ -216,7 +230,7 @@
       [cells]="config().form?.cells ?? {}"
       [dependencies]="config().form?.dependencies ?? []"
       [groupNotes]="config().form?.groupNotes ?? {}"
-      [lockedFields]="config().form?.lockedFields ?? []"
+      [lockedFields]="formLocked()"
       [context]="context()"
       [focusFirst]="true"
       (saved)="formSaved($event)"

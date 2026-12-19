@@ -548,6 +548,30 @@ describe('@fmc/ui/table, FmcDataTable', () => {
       await update();
       expect(qa('button[aria-label="Edit"]').length).toBe(2);
     });
+
+    it('keeps an own edit or delete the row cannot do, disabled, with its reason like any other action', async () => {
+      host.options.set({
+        canEdit: true,
+        canDelete: (r) => r.id !== 3,
+        editDisabledReason: (r) => (r.id === 1 ? 'Only a superuser' : null),
+        deleteDisabledReason: () => 'It is you',
+      });
+      await update();
+      const edit = q<HTMLButtonElement>('button[aria-label="Edit"]', actionsOf(0));
+      expect(edit.disabled).toBe(true);
+      expect(edit.closest('.tooltip')?.getAttribute('data-tip')).toBe('Only a superuser');
+      expect(q(`#${edit.getAttribute('aria-describedby')}`, root()).textContent).toBe(
+        'Only a superuser',
+      );
+      edit.click();
+      expect(host.events.edit).toEqual([]);
+
+      const free = q<HTMLButtonElement>('button[aria-label="Edit"]', actionsOf(1));
+      expect(free.disabled).toBe(false);
+      expect(q<HTMLButtonElement>('button[aria-label="Delete"]', actionsOf(1)).disabled).toBe(true);
+      // Il motivo non fa comparire un pulsante che `canDelete` nasconde
+      expect(q('button[aria-label="Delete"]', actionsOf(2))).toBeNull();
+    });
   });
 
   describe('opening the detail of a row', () => {
