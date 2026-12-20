@@ -4,6 +4,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  ElementRef,
   inject,
   input,
   output,
@@ -61,12 +62,23 @@ interface ConfirmView {
   danger: boolean;
 }
 
+let nextId = 0;
+
 const ACTION_KINDS = new Map<string, Kind>([
   [DISABLE, 'disable'],
   [ENABLE, 'enable'],
   [RESET, 'reset'],
   [MFA, 'mfa'],
 ]);
+
+/** First message of a DRF field error (a list of strings, or a string). */
+function fieldMessage(value: unknown): string {
+  const first = Array.isArray(value) ? value[0] : value;
+  return typeof first === 'string' ? first : '';
+}
+
+/** The actions that fmc-django (0.7.2) confirms with `current_password`, the password of who acts. */
+const OWN_PASSWORD_KINDS = new Set<Kind>(['delete', 'reset']);
 
 /** Users panel: `<fmc-users-page [currentUser]="me()" [config]="USERS" (saved)="…" />`. */
 @Component({
@@ -115,7 +127,36 @@ const ACTION_KINDS = new Map<string, Kind>([
       (confirmed)="confirm()"
       (cancelled)="cancel()"
       (hidden)="restoreFocus()"
-    />
+    >
+      @if (asksOwnPassword()) {
+        <div class="fmc-users-own-password fmc-field">
+          <label class="fmc-field-label" [for]="ownPasswordId">{{ texts.ownPasswordLabel }}</label>
+          <input
+            [id]="ownPasswordId"
+            type="password"
+            class="fmc-input"
+            autocomplete="current-password"
+            fmcDialogInitialFocus
+            [value]="ownPassword()"
+            [disabled]="busy()"
+            [attr.aria-invalid]="ownPasswordError() ? 'true' : null"
+            [attr.aria-describedby]="ownPasswordError() ? ownPasswordErrorId : null"
+            (input)="typed($event)"
+            (keydown.enter)="enter($event)"
+          />
+          @if (ownPasswordError()) {
+            <p
+              [id]="ownPasswordErrorId"
+              class="fmc-users-own-password-error fmc-field-error"
+              aria-live="assertive"
+            >
+              <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+              <span>{{ ownPasswordError() }}</span>
+            </p>
+          }
+        </div>
+      }
+    </fmc-confirm-dialog>
 
     <fmc-temporary-password
       [password]="password()"
@@ -140,6 +181,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
   private readonly api = inject(FmcCrudApi);
   private readonly toasts = inject(FmcToastService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly texts = inject(FMC_USERS_TEXTS);
   private readonly login = fmcLoginField();
   private readonly crud = viewChild<FmcCrudPage<T>>(FmcCrudPage);
@@ -231,8 +273,37 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
   protected readonly password = signal<string | null>(null);
   protected readonly passwordUser = signal('');
 
+  // AU13: delete and reset ask the password of who acts; it lives only while the window is open
+  protected readonly ownPassword = signal('');
+  protected readonly ownPasswordError = signal('');
+  protected readonly ownPasswordId = `fmc-users-own-password-${++nextId}`;
+  protected readonly ownPasswordErrorId = `${this.ownPasswordId}-error`;
+  protected readonly asksOwnPassword = computed(() => {
+    const pending = this.pending();
+    return pending !== null && pending.step !== 'traces' && OWN_PASSWORD_KINDS.has(pending.kind);
+  });
+
   constructor() {
-    this.destroyRef.onDestroy(() => this.closePassword());
+    this.destroyRef.onDestroy(() => {
+      this.forgetOwnPassword();
+      this.closePassword();
+    });
+  }
+
+  protected typed(event: Event): void {
+    this.ownPassword.set((event.target as HTMLInputElement).value);
+    this.ownPasswordError.set('');
+  }
+
+  protected enter(event: Event): void {
+    event.preventDefault();
+    // An Enter that closes an IME composition is not a confirmation of a destructive action
+    if (!(event as KeyboardEvent).isComposing) this.confirm();
+  }
+
+  private forgetOwnPassword(): void {
+    this.ownPassword.set('');
+    this.ownPasswordError.set('');
   }
 
   protected onSaved(response: unknown): void {
@@ -250,6 +321,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
   protected ask(kind: Kind, row: T): void {
     if (this.busy()) return;
     this.error.set('');
+    this.forgetOwnPassword();
     const step: Step = kind === 'reset' && row.email ? 'lastResort' : 'ask';
     this.pending.set({ kind, step, row, detail: '' });
   }
@@ -258,6 +330,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
     if (this.busy()) return;
     this.pending.set(null);
     this.error.set('');
+    this.forgetOwnPassword();
   }
 
   protected confirm(): void {
@@ -265,6 +338,11 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
     if (!pending || this.busy()) return;
     if (this.isTracesOfDisabled(pending)) {
       this.cancel();
+      return;
+    }
+    if (this.asksOwnPassword() && !this.ownPassword()) {
+      this.ownPasswordError.set(this.texts.ownPasswordRequired);
+      this.focusOwnPassword();
       return;
     }
     this.busy.set(true);
@@ -281,6 +359,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
     const path = this.path();
     const id = pending.row.id;
     const context = this.context() ?? undefined;
+    const own = { current_password: this.ownPassword() };
     switch (pending.kind) {
       case 'enable':
         return this.api.update(path, id, { is_active: true }, context);
@@ -290,13 +369,14 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
         // With traces the delete is not repeated: the user is disabled
         return pending.step === 'traces'
           ? this.api.update(path, id, { is_active: false }, context)
-          : this.api.remove(path, id, context);
+          : this.api.remove(path, id, context, own);
       case 'reset':
+        // The last resort in one request with the password: one attempt of the limit, not two
         return this.api.action(
           path,
           id,
           'reset-password',
-          pending.step === 'lastResort' ? { confirm: true } : {},
+          pending.step === 'lastResort' ? { confirm: true, ...own } : own,
           context,
         );
       case 'mfa':
@@ -314,10 +394,12 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
         return;
       }
       this.pending.set(null);
+      this.forgetOwnPassword();
       this.showPassword(temporary, pending.row);
       return;
     }
     this.pending.set(null);
+    this.forgetOwnPassword();
     this.toasts.add({ severity: 'success', summary: this.doneText(pending), life: TOAST_LIFE });
     this.crud()?.reload({ restoreFocus: true });
   }
@@ -327,6 +409,18 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
     const { status, error } = (err ?? {}) as { status?: number; error?: unknown };
     const body = (error && typeof error === 'object' ? error : {}) as Record<string, unknown>;
     const detail = typeof body['detail'] === 'string' ? body['detail'] : '';
+    const wrongPassword = fieldMessage(body['current_password']);
+    if (status === 400 && wrongPassword && this.asksOwnPassword()) {
+      // A wrong password: under the field, which empties; the window stays for another try
+      this.ownPassword.set('');
+      this.ownPasswordError.set(wrongPassword);
+      this.focusOwnPassword();
+      return;
+    }
+    if (pending.kind === 'delete' && status === 409 && body['code'] === 'user_has_traces') {
+      // Disabling does not ask the password: it is not kept for a request that does not need it
+      this.forgetOwnPassword();
+    }
     if (
       pending.step === 'ask' &&
       ((pending.kind === 'delete' && status === 409 && body['code'] === 'user_has_traces') ||
@@ -340,7 +434,16 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
       });
       return;
     }
-    this.error.set(fmcErrorDetail(err) ?? this.texts.genericError);
+    // 429 of the limit of the password (D22): the server says how long to wait
+    const throttled = status === 429 && detail.trim() ? detail : null;
+    this.error.set(throttled ?? fmcErrorDetail(err) ?? this.texts.genericError);
+  }
+
+  private focusOwnPassword(): void {
+    // A task, not afterNextRender: the same error twice renders nothing, and the field must be enabled
+    setTimeout(() =>
+      this.host.nativeElement.querySelector<HTMLElement>(`#${this.ownPasswordId}`)?.focus(),
+    );
   }
 
   private isTracesOfDisabled(pending: Pending<T>): boolean {
