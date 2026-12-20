@@ -236,6 +236,18 @@ describe('FmcHttpCrudApi', () => {
       expect(req.request.method).toBe('DELETE');
       req.flush(null, { status: 204, statusText: 'No Content' });
     });
+
+    it('removes with a JSON body when one is given, and with none otherwise', () => {
+      api.remove('clients/', 4, undefined, { current_password: 'x' }).subscribe();
+      const withBody = http.expectOne('api/clients/4/');
+      expect(withBody.request.method).toBe('DELETE');
+      expect(withBody.request.body).toEqual({ current_password: 'x' });
+      withBody.flush(null, { status: 204, statusText: 'No Content' });
+      api.remove('clients/', 5).subscribe();
+      const without = http.expectOne('api/clients/5/');
+      expect(without.request.body).toBeNull();
+      without.flush(null, { status: 204, statusText: 'No Content' });
+    });
   });
 
   describe('action', () => {

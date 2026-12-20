@@ -483,6 +483,11 @@ describe('@fmc/ui/catalog', () => {
     expect(button(1, 'Edit').closest('.tooltip')!.getAttribute('data-tip')).toContain('superuser');
     button(2, 'Reset password').click();
     await settle(fixture);
+    // The reset asks the password of who acts (fmc-django 0.7.2)
+    const own = host.querySelector<HTMLInputElement>('.fmc-users-own-password input')!;
+    own.value = 'demo';
+    own.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle(fixture);
     host
       .querySelector<HTMLButtonElement>('fmc-users-page > fmc-confirm-dialog .btn-error')!
       .click();

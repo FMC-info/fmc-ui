@@ -49,6 +49,8 @@ const ME_STAFF: FmcCurrentUser = { id: 2, is_superuser: false };
 // Fake values built in pieces: not real secrets, but they must behave like them
 const TEMP = ['Zq7m', 'Wk3x', 'Pd9v'].join('-');
 const TEMP_2 = ['Hn4c', 'Ry8t', 'Lb2s'].join('-');
+// The password of the staff member who acts, asked by delete and reset (fmc-django 0.7.2)
+const OWN = ['Mia', 'Chiave', '42'].join('-');
 const CREATED = user(9, 'nuovo', { last_login: null });
 
 const META: FmcFormMetadata = {
@@ -250,9 +252,19 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       .messages()
       .map((m) => m.summary);
 
-  async function ask(name: string, label: string): Promise<void> {
+  const ownPasswordField = () =>
+    q<HTMLInputElement>(
+      '.fmc-users-own-password input',
+      confirmDialog() ?? root(),
+    ) as HTMLInputElement | null;
+  const ownPasswordError = () => text(q('.fmc-users-own-password-error', confirmDialog()!));
+
+  /** Opens the window of the action; where it asks the password of who acts, types `password`. */
+  async function ask(name: string, label: string, password: string | null = OWN): Promise<void> {
     await click(button(rowOf(name), label));
     expect(confirmDialog(), `the window of "${label}"`).toBeDefined();
+    const field = ownPasswordField();
+    if (field && password !== null) await typeInto(field, password);
   }
 
   const control = (name: string) => q<HTMLInputElement>(`.fmc-form-dialog [id$="-${name}"]`);
@@ -1225,16 +1237,19 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
   });
 
   describe('a user is deleted', () => {
-    it('asks first, in red, with the focus on «Cancel», and deletes on confirm with a toast and the list again', async () => {
+    it('asks first, in red, with the focus on the password, and deletes on confirm with a toast and the list again', async () => {
       await open();
-      await ask('rossi', 'Delete');
+      await ask('rossi', 'Delete', null);
       expect(dialogTitle()).toBe('«deleteTitle rossi»');
       expect(dialogText()).toContain('«deleteMessage rossi»');
       expect(text(confirmButton())).toBe('«deleteConfirm»');
       expect(confirmButton().classList).toContain('btn-error');
-      expect(document.activeElement).toBe(cancelButton());
+      expect(document.activeElement).toBe(ownPasswordField());
+      await typeInto(ownPasswordField()!, OWN);
       await click(confirmButton());
-      http.expectOne({ method: 'DELETE', url: 'api/users/2/' }).flush(null, NO_CONTENT);
+      const request = http.expectOne({ method: 'DELETE', url: 'api/users/2/' });
+      expect(request.request.body).toEqual({ current_password: OWN });
+      request.flush(null, NO_CONTENT);
       await settle();
       expect(confirmDialog()).toBeUndefined();
       expect(toasts()).toEqual(['«deleteDone»']);
@@ -1255,6 +1270,7 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       const trigger = button(rowOf('rossi'), 'Delete');
       trigger.focus();
       await click(trigger);
+      await typeInto(ownPasswordField()!, OWN);
       await click(confirmButton());
       http.expectOne({ method: 'DELETE', url: 'api/users/2/' }).flush(null, NO_CONTENT);
       await settle();
@@ -1423,12 +1439,12 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       http.expectNone((r) => r.method !== 'GET');
     });
 
-    it('sends an empty body, then opens the window of the password with the name of the user', async () => {
+    it('sends only the password of who acts, then opens the window of the password with the name of the user', async () => {
       await openWithoutEmail();
       await ask('rossi', '«actionResetPassword»');
       await click(confirmButton());
       const request = http.expectOne(RESET);
-      expect(request.request.body).toEqual({});
+      expect(request.request.body).toEqual({ current_password: OWN });
       request.flush({ temporary_password: TEMP });
       await settle();
       expect(confirmDialog()).toBeUndefined();
@@ -1463,7 +1479,7 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       http.expectNone(RESET);
       await click(confirmButton());
       const request = http.expectOne(RESET);
-      expect(request.request.body).toEqual({ confirm: true });
+      expect(request.request.body).toEqual({ confirm: true, current_password: OWN });
       request.flush({ temporary_password: TEMP });
       await settle();
       expect(confirmDialog()).toBeUndefined();
@@ -1496,7 +1512,8 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       await settle();
       await click(confirmButton());
       const second = http.expectOne(RESET);
-      expect(second.request.body).toEqual({ confirm: true });
+      // The password was right (the 409 comes after it): it stays in the field and goes again
+      expect(second.request.body).toEqual({ confirm: true, current_password: OWN });
       second.flush({ temporary_password: TEMP });
       await settle();
       expect(confirmDialog()).toBeUndefined();
@@ -1526,7 +1543,7 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       await ask('rossi', '«actionResetPassword»');
       expect(dialogTitle()).toBe('«resetTitle rossi»');
       await click(confirmButton());
-      expect(http.expectOne(RESET).request.body).toEqual({});
+      expect(http.expectOne(RESET).request.body).toEqual({ current_password: OWN });
       await settle();
     });
 
@@ -1539,7 +1556,7 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       expect(dialogAlert()).toContain('You cannot change this user.');
       expect(dialogTitle()).toBe('«resetTitle rossi»');
       await click(confirmButton());
-      expect(http.expectOne(RESET).request.body).toEqual({});
+      expect(http.expectOne(RESET).request.body).toEqual({ current_password: OWN });
       await settle();
     });
 
@@ -1658,6 +1675,7 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       const trigger = button(rowOf('rossi'), '«actionResetPassword»');
       trigger.focus();
       await click(trigger);
+      await typeInto(ownPasswordField()!, OWN);
       await click(confirmButton());
       http.expectOne(RESET).flush({ temporary_password: TEMP });
       await settle();
@@ -1675,6 +1693,7 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       const trigger = button(rowOf('rossi'), '«actionResetPassword»');
       trigger.focus();
       await click(trigger);
+      await typeInto(ownPasswordField()!, OWN);
       await click(confirmButton());
       http.expectOne(RESET).flush({ temporary_password: TEMP });
       await settle();
@@ -1688,6 +1707,206 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       await settle();
       expect(document.activeElement).not.toBe(document.body);
       expect(document.activeElement).toBe(newButton());
+    });
+  });
+
+  describe('who acts confirms with their own password (delete and reset)', () => {
+    const RESET = { method: 'POST', url: 'api/users/2/reset-password/' };
+    const DELETE = { method: 'DELETE', url: 'api/users/2/' };
+    const WRONG = { current_password: ['‹Invalid password.›'] };
+
+    it('has a password field with its label in the windows of delete and reset only', async () => {
+      await open();
+      for (const label of ['Delete', '«actionResetPassword»']) {
+        await ask('rossi', label, null);
+        const field = ownPasswordField()!;
+        expect(field, label).not.toBeNull();
+        expect(field.type).toBe('password');
+        expect(field.getAttribute('autocomplete')).toBe('current-password');
+        expect(field.value).toBe('');
+        expect(text(document.querySelector(`label[for="${field.id}"]`))).toBe('«ownPasswordLabel»');
+        await click(cancelButton());
+      }
+      for (const label of ['«actionDisable»', '«actionMfaReset»']) {
+        await ask('rossi', label, null);
+        expect(ownPasswordField(), label).toBeNull();
+        await click(cancelButton());
+      }
+      http.expectNone((r) => r.method !== 'GET');
+    });
+
+    it('sends nothing without the password, says so under the field and keeps the focus there', async () => {
+      await open();
+      await ask('rossi', 'Delete', null);
+      await click(confirmButton());
+      http.expectNone((r) => r.method !== 'GET');
+      expect(ownPasswordError()).toBe('«ownPasswordRequired»');
+      const field = ownPasswordField()!;
+      expect(field.getAttribute('aria-invalid')).toBe('true');
+      expect(document.getElementById(field.getAttribute('aria-describedby')!)).toBe(
+        q('.fmc-users-own-password-error', confirmDialog()!),
+      );
+      expect(document.activeElement).toBe(field);
+      await typeInto(field, OWN);
+      expect(q('.fmc-users-own-password-error', confirmDialog()!)).toBeNull();
+      await click(confirmButton());
+      http.expectOne(DELETE).flush(null, NO_CONTENT);
+      await settle();
+      await drainLists();
+    });
+
+    it('sends the reset of the last resort once, with confirm and the password together', async () => {
+      await open();
+      await ask('rossi', '«actionResetPassword»');
+      await click(confirmButton());
+      const request = http.expectOne(RESET);
+      expect(request.request.body).toEqual({ confirm: true, current_password: OWN });
+      request.flush({ temporary_password: TEMP });
+      await settle();
+      await drainLists();
+    });
+
+    it('shows a wrong password under the field, empties it, keeps the window and sends again', async () => {
+      await open();
+      for (const [label, match] of [
+        ['Delete', DELETE],
+        ['«actionResetPassword»', RESET],
+      ] as const) {
+        await ask('rossi', label);
+        await click(confirmButton());
+        http.expectOne(match).flush(WRONG, refusal(400));
+        await settle();
+        expect(confirmDialog(), label).toBeDefined();
+        expect(ownPasswordError()).toBe('‹Invalid password.›');
+        expect(q('[role="alert"]', confirmDialog()!)).toBeNull();
+        expect(ownPasswordField()!.value).toBe('');
+        expect(document.activeElement).toBe(ownPasswordField());
+        expect(toasts()).toEqual([]);
+        await typeInto(ownPasswordField()!, OWN);
+        await click(confirmButton());
+        const again = http.expectOne(match);
+        expect(again.request.body).toMatchObject({ current_password: OWN });
+        again.flush({ detail: '‹Not now.›' }, refusal(403));
+        await settle();
+        await click(cancelButton());
+      }
+    });
+
+    it('shows a refusal that is not about the password, such as too many attempts, in the window', async () => {
+      await open();
+      await ask('rossi', 'Delete');
+      await click(confirmButton());
+      http.expectOne(DELETE).flush({ detail: '‹Too many attempts.›' }, refusal(429));
+      await settle();
+      expect(dialogAlert()).toContain('‹Too many attempts.›');
+      expect(q('.fmc-users-own-password-error', confirmDialog()!)).toBeNull();
+    });
+
+    it('confirms with Enter in the field', async () => {
+      await open();
+      await ask('rossi', 'Delete');
+      ownPasswordField()!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+      );
+      await settle();
+      http.expectOne(DELETE).flush(null, NO_CONTENT);
+      await settle();
+      await drainLists();
+    });
+
+    it('sends once when Enter is pressed again while the request runs', async () => {
+      await open();
+      await ask('rossi', 'Delete');
+      const enter = () =>
+        ownPasswordField()!.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+        );
+      enter();
+      enter();
+      await settle();
+      http.expectOne(DELETE).flush(null, NO_CONTENT);
+      await settle();
+      await drainLists();
+    });
+
+    it('puts the focus back on the empty field at every confirm, not only the first', async () => {
+      await open();
+      await ask('rossi', 'Delete', null);
+      await click(confirmButton());
+      confirmButton().focus();
+      await click(confirmButton());
+      await wait(0);
+      expect(document.activeElement).toBe(ownPasswordField());
+      expect(q('.fmc-users-own-password-error', confirmDialog()!).getAttribute('aria-live')).toBe(
+        'assertive',
+      );
+      http.expectNone((r) => r.method !== 'GET');
+    });
+
+    it('leaves nothing of the password after a wrong password and after too many attempts', async () => {
+      await open();
+      await ask('rossi', 'Delete');
+      await click(confirmButton());
+      http.expectOne(DELETE).flush(WRONG, refusal(400));
+      await settle();
+      expectNoTrace(OWN, watched());
+      await typeInto(ownPasswordField()!, OWN);
+      await click(confirmButton());
+      http.expectOne(DELETE).flush({ detail: '‹Too many attempts.›' }, refusal(429));
+      await settle();
+      // Kept in the field for another try, as after a 403 or a 500
+      expect(ownPasswordField()!.value).toBe(OWN);
+      await click(cancelButton());
+      expectNoTrace(OWN, watched());
+    });
+
+    it('does not ask the password again to disable a user who left traces', async () => {
+      await open();
+      await ask('rossi', 'Delete');
+      await click(confirmButton());
+      http.expectOne(DELETE).flush({ detail: '‹Traces.›', code: 'user_has_traces' }, refusal(409));
+      await settle();
+      expect(ownPasswordField()).toBeNull();
+      await click(confirmButton());
+      const request = http.expectOne({ method: 'PATCH', url: 'api/users/2/' });
+      expect(request.request.body).toEqual({ is_active: false });
+      request.flush({ ...ROSSI, is_active: false });
+      await settle();
+      await drainLists();
+      expectNoTrace(OWN, watched());
+    });
+
+    it('starts from an empty field every time the window opens', async () => {
+      await open();
+      await ask('rossi', 'Delete');
+      await click(cancelButton());
+      await ask('rossi', '«actionResetPassword»', null);
+      expect(ownPasswordField()!.value).toBe('');
+      expect(q('.fmc-users-own-password-error', confirmDialog()!)).toBeNull();
+    });
+
+    it('leaves nothing of the password after a cancel, a success or the end of the page', async () => {
+      await open();
+      await ask('rossi', 'Delete');
+      await click(cancelButton());
+      expectNoTrace(OWN, watched());
+      await ask('rossi', 'Delete');
+      await click(confirmButton());
+      http.expectOne(DELETE).flush(null, NO_CONTENT);
+      await settle();
+      await drainLists();
+      expectNoTrace(OWN, watched());
+      await ask('rossi', '«actionResetPassword»');
+      await click(confirmButton());
+      http.expectOne(RESET).flush({ temporary_password: TEMP });
+      await settle();
+      await drainLists();
+      expectNoTrace(OWN, watched());
+      await click(passwordButton('«close»'));
+      await ask('rossi', 'Delete');
+      const instances = watched();
+      await destroyPage();
+      expectNoTrace(OWN, instances);
     });
   });
 

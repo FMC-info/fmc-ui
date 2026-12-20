@@ -72,6 +72,11 @@ export interface FmcUsersTexts {
   mfaResetConfirm: string;
   mfaResetDone: string;
 
+  /** Delete and reset ask the password of who acts (fmc-django 0.7.2): label of the field. */
+  ownPasswordLabel: string;
+  /** Under the field when it is empty; a wrong password shows the server's message. */
+  ownPasswordRequired: string;
+
   cancel: string;
   /** Shown when the server gives no reason. */
   genericError: string;
@@ -151,6 +156,9 @@ export const FMC_USERS_TEXTS_EN: FmcUsersTexts = {
   mfaResetMessage: '{name} will be able to set up two-step verification again.',
   mfaResetConfirm: 'Unlock',
   mfaResetDone: 'Two-step verification unlocked.',
+
+  ownPasswordLabel: 'Your password, to confirm',
+  ownPasswordRequired: 'Enter your password.',
 
   cancel: 'Cancel',
   genericError: 'The operation could not be completed.',

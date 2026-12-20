@@ -28,6 +28,7 @@ const ME_SUPERUSER = { id: 1, is_superuser: true };
 const ME_STAFF = { id: 2, is_superuser: false };
 
 const TEMP = ['‹Zq7m', 'Wk3x', 'Pd9v›'].join('-');
+const OWN = ['‹Mia', 'Chiave›'].join('-');
 
 const META: FmcFormMetadata = {
   actions: {
@@ -106,6 +107,11 @@ const usersPage: Scenario = {
       await press(action(index, label));
       must(root, 'dialog[open] .fmc-confirm-dialog-confirm');
     };
+    // Delete and reset ask the password of who acts
+    const typeOwnPassword = async (): Promise<void> => {
+      typeInto(must<HTMLInputElement>(root, 'dialog[open] .fmc-users-own-password input'), OWN);
+      await ctx.settle();
+    };
     const closePassword = () =>
       press(must<HTMLButtonElement>(root, 'fmc-temporary-password .fmc-dialog-close'));
     const patch = (id: number) => ({ method: 'PATCH', url: `api/users/${id}/` });
@@ -135,6 +141,13 @@ const usersPage: Scenario = {
     await ask(1, users('actionResetPassword'));
     await ctx.check('asking to reset the password of a user with an email: the last resort');
     await press(confirm());
+    await ctx.check('the password of who acts is missing: the text under the field');
+    await typeOwnPassword();
+    await press(confirm());
+    await api.answer(reset(2), { current_password: ['‹Invalid password.›'] }, 400);
+    await ctx.check('a wrong password of who acts: the server text under the field');
+    await typeOwnPassword();
+    await press(confirm());
     await api.answer(reset(2), { temporary_password: TEMP });
     await ctx.check('the window of the temporary password');
     await closePassword();
@@ -149,25 +162,29 @@ const usersPage: Scenario = {
 
     const traces = { detail: '‹The user has left traces›', code: 'user_has_traces' };
     await ask(1, table('delete'));
-    await ctx.check('asking to delete a user');
+    await ctx.check('asking to delete a user, with the password of who acts');
+    await typeOwnPassword();
     await press(confirm());
     await api.answer(remove(2), traces, 409);
     await ctx.check('the user left traces: the same window proposes to disable');
     await press(cancel());
 
     await ask(2, table('delete'));
+    await typeOwnPassword();
     await press(confirm());
     await api.answer(remove(3), traces, 409);
     await ctx.check('the user left traces and is already disabled: nothing to propose');
     await press(cancel());
 
     await ask(1, table('delete'));
+    await typeOwnPassword();
     await press(confirm());
     await api.answer(remove(2), traces, 409);
     await press(confirm());
     await api.answer(patch(2), { ...ROWS[1], is_active: false });
     await api.list();
     await ask(1, table('delete'));
+    await typeOwnPassword();
     await press(confirm());
     await api.answer(remove(2), null, 204);
     await api.list([ROWS[0], ROWS[2], ROWS[3]]);

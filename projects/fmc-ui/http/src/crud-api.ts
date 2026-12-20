@@ -70,7 +70,8 @@ export abstract class FmcCrudApi {
   /** PATCH: solo i campi inviati. */
   abstract update<T>(path: string, id: FmcId, body: unknown, context?: HttpContext): Observable<T>;
 
-  abstract remove(path: string, id: FmcId, context?: HttpContext): Observable<void>;
+  /** DELETE; `body` (JSON) when the server asks something to confirm, e.g. the password of who acts. */
+  abstract remove(path: string, id: FmcId, context?: HttpContext, body?: unknown): Observable<void>;
 
   /** POST a `<path><id>/<name>/`, o a `<path><name>/` con `id` nullo (azione sull'insieme). */
   abstract action<T>(
@@ -161,8 +162,15 @@ export class FmcHttpCrudApi extends FmcCrudApi {
     return this.send(path, [id], (url) => this.http.patch<T>(url, body, { context }));
   }
 
-  override remove(path: string, id: FmcId, context?: HttpContext): Observable<void> {
-    return this.send(path, [id], (url) => this.http.delete<void>(url, { context }));
+  override remove(
+    path: string,
+    id: FmcId,
+    context?: HttpContext,
+    body?: unknown,
+  ): Observable<void> {
+    return this.send(path, [id], (url) =>
+      this.http.delete<void>(url, body === undefined ? { context } : { context, body }),
+    );
   }
 
   override action<T>(

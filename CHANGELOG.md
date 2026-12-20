@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.1 (2026-12-20)
+
+- `@fmc/ui/users`, per fmc-django 0.7.2: le finestre di eliminazione e di password provvisoria (anche quella dell'ultima risorsa) hanno il campo «la tua password» (`type="password"`, `autocomplete="current-password"`, focus all'apertura, Invio conferma) e mandano `current_password`. L'ultima risorsa parte in una richiesta sola con `confirm: true` e la password, così usa un solo tentativo del limite. Campo vuoto: nessuna richiesta e `ownPasswordRequired` sotto il campo; `400` su `current_password`: il messaggio del server sotto il campo, che si svuota, e la finestra resta aperta. Un `429` mostra il `detail` del server (quanto aspettare). La disattivazione proposta dopo `user_has_traces` non chiede la password. La password sta solo nella pagina mentre la finestra è aperta: alla chiusura, al successo e alla distruzione sparisce da ogni stato, come la password provvisoria.
+- `FmcCrudApi.remove(path, id, context?, body?)`: corpo JSON facoltativo del `DELETE`. Un'implementazione del progetto con tre parametri compila ancora, ma deve passare `body` al `DELETE`: senza, con fmc-django 0.7.2 l'eliminazione di un utente risponde sempre 400.
+- Testi nuovi di `FMC_USERS_TEXTS`: `ownPasswordLabel`, `ownPasswordRequired`.
+
+### Per aggiornare
+
+Con fmc-django 0.7.2 nello stesso rilascio: con la 0.7.2 e `@fmc/ui` 0.7.0 eliminazione e reset rispondono 400. Il file dei testi del progetto aggiunge `ownPasswordLabel` e `ownPasswordRequired` (finché mancano la compilazione si ferma, se il progetto dà l'oggetto intero come chiede G03).
+
 ## 0.7.0 (2026-12-19)
 
 - **Nessun testo scritto fisso nei componenti (G03).** Ogni testo visibile, `aria-label` e segnaposto viene da un token tipizzato, con il default in inglese di prima. Token nuovi: `FMC_DIALOG_TEXTS` (`fmc-dialog`, `fmc-confirm-dialog`, `fmc-form-dialog`, `fmc-drawer`, `fmc-unsaved-changes-dialog`), `FMC_PAGINATOR_TEXTS` (stesse chiavi di `paginator` di `FmcCrudTexts`: si può fornire lo stesso oggetto), `FMC_TOAST_TEXTS`, `FMC_LOG_TEXTS`, `FMC_MFA_TEXTS_TOKEN`, `FMC_APP_SETTINGS_TEXTS_TOKEN`. Il testo passato come input vince ancora sul token, e i tipi degli input non cambiano; `FMC_MFA_TEXTS` e `FMC_APP_SETTINGS_TEXTS` restano gli oggetti di default (anche come `…_EN`). Era la causa dell'«Annulla» che apriva «Close without saving?» in un sito italiano.
