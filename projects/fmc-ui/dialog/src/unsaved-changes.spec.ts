@@ -5,7 +5,8 @@ import {
   FmcUnsavedChanges,
   fmcTrackUnsavedChanges,
   fmcUnsavedChangesGuard,
-} from './unsaved-changes';
+} from '@fmc/ui/unsaved-changes';
+import * as dialogEntry from './public-api';
 import { FmcUnsavedChangesDialog } from './unsaved-changes-dialog';
 
 // The dirty state lives outside the components, so the tests can flip it without an instance
@@ -123,6 +124,12 @@ describe('unsaved changes when leaving a page (U29)', () => {
   it('is a CanDeactivateFn, though the package does not import the router', () => {
     const guard: CanDeactivateFn<unknown> = fmcUnsavedChangesGuard;
     expect(guard).toBe(fmcUnsavedChangesGuard);
+  });
+
+  it('is still exported by @fmc/ui/dialog, the same guard, function and service', () => {
+    expect(dialogEntry.fmcUnsavedChangesGuard).toBe(fmcUnsavedChangesGuard);
+    expect(dialogEntry.fmcTrackUnsavedChanges).toBe(fmcTrackUnsavedChanges);
+    expect(dialogEntry.FmcUnsavedChanges).toBe(FmcUnsavedChanges);
   });
 
   it('leaves at once when there is nothing to lose', async () => {

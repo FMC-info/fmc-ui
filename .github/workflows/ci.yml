@@ -28,7 +28,7 @@ jobs:
       - run: npm run check:version
       - run: npm test
       - run: npm run build
-      # @fmc/ui/texts holds only tokens: a project imports it in its initial bundle
+      # @fmc/ui/texts and @fmc/ui/unsaved-changes have no component: a project imports them in its initial bundle
       - run: npm run check:texts
       - run: npm run pack
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -73,6 +73,39 @@ jobs:
             echo "@fmc/ui/texts brings the code of the components in the bundle"
             exit 1
           fi
+      - name: Put the guard in the routes from @fmc/ui/unsaved-changes and build
+        working-directory: compat
+        # U29: the dialog is in the lazy page, as in a project. The initial bundle is main-*.js and the
+        # chunks it imports statically; `beforeunload` proves that the guard is there
+        run: |
+          printf '%s\n' \
+            "import { Component } from '@angular/core';" \
+            "import { FmcUnsavedChangesDialog } from '@fmc/ui/dialog';" \
+            "@Component({ selector: 'app-lazy', imports: [FmcUnsavedChangesDialog], template: '<fmc-unsaved-changes-dialog />' })" \
+            "export class Lazy {}" > src/app/lazy.ts
+          printf '%s\n' \
+            "import { Routes } from '@angular/router';" \
+            "import { fmcUnsavedChangesGuard } from '@fmc/ui/unsaved-changes';" \
+            "export const routes: Routes = [" \
+            "  { path: '', canDeactivate: [fmcUnsavedChangesGuard], loadComponent: () => import('./lazy').then((m) => m.Lazy) }," \
+            "];" > src/app/app.routes.ts
+          npx ng build
+          grep -l "fmc-dialog-box" dist/compat/browser/chunk-*.js
+          node -e '
+            const { readdirSync, readFileSync } = require("node:fs");
+            const dir = "dist/compat/browser/";
+            const initial = new Set(readdirSync(dir).filter((f) => /^main-.*\.js$/.test(f)));
+            let code = "";
+            for (const file of initial) {
+              const source = readFileSync(dir + file, "utf8");
+              for (const m of source.matchAll(/(?:from|import)\s*"\.\/([^"]+\.js)"/g)) initial.add(m[1]);
+              code += source;
+            }
+            console.log(`initial bundle: ${[...initial].join(" ")}, ${code.length} bytes`);
+            const fail = (why) => { console.error(why); process.exit(1); };
+            if (!code.includes("beforeunload")) fail("the guard is not in the initial bundle: wrong files?");
+            if (code.includes("fmc-dialog-box")) fail("@fmc/ui/unsaved-changes brings the dialogs in the initial bundle");
+          '
       - name: Use every entry point
         working-directory: compat
         run: |
@@ -99,7 +132,8 @@ jobs:
           sed -i "1i import { FmcCrudPage } from '@fmc/ui/crud';\nexport const FMC_CRUD_CHECK = FmcCrudPage;" "$app"
           sed -i "1i import { FmcForcedPasswordChange } from '@fmc/ui/auth';\nexport const FMC_AUTH_CHECK = FmcForcedPasswordChange;" "$app"
           sed -i "1i import { FmcUsersPage } from '@fmc/ui/users';\nexport const FMC_USERS_CHECK = FmcUsersPage;" "$app"
-          # The guard has no router in the package: the router of the app must accept its type
+          # The guard has no router in the package: the router of the app must accept its type, from
+          # @fmc/ui/dialog too, where it was before 0.7.2
           sed -i "1i import type { CanDeactivateFn } from '@angular/router';\nimport { fmcUnsavedChangesGuard } from '@fmc/ui/dialog';\nexport const FMC_GUARD_CHECK: CanDeactivateFn<unknown> = fmcUnsavedChangesGuard;" "$app"
           echo "@import '@fmc/ui/styles/dashboard.css';" >> src/styles.css
           echo "@import '@fmc/ui/styles/log.css';" >> src/styles.css

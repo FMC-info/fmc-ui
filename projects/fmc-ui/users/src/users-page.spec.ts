@@ -1910,6 +1910,176 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
     });
   });
 
+  describe('the email of another user asks the password of who acts (fmc-django 0.7.3)', () => {
+    const PATCH = { method: 'PATCH', url: 'api/users/2/' };
+    const field = () => control('current_password') as HTMLInputElement | null;
+    const fieldError = () => {
+      const id = (field()?.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean);
+      return id.map((part) => text(document.getElementById(part))).join(' ');
+    };
+    async function editEmail(value: string, record = 'rossi'): Promise<void> {
+      await openForm(record);
+      await typeInto(control('email'), value);
+    }
+
+    it('shows the field only while the email differs from the one that was loaded', async () => {
+      await open();
+      await openForm('rossi');
+      expect(field()).toBeNull();
+      await typeInto(control('first_name'), 'Ada');
+      expect(field()).toBeNull();
+      await typeInto(control('email'), 'new@example.com');
+      expect(field()!.type).toBe('password');
+      expect(field()!.getAttribute('autocomplete')).toBe('current-password');
+      expect(text(document.querySelector(`label[for="${field()!.id}"]`))).toContain(
+        '«ownPasswordLabel»',
+      );
+      await typeInto(field()!, OWN);
+      for (const same of ['rossi@example.com', ' ROSSI@Example.com ']) {
+        await typeInto(control('email'), 'new@example.com');
+        await typeInto(control('email'), same);
+        expect(field(), same).toBeNull();
+      }
+      // What was typed before is not there when the field comes back
+      await typeInto(control('email'), '');
+      expect(field()!.value).toBe('');
+    });
+
+    it('asks it for an email added to a user who had none', async () => {
+      await open();
+      await openForm('bianchi');
+      expect(field()).toBeNull();
+      await typeInto(control('email'), 'bianchi@example.com');
+      expect(field()).not.toBeNull();
+    });
+
+    it('sends the password with the edit, closes the form and leaves nothing of it', async () => {
+      await open();
+      await editEmail('new@example.com');
+      await typeInto(field()!, OWN);
+      await submitForm();
+      const request = http.expectOne(PATCH);
+      expect(request.request.body).toMatchObject({
+        email: 'new@example.com',
+        current_password: OWN,
+      });
+      request.flush({ ...ROSSI, email: 'new@example.com' });
+      await settle();
+      await answerList();
+      expect(formDialogOpen()).toBe(false);
+      expect(host.saved).toEqual([{ ...ROSSI, email: 'new@example.com' }]);
+      expectNoTrace(OWN, watched());
+    });
+
+    it('sends no password when the email does not change', async () => {
+      await open();
+      await openForm('rossi');
+      await typeInto(control('first_name'), 'Ada');
+      await submitForm();
+      const request = http.expectOne(PATCH);
+      expect(request.request.body).toMatchObject({ first_name: 'Ada' });
+      expect(request.request.body).not.toHaveProperty('current_password');
+      request.flush(ROSSI);
+      await settle();
+      await answerList();
+    });
+
+    it('never asks it to create a user', async () => {
+      await open();
+      await openForm(null);
+      await typeInto(control('username'), 'nuovo');
+      await typeInto(control('email'), 'nuovo@example.com');
+      expect(field()).toBeNull();
+      await submitForm();
+      const request = http.expectOne({ method: 'POST', url: 'api/users/' });
+      expect(request.request.body).not.toHaveProperty('current_password');
+      request.flush({ ...CREATED });
+      await settle();
+      await answerList();
+    });
+
+    it('sends nothing without the password, says so under the field and moves the focus there every time', async () => {
+      await open();
+      await editEmail('new@example.com');
+      for (const time of ['first', 'second']) {
+        q('.fmc-meta-submit').focus();
+        await submitForm();
+        http.expectNone(PATCH);
+        expect(field()!.getAttribute('aria-invalid'), time).toBe('true');
+        expect(fieldError(), time).toContain('«ownPasswordRequired»');
+        expect(document.activeElement, time).toBe(field());
+      }
+      await typeInto(field()!, OWN);
+      expect(field()!.getAttribute('aria-invalid')).toBeNull();
+    });
+
+    it('shows a wrong password under the field, empties it, keeps the form and sends again', async () => {
+      await open();
+      await editEmail('new@example.com');
+      await typeInto(field()!, OWN);
+      await submitForm();
+      http.expectOne(PATCH).flush({ current_password: ['‹Invalid password.›'] }, refusal(400));
+      await settle();
+      expect(formDialogOpen()).toBe(true);
+      expect(fieldError()).toContain('‹Invalid password.›');
+      expect(field()!.value).toBe('');
+      expect(document.activeElement).toBe(field());
+      expect(control('email').value).toBe('new@example.com');
+      expectNoTrace(OWN, watched());
+      await typeInto(field()!, OWN);
+      await submitForm();
+      const again = http.expectOne(PATCH);
+      expect(again.request.body).toMatchObject({ current_password: OWN });
+      again.flush(ROSSI);
+      await settle();
+      await answerList();
+    });
+
+    it('shows the field when the server asks it for an email that changed after the list was read', async () => {
+      await open();
+      await openForm('rossi');
+      await typeInto(control('first_name'), 'Ada');
+      await submitForm();
+      http.expectOne(PATCH).flush({ current_password: ['‹Required.›'] }, refusal(400));
+      await settle();
+      expect(fieldError()).toContain('‹Required.›');
+      await typeInto(field()!, OWN);
+      await submitForm();
+      const again = http.expectOne(PATCH);
+      expect(again.request.body).toMatchObject({ current_password: OWN });
+      again.flush(ROSSI);
+      await settle();
+      await answerList();
+    });
+
+    it('shows how long to wait after too many attempts, in the form', async () => {
+      await open();
+      await editEmail('new@example.com');
+      await typeInto(field()!, OWN);
+      await submitForm();
+      http.expectOne(PATCH).flush({ detail: '‹Too many attempts.›' }, refusal(429));
+      await settle();
+      expect(text(q('.fmc-form-dialog .fmc-meta-error'))).toContain('‹Too many attempts.›');
+      expect(formDialogOpen()).toBe(true);
+    });
+
+    it('leaves nothing of the password when the form is closed or the page ends', async () => {
+      await open();
+      await editEmail('new@example.com');
+      await typeInto(field()!, OWN);
+      await click(q('.fmc-meta-cancel'));
+      await click(q('.fmc-form-dialog-discard'));
+      expect(formDialogOpen()).toBe(false);
+      expectNoTrace(OWN, watched());
+      await editEmail('new@example.com');
+      expect(field()!.value).toBe('');
+      await typeInto(field()!, OWN);
+      const instances = watched();
+      await destroyPage();
+      expectNoTrace(OWN, instances);
+    });
+  });
+
   describe('the two-step verification is unlocked', () => {
     const MFA = { method: 'POST', url: 'api/users/2/mfa-reset/' };
 

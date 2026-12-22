@@ -5,6 +5,7 @@ import { MARKED_USERS_TEXTS as T } from './test-texts';
 import {
   fmcLockedUserFields,
   fmcSameUser,
+  fmcUserEmailChanges,
   fmcUserRestrictions,
   fmcUsersColumns,
   fmcUsersFilters,
@@ -66,6 +67,26 @@ describe('fmcSameUser', () => {
     expect(fmcSameUser(1, undefined)).toBe(false);
     expect(fmcSameUser(0, null)).toBe(false);
     expect(fmcSameUser('', '')).toBe(false);
+  });
+});
+
+describe('fmcUserEmailChanges', () => {
+  it('sees an email added, replaced or removed', () => {
+    expect(fmcUserEmailChanges({ email: 'a@x.it' }, { id: 2, email: null })).toBe(true);
+    expect(fmcUserEmailChanges({ email: 'b@x.it' }, { id: 2, email: 'a@x.it' })).toBe(true);
+    expect(fmcUserEmailChanges({ email: '' }, { id: 2, email: 'a@x.it' })).toBe(true);
+    expect(fmcUserEmailChanges({ email: null }, { id: 2, email: 'a@x.it' })).toBe(true);
+  });
+
+  it('compares as the server does: capitals, spaces around and the kind of empty do not count', () => {
+    expect(fmcUserEmailChanges({ email: ' A@X.it ' }, { id: 2, email: 'a@x.it' })).toBe(false);
+    expect(fmcUserEmailChanges({ email: '' }, { id: 2, email: null })).toBe(false);
+    expect(fmcUserEmailChanges({ email: null }, { id: 2 })).toBe(false);
+  });
+
+  it('asks nothing for a creation, nor for a form without the email', () => {
+    expect(fmcUserEmailChanges({ email: 'a@x.it' }, null)).toBe(false);
+    expect(fmcUserEmailChanges({ username: 'b' }, { id: 2, email: 'a@x.it' })).toBe(false);
   });
 });
 

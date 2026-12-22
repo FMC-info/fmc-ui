@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
 import { FMC_DIALOG_TEXTS } from '@fmc/ui/texts';
+import { FmcUnsavedChanges } from '@fmc/ui/unsaved-changes';
 import { FmcDialog } from './dialog';
-import { FmcUnsavedChanges } from './unsaved-changes';
 
 /** Dialog of `fmcUnsavedChangesGuard` (U29): once in the layout; Esc, X and backdrop all mean "stay". */
 @Component({

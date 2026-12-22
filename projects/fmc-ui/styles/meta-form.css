@@ -82,6 +82,11 @@
     min-height: 12rem;
   }
 
+  /* AU13: the password of who acts, under the sections */
+  :where(.fmc-meta-own-password) {
+    margin-top: 1.25rem;
+  }
+
   :where(.fmc-meta-actions) {
     display: flex;
     flex-wrap: wrap;

@@ -209,6 +209,16 @@ const usersPage: Scenario = {
     ctx.http.expectOne({ method: 'OPTIONS', url: 'api/users/2/' }).flush(META);
     await ctx.settle();
     await ctx.check('the form to edit a user');
+    typeInto(must<HTMLInputElement>(root, '.fmc-form-dialog [id$="-email"]'), 'new@example.com');
+    await ctx.settle();
+    await ctx.check('another email: the form asks the password of who acts');
+    await press(must<HTMLButtonElement>(root, '.fmc-meta-submit'));
+    await ctx.check('the password of who acts is missing: the text under the field of the form');
+    typeInto(must<HTMLInputElement>(root, '.fmc-form-dialog [id$="-current_password"]'), OWN);
+    await ctx.settle();
+    await press(must<HTMLButtonElement>(root, '.fmc-meta-submit'));
+    await api.answer(patch(2), { current_password: ['‹Invalid password.›'] }, 400);
+    await ctx.check('a wrong password of who acts: the server text under the field of the form');
     fixture.destroy();
 
     // UI65: a non-superuser sees every action off on a superuser, with the reason

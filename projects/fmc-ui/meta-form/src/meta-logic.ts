@@ -435,9 +435,14 @@ function bodyValue(field: FmcFormField, raw: unknown): unknown {
 export function fmcBuildBody(
   fields: readonly FmcFormField[],
   values: Readonly<Record<string, unknown>>,
-  options: { skip?: ReadonlySet<string>; confirm?: boolean } = {},
+  options: {
+    skip?: ReadonlySet<string>;
+    confirm?: boolean;
+    /** Keys that are not fields of the form (the password of who acts). */
+    extra?: Readonly<Record<string, string>>;
+  } = {},
 ): FmcBuiltBody {
-  const json: Rec = {};
+  const json: Rec = { ...options.extra };
   const files: [string, File][] = [];
   for (const field of fields) {
     if (field.locked || options.skip?.has(field.name)) continue;

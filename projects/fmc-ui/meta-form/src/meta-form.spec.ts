@@ -16,6 +16,7 @@ import type {
   FmcFormCell,
   FmcFormMetadata,
   FmcFormGroupMeta,
+  FmcFormOwnPassword,
 } from './meta-types';
 
 @Component({
@@ -35,6 +36,7 @@ import type {
       [focusFirst]="focusFirst()"
       [hideActions]="hideActions()"
       [submitLabel]="submitLabel()"
+      [ownPassword]="ownPassword()"
       (saved)="saved.push($event)"
       (cancelled)="cancelledCount = cancelledCount + 1"
       (dirtyChange)="dirty.push($event)"
@@ -65,6 +67,7 @@ class Host {
   readonly focusFirst = signal(false);
   readonly hideActions = signal(false);
   readonly submitLabel = signal<string | null>(null);
+  readonly ownPassword = signal<FmcFormOwnPassword | null>(null);
   readonly form = viewChild.required(FmcMetaForm);
   readonly saved: unknown[] = [];
   readonly dirty: boolean[] = [];
@@ -720,6 +723,74 @@ describe('FmcMetaForm', () => {
       expect((req.request.body as FormData).get('confirm')).toBe('true');
       expect((req.request.body as FormData).get('logo')).toBeInstanceOf(File);
       req.flush({});
+    });
+  });
+
+  describe('the password of who acts (ownPassword)', () => {
+    const OWN_PASSWORD: FmcFormOwnPassword = {
+      name: 'current_password',
+      label: 'Your password',
+      requiredText: 'Enter your password.',
+      when: (values, record) => record !== null && values['name'] !== record['name'],
+    };
+    const edit = async (meta: FmcFormMetadata = META) => {
+      await create((h) => {
+        h.ownPassword.set(OWN_PASSWORD);
+        h.record.set({ id: 5, name: 'Rossi', email: '' });
+      });
+      await answerOptions(meta, 'api/clients/5/');
+    };
+
+    it('is not there without the option, nor while the rule says no', async () => {
+      await edit();
+      expect(control('current_password')).toBeNull();
+      await type('email', 'rossi@example.com');
+      expect(control('current_password')).toBeNull();
+      await type('name', 'Bianchi');
+      expect(control('current_password')).not.toBeNull();
+    });
+
+    it('goes in the FormData when there is a file', async () => {
+      await edit(
+        actions({
+          name: { type: 'string', label: 'Name', max_length: 50 },
+          logo: { type: 'image upload', label: 'Logo' },
+        }),
+      );
+      await type('name', 'Bianchi');
+      Object.defineProperty(control('logo'), 'files', {
+        value: [new File(['x'], 'logo.png', { type: 'image/png' })],
+        configurable: true,
+      });
+      control('logo').dispatchEvent(new Event('change'));
+      await type('current_password', 'Mia-Chiave');
+      await submit();
+      const req = http.expectOne({ method: 'PATCH', url: 'api/clients/5/' });
+      expect((req.request.body as FormData).get('current_password')).toBe('Mia-Chiave');
+      req.flush({});
+    });
+
+    it('is sent again with the confirmation of a 409, and asked together with the other errors', async () => {
+      await edit();
+      await type('name', '');
+      await submit();
+      expect(control('name').getAttribute('aria-invalid')).toBe('true');
+      expect(described('current_password').join(' ')).toContain('Enter your password.');
+      expect(document.activeElement).toBe(control('name'));
+      await type('name', 'Bianchi');
+      await type('current_password', 'Mia-Chiave');
+      await submit();
+      http
+        .expectOne({ method: 'PATCH', url: 'api/clients/5/' })
+        .flush({ detail: 'Sure?' }, { status: 409, statusText: 'Conflict' });
+      await settle();
+      el.querySelector<HTMLButtonElement>('.fmc-confirm-dialog-confirm')!.click();
+      await settle();
+      const req = http.expectOne({ method: 'PATCH', url: 'api/clients/5/' });
+      expect(req.request.body).toMatchObject({ confirm: true, current_password: 'Mia-Chiave' });
+      req.flush({});
+      await settle();
+      expect(control('current_password')).toBeNull();
     });
   });
 
