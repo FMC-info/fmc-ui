@@ -1,12 +1,18 @@
-// G03: run after `npm run build`; a project imports @fmc/ui/texts in its initial bundle, so it must stay light
+// G03, U29: run after `npm run build`; a project imports these entry points in its initial bundle, so they must stay light
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
 const FESM = new URL('../dist/fmc/ui/fesm2022/', import.meta.url);
 const TEXTS_FILE = 'fmc-ui-texts.mjs';
+// File -> modules it may import; `@angular/common` is already in the initial bundle of every app
+const LIGHT = {
+  [TEXTS_FILE]: ['@angular/core'],
+  'fmc-ui-unsaved-changes.mjs': ['@angular/core', '@angular/common'],
+};
 const errors = [];
 
-if (!existsSync(new URL(TEXTS_FILE, FESM))) {
-  console.error(`FAIL ${TEXTS_FILE} not found in dist/fmc/ui/fesm2022 (run "npm run build" first)`);
+for (const name of Object.keys(LIGHT)) {
+  if (existsSync(new URL(name, FESM))) continue;
+  console.error(`FAIL ${name} not found in dist/fmc/ui/fesm2022 (run "npm run build" first)`);
   process.exit(1);
 }
 
@@ -22,22 +28,24 @@ const importsOf = (source) => [
   ...new Set(SPECIFIERS.flatMap((pattern) => [...source.matchAll(pattern)].map((m) => m[1]))),
 ];
 
-const texts = read(TEXTS_FILE);
-for (const specifier of importsOf(texts)) {
-  if (specifier !== '@angular/core') {
-    errors.push(`${TEXTS_FILE} imports "${specifier}": only "@angular/core" is allowed`);
+for (const [name, allowed] of Object.entries(LIGHT)) {
+  const source = read(name);
+  for (const specifier of importsOf(source)) {
+    if (!allowed.includes(specifier)) {
+      errors.push(`${name} imports "${specifier}": only ${allowed.join(', ')} allowed`);
+    }
+  }
+  // A dynamic import with an expression would escape the patterns above
+  if (/\bimport\s*\(\s*[^'"`\s)]/.test(source)) {
+    errors.push(`${name} has a dynamic import() that is not a plain string`);
+  }
+  for (const marker of ['ɵɵngDeclareComponent', 'ɵɵngDeclareDirective', 'ɵcmp']) {
+    if (source.includes(marker)) {
+      errors.push(`${name} contains a component or directive (${marker})`);
+    }
   }
 }
-// A dynamic import with an expression would escape the patterns above
-if (/\bimport\s*\(\s*[^'"`\s)]/.test(texts)) {
-  errors.push(`${TEXTS_FILE} has a dynamic import() that is not a plain string`);
-}
-for (const marker of ['ɵɵngDeclareComponent', 'ɵɵngDeclareDirective', 'ɵcmp']) {
-  if (texts.includes(marker)) {
-    errors.push(`${TEXTS_FILE} contains a component or directive (${marker})`);
-  }
-}
-if (!/\bnew InjectionToken\(\s*['"]FMC_\w*_TEXTS/.test(texts)) {
+if (!/\bnew InjectionToken\(\s*['"]FMC_\w*_TEXTS/.test(read(TEXTS_FILE))) {
   errors.push(`${TEXTS_FILE} defines no token of texts: is it the right file?`);
 }
 
@@ -54,4 +62,6 @@ if (errors.length) {
   console.error(errors.map((e) => `FAIL ${e}`).join('\n'));
   process.exit(1);
 }
-console.log(`OK ${TEXTS_FILE}: only @angular/core, no component, tokens defined once`);
+console.log(
+  `OK ${Object.keys(LIGHT).join(', ')}: no component, light imports, tokens defined once`,
+);

@@ -32,7 +32,7 @@ Lavori decisi ma rinviati a una versione successiva alla 0.7.0. Ogni voce dice d
 
 ## Il guard delle modifiche conta tutte le pagine vive
 
-- **File**: `projects/fmc-ui/dialog/src/unsaved-changes.ts` (`hasChanges`, `confirmLeave`, `leaveWithoutAsking`).
+- **File**: `projects/fmc-ui/unsaved-changes/src/unsaved-changes.ts` (`hasChanges`, `confirmLeave`, `leaveWithoutAsking`).
 - **Problema**: il guard chiede se una qualunque pagina registrata ha modifiche, non solo quella che si lascia: con una `RouteReuseStrategy` che tiene in memoria una pagina con modifiche, ogni altra navigazione protetta chiede di nuovo. Una finestra messa in un contenitore nascosto conta come presente. `leaveWithoutAsking` con una promessa che non finisce, se la pagina non esce davvero, spegne il guard fino alla ricarica.
 - **Perché è rinviata**: nessun progetto usa una `RouteReuseStrategy`, e gli altri due casi sono usi sbagliati, scritti nel README.
 - **Correzione proposta**: legare la registrazione al componente che il router passa al guard; un metodo a parte per l'uscita con un indirizzo intero, che vale per un solo `beforeunload`.
