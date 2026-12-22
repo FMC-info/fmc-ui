@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.2 (2026-12-22)
+
+- `@fmc/ui/users`, per fmc-django 0.7.3: nella modifica di un altro utente, quando l'email è diversa da quella caricata (messa, sostituita o tolta; maiuscole e spazi intorno non contano), il form mostra in fondo il campo «la tua password» e la manda in `current_password`. Email uguale, creazione o modifica di altri campi: nessun campo, niente in più nel corpo. Campo vuoto: nessuna richiesta e `ownPasswordRequired` sotto il campo; `400` su `current_password`: il messaggio del server sotto il campo, che si svuota, e il form resta aperto; `429`: il `detail` del server in cima al form. Se il server chiede la password anche quando la pagina non lo prevedeva (email cambiata da un altro dopo la lettura dell'elenco), il campo compare con il suo messaggio. La password sparisce quando il campo si nasconde, alla chiusura, al successo e alla distruzione.
+- Stessi testi dell'eliminazione e del reset (`ownPasswordLabel`, `ownPasswordRequired`): nessun testo nuovo.
+- Nuovo `ownPassword` (`FmcFormOwnPassword`: `name`, `label`, `requiredText`, `when(values, record)`) in `fmc-meta-form` e in `form` di `FmcCrudConfig`, per chiedere la password di chi agisce solo in alcune modifiche. Facoltativo: gli altri form non cambiano. `fmcUserEmailChanges(values, record)` è la regola della pagina Utenti.
+- Nuovo punto di ingresso leggero `@fmc/ui/unsaved-changes` (U29) con `fmcUnsavedChangesGuard`, `fmcTrackUnsavedChanges` e `FmcUnsavedChanges`, senza componenti. Le rotte stanno nel pacchetto iniziale: importato da `@fmc/ui/dialog`, il guard ci portava le finestre. In un'app di prova con la finestra in una pagina caricata dopo, il guard aggiunge al pacchetto iniziale 1,5 kB invece di 7,4 (0,6 kB invece di 2,7 compressi). `@fmc/ui/dialog` esporta ancora gli stessi nomi, gli stessi oggetti: gli import di prima funzionano, ma pesano come prima. `<fmc-unsaved-changes-dialog />` resta in `@fmc/ui/dialog`.
+- `check:texts` controlla anche il nuovo punto di ingresso; la CI prova che le finestre non entrano nel pacchetto iniziale.
+
+### Per aggiornare
+
+1. Con fmc-django 0.7.3 serve questa versione: con la 0.7.1 il cambio dell'email di un altro utente risponde sempre 400. Questa versione funziona anche con fmc-django 0.7.2, che ignora `current_password` nella modifica: prima si può aggiornare il frontend.
+2. In `app.routes.ts` e nelle pagine: `fmcUnsavedChangesGuard`, `fmcTrackUnsavedChanges` e `FmcUnsavedChanges` da `@fmc/ui/unsaved-changes` invece che da `@fmc/ui/dialog`. Basta un import rimasto su `@fmc/ui/dialog` nel codice iniziale (rotte, interceptor, configurazione) per riportarci le finestre.
+
 ## 0.7.1 (2026-12-20)
 
 - `@fmc/ui/users`, per fmc-django 0.7.2: le finestre di eliminazione e di password provvisoria (anche quella dell'ultima risorsa) hanno il campo «la tua password» (`type="password"`, `autocomplete="current-password"`, focus all'apertura, Invio conferma) e mandano `current_password`. L'ultima risorsa parte in una richiesta sola con `confirm: true` e la password, così usa un solo tentativo del limite. Campo vuoto: nessuna richiesta e `ownPasswordRequired` sotto il campo; `400` su `current_password`: il messaggio del server sotto il campo, che si svuota, e la finestra resta aperta. Un `429` mostra il `detail` del server (quanto aspettare). La disattivazione proposta dopo `user_has_traces` non chiede la password. La password sta solo nella pagina mentre la finestra è aperta: alla chiusura, al successo e alla distruzione sparisce da ogni stato, come la password provvisoria.

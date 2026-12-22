@@ -230,6 +230,7 @@
       [dependencies]="config().form?.dependencies ?? []"
       [groupNotes]="config().form?.groupNotes ?? {}"
       [lockedFields]="formLocked()"
+      [ownPassword]="config().form?.ownPassword ?? null"
       [context]="context()"
       [focusFirst]="true"
       (saved)="formSaved($event)"

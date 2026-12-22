@@ -105,6 +105,20 @@ export interface FmcFormCell {
   hidden?: boolean;
 }
 
+/** Password of who acts (AU13), asked under the fields only while `when` says so or after the server asked it. */
+export interface FmcFormOwnPassword {
+  /** Key in the body and in the errors of the server (`current_password`). */
+  name: string;
+  label: string;
+  /** Under the field when it is empty; a wrong password shows the message of the server. */
+  requiredText: string;
+  /** Read at every change of the form; `record` is `null` on create or copy. */
+  when: (
+    values: Readonly<Record<string, unknown>>,
+    record: Readonly<Record<string, unknown>> | null,
+  ) => boolean;
+}
+
 /**
  * Select a cascata: le scelte di `field` si ricaricano da un endpoint quando cambia uno dei campi
  * `dependsOn`. Una richiesta nuova annulla quella precedente (A18).

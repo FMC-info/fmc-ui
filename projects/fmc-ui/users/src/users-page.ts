@@ -28,6 +28,7 @@ import { FMC_USERS_TEXTS } from '@fmc/ui/texts';
 import type { Observable } from 'rxjs';
 import {
   fmcLockedUserFields,
+  fmcUserEmailChanges,
   fmcUserRestrictions,
   fmcUsersColumns,
   fmcUsersFilters,
@@ -255,6 +256,13 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
           ...fmcLockedUserFields(this.currentUser(), record, login.field),
           ...(config.form?.lockedFieldsFor?.(record) ?? []),
         ],
+        // AU13: the email receives the recovery link; on oneself it is locked, so it never changes here
+        ownPassword: {
+          name: 'current_password',
+          label: t.ownPasswordLabel,
+          requiredText: t.ownPasswordRequired,
+          when: fmcUserEmailChanges,
+        },
       },
       table: {
         editDisabledReason: (row) => restrictions(row).edit,

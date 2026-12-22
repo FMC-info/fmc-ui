@@ -2,7 +2,7 @@
 // niente, e un tipo fisso farebbe fallire la funzione scritta nella configurazione del progetto.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { FmcOption } from '@fmc/ui/form';
-import type { FmcFieldDependency, FmcFormCell } from '@fmc/ui/meta-form';
+import type { FmcFieldDependency, FmcFormCell, FmcFormOwnPassword } from '@fmc/ui/meta-form';
 import type {
   FmcColumn,
   FmcDownloadEvent,
@@ -72,6 +72,8 @@ export interface FmcCrudFormOptions {
   lockedFields?: readonly string[];
   /** Extra locked fields for the open record (`null` on create or copy), added to `lockedFields`. */
   lockedFieldsFor?: (record: Readonly<Record<string, unknown>> | null) => readonly string[];
+  /** Password of who acts, asked in the form only for the edits its rule names (AU13). */
+  ownPassword?: FmcFormOwnPassword;
   /** Larghezza della finestra (CSS); senza, `min(960px, 96vw)`. */
   width?: string;
 }

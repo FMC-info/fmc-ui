@@ -75,6 +75,20 @@ export function fmcLockedUserFields(
   return [...locked];
 }
 
+/** As `normalize_email` of fmc-django: spaces around and capitals do not count, a missing email is empty. */
+function normalizedEmail(value: unknown): string {
+  return typeof value === 'string' ? value.trim().toLowerCase() : '';
+}
+
+/** The edit adds, replaces or removes the email of `record` (`null` = creation, that asks nothing). */
+export function fmcUserEmailChanges(
+  values: Readonly<Record<string, unknown>>,
+  record: Readonly<Record<string, unknown>> | null,
+): boolean {
+  if (!record || !('email' in values)) return false;
+  return normalizedEmail(values['email']) !== normalizedEmail(record['email']);
+}
+
 export function fmcUsersColumns<T extends FmcUserRow>(
   login: FmcLoginFieldView,
   texts: FmcUsersTexts,

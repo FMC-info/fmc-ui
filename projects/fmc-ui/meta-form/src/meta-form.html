@@ -257,6 +257,22 @@
       }
     </ng-template>
 
+    <!-- AU13: the password of who acts, only for the edits that ask it -->
+    @if (askedPassword(); as own) {
+      <div class="fmc-meta-grid fmc-meta-own-password">
+        <div class="fmc-meta-cell">
+          <fmc-password-field
+            [formControl]="ownPasswordControl"
+            [fieldId]="ownPasswordId(own)"
+            [label]="own.label"
+            [required]="true"
+            [error]="ownPasswordError()"
+            autocomplete="current-password"
+          />
+        </div>
+      </div>
+    }
+
     @if (!hideActions()) {
       <div class="fmc-meta-actions">
         <button

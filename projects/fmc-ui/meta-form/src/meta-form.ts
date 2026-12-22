@@ -85,6 +85,7 @@ import type {
   FmcFormCell,
   FmcFormField,
   FmcFormMetadata,
+  FmcFormOwnPassword,
 } from './meta-types';
 
 let nextId = 0;
@@ -181,6 +182,8 @@ export class FmcMetaForm {
   readonly groupNotes = input<Readonly<Record<string, string>>>({});
   /** Campi che l'utente vede ma non può cambiare: disabilitati e mai inviati. */
   readonly lockedFields = input<readonly string[]>([]);
+  /** AU13: password of who acts, asked only for some edits; without a `path` it is in the body of `saved`. */
+  readonly ownPassword = input<FmcFormOwnPassword | null>(null);
   /** Dentro una finestra: il focus va sul primo campo appena il form è pronto (U05). */
   readonly focusFirst = input(false, { transform: booleanAttribute });
   /** Niente Salva e Annulla: il contenitore invia con `submit()`. */
@@ -223,6 +226,17 @@ export class FmcMetaForm {
   /** Segreti dopo un salvataggio: `true` se ora c'è un valore salvato. */
   private readonly secretOverride = signal<Record<string, boolean>>({});
   private wiring = new Subscription();
+
+  // AU13: apart from the form group, so it is never in its values; emptied when hidden, saved, rebuilt or destroyed
+  protected readonly ownPasswordControl = new FormControl('', { nonNullable: true });
+  protected readonly ownPasswordError = signal('');
+  private readonly ownPasswordWanted = signal(false);
+  // The server asked it although the rule said no: the record was changed after it was read
+  private readonly ownPasswordRefused = signal(false);
+  /** What to ask, or `null` while nothing is asked. */
+  protected readonly askedPassword = computed(() =>
+    this.ownPasswordWanted() || this.ownPasswordRefused() ? this.ownPassword() : null,
+  );
 
   /** Un invio in corso: i pulsanti sono spenti e un secondo invio non parte. */
   readonly saving = this.savingState.asReadonly();
@@ -318,7 +332,13 @@ export class FmcMetaForm {
       const fields = base();
       untracked(() => this.rebuild(fields));
     });
-    this.destroyRef.onDestroy(() => this.wiring.unsubscribe());
+    this.ownPasswordControl.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.ownPasswordError.set(''));
+    this.destroyRef.onDestroy(() => {
+      this.wiring.unsubscribe();
+      this.forgetOwnPassword();
+    });
   }
 
   // ── Costruzione del form ────────────────────────────────────────────────────────
@@ -333,6 +353,7 @@ export class FmcMetaForm {
     this.secretOverride.set({});
     this.error.set('');
     this.conflict.set(null);
+    this.forgetOwnPassword();
     this.setDirty(false);
     if (!fields) {
       this.state.set(null);
@@ -350,7 +371,32 @@ export class FmcMetaForm {
     this.wireRules(form, fields);
     this.wireErrors(form, fields);
     this.wireDependencies(form);
+    this.wireOwnPassword(form);
     if (this.focusFirst()) this.focusFirstField();
+  }
+
+  // ── Password of who acts (AU13) ─────────────────────────────────────────────────
+
+  private wireOwnPassword(form: FormGroup): void {
+    const own = this.ownPassword();
+    if (!own) return;
+    const apply = () => {
+      this.ownPasswordWanted.set(own.when(form.getRawValue(), this.record()));
+      if (!this.askedPassword()) this.ownPasswordControl.reset();
+    };
+    apply();
+    this.wiring.add(form.valueChanges.subscribe(apply));
+  }
+
+  private forgetOwnPassword(): void {
+    this.ownPasswordControl.reset();
+    this.ownPasswordError.set('');
+    this.ownPasswordWanted.set(false);
+    this.ownPasswordRefused.set(false);
+  }
+
+  protected ownPasswordId(own: FmcFormOwnPassword): string {
+    return `fmc-meta-${this.uid}-${own.name}`;
   }
 
   private wireErrors(form: FormGroup, fields: readonly FmcFormField[]): void {
@@ -698,7 +744,11 @@ export class FmcMetaForm {
     const state = this.state();
     if (!state || this.savingState()) return;
     const { form, fields } = state;
-    if (form.invalid) {
+    const own = this.askedPassword();
+    const ownPassword = this.ownPasswordControl.value;
+    const missing = own !== null && !ownPassword;
+    this.ownPasswordError.set(missing ? own.requiredText : '');
+    if (form.invalid || missing) {
       form.markAllAsTouched();
       this.conflict.set(null);
       this.focusFirstError();
@@ -710,7 +760,8 @@ export class FmcMetaForm {
     this.hoursErrors.set({});
 
     const values = form.getRawValue() as Record<string, unknown>;
-    const { body } = fmcBuildBody(fields, values, { confirm });
+    const extra = own ? { [own.name]: ownPassword } : undefined;
+    const { body } = fmcBuildBody(fields, values, { confirm, extra });
     const path = this.path();
     if (!path) {
       this.finish(body, values, fields);
@@ -740,6 +791,7 @@ export class FmcMetaForm {
     this.savingState.set(false);
     this.conflict.set(null);
     this.refreshSecrets(response, sent, fields);
+    this.forgetOwnPassword();
     form?.markAsPristine();
     this.setDirty(false);
     this.saved.emit(response);
@@ -785,11 +837,20 @@ export class FmcMetaForm {
       return;
     }
     this.conflict.set(null);
+    const own = this.ownPassword();
     const drawn = new Set(fields.filter((f) => !f.hidden).map((f) => f.name));
+    if (own) drawn.add(own.name);
     const labels = Object.fromEntries(fields.map((f) => [f.name, f.meta.label]));
     const hours = new Set(fields.filter((f) => f.kind === 'hours').map((f) => f.name));
     const split = fmcSplitServerErrors(fmcServerErrorBody(status, data), drawn, labels, hours);
     this.serverErrors.set(split.byField);
+    const refused = own ? split.byField[own.name] : undefined;
+    if (refused) {
+      // Emptied first: the change of the value clears the message
+      this.ownPasswordControl.reset();
+      this.ownPasswordRefused.set(true);
+      this.ownPasswordError.set(refused);
+    }
     this.hoursErrors.set(split.nested as Record<string, FmcHoursServerErrors>);
     const onFields = Object.keys(split.byField).length + Object.keys(split.nested).length;
     this.error.set(
