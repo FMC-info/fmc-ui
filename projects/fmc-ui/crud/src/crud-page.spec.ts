@@ -467,8 +467,9 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       expect(searchInput().getAttribute('placeholder')).toBe('e.g. Ros*');
       const select = statusSelect();
       expect(optionLabels(select)).toEqual(['Anyone', 'Alfa', 'Beta']);
-      expect(qa('.fmc-crud-filters input.fmc-date-input')).toHaveLength(1);
-      expect(qa('.fmc-crud-filters input[type="datetime-local"]')).toHaveLength(2);
+      // The single date and the two ends of the range, all the text field of the package
+      expect(qa('.fmc-crud-filters input.fmc-date-input')).toHaveLength(3);
+      expect(qa('.fmc-crud-filters fmc-date-range-field input.fmc-date-input')).toHaveLength(2);
       const labels = qa('.fmc-crud-filters .fmc-field-label').map((l) => l.textContent?.trim());
       expect(labels).toContain('When (from)');
       expect(labels).toContain('When (to)');
@@ -495,6 +496,147 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       expect(param(request, 'day')).toBe('2026-03-05');
       request.flush({ count: 0, results: [] });
       await settle();
+    });
+  });
+
+  describe('date filters (U31)', () => {
+    const range = (type: 'date-range' | 'datetime-range') => ({
+      ...CONFIG,
+      filters: [
+        { key: 'date_from', keyTo: 'date_to', label: 'When', type },
+        { key: 'search', label: 'Search' },
+      ],
+    });
+    const from = () => q<HTMLInputElement>('[data-fmc-range="from"] input.fmc-date-input');
+    const to = () => q<HTMLInputElement>('[data-fmc-range="to"] input.fmc-date-input');
+    const resetButton = () => q<HTMLButtonElement>('.fmc-crud-reset-button');
+    const write = async (input: HTMLInputElement, value: string | null) => {
+      setDateField(input, value);
+      await settle();
+    };
+    const openWith = async (config: FmcCrudConfig<Row>) => {
+      await create((h) => h.config.set(config));
+      await answer();
+    };
+    const sent = async () => {
+      const request = listRequest();
+      const params = Object.fromEntries(
+        request.request.params.keys().map((key) => [key, request.request.params.get(key)]),
+      );
+      request.flush({ count: 0, results: [] });
+      await settle();
+      delete params['page'];
+      delete params['page_size'];
+      return params;
+    };
+    const nothingSent = () =>
+      http.expectNone((r) => r.method === 'GET' && r.url === 'api/clients/');
+
+    it('keeps the query of datetime-range: the two ends with their time', async () => {
+      await openWith(range('datetime-range'));
+      // No locale here: the fields read the American format
+      await write(from(), '3/5/2026 10:30');
+      expect(await sent()).toEqual({ date_from: '2026-03-05T10:30' });
+      await write(to(), '2026-03-06T18:00');
+      expect(await sent()).toEqual({
+        date_from: '2026-03-05T10:30',
+        date_to: '2026-03-06T18:00',
+      });
+      expect(qa('.fmc-crud-filters .fmc-field-label').map((l) => l.textContent?.trim())).toEqual(
+        expect.arrayContaining(['When (from)', 'When (to)']),
+      );
+    });
+
+    it('sends the two days of a date-range', async () => {
+      await openWith(range('date-range'));
+      await write(from(), '3/5/2026');
+      expect(await sent()).toEqual({ date_from: '2026-03-05' });
+      await write(to(), '3/6/2026');
+      expect(await sent()).toEqual({ date_from: '2026-03-05', date_to: '2026-03-06' });
+    });
+
+    it('asks nothing while the range is wrong, also when another filter changes', async () => {
+      await openWith(range('date-range'));
+      await write(from(), '3/20/2026');
+      await sent();
+      await write(to(), '3/5/2026');
+      nothingSent();
+      expect(q('.fmc-crud-filters .fmc-field-error')).toBeNull();
+      await typeInto(q<HTMLInputElement>('input.fmc-input:not(.fmc-date-input)'), 'ros');
+      await wait(450);
+      await settle();
+      // The search goes, the range stays the one last asked
+      expect(await sent()).toEqual({ date_from: '2026-03-20', search: 'ros' });
+      await write(to(), '3/25/2026');
+      expect(await sent()).toEqual({
+        date_from: '2026-03-20',
+        date_to: '2026-03-25',
+        search: 'ros',
+      });
+    });
+
+    it('asks nothing with an end half written, and asks again once it is emptied', async () => {
+      await openWith(range('date-range'));
+      await write(from(), '3/5/2026');
+      await sent();
+      await write(to(), '3/6/2026');
+      await sent();
+      await write(to(), '3/6/202');
+      nothingSent();
+      await write(to(), '');
+      expect(await sent()).toEqual({ date_from: '2026-03-05' });
+    });
+
+    it('turns Reset on for a half written date of an empty filter, and empties it', async () => {
+      await openWith({ ...CONFIG, filters: [{ key: 'day', label: 'Day', type: 'date' }] });
+      const day = () => q<HTMLInputElement>('.fmc-crud-filters input.fmc-date-input');
+      await write(day(), '5/3');
+      nothingSent();
+      expect(resetButton().disabled).toBe(false);
+      await click(resetButton());
+      expect(day().value).toBe('');
+      expect(resetButton().disabled).toBe(true);
+      // The values did not change: no new request
+      nothingSent();
+    });
+
+    it('does the same for a half written end of a range, and puts a range back', async () => {
+      await openWith(range('date-range'));
+      await write(to(), '5/3');
+      nothingSent();
+      expect(resetButton().disabled).toBe(false);
+      await click(resetButton());
+      expect(to().value).toBe('');
+      expect(resetButton().disabled).toBe(true);
+      nothingSent();
+
+      await write(from(), '3/5/2026');
+      await sent();
+      await write(to(), '1/1');
+      await click(resetButton());
+      expect(await sent()).toEqual({});
+      expect(from().value).toBe('');
+      expect(to().value).toBe('');
+    });
+
+    it('starts a range from the default filters and goes back to them', async () => {
+      await create((h) =>
+        h.config.set({
+          ...range('date-range'),
+          defaultFilters: { date_from: '2026-01-01', date_to: '2026-01-31' },
+        }),
+      );
+      expect(await sent()).toEqual({ date_from: '2026-01-01', date_to: '2026-01-31' });
+      // jsdom here runs without a locale: the format is the American one
+      expect(from().value).toBe('01/01/2026');
+      expect(to().value).toBe('01/31/2026');
+      expect(resetButton().disabled).toBe(true);
+      await write(from(), '2026-01-10');
+      await sent();
+      await click(resetButton());
+      expect(await sent()).toEqual({ date_from: '2026-01-01', date_to: '2026-01-31' });
+      expect(from().value).toBe('01/01/2026');
+      expect(to().value).toBe('01/31/2026');
     });
   });
 

@@ -19,13 +19,21 @@ import {
   signal,
   untracked,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { FmcConfirmDialog, FmcDialog, FmcFormDialog } from '@fmc/ui/dialog';
 import { FmcToastService } from '@fmc/ui/feedback';
 import { downloadBlob } from '@fmc/ui/files';
-import { FmcDateField, FmcSelectField, FmcTextField, type FmcOption } from '@fmc/ui/form';
+import {
+  FmcDateField,
+  FmcDateRangeField,
+  FmcSelectField,
+  FmcTextField,
+  type FmcDateRange,
+  type FmcOption,
+} from '@fmc/ui/form';
 import { FmcCrudApi, fmcPathSegment, type FmcId } from '@fmc/ui/http';
 import { FmcConflicts, FmcFormSection, FmcMetaForm } from '@fmc/ui/meta-form';
 import { FmcPaginator, type FmcPageChange } from '@fmc/ui/paginator';
@@ -58,10 +66,13 @@ import {
   fmcFilterChoice,
   fmcFilterOptions,
   fmcFiltersChanged,
+  fmcIsRangeFilter,
+  fmcKeepApplied,
   fmcLastPage,
   fmcListErrorText,
   fmcListParams,
   fmcPageSizes,
+  fmcRangeValues,
   fmcRecordName,
   fmcSameParams,
   fmcShowPager,
@@ -128,6 +139,7 @@ let nextId = 0;
     FmcConfirmDialog,
     FmcDataTable,
     FmcDateField,
+    FmcDateRangeField,
     FmcDialog,
     FmcFormDialog,
     FmcFormSection,
@@ -170,6 +182,9 @@ export class FmcCrudPage<T extends object = object> {
   protected readonly sectionTemplates = contentChildren(FmcFormSection);
   protected readonly conflictsTemplate = contentChild(FmcConflicts);
   private readonly table = viewChild(FmcDataTable);
+  // The date filters, for what they hold written and not yet a value
+  private readonly dateFields = viewChildren(FmcDateField);
+  private readonly rangeFields = viewChildren(FmcDateRangeField);
 
   private readonly api = inject(FmcCrudApi);
   private readonly toasts = inject(FmcToastService);
@@ -193,6 +208,10 @@ export class FmcCrudPage<T extends object = object> {
   private readonly appliedFilters = linkedSignal<Record<string, string>>(() => ({
     ...this.config().defaultFilters,
   }));
+  // What the range fields hold: the object each one gave, so that ngModel does not write it back
+  protected readonly ranges = linkedSignal<Record<string, FmcDateRange | null>>(() =>
+    fmcRangeValues(this.config().filters ?? [], this.config().defaultFilters ?? {}),
+  );
   protected readonly ordering = linkedSignal(() => this.config().defaultOrdering ?? '');
   protected readonly pageSize = linkedSignal(() => this.config().pageSize ?? FMC_CRUD_PAGE_SIZE);
 
@@ -248,8 +267,12 @@ export class FmcCrudPage<T extends object = object> {
   protected readonly showPager = computed(() =>
     fmcShowPager(this.config().paginated === true, this.count(), this.pageSizes()),
   );
-  protected readonly filtersChanged = computed(() =>
-    fmcFiltersChanged(this.filterValues(), this.config().defaultFilters),
+  // A date left half written counts: Reset is the way to empty it
+  protected readonly filtersChanged = computed(
+    () =>
+      fmcFiltersChanged(this.filterValues(), this.config().defaultFilters) ||
+      this.dateFields().some((field) => field.halfWritten()) ||
+      this.rangeFields().some((field) => field.halfWritten()),
   );
 
   // --- Scelte dei filtri da un endpoint ------------------------------------------------------
@@ -421,15 +444,50 @@ export class FmcCrudPage<T extends object = object> {
     }
   }
 
+  protected filterKind(filter: FmcCrudFilter): string {
+    if (fmcIsRangeFilter(filter)) return 'range';
+    const type = filter.type ?? 'text';
+    // A range with no `keyTo` is its start alone
+    return type === 'date-range' || type === 'datetime-range' ? 'start' : type;
+  }
+
+  protected setRange(filter: FmcCrudFilter, range: FmcDateRange | null): void {
+    this.ranges.update((all) => ({ ...all, [filter.key]: range }));
+    this.filterValues.update((values) => ({
+      ...values,
+      [filter.key]: range?.from ?? '',
+      [filter.keyTo!]: range?.to ?? '',
+    }));
+    clearTimeout(this.filterTimer);
+    this.applyFilters();
+  }
+
   private applyFilters(): void {
-    this.appliedFilters.set({ ...this.filterValues() });
+    const wrong = this.filters().filter(
+      (filter) => fmcIsRangeFilter(filter) && this.wrongRange(filter),
+    );
+    this.appliedFilters.set(fmcKeepApplied(this.filterValues(), this.appliedFilters(), wrong));
+  }
+
+  /** The start after the end, or an end half written: not to be asked. */
+  private wrongRange(filter: FmcCrudFilter): boolean {
+    const range = this.ranges()[filter.key];
+    if (range?.from && range.to && range.from > range.to) return true;
+    const id = this.fieldId(filter.key);
+    return !!this.rangeFields()
+      .find((field) => field.fieldId() === id)
+      ?.halfWritten();
   }
 
   protected resetFilters(): void {
     clearTimeout(this.filterTimer);
+    // A half written date of a filter already empty would get no new value to replace it
+    this.dateFields().forEach((field) => field.discardHalfWritten());
+    this.rangeFields().forEach((field) => field.discardHalfWritten());
     const start = { ...this.config().defaultFilters };
     this.filterValues.set(start);
     this.appliedFilters.set({ ...start });
+    this.ranges.set(fmcRangeValues(this.filters(), start));
     // Il pulsante si spegne: il focus torna al primo filtro invece di perdersi
     afterNextRender(
       () =>

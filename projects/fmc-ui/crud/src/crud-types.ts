@@ -17,12 +17,16 @@ import type {
  * `<dominio>.config.ts` di poche righe (U02).
  */
 
-/** `search`: free search of the list (U27), like `text` but with no visible label. */
-export type FmcCrudFilterType = 'text' | 'search' | 'select' | 'date' | 'datetime-range';
+/**
+ * `search`: free search of the list (U27), like `text` but with no visible label. `date-range` and
+ * `datetime-range`: two ends, of days or of days with their time, sent as `key` and `keyTo`.
+ */
+export type FmcCrudFilterType =
+  'text' | 'search' | 'select' | 'date' | 'date-range' | 'datetime-range';
 
 /** Un filtro della barra: diventa un parametro di query con il valore scritto o scelto. */
 export interface FmcCrudFilter {
-  /** Nome del parametro di query (`search`, `status`); per `datetime-range` l'inizio. */
+  /** Nome del parametro di query (`search`, `status`); per gli intervalli l'inizio. */
   key: string;
   label: string;
   /** Senza, `text`: ricerca per testo, che parte dopo una breve pausa dall'ultimo tasto. */
@@ -37,7 +41,7 @@ export interface FmcCrudFilter {
   optionMap?: (row: any) => FmcOption;
   /** `select`: testo della voce vuota («nessun filtro»); senza, quello di `FMC_CRUD_TEXTS`. */
   emptyLabel?: string;
-  /** `datetime-range`: il parametro dell'estremo finale (`date_to`). */
+  /** `date-range` e `datetime-range`: il parametro dell'estremo finale (`date_to`). */
   keyTo?: string;
 }
 

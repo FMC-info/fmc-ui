@@ -74,10 +74,17 @@ export function fmcErrorMessage(
   return message(key, typeof detail === 'object' && detail ? detail : {}, texts, ctx);
 }
 
-/** «2026-12-09» o «2026-12-09T10:30» come data (e ora) nella lingua della pagina. */
+/**
+ * «2026-12-09» o «2026-12-09T10:30» come data (e ora) nella lingua della pagina; «2026-12» come
+ * mese e anno.
+ */
 export function formatIsoDate(value: string, locale: string): string {
   const [date, time] = value.split('T');
   const [y, m, d] = date.split('-').map(Number);
+  if (y && m && /^\d{4}-\d{2}$/.test(value)) {
+    const month = new Date(y, m - 1, 1, 12);
+    return new Intl.DateTimeFormat(locale, { month: '2-digit', year: 'numeric' }).format(month);
+  }
   if (!y || !m || !d) return value;
   // mezzogiorno: nessun fuso orario sposta la data al giorno prima
   const day = new Date(y, m - 1, d, 12);

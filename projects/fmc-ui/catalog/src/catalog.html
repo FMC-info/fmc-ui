@@ -394,6 +394,66 @@
         <p class="fmc-catalog-state">Month only</p>
         <fmc-date-field label="Month" mode="month" formControlName="month" />
       </div>
+      <div>
+        <p class="fmc-catalog-state">Year and month, saved years ago (kept)</p>
+        <fmc-date-field label="Start" mode="year-month" formControlName="yearMonthSaved" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Year and month, required</p>
+        <fmc-date-field label="End" mode="year-month" required formControlName="yearMonthEmpty" />
+      </div>
+    </div>
+
+    <h3>Date and time</h3>
+    <div class="fmc-catalog-grid">
+      <div>
+        <p class="fmc-catalog-state">With a value</p>
+        <fmc-date-field label="Appointment" withTime formControlName="at" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">A day without its time</p>
+        <fmc-date-field label="Appointment" withTime formControlName="atDayOnly" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Required, empty</p>
+        <fmc-date-field label="Appointment" withTime required formControlName="atEmpty" />
+      </div>
+    </div>
+
+    <h3>Range of dates</h3>
+    <div class="fmc-catalog-wide">
+      <div>
+        <p class="fmc-catalog-state">Empty</p>
+        <fmc-date-range-field label="Period" formControlName="periodEmpty" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">With a value</p>
+        <fmc-date-range-field label="Period" formControlName="period" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">With the time, open on one side</p>
+        <fmc-date-range-field label="Period" withTime formControlName="periodOpen" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">The start after the end</p>
+        <fmc-date-range-field label="Period" formControlName="periodWrong" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Required, one end missing</p>
+        <fmc-date-range-field label="Period" required formControlName="periodRequired" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">An end without its time</p>
+        <fmc-date-range-field label="Period" withTime formControlName="periodHalf" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Read-only</p>
+        <fmc-date-range-field label="Period" readonly formControlName="period" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Disabled</p>
+        <fmc-date-range-field label="Period" formControlName="periodDisabled" />
+      </div>
     </div>
   </section>
 

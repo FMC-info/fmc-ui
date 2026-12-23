@@ -94,6 +94,7 @@ describe('crud.css', () => {
                 'fmc-confirm-dialog',
                 'fmc-select-field',
                 'fmc-date-field',
+                'fmc-date-range-field',
                 'fmc-text-field',
                 'fmc-paginator',
                 'fmc-dialog',

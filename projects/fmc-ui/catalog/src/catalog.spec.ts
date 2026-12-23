@@ -109,14 +109,31 @@ describe('@fmc/ui/catalog', () => {
     ]) {
       expect(text, message).toContain(message);
     }
-    const selects = [...host.querySelectorAll('fmc-select-field')];
+    // The date modes `year` and `month` draw a select of their own inside the date field
+    const selects = [...host.querySelectorAll('fmc-select-field')].filter(
+      (select) => !select.closest('fmc-date-field'),
+    );
     // The last one is the long option, checked on its own
     const [noDefault, optional, required] = selects.slice(-4, -1).map(optionLabels);
     expect(noDefault[0]).toBe('Select…');
     expect(optional).toEqual(['Second choice', 'First choice', 'Third choice', '—']);
     expect(required).toEqual(['Second choice', 'First choice', 'Third choice']);
     expect(optionLabels(selects.at(-1)!).at(-1)).toContain('with the air handling units');
-    expect(host.querySelectorAll('.fmc-date-parts select').length).toBe(2);
+    // Year and month in one field, with its value written
+    const month = host.querySelector<HTMLInputElement>(
+      'fmc-date-field[mode="year-month"] input.fmc-date-input',
+    )!;
+    expect(month.value).toContain('2026');
+    expect(host.querySelectorAll('fmc-date-field select')).toHaveLength(0);
+    // The ranges, with the errors of the group
+    expect(host.querySelectorAll('fmc-date-range-field')).toHaveLength(8);
+    for (const message of [
+      'The start is after the end.',
+      'Enter both dates.',
+      'Add the time, as hh:mm.',
+    ]) {
+      expect(host.textContent, message).toContain(message);
+    }
     // A select and a date field inside a window
     expect(page.querySelector('fmc-form-dialog fmc-select-field')).not.toBeNull();
     expect(page.querySelector('fmc-form-dialog fmc-date-field')).not.toBeNull();

@@ -10,7 +10,7 @@ import {
   type FmcTableOptions,
   type FmcTableTexts,
 } from '@fmc/ui/table';
-import type { FmcOption } from '@fmc/ui/form';
+import type { FmcDateRange, FmcOption } from '@fmc/ui/form';
 import type { FmcCrudConfig, FmcCrudFilter } from './crud-types';
 
 /**
@@ -95,6 +95,44 @@ export function fmcFiltersChanged(
 ): boolean {
   const keys = new Set([...Object.keys(values), ...Object.keys(defaults)]);
   return [...keys].some((key) => (values[key] ?? '') !== (defaults[key] ?? ''));
+}
+
+/** A range filter with its two ends; without `keyTo` there is only a start. */
+export function fmcIsRangeFilter(filter: Pick<FmcCrudFilter, 'type' | 'keyTo'>): boolean {
+  return (filter.type === 'date-range' || filter.type === 'datetime-range') && !!filter.keyTo;
+}
+
+/** The values of the range filters as their fields take them, by `key`; null with no end. */
+export function fmcRangeValues(
+  filters: readonly FmcCrudFilter[],
+  values: Readonly<Record<string, string>>,
+): Record<string, FmcDateRange | null> {
+  return Object.fromEntries(
+    filters.filter(fmcIsRangeFilter).map((filter) => {
+      const from = values[filter.key] || null;
+      const to = values[filter.keyTo!] || null;
+      return [filter.key, from || to ? { from, to } : null];
+    }),
+  );
+}
+
+/**
+ * The filters to ask the list with: `values`, but a range in `wrong` keeps what was last asked, so
+ * that a wrong range never reaches the server, also when another filter changes.
+ */
+export function fmcKeepApplied(
+  values: Readonly<Record<string, string>>,
+  applied: Readonly<Record<string, string>>,
+  wrong: readonly Pick<FmcCrudFilter, 'key' | 'keyTo'>[],
+): Record<string, string> {
+  const next = { ...values };
+  for (const { key, keyTo } of wrong) {
+    for (const name of [key, keyTo!]) {
+      if (name in applied) next[name] = applied[name];
+      else delete next[name];
+    }
+  }
+  return next;
 }
 
 /** Le scelte del paginatore, con quella in uso anche se la configurazione non la elenca, in ordine. */

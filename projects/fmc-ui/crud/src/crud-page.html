@@ -21,7 +21,7 @@
 @if (!embedded() && filters().length) {
   <div class="fmc-crud-filters" role="group" [attr.aria-label]="texts.filters">
     @for (f of filters(); track f.key) {
-      @switch (f.type ?? 'text') {
+      @switch (filterKind(f)) {
         @case ('select') {
           <fmc-select-field
             class="fmc-crud-filter"
@@ -42,25 +42,29 @@
             (ngModelChange)="setFilter(f.key, $event, true)"
           />
         }
-        @case ('datetime-range') {
+        @case ('range') {
+          <!-- The name of the group is for screen readers: the two labels already say it -->
+          <fmc-date-range-field
+            class="fmc-crud-filter fmc-crud-filter-range"
+            labelHidden
+            [fieldId]="fieldId(f.key)"
+            [label]="f.label"
+            [fromLabel]="rangeLabel(texts.rangeFrom, f)"
+            [toLabel]="rangeLabel(texts.rangeTo, f)"
+            [withTime]="f.type === 'datetime-range'"
+            [ngModel]="ranges()[f.key] ?? null"
+            (ngModelChange)="setRange(f, $event)"
+          />
+        }
+        @case ('start') {
           <fmc-date-field
             class="fmc-crud-filter"
             [fieldId]="fieldId(f.key)"
             [label]="rangeLabel(texts.rangeFrom, f)"
-            [withTime]="true"
+            [withTime]="f.type === 'datetime-range'"
             [ngModel]="filterValues()[f.key] || null"
             (ngModelChange)="setFilter(f.key, $event, true)"
           />
-          @if (f.keyTo; as keyTo) {
-            <fmc-date-field
-              class="fmc-crud-filter"
-              [fieldId]="fieldId(keyTo)"
-              [label]="rangeLabel(texts.rangeTo, f)"
-              [withTime]="true"
-              [ngModel]="filterValues()[keyTo] || null"
-              (ngModelChange)="setFilter(keyTo, $event, true)"
-            />
-          }
         }
         @case ('search') {
           <!-- U27: only the placeholder shows; the hidden label has the same text and names the field -->

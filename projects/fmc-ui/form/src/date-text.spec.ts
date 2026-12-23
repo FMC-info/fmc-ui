@@ -11,10 +11,15 @@ import {
   fmcMonthTitle,
   fmcMonthWeeks,
   fmcReadDate,
+  fmcReadDateTime,
+  fmcReadMonth,
   fmcWeekday,
   fmcWeekdayNames,
   fmcWriteDate,
+  fmcWriteDateTime,
+  fmcWriteMonth,
 } from './date-text';
+import { fmcMonthRange, yearRange } from './date-parts';
 import { FMC_TODAY } from './today';
 
 const IT = fmcDatePattern('it');
@@ -168,6 +173,56 @@ describe('date text: days, months and weeks', () => {
     expect(fmcMonthTitle('it', '2026-03-05')).toBe('Marzo 2026');
     expect(fmcMonthTitle('en-US', '2026-12-31')).toBe('December 2026');
     expect(fmcFullDate('it', '2026-03-05')).toBe('giovedì 5 marzo 2026');
+  });
+});
+
+describe('month and year, date and time', () => {
+  it('writes them in the order and with the separator of the language', () => {
+    expect(fmcWriteMonth('2026-03', IT)).toBe('03/2026');
+    expect(fmcWriteMonth('2026-03-15', DE)).toBe('03.2026');
+    expect(fmcWriteMonth('2026-03', fmcDatePattern('ja'))).toBe('2026/03');
+    expect(fmcWriteDateTime('2026-03-05T09:30:00+01:00', US)).toBe('03/05/2026 09:30');
+    expect(fmcWriteDateTime('2026-03-05', IT)).toBe('05/03/2026');
+    expect(fmcWriteMonth('nonsense', IT)).toBe('');
+    expect(fmcWriteDateTime(null, IT)).toBe('');
+  });
+
+  it('reads a month, also six digits in the order of the language', () => {
+    expect(fmcReadMonth('3/2026', IT)).toEqual(valid('2026-03'));
+    expect(fmcReadMonth('202603', fmcDatePattern('ja'))).toEqual(valid('2026-03'));
+    expect(fmcReadMonth('2026.3', DE)).toEqual(valid('2026-03'));
+    expect(fmcReadMonth('26/3', fmcDatePattern('ja'))).toEqual({ kind: 'short-year' });
+    expect(fmcReadMonth('5/3/2026', IT)).toEqual({ kind: 'incomplete' });
+    expect(fmcReadMonth('0/2026', IT)).toEqual({ kind: 'no-such-date' });
+  });
+
+  it('reads a time only after a whole day, and never makes one up', () => {
+    expect(fmcReadDateTime('01.02.2026 14.30', DE)).toEqual(valid('2026-02-01T14:30'));
+    expect(fmcReadDateTime('1 2 2026 9:05', IT)).toEqual(valid('2026-02-01T09:05'));
+    expect(fmcReadDateTime('020120261430', US)).toEqual(valid('2026-02-01T14:30'));
+    expect(fmcReadDateTime('1/2/2026', IT)).toEqual({ kind: 'no-time', day: '2026-02-01' });
+    expect(fmcReadDateTime('1 2 2026 14', IT)).toEqual({ kind: 'no-time', day: '2026-02-01' });
+    expect(fmcReadDateTime('1/2/2026 24:00', IT)).toEqual({
+      kind: 'no-such-time',
+      day: '2026-02-01',
+    });
+    expect(fmcReadDateTime('14:30', IT)).toEqual({ kind: 'incomplete' });
+    expect(fmcReadDateTime('  ', IT)).toEqual({ kind: 'empty' });
+  });
+
+  it('gives the months and the years that can be chosen', () => {
+    const span = { before: 2, after: 2 };
+    expect(fmcMonthRange(null, null, span, 2026)).toEqual({ min: '2024-01', max: '2028-12' });
+    expect(fmcMonthRange('2015-06-10', 2030, span, 2026)).toEqual({
+      min: '2015-06',
+      max: '2030-12',
+    });
+    // A limit beyond the years around today moves the other side with it
+    expect(fmcMonthRange('2040', null, span, 2026)).toEqual({ min: '2040-01', max: '2042-12' });
+    expect(fmcMonthRange(null, '2001-03', span, 2026)).toEqual({ min: '1999-01', max: '2001-03' });
+    expect(yearRange(null, null, new Date(2026, 5, 1), span)).toEqual([
+      2028, 2027, 2026, 2025, 2024,
+    ]);
   });
 });
 

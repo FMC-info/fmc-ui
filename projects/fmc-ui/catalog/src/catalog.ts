@@ -40,6 +40,8 @@ import {
   FmcCheckboxField,
   FmcCheckboxGroupField,
   FmcDateField,
+  FmcDateRangeField,
+  type FmcDateRange,
   FmcFieldGroup,
   FmcFileField,
   FmcNumberField,
@@ -196,6 +198,7 @@ function hoursWeek(days: Record<string, unknown>): FmcWeeklyHours {
     FmcCheckboxField,
     FmcCheckboxGroupField,
     FmcDateField,
+    FmcDateRangeField,
     FmcFieldGroup,
     FmcFileField,
     FmcNumberField,
@@ -391,6 +394,21 @@ export class FmcCatalog {
     year: new FormControl<number | null>(new Date().getFullYear()),
     yearMonth: new FormControl<string | null>('2026-03'),
     month: new FormControl<number | null>(12),
+    yearMonthSaved: new FormControl<string | null>('2019-05'),
+    yearMonthEmpty: new FormControl<string | null>(null, Validators.required),
+    at: new FormControl<string | null>('2026-12-09T10:30'),
+    atDayOnly: new FormControl<string | null>('2026-12-09'),
+    atEmpty: new FormControl<string | null>(null, Validators.required),
+    periodEmpty: new FormControl<FmcDateRange | null>(null),
+    period: new FormControl<FmcDateRange | null>({ from: '2026-12-01', to: '2026-12-31' }),
+    periodOpen: new FormControl<FmcDateRange | null>({ from: '2026-12-09T08:00', to: null }),
+    periodWrong: new FormControl<FmcDateRange | null>({ from: '2026-12-31', to: '2026-12-01' }),
+    periodRequired: new FormControl<FmcDateRange | null>({ from: '2026-12-01', to: null }),
+    periodHalf: new FormControl<FmcDateRange | null>({ from: '2026-12-09', to: null }),
+    periodDisabled: new FormControl<FmcDateRange | null>({
+      value: { from: '2026-12-01', to: '2026-12-31' },
+      disabled: true,
+    }),
   });
 
   /** Grid and errors (U34, U37, U38): the required fields are touched, so they show their error. */

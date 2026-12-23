@@ -301,20 +301,6 @@
     opacity: 0.75;
   }
 
-  /* Data in «anno e mese»: mese e anno affiancati, il mese più largo */
-  :where(.fmc-date-parts) {
-    display: flex;
-    gap: 0.5rem;
-  }
-
-  :where(.fmc-date-parts > .fmc-input:first-child) {
-    flex: 3 1 0;
-  }
-
-  :where(.fmc-date-parts > .fmc-input:last-child) {
-    flex: 2 1 0;
-  }
-
   /* File: il campo nativo resta nella pagina, fuori dalla vista ma raggiungibile da tastiera
      (mai display:none); si vede il pulsante, la sua seconda etichetta */
   :where(.fmc-file-pick) {
@@ -876,7 +862,7 @@
     vertical-align: middle;
   }
 
-  :where(.fmc-calendar-grid td[data-date]) {
+  :where(.fmc-calendar-grid td[data-date], .fmc-calendar-grid td[data-month]) {
     cursor: pointer;
   }
 
@@ -897,6 +883,7 @@
 
   :where(
     .fmc-calendar-grid td[data-date]:not([aria-disabled='true']):hover > .fmc-calendar-day,
+    .fmc-calendar-grid td[data-month]:not([aria-disabled='true']):hover > .fmc-calendar-day,
     .fmc-calendar-nav:not([aria-disabled='true']):hover,
     .fmc-calendar-action:not(:disabled):hover,
     .fmc-date-button:hover > .bi
@@ -904,7 +891,8 @@
     background: color-mix(in srgb, var(--brand-field-focus) 12%, var(--brand-field-bg));
   }
 
-  /* Today: a ring and weight. Chosen day: filled. Focus: a ring outside, with a gap */
+  /* Today (or this month): a ring and weight. Chosen one: filled. Focus: a ring outside, with a
+     gap */
   :where(.fmc-calendar-grid td[aria-current='date'] > .fmc-calendar-day) {
     font-weight: 700;
     border: 2px solid var(--brand-field-focus);
@@ -954,6 +942,77 @@
     border-top: 1px solid var(--brand-field-border);
   }
 
+  /* The twelve months (U35): three columns across the panel, targets of 44 px and more */
+  :where(.fmc-months .fmc-calendar-title) {
+    font-size: 1.05rem;
+  }
+
+  :where(.fmc-months-grid) {
+    width: 100%;
+    margin-block: 0.25rem;
+  }
+
+  :where(.fmc-calendar-grid.fmc-months-grid td) {
+    width: 33.333%;
+    height: 3rem;
+  }
+
+  :where(.fmc-months-grid td > .fmc-calendar-day) {
+    width: calc(100% - 0.5rem);
+  }
+
+  /* With the time the panel is taller and may scroll: the buttons stay at its bottom, and the
+     control that takes the focus is not scrolled under them */
+  :where(.fmc-time-spinners ~ .fmc-calendar-foot) {
+    position: sticky;
+    bottom: 0;
+    padding-bottom: 0.25rem;
+    background: var(--brand-field-bg);
+  }
+
+  :where(.fmc-date-panel:has(.fmc-time-spinners)) {
+    scroll-padding-bottom: 3.5rem;
+  }
+
+  /* Time of the day, under the days: hours and minutes side by side, buttons of 44 px */
+  :where(.fmc-time-spinners) {
+    display: flex;
+    justify-content: space-around;
+    gap: 0.5rem;
+    padding-block: 0.25rem;
+    border-top: 1px solid var(--brand-field-border);
+  }
+
+  :where(.fmc-spin) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+  }
+
+  :where(.fmc-spin-label) {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--brand-field-placeholder);
+  }
+
+  :where(.fmc-spin-row) {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  :where(.fmc-spin-button) {
+    border: 1px solid var(--brand-field-border);
+  }
+
+  :where(.fmc-input.fmc-spin-input) {
+    width: 3.25rem;
+    padding-inline: 0.25rem;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+
   :where(.fmc-calendar-action) {
     min-width: 2.75rem;
     min-height: 2.75rem;
@@ -984,6 +1043,36 @@
       color: GrayText;
       opacity: 1;
     }
+  }
+
+  /* Range of dates (U31): the two ends side by side, one under the other where they do not fit */
+  :where(.fmc-date-range) {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  :where(.fmc-date-range > legend) {
+    margin-bottom: 0.25rem;
+    padding: 0;
+  }
+
+  :where(.fmc-date-range-ends) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.5rem 0.75rem;
+  }
+
+  :where(.fmc-date-range-ends > fmc-date-field) {
+    flex: 1 1 10rem;
+    min-width: 0;
+  }
+
+  /* «dd/mm/yyyy hh:mm» and the button need more room */
+  :where(.fmc-date-range-time > fmc-date-field) {
+    flex-basis: 13rem;
   }
 
   /* Public grid of twelve columns (U37), shared with the metadata form (.fmc-meta-*):

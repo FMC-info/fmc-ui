@@ -38,9 +38,6 @@ export interface FmcFormTexts {
   selectPlaceholder: string;
   /** Voce in fondo alla select facoltativa con default, per svuotarla. */
   clearOption: string;
-  /** Data in «anno e mese»: voce vuota e nome di ciascuna delle due select. */
-  month: string;
-  year: string;
   // Errori: `{min}` e `{max}` sono il limite, scritto nella lingua della pagina
   required: string;
   requiredSelect: string;
@@ -77,6 +74,26 @@ export interface FmcFormTexts {
   calendarLoadError: string;
   shortYearDate: string;
   noSuchDate: string;
+  // Month and year: the same field, with a panel of the twelve months. `{label}` and `{date}` as above
+  chooseMonth: string;
+  changeMonth: string;
+  thisMonth: string;
+  // Date and time: the end of the placeholder, the two spinbuttons and the button that closes
+  timePlaceholder: string;
+  missingTime: string;
+  noSuchTime: string;
+  hours: string;
+  minutes: string;
+  increaseHours: string;
+  decreaseHours: string;
+  increaseMinutes: string;
+  decreaseMinutes: string;
+  done: string;
+  // Range of dates
+  rangeFrom: string;
+  rangeTo: string;
+  dateRange: string;
+  requiredRange: string;
 }
 
 export const FMC_FORM_TEXTS_EN: FmcFormTexts = {
@@ -101,8 +118,6 @@ export const FMC_FORM_TEXTS_EN: FmcFormTexts = {
   moreInfo: 'More information about {label}',
   selectPlaceholder: 'Select…',
   clearOption: '—',
-  month: 'Month',
-  year: 'Year',
   required: 'This field is required.',
   requiredSelect: 'Choose an option.',
   requiredCheckbox: 'Check this box to continue.',
@@ -133,6 +148,23 @@ export const FMC_FORM_TEXTS_EN: FmcFormTexts = {
   calendarLoadError: 'The calendar could not be loaded.',
   shortYearDate: 'Write the year with four digits.',
   noSuchDate: 'This date does not exist.',
+  chooseMonth: 'Choose month: {label}',
+  changeMonth: 'Change month: {label}, {date} selected',
+  thisMonth: 'This month',
+  timePlaceholder: 'hh:mm',
+  missingTime: 'Add the time, as hh:mm.',
+  noSuchTime: 'This time does not exist.',
+  hours: 'Hours',
+  minutes: 'Minutes',
+  increaseHours: 'Increase hours',
+  decreaseHours: 'Decrease hours',
+  increaseMinutes: 'Increase minutes',
+  decreaseMinutes: 'Decrease minutes',
+  done: 'Done',
+  rangeFrom: 'From',
+  rangeTo: 'To',
+  dateRange: 'The start is after the end.',
+  requiredRange: 'Enter both dates.',
 };
 
 export const FMC_FORM_TEXTS = new InjectionToken<FmcFormTexts>('FMC_FORM_TEXTS', {

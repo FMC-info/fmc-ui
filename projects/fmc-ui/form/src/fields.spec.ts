@@ -147,10 +147,11 @@ describe('@fmc/ui/form fields', () => {
     expect(host.form.value.hours).toBeNull();
   });
 
-  it('uses a date text or datetime-local and emits null when cleared', () => {
+  it('uses a date text, also with the time, and emits null when cleared', () => {
     const { host, q } = setup();
     expect(q<HTMLInputElement>('#day').classList).toContain('fmc-date-input');
-    expect(q<HTMLInputElement>('#at').type).toBe('datetime-local');
+    expect(q<HTMLInputElement>('#at').classList).toContain('fmc-date-input');
+    expect(q<HTMLInputElement>('#at').type).toBe('text');
     setDateField(q('#day'), '2026-12-08');
     expect(host.form.value.day).toBe('2026-12-08');
     setDateField(q('#day'), null);

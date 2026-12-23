@@ -3,7 +3,8 @@ import { DOCUMENT } from '@angular/common';
 import { computed, effect, inject, signal, untracked, type Signal } from '@angular/core';
 
 const TAB_STOPS =
-  'button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex="0"]';
+  'button:not([disabled]):not([tabindex="-1"]), input:not([disabled]), ' +
+  'select:not([disabled]), [tabindex="0"]';
 
 /** Tab and Shift+Tab go round inside a modal panel. */
 export function fmcTrapTab(event: KeyboardEvent, panel: HTMLElement): void {

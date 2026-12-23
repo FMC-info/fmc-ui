@@ -587,7 +587,7 @@ export const CRUD_FILTERED: FmcCrudConfig<CatalogRow> = {
     // U27: only the placeholder shows, and it also names the field
     { key: 'search', label: 'Search', type: 'search', placeholder: 'Search by name, city or code' },
     { key: 'status', label: 'Status', type: 'select', options: STATUS_CHOICES },
-    { key: 'date_from', label: 'Customer since', type: 'date' },
+    { key: 'date_from', keyTo: 'date_to', label: 'Customer since', type: 'date-range' },
   ],
   paginated: true,
   pageSize: 2,
@@ -693,7 +693,7 @@ export const CATALOG_AUTH_API: Pick<FmcAuthApi, 'config' | 'setPassword'> = {
 
 /**
  * `FmcCrudApi` finto del catalogo: risponde subito (niente rete) con le righe di `ROWS`, filtrate per
- * `search`, `status` e `date_from`, ordinate per `ordering` e divise in pagine. Il catalogo lo
+ * `search`, `status`, `date_from` e `date_to`, ordinate per `ordering` e divise in pagine. Il catalogo lo
  * fornisce al posto di quello su `HttpClient`, così non serve `provideHttpClient`.
  */
 @Injectable()
@@ -707,11 +707,13 @@ export class FmcCatalogCrudApi extends FmcCrudApi {
     const search = text('search');
     const status = text('status');
     const from = text('date_from');
+    const to = text('date_to');
     let rows = ROWS.filter(
       (row) =>
         (!search || `${row.name} ${row.city} ${row.code}`.toLowerCase().includes(search)) &&
         (!status || row.status === status) &&
-        (!from || row.start >= from),
+        (!from || row.start >= from) &&
+        (!to || row.start <= to),
     );
     const ordering = String(params['ordering'] ?? '');
     if (ordering) {

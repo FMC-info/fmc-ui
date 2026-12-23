@@ -295,12 +295,13 @@ describe('FmcMetaForm', () => {
       expect(control('qty').max).toBe('9');
       expect(control('qty').step).toBe('1');
       expect(control('price').step).toBe('any');
-      // A date is the text field with calendar, a date and time still the native one
+      // A date, with or without the time, is the text field of the package
       expect(control('day').classList).toContain('fmc-date-input');
-      expect(control('at').type).toBe('datetime-local');
+      expect(control('at').classList).toContain('fmc-date-input');
+      expect(control('at').type).toBe('text');
       expect(control('opens').type).toBe('time');
-      // The year mode of the date field is still a native select
-      expect((control('year') as unknown as HTMLSelectElement).tagName).toBe('SELECT');
+      // The year mode of the date field is the select of the package
+      expect(control('year').getAttribute('role')).toBe('combobox');
       expect(control('active').type).toBe('checkbox');
       expect(control('active').checked).toBe(true);
       expect(el.querySelectorAll('.fmc-check-item input[type="checkbox"]')).toHaveLength(2);
@@ -356,6 +357,24 @@ describe('FmcMetaForm', () => {
       expect(req.request.body).not.toHaveProperty('qty');
       expect(req.request.body.price).toBeNull();
       expect(req.request.body).not.toHaveProperty('day');
+      req.flush({});
+    });
+
+    it('takes a month in one field, with the years of the cell, saved as its first day', async () => {
+      await create((h) => h.cells.set({ since: { years: { before: 0, after: 1 } } }));
+      await answerOptions(
+        actions({ since: { type: 'date', label: 'Since', input_type: 'year-month' } }),
+      );
+      const now = new Date().getFullYear();
+      expect(control('since').classList).toContain('fmc-date-input');
+      await type('since', `${now - 1}-03`);
+      control('since').dispatchEvent(new Event('blur'));
+      await settle();
+      expect(control('since').getAttribute('aria-invalid')).toBe('true');
+      await type('since', `${now}-03`);
+      await submit();
+      const req = http.expectOne({ method: 'POST', url: 'api/clients/' });
+      expect(req.request.body).toEqual({ since: `${now}-03-01` });
       req.flush({});
     });
   });

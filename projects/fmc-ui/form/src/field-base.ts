@@ -78,7 +78,7 @@ export abstract class FmcFieldBase<T> implements ControlValueAccessor, AfterView
   protected readonly shown = signal<T | null>(null);
   private readonly control = viewChild<ElementRef<HTMLElement>>('control');
   private readonly controlErrors = signal<ValidationErrors | null>(null);
-  private readonly controlTouched = signal(false);
+  protected readonly controlTouched = signal(false);
 
   /** Il controllo nativo (#control), per i campi che ne leggono la validità. */
   protected controlElement(): HTMLElement | undefined {

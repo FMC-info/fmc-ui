@@ -7,6 +7,8 @@ import {
   FmcCheckboxField,
   FmcCheckboxGroupField,
   FmcDateField,
+  FmcDateRangeField,
+  type FmcDateRange,
   FmcFieldGroup,
   FmcFileField,
   FmcNumberField,
@@ -21,7 +23,7 @@ import {
 } from '@fmc/ui/form';
 import { NEVER, of, throwError, type Observable } from 'rxjs';
 import type { Scenario } from '../scenario';
-import { choose, chooseFiles, halfWritten, must, typeInto } from './helpers';
+import { chooseFiles, halfWritten, must, typeInto } from './helpers';
 
 // Field texts (errors, «Select…», buttons) are not passed: they come from FMC_FORM_TEXTS (G03).
 
@@ -164,6 +166,12 @@ class NumberHost {
         required
         formControlName="ymreq"
       />
+      <fmc-date-field
+        fieldId="d-ymval"
+        label="‹Chosen period›"
+        mode="year-month"
+        formControlName="ymval"
+      />
     </form>
   `,
 })
@@ -178,6 +186,31 @@ class DateHost {
     month: new FormControl<number | null>(null),
     ym: new FormControl<string | null>(null),
     ymreq: new FormControl<string | null>(null, Validators.required),
+    ymval: new FormControl<string | null>('2026-03'),
+  });
+}
+
+@Component({
+  imports: [ReactiveFormsModule, FmcDateRangeField],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  template: `
+    <form [formGroup]="form">
+      <fmc-date-range-field
+        fieldId="r-req"
+        label="‹Stay›"
+        help="‹Short help›"
+        tooltip="‹A longer explanation›"
+        required
+        formControlName="req"
+      />
+      <fmc-date-range-field fieldId="r-wrong" label="‹Backwards›" formControlName="wrong" />
+    </form>
+  `,
+})
+class DateRangeHost {
+  readonly form = new FormGroup({
+    req: new FormControl<FmcDateRange | null>(null),
+    wrong: new FormControl<FmcDateRange | null>({ from: '2026-03-20', to: '2026-03-05' }),
   });
 }
 
@@ -517,24 +550,53 @@ const dateField: Scenario = {
     const fixture = await ctx.mount(DateHost);
     const root = fixture.nativeElement as HTMLElement;
     await ctx.check('untouched: date, date and time, year, month, year and month');
-    choose(must<HTMLSelectElement>(root, '#d-ym-year'), String(new Date().getFullYear()));
     const half = must<HTMLInputElement>(root, '#d-half');
+    const time = must<HTMLInputElement>(root, '#d-time');
     typeInto(half, '12/');
+    // No locale in the tests: the American order
+    typeInto(time, '3/5/2026');
     fixture.componentInstance.form.markAllAsTouched();
-    await ctx.check('touched: required, before the minimum, after the maximum, incomplete');
+    await ctx.check(
+      'touched: required, before the minimum, after the maximum, incomplete, no time yet',
+    );
     typeInto(half, '1/2/26');
-    await ctx.check('a year with two digits');
+    typeInto(time, '3/5/2026 25:00');
+    await ctx.check('a year with two digits, a time that does not exist');
     typeInto(half, '31/02/2026');
     await ctx.check('a date that does not exist');
 
-    // The calendar is loaded the first time it opens
-    must<HTMLButtonElement>(root, '#d-min + .fmc-date-button').click();
-    await ctx.settle();
-    const [calendar] = await fixture.getDeferBlocks();
-    await calendar.render(DeferBlockState.Complete);
+    // The panels are loaded the first time they open
+    const open = async (id: string) => {
+      must<HTMLButtonElement>(root, `#${id} + .fmc-date-button`).click();
+      await ctx.settle();
+      const [panel] = await fixture.getDeferBlocks();
+      await panel.render(DeferBlockState.Complete);
+      return panel;
+    };
+    const calendar = await open('d-min');
     await ctx.check('the open calendar: title, buttons, names of the days');
     await calendar.render(DeferBlockState.Error);
     await ctx.check('the calendar could not be loaded');
+    must<HTMLButtonElement>(root, '#d-min + .fmc-date-button').click();
+    await ctx.settle();
+
+    await open('d-ymval');
+    await ctx.check('the months: year, names of the months, buttons');
+    must<HTMLButtonElement>(root, '#d-ymval + .fmc-date-button').click();
+    await ctx.settle();
+
+    await open('d-time');
+    await ctx.check('the calendar with hours, minutes and «Done»');
+  },
+};
+
+const dateRangeField: Scenario = {
+  component: 'FmcDateRangeField',
+  async run(ctx) {
+    const fixture = await ctx.mount(DateRangeHost);
+    await ctx.check('untouched: names of the group and of the two ends, help and tooltip');
+    fixture.componentInstance.form.markAllAsTouched();
+    await ctx.check('touched: both ends required; the start after the end');
   },
 };
 
@@ -686,6 +748,7 @@ export const formScenarios: readonly Scenario[] = [
   textareaField,
   numberField,
   dateField,
+  dateRangeField,
   timeField,
   selectField,
   checkboxField,
@@ -702,5 +765,7 @@ export const formCoveredBy: Readonly<Record<string, string>> = {
   FmcFieldFrame: 'FmcTextField',
   FmcFieldTip: 'FmcTextField',
   FmcCalendar: 'FmcDateField',
+  FmcMonthGrid: 'FmcDateField',
+  FmcTimeSpinners: 'FmcDateField',
   FmcComboboxPopup: 'FmcAutocompleteField',
 };

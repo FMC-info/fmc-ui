@@ -148,6 +148,7 @@
             [tooltip]="tooltip(f)"
             [error]="fieldError(f)"
             [mode]="dateMode(f)"
+            [years]="cells()[f.name]?.years"
             [min]="dateLimit(f, 'min')"
             [max]="dateLimit(f, 'max')"
             [withTime]="f.meta.type === 'datetime'"

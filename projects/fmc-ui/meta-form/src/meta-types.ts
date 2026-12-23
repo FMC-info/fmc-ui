@@ -1,5 +1,5 @@
 import type { Observable } from 'rxjs';
-import type { FmcAddressSuggestion } from '@fmc/ui/form';
+import type { FmcAddressSuggestion, FmcYearSpan } from '@fmc/ui/form';
 
 /*
  * Tipi del form generato dai metadati `OPTIONS` di DRF (U04). I campi dei metadati si chiamano
@@ -101,6 +101,8 @@ export interface FmcFormCell {
   placeholder?: string;
   /** Elenco chiuso di valori: il campo diventa una tendina (es. le porte SMTP). */
   options?: readonly FmcCellOption[];
+  /** `year-month` and `year`: the years around this one that can be chosen (`fmc-date-field`). */
+  years?: FmcYearSpan;
   /** Il campo non si disegna ma resta nel form e nel corpo inviato (un valore fisso, `prefill`). */
   hidden?: boolean;
 }

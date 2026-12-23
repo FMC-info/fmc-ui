@@ -80,6 +80,12 @@
     max-width: 17.5rem;
   }
 
+  /* A range takes the room of two filters */
+  :where(.fmc-crud-filter-range) {
+    flex: 2 1 22rem;
+    max-width: 36rem;
+  }
+
   :where(.fmc-crud-reset) {
     display: inline-flex;
   }

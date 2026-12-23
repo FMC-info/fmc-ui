@@ -15,6 +15,9 @@ export interface FmcDatePattern {
 export type FmcDateText =
   { kind: 'empty' | 'incomplete' | 'short-year' | 'no-such-date' } | { kind: 'valid'; iso: string };
 
+/** The same for a date and time: also a day still without its time, or with a time there is not. */
+export type FmcDateTimeText = FmcDateText | { kind: 'no-time' | 'no-such-time'; day: string };
+
 const MIN_DAY = '0001-01-01';
 const MAX_DAY = '9999-12-31';
 
@@ -114,6 +117,121 @@ export function fmcReadDate(text: string, pattern: FmcDatePattern): FmcDateText 
   if (written.year.length === 2) return { kind: 'short-year' };
   if (written.year.length !== 4) return { kind: 'incomplete' };
   return check(Number(written.year), Number(written.month), Number(written.day));
+}
+
+/** The month of a value («2026-03», also followed by the day); else null. */
+export function fmcMonthPart(value: unknown): string | null {
+  const match = typeof value === 'string' ? /^(\d{4}-\d{2})(?:$|-)/.exec(value) : null;
+  return match ? match[1] : null;
+}
+
+/** The time of an ISO date and time, «HH:mm»; else null. */
+export function fmcTimePart(value: unknown): string | null {
+  const match =
+    typeof value === 'string' ? /^\d{4}-\d{2}-\d{2}[T ](\d{2}:\d{2})/.exec(value) : null;
+  return match ? match[1] : null;
+}
+
+/** «mm/yyyy», in the order and with the separator of the language. */
+export function fmcWriteMonth(value: string | null | undefined, pattern: FmcDatePattern): string {
+  const month = fmcMonthPart(value);
+  if (!month) return '';
+  const [year, number] = month.split('-');
+  const written: Partial<Record<FmcDatePart, string>> = { year, month: number };
+  return pattern.order
+    .map((part) => written[part])
+    .filter(Boolean)
+    .join(pattern.separator);
+}
+
+/** The day, and the time after a space when the value has one. */
+export function fmcWriteDateTime(
+  value: string | null | undefined,
+  pattern: FmcDatePattern,
+): string {
+  const day = fmcWriteDate(value, pattern);
+  const time = fmcTimePart(value);
+  return day && time ? `${day} ${time}` : day;
+}
+
+/**
+ * Reads a month: `3/2026` in the order of the language, a year of four digits first in any, six
+ * digits in a row, or a pasted ISO date. Two digits of the year are refused, as in a date.
+ */
+export function fmcReadMonth(text: string, pattern: FmcDatePattern): FmcDateText {
+  const clean = text
+    .replace(BIDI, '')
+    .trim()
+    .replace(/^(\d{4}-\d{2})-\d{2}(T.*)?$/, '$1');
+  if (!clean) return { kind: 'empty' };
+  let tokens = clean.split(/[\s./-]+/).filter(Boolean);
+  if (tokens.some((token) => !/^\d+$/.test(token))) return { kind: 'incomplete' };
+  let order = pattern.order.filter((part) => part !== 'day');
+  if (tokens.length === 1) {
+    const [digits] = tokens;
+    // Month and two digits of the year
+    if (digits.length === 4) return { kind: 'short-year' };
+    if (digits.length !== 6) return { kind: 'incomplete' };
+    let from = 0;
+    tokens = order.map((part) => digits.slice(from, (from += part === 'year' ? 4 : 2)));
+  }
+  if (tokens.length !== 2) return { kind: 'incomplete' };
+  if (tokens[0].length === 4) order = ['year', 'month'];
+  const year = tokens[order.indexOf('year')];
+  const month = tokens[order.indexOf('month')];
+  if (month.length > 2) return { kind: 'incomplete' };
+  if (year.length === 2) return { kind: 'short-year' };
+  if (year.length !== 4) return { kind: 'incomplete' };
+  const number = Number(month);
+  return Number(year) >= 1 && number >= 1 && number <= 12
+    ? { kind: 'valid', iso: `${year}-${pad(number)}` }
+    : { kind: 'no-such-date' };
+}
+
+// A day, a space, then hours of one or two digits and two of minutes
+const DAY_AND_TIME = /^(.*\S)\s+(\d{1,2})[:.](\d{2})$/;
+const ISO_DATE_TIME =
+  /^(\d{4}-\d{2}-\d{2})[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(?:Z|[+-][\d:]+)?$/;
+// Twelve digits in a row: the eight of the day, then hours and minutes
+const DIGITS = /^(\d{8})(\d{2})(\d{2})$/;
+
+/**
+ * Reads a day and its time, 24 hours in every language. A day alone, or with a half written time,
+ * is `no-time`: a time is never made up. Seconds and zone of a pasted ISO are dropped.
+ */
+export function fmcReadDateTime(text: string, pattern: FmcDatePattern): FmcDateTimeText {
+  const clean = text.replace(BIDI, '').trim();
+  if (!clean) return { kind: 'empty' };
+  const match = ISO_DATE_TIME.exec(clean) ?? DIGITS.exec(clean) ?? DAY_AND_TIME.exec(clean);
+  if (match) {
+    const [, written, hour, minute] = match;
+    const date = fmcReadDate(written, pattern);
+    if (date.kind !== 'valid') return date;
+    if (Number(hour) > 23 || Number(minute) > 59) return { kind: 'no-such-time', day: date.iso };
+    return { kind: 'valid', iso: `${date.iso}T${pad(Number(hour))}:${minute}` };
+  }
+  const date = fmcReadDate(clean, pattern);
+  if (date.kind === 'valid') return { kind: 'no-time', day: date.iso };
+  // The day is whole and what follows is not a time yet
+  const head = /^(.*\S)\s+\S+$/.exec(clean);
+  const before = head ? fmcReadDate(head[1], pattern) : null;
+  return before?.kind === 'valid' ? { kind: 'no-time', day: before.iso } : date;
+}
+
+/**
+ * A value outside `min` and `max`, as the error of the control. ISO texts compare as they are; a
+ * limit of a date alone takes the whole day, also for a value with a time.
+ */
+export function fmcLimitError(
+  value: string | null,
+  min: string | null,
+  max: string | null,
+): { minDate: { min: string } } | { maxDate: { max: string } } | null {
+  if (!value) return null;
+  const cut = (bound: string) => (bound.includes('T') ? value : value.slice(0, 10));
+  if (min && cut(min) < min) return { minDate: { min } };
+  if (max && cut(max) > max) return { maxDate: { max } };
+  return null;
 }
 
 /** The local day of an instant: what the person at this browser calls that day. */
