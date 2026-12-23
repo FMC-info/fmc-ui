@@ -24,6 +24,10 @@ const MAX_DAY = '9999-12-31';
 // Marks some languages put around the separators: invisible, and not written by a person
 const BIDI = /[\u200e\u200f\u061c]/g;
 
+/** A date and time that says its zone (`…Z`, `…+02:00`): its day and hour are not the local ones. */
+export const FMC_ZONED_DATE_TIME =
+  /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?\s*(Z|[+-]\d{2}(:?\d{2})?)$/i;
+
 const pad = (n: number, length = 2) => String(n).padStart(length, '0');
 
 const iso = (year: number, month: number, day: number) =>
@@ -89,13 +93,12 @@ function check(year: number, month: number, day: number): FmcDateText {
 /**
  * Reads what a person writes: `/ . -` or spaces between the parts, one or two digits for day and
  * month, four for the year (two are refused: the century is not guessed), eight digits in a row in
- * the order of the language, or a pasted ISO date.
+ * the order of the language, or a pasted ISO date; not one with a zone.
  */
 export function fmcReadDate(text: string, pattern: FmcDatePattern): FmcDateText {
-  const clean = text
-    .replace(BIDI, '')
-    .trim()
-    .replace(/^(\d{4}-\d{2}-\d{2})T.*$/, '$1');
+  const trimmed = text.replace(BIDI, '').trim();
+  if (FMC_ZONED_DATE_TIME.test(trimmed)) return { kind: 'incomplete' };
+  const clean = trimmed.replace(/^(\d{4}-\d{2}-\d{2})T.*$/, '$1');
   if (!clean) return { kind: 'empty' };
   let tokens = clean.split(/[\s./-]+/).filter(Boolean);
   if (tokens.some((token) => !/^\d+$/.test(token))) return { kind: 'incomplete' };
@@ -156,13 +159,13 @@ export function fmcWriteDateTime(
 
 /**
  * Reads a month: `3/2026` in the order of the language, a year of four digits first in any, six
- * digits in a row, or a pasted ISO date. Two digits of the year are refused, as in a date.
+ * digits in a row, or a pasted ISO date (without a zone). Two digits of the year are refused, as in
+ * a date.
  */
 export function fmcReadMonth(text: string, pattern: FmcDatePattern): FmcDateText {
-  const clean = text
-    .replace(BIDI, '')
-    .trim()
-    .replace(/^(\d{4}-\d{2})-\d{2}(T.*)?$/, '$1');
+  const trimmed = text.replace(BIDI, '').trim();
+  if (FMC_ZONED_DATE_TIME.test(trimmed)) return { kind: 'incomplete' };
+  const clean = trimmed.replace(/^(\d{4}-\d{2})-\d{2}(T.*)?$/, '$1');
   if (!clean) return { kind: 'empty' };
   let tokens = clean.split(/[\s./-]+/).filter(Boolean);
   if (tokens.some((token) => !/^\d+$/.test(token))) return { kind: 'incomplete' };
@@ -193,10 +196,6 @@ const DAY_AND_TIME = /^(.*\S)\s+(\d{1,2})[:.](\d{2})$/;
 const ISO_DATE_TIME = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?$/;
 // Twelve digits in a row: the eight of the day, then hours and minutes
 const DIGITS = /^(\d{8})(\d{2})(\d{2})$/;
-
-/** A date and time that says its zone (`…Z`, `…+02:00`): its hour is not the local one. */
-export const FMC_ZONED_DATE_TIME =
-  /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?\s*(Z|[+-]\d{2}(:?\d{2})?)$/i;
 
 /**
  * Reads a day and its time, 24 hours in every language. A day alone, or with a half written time,

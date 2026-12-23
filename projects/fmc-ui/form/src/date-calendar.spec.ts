@@ -190,6 +190,16 @@ describe('fmc-date-field with the calendar (U31)', () => {
       expect(input().hasAttribute('aria-invalid')).toBe(false);
     });
 
+    it('refuses a pasted time with a zone, instead of taking the day as written', async () => {
+      await create('2026-03-01');
+      await type('2026-03-05T23:30Z');
+      expect(host.day.value).toBeNull();
+      expect(host.day.errors).toEqual({ incomplete: true });
+      await leave();
+      expect(error()).toBe(T.incompleteDate);
+      expect(input().value).toBe('2026-03-05T23:30Z');
+    });
+
     it('says incomplete, not only required, about a half written required date', async () => {
       await create(null, (h) => h.day.addValidators(Validators.required));
       await type('12/');

@@ -123,6 +123,16 @@ describe('fmc-date-field in year-month: one field (U35)', () => {
     expect(q<HTMLInputElement>('input[type="hidden"][name="start"]').value).toBe('2026-03');
   });
 
+  it('refuses a pasted time with a zone, instead of taking the month as written', async () => {
+    await create('2026-03');
+    await type('2026-03-31T23:30:00+00:00');
+    expect(host.ym.value).toBeNull();
+    expect(host.ym.errors).toEqual({ incomplete: true });
+    await leave();
+    expect(error()).toBe(T.incompleteDate);
+    expect(input().value).toBe('2026-03-31T23:30:00+00:00');
+  });
+
   it('keeps a saved value five years old, written and valid until it is touched', async () => {
     await create('2021-03');
     host.ym.markAsTouched();

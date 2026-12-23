@@ -1072,6 +1072,62 @@ describe('FmcMetaForm, nested rows (U33)', () => {
     expect(el.querySelector('.fmc-meta-rows-stale')).not.toBeNull();
   });
 
+  // A new row with something written that is not a value is not an empty row
+
+  for (const [what, name, text] of [
+    ['an amount', 'fee', 'abc'],
+    ['a date', 'since', '31/02/2026'],
+  ] as const) {
+    it(`checks a new row that holds only ${what} written wrong, and goes there`, async () => {
+      await create((h) => h.metadata.set(optionalEmail));
+      await click(addButton());
+      await type(field(3, name), text);
+      expect(rows()[3].hasAttribute('data-fmc-skipped')).toBe(false);
+      await submit();
+      noRequest();
+      expect(invalid()).toEqual([field(3, name)]);
+      expect(document.activeElement).toBe(field(3, name));
+    });
+  }
+
+  it('leaves out again a new row whose wrong text has been emptied', async () => {
+    await create();
+    await click(addButton());
+    await type(field(3, 'fee'), 'abc');
+    await type(field(3, 'fee'), '');
+    expect(rows()[3].hasAttribute('data-fmc-skipped')).toBe(true);
+    await submit();
+    const sent = request();
+    expect(sent.request.body.contacts).toHaveLength(3);
+    sent.flush({ id: 5 });
+  });
+
+  it('does not take for empty a new row whose inner row holds a wrong text', async () => {
+    const jobs = {
+      id: { type: 'integer', label: 'ID', read_only: true },
+      day: { type: 'date', label: 'Day', allow_null: true },
+    };
+    const visits = {
+      title: { type: 'string', label: 'Visit', max_length: 50 },
+      jobs: list('Jobs', jobs),
+    };
+    const titled = (row: Readonly<Record<string, unknown>>) => !!row['title'];
+    await create((h) => {
+      h.cells.set({ visits: { rows: { include: titled } } } as Record<string, FmcFormCell>);
+      h.metadata.set({
+        actions: { POST: { visits: list('Visits', visits) } },
+      } as unknown as FmcFormMetadata);
+      h.record.set({ id: 5, visits: [] });
+    });
+    await click(addButton());
+    await click(el.querySelector<HTMLElement>('.fmc-meta-row .fmc-meta-row-add')!);
+    const day = el.querySelector<HTMLInputElement>('input[id$="-day"]')!;
+    await type(day, '31/02/2026');
+    await submit();
+    noRequest();
+    expect(document.activeElement).toBe(day);
+  });
+
   // What is written while a save is away would be lost: nothing takes it
 
   const controls = () => [

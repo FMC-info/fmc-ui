@@ -113,9 +113,18 @@ export function rowValue(row: Row): Rec {
   return row.id == null ? values : { ...values, id: row.id };
 }
 
+/** A control holds what an empty one never does: a text that is not a value, a value refused. */
+const refused = ({ group, lists }: Scope): boolean =>
+  Object.entries(group.controls).some(([name, control]) => {
+    const list = lists.get(name);
+    return list
+      ? list.rows().some(refused)
+      : Object.keys(control.errors ?? {}).some((key) => key !== 'required');
+  });
+
 // `include` drops only rows still to be created: the server deletes a saved row that is not sent
 const counts = (row: Row): boolean =>
-  row.saved || (row.list.config.include?.(rowValue(row)) ?? true);
+  row.saved || (row.list.config.include?.(rowValue(row)) ?? true) || refused(row);
 
 /** After a stored save the rows sent are on the server, with or without an `id`. */
 export function markSaved(sent: SentRows): void {

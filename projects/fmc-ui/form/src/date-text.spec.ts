@@ -67,7 +67,14 @@ describe('date text: the numeric format of the language', () => {
   it('accepts a pasted ISO date, in every language', () => {
     for (const pattern of [IT, US, DE]) {
       expect(fmcReadDate('2026-03-05', pattern)).toEqual(valid('2026-03-05'));
-      expect(fmcReadDate('2026-03-05T10:30:00+01:00', pattern)).toEqual(valid('2026-03-05'));
+      expect(fmcReadDate('2026-03-05T10:30:00', pattern)).toEqual(valid('2026-03-05'));
+    }
+  });
+
+  it('refuses a pasted ISO with a zone: its written day may not be the local one', () => {
+    for (const text of ['2026-03-05T23:30Z', '2026-03-05T10:30:00+01:00']) {
+      expect(fmcReadDate(text, IT), text).toEqual({ kind: 'incomplete' });
+      expect(fmcReadMonth(text, IT), text).toEqual({ kind: 'incomplete' });
     }
   });
 
