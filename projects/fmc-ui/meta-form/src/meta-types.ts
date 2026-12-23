@@ -129,7 +129,7 @@ export interface FmcRowsConfig {
   create?: () => Readonly<Record<string, unknown>>;
   /**
    * `false` = the row is not sent and its validators are off (an empty row). It gets the values of
-   * the controls, plus `id` for a saved row.
+   * the controls, and only of rows still to be created: a saved row is always sent.
    */
   include?: (row: Readonly<Record<string, unknown>>) => boolean;
   /** Fewest and most rows; without, `min_length` and `max_length` of the metadata. */

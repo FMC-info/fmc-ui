@@ -190,18 +190,23 @@ export function fmcReadMonth(text: string, pattern: FmcDatePattern): FmcDateText
 
 // A day, a space, then hours of one or two digits and two of minutes
 const DAY_AND_TIME = /^(.*\S)\s+(\d{1,2})[:.](\d{2})$/;
-const ISO_DATE_TIME =
-  /^(\d{4}-\d{2}-\d{2})[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(?:Z|[+-][\d:]+)?$/;
+const ISO_DATE_TIME = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?$/;
 // Twelve digits in a row: the eight of the day, then hours and minutes
 const DIGITS = /^(\d{8})(\d{2})(\d{2})$/;
 
+/** A date and time that says its zone (`…Z`, `…+02:00`): its hour is not the local one. */
+export const FMC_ZONED_DATE_TIME =
+  /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?\s*(Z|[+-]\d{2}(:?\d{2})?)$/i;
+
 /**
  * Reads a day and its time, 24 hours in every language. A day alone, or with a half written time,
- * is `no-time`: a time is never made up. Seconds and zone of a pasted ISO are dropped.
+ * is `no-time`: a time is never made up. Seconds of a pasted ISO are dropped; one with a zone is
+ * refused, as its hour would be taken for the local one.
  */
 export function fmcReadDateTime(text: string, pattern: FmcDatePattern): FmcDateTimeText {
   const clean = text.replace(BIDI, '').trim();
   if (!clean) return { kind: 'empty' };
+  if (FMC_ZONED_DATE_TIME.test(clean)) return { kind: 'incomplete' };
   const match = ISO_DATE_TIME.exec(clean) ?? DIGITS.exec(clean) ?? DAY_AND_TIME.exec(clean);
   if (match) {
     const [, written, hour, minute] = match;

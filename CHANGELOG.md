@@ -14,7 +14,7 @@ Dalle prove a mano di website_bartolomeo (regole U10, U31, U33-U42, L24, L25, L3
 - **`fmc-date-range-field`** e filtro `date-range` di `fmc-crud-page`; un intervallo sbagliato non fa partire la richiesta. `datetime-range` manda la stessa query di prima.
 - **Importi (U36)**: `fmc-amount-field` (`decimals`, `suffix`, `min`, `max`), `fmcParseAmount` e `fmcFormatAmount` in `@fmc/ui/format`. `1234,5` diventa `1.234,50` all'uscita e vale `1234.5`; `1.234` è milleduecentotrentaquattro; più decimali del consentito sono un errore, mai arrotondati. Il form dei metadati lo usa per i `decimal` con `decimal_places`, e controlla `max_digits`.
 - **Campo in errore (U34)**: bordo di 2 px ed etichetta nel colore dell'errore (classe `fmc-field-invalid`), senza spostare niente. **Griglia (U37, U38)**: classi pubbliche `fmc-grid`, `fmc-col` (`--fmc-span`), `fmc-col-amount`, `fmc-col-check` (casella all'altezza dei controlli).
-- **Righe annidate (U33)**: un serializer con `many=True` diventa nel form dei metadati un elenco di righe (`cells.<campo>.rows`, modello `fmcFormRows`), inviato con la scheda in una sola richiesta. L'errore del server compare sul campo della sua riga (`contacts[2].email`), segue la riga e sparisce quando il campo cambia; «Salva» resta attivo. `FmcServerErrors` (`@fmc/ui/form`) fa lo stesso nei form scritti a mano.
+- **Righe annidate (U33)**: un serializer con `many=True` diventa nel form dei metadati un elenco di righe (`cells.<campo>.rows`, modello `fmcFormRows`), inviato con la scheda in una sola richiesta. L'errore del server compare sul campo della sua riga (`contacts[2].email`), segue la riga e sparisce quando il campo cambia; «Salva» resta attivo. `include` lascia fuori solo le righe **nuove**: una riga salvata parte sempre, controllata, anche svuotata, e si elimina solo con «Remove». Una risposta con meno righe di quelle inviate non ne fa sparire nessuna: l'elenco resta, non si invia più e chiede di ricaricare. Durante il salvataggio i campi sono `inert`, poi il focus torna dov'era. `FmcServerErrors` (`@fmc/ui/form`) fa lo stesso nei form scritti a mano.
 - **Esito delle azioni (U10)**: `fmc-message` (`@fmc/ui/feedback`) in testa a `crud`, `meta-form`, `users`, `settings` e `mfa`, insieme al toast. Il successo resta fino all'azione dopo o alla chiusura, l'errore finché non si chiude o si corregge. `fmc-toast` sta sopra anche alle finestre; `announce: false` lo rende solo visivo.
 - **`@fmc/ui/record`** (nuovo): `fmc-record-stamp`, «Creato da … il …» e «Aggiornato da … il …» (U40), in fondo a `fmc-meta-form` in modifica e al dettaglio del crud, solo se il record ha i campi.
 - **Scheda della dashboard con il link (U42)**: `path`, `filters` e `tip` su `fmc-stat-card`; `provideFmcStatLinks(Router)` nell'app per navigare senza ricaricare. `initialFilters` su `fmc-crud-page` e `fmc-users-page`, con `fmcFiltersFromParams`: l'elenco si apre filtrato e «Reset» torna ai `defaultFilters`.
@@ -22,7 +22,7 @@ Dalle prove a mano di website_bartolomeo (regole U10, U31, U33-U42, L24, L25, L3
 - **`@fmc/ui/testing`**: `stubPopover`, `setDateField`, `chooseOption`, `optionLabels`.
 - Corretto: le regole di `table.css` entravano in una tabella scritta dentro una riga espansa.
 
-**Peso** (file `.mjs` non minificati): `form` da 143,8 a 209,5 kB al primo caricamento (`fmc-ui-form` 197,7 e un pezzo comune di 11,8), più 36,0 kB di calendario, mesi e ore caricati alla prima apertura.
+**Peso** (file `.mjs` non minificati): `form` da 143,8 a 209,6 kB al primo caricamento (`fmc-ui-form` 197,6 e un pezzo comune di 12,0), più 36,0 kB di calendario, mesi e ore caricati alla prima apertura.
 
 ### Cosa cambia un sito che adotta la 0.8.0
 
@@ -52,6 +52,8 @@ Dalle prove a mano di website_bartolomeo (regole U10, U31, U33-U42, L24, L25, L3
 15. **`fmc-log-detail`** mostra gli elenchi come elenchi e i booleani come «Yes»/«No», non più come JSON.
 16. **Data e ora con il fuso** (`…Z`, `+02:00`) scritta in `fmc-date-field withTime`: il campo resta vuoto, come il campo nativo di prima, e in sviluppo avvisa. Va scritta `AAAA-MM-GGTHH:mm` in ora locale (il form dei metadati lo fa già).
 17. **Date e limiti**: i messaggi di `min` e `max` scrivono la data come il campo (anno di quattro cifre, prima due), e i campi data ricontrollano il valore quando cambiano `min`, `max` o `years`.
+18. **Data e ora con il fuso incollata** in `fmc-date-field withTime`: errore `incomplete` (testo `incompleteDate`) e valore `null`. La sua ora non è quella locale.
+19. **`fmc-meta-form` durante il salvataggio**: sezioni e password di chi agisce sono `inert`; un test che scrive in quel momento, o un CSS su `[inert]`, se ne accorge.
 
 ## 0.7.2 (2026-12-22)
 

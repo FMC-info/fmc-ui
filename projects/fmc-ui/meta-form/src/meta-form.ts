@@ -94,6 +94,7 @@ import {
   errorShape,
   forgetRowSecrets,
   invalidScope,
+  markSaved,
   removeRow,
   rowPath,
   scopeValues,
@@ -291,6 +292,8 @@ export class FmcMetaForm {
   );
   // The last toast there was when the request left: what comes later may have told its outcome
   private toastsBefore = -1;
+  // What had the focus when a save left: the inert fields lose it
+  private held: HTMLElement | null = null;
   protected readonly conflict = signal<Conflict | null>(null);
   /** Errore del `400` sul campo che l'ha causato; sparisce quando quel campo cambia (U04). */
   private readonly serverErrors = signal<Record<string, string>>({});
@@ -310,7 +313,11 @@ export class FmcMetaForm {
       ),
     removed: (list, index) =>
       this.rowErrors.update((errors) => errors && errors.removeRow(list, index)),
-    stale: (list) => list.announcement.set(this.staleText(list)),
+    // After the render: a live region still inert would not announce it
+    stale: (list) =>
+      afterNextRender(() => list.announcement.set(this.staleText(list)), {
+        injector: this.injector,
+      }),
     warn: (message) => {
       if (isDevMode()) console.warn(message);
     },
@@ -918,6 +925,27 @@ export class FmcMetaForm {
 
   // ── Focus ───────────────────────────────────────────────────────────────────────
 
+  private focused(): HTMLElement | null {
+    const host = this.host.nativeElement;
+    const active = host.ownerDocument.activeElement as HTMLElement | null;
+    return active && host.contains(active) ? active : null;
+  }
+
+  /** Back to where it was before the save, unless the focus has gone somewhere else. */
+  private giveFocusBack(): void {
+    const held = this.held;
+    if (!held) return;
+    afterNextRender(
+      () => {
+        const { activeElement, body } = held.ownerDocument;
+        const lost =
+          !activeElement || activeElement === body || !!activeElement.closest('dialog:not([open])');
+        if (held.isConnected && lost) held.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
   /** Il focus va sul primo campo appena il form è disegnato (la finestra non lo sposta da sé). */
   private focusFirstField(): void {
     afterNextRender(
@@ -981,6 +1009,7 @@ export class FmcMetaForm {
 
   protected cancelConflict(): void {
     this.conflict.set(null);
+    this.giveFocusBack();
   }
 
   private send(confirm: boolean): void {
@@ -1000,6 +1029,8 @@ export class FmcMetaForm {
       this.focusFirstError();
       return;
     }
+    // Not on a confirmation: the focus is then on a button of the window, about to close
+    if (!confirm) this.held = this.focused();
     this.savingState.set(true);
     this.error.set('');
     this.onlyFields.set(false);
@@ -1068,6 +1099,7 @@ export class FmcMetaForm {
     this.conflict.set(null);
     this.refreshSecrets(response, values, state.fields);
     const answer = response as Record<string, unknown> | null;
+    if (stored) markSaved(sent);
     for (const list of state.lists.values()) {
       if (stored) adoptIds(list, answer?.[list.field.name], sent, this.rowHooks);
       forgetRowSecrets(list);
@@ -1076,6 +1108,8 @@ export class FmcMetaForm {
     form?.markAsPristine();
     this.setDirty(false);
     if (stored) this.answered.set(fmcStampFields(response));
+    // Before `saved`: a host may destroy the form there
+    this.giveFocusBack();
     // Without a `path` nothing has been stored: who receives the body says the outcome
     if (stored && this.savedMessage()) {
       const id = (response as { id?: FmcId } | null)?.id;
@@ -1178,6 +1212,8 @@ export class FmcMetaForm {
       return;
     }
     this.conflict.set(null);
+    // First: the first field with an error takes the focus after it
+    this.giveFocusBack();
     const own = this.ownPassword();
     const drawn = new Set(fields.filter((f) => !f.hidden).map((f) => f.name));
     if (own) drawn.add(own.name);

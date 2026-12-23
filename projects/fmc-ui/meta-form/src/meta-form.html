@@ -23,7 +23,8 @@
     }
 
     <!-- Una sezione per ogni gruppo di `form_groups` (U23); senza gruppi, una sola senza titolo -->
-    <div class="fmc-meta-sections">
+    <!-- Inert while a save is away: what is written then would be lost with its answer -->
+    <div class="fmc-meta-sections" [attr.inert]="saving() ? '' : null">
       @for (section of sections(); track section.key) {
         @if (section.label) {
           <fmc-field-group [label]="section.label">
@@ -418,7 +419,7 @@
 
     <!-- AU13: the password of who acts, only for the edits that ask it -->
     @if (askedPassword(); as own) {
-      <div class="fmc-meta-grid fmc-meta-own-password">
+      <div class="fmc-meta-grid fmc-meta-own-password" [attr.inert]="saving() ? '' : null">
         <div class="fmc-meta-cell">
           <fmc-password-field
             [formControl]="ownPasswordControl"

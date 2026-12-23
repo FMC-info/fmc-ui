@@ -46,7 +46,9 @@ export interface Row extends Scope {
   id: FmcId | null;
   list: RowsList;
   cells: Cells;
-  /** `include` says it goes in the body; a row that does not is not validated either. */
+  /** On the server: of the record, or stored by a save. Only its removal takes it away. */
+  saved: boolean;
+  /** It goes in the body; a row that does not is not validated either. */
   included: boolean;
   /** Values at the last change, to know which field changed. */
   last: Rec;
@@ -109,6 +111,17 @@ export function rowPath(row: Row): string {
 export function rowValue(row: Row): Rec {
   const values = row.group.getRawValue() as Rec;
   return row.id == null ? values : { ...values, id: row.id };
+}
+
+// `include` drops only rows still to be created: the server deletes a saved row that is not sent
+const counts = (row: Row): boolean =>
+  row.saved || (row.list.config.include?.(rowValue(row)) ?? true);
+
+/** After a stored save the rows sent are on the server, with or without an `id`. */
+export function markSaved(sent: SentRows): void {
+  for (const rows of sent.values()) {
+    for (const { row } of rows) row.saved = true;
+  }
 }
 
 /**
@@ -266,13 +279,14 @@ function buildRow(list: RowsList, data: Rec, saved: boolean, hooks: RowsHooks): 
     id,
     list,
     cells,
+    saved,
     included: true,
     last: {},
     wiring: new Subscription(),
   } as Row;
   Object.assign(row, buildScope(fields, cells, row, saved, hooks, row.wiring));
   row.last = row.group.getRawValue() as Rec;
-  row.included = list.config.include?.(rowValue(row)) ?? true;
+  row.included = counts(row);
   return row;
 }
 
@@ -289,7 +303,7 @@ function refresh(list: RowsList, hooks: RowsHooks): void {
       stale.push(...changed.map((name) => `${path}[${index}].${name}`));
       stale.push(`${path}[${index}]`, path);
     }
-    row.included = list.config.include?.(rowValue(row)) ?? true;
+    row.included = counts(row);
   });
   if (stale.length) hooks.changed(stale);
 }
@@ -366,15 +380,19 @@ export function scopeValues(scope: Scope, sent: SentRows, creating: boolean): Re
 /**
  * After a stored save the rows sent take the `id` of their row in the answer: a saved one by `id`,
  * a new one by the values sent. When that is not certain the list is rebuilt from the answer; an
- * answer that cannot rebuild it leaves the rows shown and no longer sent. Never an `id` by position.
+ * answer that cannot rebuild it, or has fewer rows than were sent, leaves the rows shown and no
+ * longer sent. Never an `id` by position.
  */
 export function adoptIds(list: RowsList, answer: unknown, sent: SentRows, hooks: RowsHooks): void {
   const rows = sent.get(list);
   if (!rows) return;
   // The rows the server has now: what a `FormData` compares an emptied list with
   list.field.initial = rows.map((r) => r.data.values);
+  const fewer = Array.isArray(answer) && answer.length < rows.length;
   // Rows with no `id`, neither in the metadata nor in the record, have no identity to take
-  if (!('id' in list.field.rows!.children) && rows.every(({ row }) => row.id == null)) return;
+  if (!fewer && !('id' in list.field.rows!.children) && rows.every(({ row }) => row.id == null)) {
+    return;
+  }
   const found = Array.isArray(answer)
     ? matchRows(rows, answer)
     : rows.every(({ row }) => row.id != null)
@@ -391,7 +409,13 @@ export function adoptIds(list: RowsList, answer: unknown, sent: SentRows, hooks:
     });
     return;
   }
-  const fresh = Array.isArray(answer) ? rowsFrom(list, answer, hooks) : null;
+  const whole =
+    Array.isArray(answer) &&
+    !lacksRows(
+      rows.map((r) => r.data),
+      answer,
+    );
+  const fresh = whole ? rowsFrom(list, answer, hooks) : null;
   if (fresh) {
     for (const row of list.rows()) row.wiring.unsubscribe();
     list.rows.set([]);
@@ -407,6 +431,21 @@ export function adoptIds(list: RowsList, answer: unknown, sent: SentRows, hooks:
 
 const isRec = (value: unknown): value is Rec =>
   !!value && typeof value === 'object' && !Array.isArray(value);
+
+/** Fewer rows in the answer than were sent, here or inside the rows: none may vanish. */
+function lacksRows(sent: readonly FmcRowData[], answer: readonly unknown[]): boolean {
+  if (answer.length < sent.length) return true;
+  const names = new Set(sent.flatMap((row) => row.fields.filter((f) => f.rows).map((f) => f.name)));
+  return [...names].some((name) =>
+    lacksRows(
+      sent.flatMap((row) => (row.values[name] ?? []) as FmcRowData[]),
+      answer.flatMap((item): unknown[] => {
+        const inner = isRec(item) ? item[name] : null;
+        return Array.isArray(inner) ? inner : [];
+      }),
+    ),
+  );
+}
 
 /** A field the answer gives back as it was written: not a file, a secret or a list. */
 const readable = (field: FmcFormField): boolean =>

@@ -34,6 +34,7 @@ import {
   fmcWriteDate,
   fmcWriteDateTime,
   fmcWriteMonth,
+  FMC_ZONED_DATE_TIME,
   type FmcDateTimeText,
 } from './date-text';
 import { FmcFieldBase, provideFieldAccessor, provideFieldValidator } from './field-base';
@@ -60,9 +61,6 @@ const MONTH_YEARS: FmcYearSpan = { before: 2, after: 2 };
 const NO_TIME: FmcClockTime = { hour: null, minute: null };
 
 const pad = (n: number) => String(n).padStart(2, '0');
-
-// A date and time that says its zone: `…Z`, `…+02:00`
-const ZONED = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?\s*(Z|[+-]\d{2}(:?\d{2})?)$/i;
 
 /**
  * Data in quattro modi (FmcDateMode). `year` e `month` sono la select del pacchetto, con i mesi
@@ -530,7 +528,9 @@ export class FmcDateField extends FmcFieldBase<string | number> implements Valid
   }
 
   private zoned(value: unknown): boolean {
-    return this.format() === 'datetime' && typeof value === 'string' && ZONED.test(value);
+    return (
+      this.format() === 'datetime' && typeof value === 'string' && FMC_ZONED_DATE_TIME.test(value)
+    );
   }
 
   private dayAndTime(day: string, time: FmcClockTime): string {

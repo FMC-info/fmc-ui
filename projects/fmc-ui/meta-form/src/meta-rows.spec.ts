@@ -922,6 +922,208 @@ describe('FmcMetaForm, nested rows (U33)', () => {
     );
   });
 
+  // A saved row not sent is a row deleted: `include` only drops the rows still to be created
+
+  const optionalEmail = {
+    actions: {
+      POST: {
+        contacts: list('Contacts', {
+          ...CONTACT,
+          email: { type: 'email', label: 'Email', max_length: 100 },
+        }),
+      },
+    },
+  } as unknown as FmcFormMetadata;
+
+  const emptyRow = async (row: number) => {
+    await type(field(row, 'name'), '');
+    await type(field(row, 'email'), '');
+  };
+  const noRequest = () => http.expectNone({ method: 'PATCH', url: 'api/clients/5/' });
+
+  it('checks a saved row emptied, instead of leaving it out to be deleted', async () => {
+    await create();
+    await emptyRow(1);
+    expect(rows()[1].hasAttribute('data-fmc-skipped')).toBe(false);
+    await submit();
+    noRequest();
+    expect(invalid()).toEqual([field(1, 'email')]);
+    expect(document.activeElement).toBe(field(1, 'email'));
+    expect(el.querySelector('fmc-message [role="status"]')?.textContent?.trim() ?? '').toBe('');
+  });
+
+  it('sends a saved row emptied that nothing is asked of, with its id', async () => {
+    await create((h) => h.metadata.set(optionalEmail));
+    await emptyRow(1);
+    await submit();
+    const sent = request();
+    expect(sent.request.body.contacts).toHaveLength(3);
+    expect(sent.request.body.contacts[1]).toMatchObject({ id: 12, name: '', email: '' });
+    sent.flush({ id: 5 });
+  });
+
+  it('keeps a saved row that cannot be removed, whatever `include` says', async () => {
+    await create((h) =>
+      h.cells.set({
+        contacts: {
+          rows: {
+            include: filled,
+            min: 3,
+            canRemove: (row: Record<string, unknown>) => !row['primary'],
+          },
+        },
+      } as Record<string, FmcFormCell>),
+    );
+    await emptyRow(0);
+    expect(removeButton(0)).toBeNull();
+    await submit();
+    noRequest();
+    expect(invalid()).toEqual([field(0, 'email')]);
+  });
+
+  it('stops the save for a half written value that `include` reads in a saved row', async () => {
+    await create((h) =>
+      h.cells.set({
+        contacts: { rows: { include: (row: Record<string, unknown>) => !!row['fee'] } },
+      } as Record<string, FmcFormCell>),
+    );
+    await type(field(0, 'fee'), 'abc');
+    await submit();
+    noRequest();
+    expect(invalid()).toEqual([field(0, 'fee')]);
+  });
+
+  it('sends the emptied rows of the server also when the rows have no `id`', async () => {
+    const { id: _id, email: _email, ...plain } = CONTACT;
+    await create((h) => {
+      h.metadata.set({
+        actions: { POST: { contacts: list('Contacts', plain) } },
+      } as unknown as FmcFormMetadata);
+      h.cells.set({
+        contacts: { rows: { include: (row: Record<string, unknown>) => !!row['name'] } },
+      } as Record<string, FmcFormCell>);
+      h.record.set({ id: 5, contacts: [{ name: 'Ann' }] });
+    });
+    await click(addButton());
+    await type(field(1, 'name'), 'New');
+    await submit();
+    request().flush({ id: 5 });
+    await settle();
+    // Both are on the server now
+    await type(field(0, 'name'), '');
+    await type(field(1, 'name'), '');
+    await submit();
+    const sent = request();
+    expect(sent.request.body.contacts.map((c: { name: string }) => c.name)).toEqual(['', '']);
+    sent.flush({ id: 5 });
+  });
+
+  it('never lets a row vanish: an answer with fewer rows leaves them shown, no longer sent', async () => {
+    await create();
+    const second = await saveTwice({ id: 5, contacts: [ann, bob] });
+    expect(second).toBeUndefined();
+    expect(rows()).toHaveLength(3);
+    expect(field(2, 'email').value).toBe('cleo@x.it');
+    expect(field(2, 'email').disabled).toBe(true);
+    expect(el.querySelector('.fmc-meta-rows-stale')!.textContent).toContain('Reload');
+  });
+
+  it('does the same when the rows missing are those inside a row of a rebuilt list', async () => {
+    const jobs = {
+      id: { type: 'integer', label: 'ID', read_only: true },
+      note: { type: 'string', label: 'Note', max_length: 50 },
+    };
+    await create((h) => {
+      h.cells.set({});
+      h.metadata.set({
+        actions: { POST: { visits: list('Visits', { jobs: list('Jobs', jobs) }) } },
+      } as unknown as FmcFormMetadata);
+      h.record.set({
+        id: 5,
+        visits: [
+          {
+            id: 1,
+            jobs: [
+              { id: 2, note: 'a' },
+              { id: 4, note: 'b' },
+            ],
+          },
+        ],
+      });
+    });
+    const notes = () =>
+      [...el.querySelectorAll<HTMLInputElement>('input[id$="-note"]')].map((i) => i.value);
+    // Two empty visits cannot be told apart: the list would be rebuilt from the answer
+    const add = () =>
+      [...el.querySelectorAll<HTMLButtonElement>('.fmc-meta-row-add')].at(-1) as HTMLElement;
+    await click(add());
+    await click(add());
+    await submit();
+    request().flush({
+      id: 5,
+      visits: [
+        { id: 1, jobs: [{ id: 2, note: 'a' }] },
+        { id: 7, jobs: [] },
+        { id: 8, jobs: [] },
+      ],
+    });
+    await settle();
+    expect(notes()).toEqual(['a', 'b']);
+    expect(el.querySelector('.fmc-meta-rows-stale')).not.toBeNull();
+  });
+
+  // What is written while a save is away would be lost: nothing takes it
+
+  const controls = () => [
+    ...el.querySelectorAll<HTMLElement>('.fmc-meta-form :is(input, textarea, [role="combobox"])'),
+  ];
+  const inert = () => controls().every((control) => !!control.closest('[inert]'));
+
+  it('takes no change while a save is away, and takes them again after it', async () => {
+    await create();
+    expect(el.querySelector('[inert]')).toBeNull();
+    await submit();
+    expect(controls().length).toBeGreaterThan(10);
+    expect(inert()).toBe(true);
+    await refuse({ contacts: [{ email: ['Taken.'] }] });
+    expect(el.querySelector('[inert]')).toBeNull();
+    await submit();
+    request().flush({ detail: 'Sure?' }, { status: 409, statusText: 'Conflict' });
+    await settle();
+    expect(el.querySelector('[inert]')).toBeNull();
+    await click('.fmc-confirm-dialog-confirm');
+    expect(inert()).toBe(true);
+    request().flush({ id: 5 });
+    await settle();
+    expect(el.querySelector('[inert]')).toBeNull();
+  });
+
+  for (const [what, answer] of [
+    ['a save', async () => request().flush({ id: 5 })],
+    ['a failure', async () => request().flush('', { status: 500, statusText: 'Error' })],
+    [
+      'a conflict left there',
+      async () => {
+        request().flush({ detail: 'Sure?' }, { status: 409, statusText: 'Conflict' });
+        await settle();
+        await click('.fmc-confirm-dialog-cancel');
+      },
+    ],
+  ] as const) {
+    it(`gives the focus back to the field it was sent from, after ${what}`, async () => {
+      await create();
+      const email = field(1, 'email');
+      email.focus();
+      host.form().submit();
+      await settle();
+      // What a browser does with the focus inside an inert part, and jsdom does not
+      email.blur();
+      await answer();
+      await settle();
+      expect(document.activeElement).toBe(email);
+    });
+  }
+
   it('sends the same rows again when a 409 is confirmed', async () => {
     await create();
     await submit();

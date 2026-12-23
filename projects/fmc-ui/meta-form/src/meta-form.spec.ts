@@ -1106,6 +1106,16 @@ describe('FmcMetaForm', () => {
       expect(control('current_password')).not.toBeNull();
     });
 
+    it('cannot be changed while the save is away', async () => {
+      await edit();
+      await type('name', 'Bianchi');
+      await type('current_password', 'Mia-Chiave');
+      await submit();
+      expect(control('current_password').closest('[inert]')).not.toBeNull();
+      http.expectOne({ method: 'PATCH', url: 'api/clients/5/' }).flush({});
+      await settle();
+    });
+
     it('goes in the FormData when there is a file', async () => {
       await edit(
         actions({

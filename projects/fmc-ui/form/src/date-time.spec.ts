@@ -129,7 +129,7 @@ describe('fmc-date-field with the time (U31)', () => {
       ['05/03/2026 14.05', '2026-03-05T14:05'],
       ['050320261405', '2026-03-05T14:05'],
       ['2026-03-05T14:05:59', '2026-03-05T14:05'],
-      ['2026-03-05 14:05:59.123+01:00', '2026-03-05T14:05'],
+      ['2026-03-05 14:05:59.123', '2026-03-05T14:05'],
       ['5 3 2026 00:00', '2026-03-05T00:00'],
     ]) {
       await type(text);
@@ -159,6 +159,26 @@ describe('fmc-date-field with the time (U31)', () => {
     await type('5/3');
     expect(error()).toBe(T.incompleteDate);
     expect(seen.filter((v) => v !== null)).toEqual([]);
+  });
+
+  it('refuses a pasted time with a zone: it is never read as the local hour', async () => {
+    for (const text of [
+      '2026-03-05T14:05Z',
+      '2026-03-05T14:05:59.123456+02:00',
+      '2026-03-05 14:05 -0500',
+      '2026-03-05T14:05+01',
+      '2026-03-05t14:05z',
+    ]) {
+      await create('2026-03-01T08:00');
+      await type(text);
+      expect(host.at.value, text).toBeNull();
+      expect(host.at.errors, text).toEqual({ incomplete: true });
+      await leave();
+      expect(error(), text).toBe(T.incompleteDate);
+      // What was pasted stays, to be corrected
+      expect(input().value, text).toBe(text);
+      fixture.destroy();
+    }
   });
 
   it('keeps the panel open on the day, goes to the hours and waits for them', async () => {
