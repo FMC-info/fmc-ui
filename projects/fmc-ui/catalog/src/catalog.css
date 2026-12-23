@@ -60,6 +60,14 @@
   gap: 0.75rem;
   align-items: center;
 }
+/* Parent of the anchor and of its panel: the fallback places the panel against it */
+.fmc-catalog-anchor {
+  position: relative;
+}
+.fmc-catalog-panel {
+  max-width: 20rem;
+  padding: 0.5rem 0.75rem;
+}
 .fmc-catalog-spaced {
   margin-top: 1rem;
 }

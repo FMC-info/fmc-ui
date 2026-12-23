@@ -547,6 +547,22 @@ describe('@fmc/ui/catalog', () => {
     expect(cells).toContain('null');
   });
 
+  it('shows a button with a tooltip, a floating box and a panel that opens', async () => {
+    const fixture = await mount();
+    const host = (fixture.nativeElement as HTMLElement).querySelector(
+      '[aria-labelledby="fmc-catalog-tooltip"]',
+    )!;
+    const [save, toggle] = host.querySelectorAll('button');
+    expect(save.getAttribute('aria-description')).toBe('Saves the changes and closes the card');
+    // The look of the panel is there with no JavaScript too
+    expect(host.querySelectorAll('.fmc-floating')).toHaveLength(1);
+    expect(host.querySelector('[popover]')).toBeNull();
+    toggle.click();
+    await settle(fixture);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(host.querySelector('.fmc-floating-panel')!.getAttribute('popover')).toBe('manual');
+  });
+
   it('shows buttons, tags, messages, table, dialog, stat cards, chart and log detail', async () => {
     const host = await render();
     for (const selector of [

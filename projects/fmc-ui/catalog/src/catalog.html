@@ -470,6 +470,38 @@
     </div>
   </section>
 
+  <section aria-labelledby="fmc-catalog-tooltip">
+    <h2 id="fmc-catalog-tooltip">Tooltip and floating panel (&#64;fmc/ui/tooltip)</h2>
+    <div class="fmc-catalog-row">
+      <button
+        type="button"
+        class="btn btn-primary btn-sm"
+        fmcTip="Saves the changes and closes the card"
+      >
+        Save
+      </button>
+      <div class="fmc-catalog-anchor">
+        <button
+          #panelAnchor
+          type="button"
+          class="btn btn-outline btn-sm"
+          fmcTip="Opens or closes the example panel"
+          [attr.aria-expanded]="panelOpen()"
+          (click)="panelOpen.set(!panelOpen())"
+        >
+          Floating panel
+        </button>
+        @if (panelOpen()) {
+          <div fmcFloatingPanel class="fmc-floating fmc-catalog-panel" [anchor]="panelAnchor">
+            Above everything, never cut: close it with the same button.
+          </div>
+        }
+      </div>
+    </div>
+    <p class="fmc-catalog-state">The box of a panel</p>
+    <div class="fmc-floating fmc-catalog-panel">Border, shadow and background of fmc-floating.</div>
+  </section>
+
   <section aria-labelledby="fmc-catalog-states">
     <h2 id="fmc-catalog-states">Badges and messages (DaisyUI badge and alert)</h2>
     <div class="fmc-catalog-row">

@@ -33,6 +33,7 @@ import { FmcFormSection, FmcMetaForm } from '@fmc/ui/meta-form';
 import { FmcPaginator } from '@fmc/ui/paginator';
 import { FmcTab, FmcTabGroup, FmcTabLink, FmcTabs, FmcTabsPanel } from '@fmc/ui/tabs';
 import { FmcCell, FmcDataTable, FmcLeadingCell, FmcRowDetail, type FmcColumn } from '@fmc/ui/table';
+import { FmcFloatingPanel, FmcTip } from '@fmc/ui/tooltip';
 import {
   FmcAddressField,
   FmcAutocompleteField,
@@ -203,6 +204,8 @@ function hoursWeek(days: Record<string, unknown>): FmcWeeklyHours {
     FmcTextField,
     FmcTextareaField,
     FmcTimeField,
+    FmcFloatingPanel,
+    FmcTip,
   ],
   // Accesso finto alle API: il form dai metadati e la pagina di gestione non fanno richieste vere
   // e il progetto che monta il catalogo non ha bisogno di `provideHttpClient`
@@ -290,6 +293,8 @@ export class FmcCatalog {
     event.preventDefault();
     this.tabPage.set(id);
   }
+
+  protected readonly panelOpen = signal(false);
 
   protected readonly logDetail = {
     action: 'update',

@@ -52,6 +52,62 @@ export const appConfig: ApplicationConfig = { providers: [...FMC_TEXT_PROVIDERS]
 | `FMC_TABLE_TEXTS`, `FMC_CRUD_TEXTS`, `FMC_META_FORM_TEXTS`       | tabella, pagina di gestione (con il suo paginatore e le sue finestre), form dai metadati                        |
 | `FMC_OPENING_HOURS_TEXTS`, `FMC_REORDER_TEXTS`, `FMC_CROP_TEXTS` | orari, riordino, ritaglio                                                                                       |
 
+## Suggerimenti e pannelli flottanti (`@fmc/ui/tooltip`)
+
+Base comune di suggerimenti, tendine e calendari (U41). Importa solo `@angular/core` e `@angular/common`, quindi ogni punto di ingresso può usarla. Nessun testo proprio: il testo lo passa chi la usa.
+
+```ts
+import { FmcFloatingPanel, FmcTip } from '@fmc/ui/tooltip';
+```
+
+Foglio da importare nel CSS globale, dopo i token (non serve nessun `@source`):
+
+```css
+@import '@fmc/ui/styles/tooltip.css';
+```
+
+**Suggerimento di un pulsante** (`fmcTip`):
+
+```html
+<button type="button" class="btn btn-primary" fmcTip="Salva le modifiche e chiude la scheda">
+  Salva
+</button>
+```
+
+- Fumetto scuro sopra il pulsante (sotto se sopra non c'è posto), con la freccia, lo stesso del «?» dei campi. Col mouse compare dopo 400 ms (`FMC_TIP_OPEN_MS`), con il focus da tastiera subito. **Con il tocco non compare**: testo o `aria-label` del pulsante devono bastare da soli.
+- Si chiude con un clic, uscendo col focus, o 150 ms (`FMC_TIP_CLOSE_MS`) dopo che il puntatore esce; resta aperto con il puntatore sul fumetto (WCAG 1.4.13). Uno solo aperto alla volta.
+- **Esc chiude il suggerimento e prosegue**: dentro una finestra lo stesso Esc chiude anche la finestra (U05). Il fumetto del «?» dei campi e gli elenchi invece fermano Esc.
+- Per i lettori di schermo il testo sta sempre in `aria-description` sul pulsante (non se è identico all'`aria-label`); il fumetto visivo è nascosto a loro. Testo `null` o vuoto: nessun effetto.
+- Il fumetto si crea solo quando si apre, dentro il `<dialog>` aperto attorno al pulsante o in `body`: una tabella con molti pulsanti non ha un nodo per ognuno.
+- Un pulsante `disabled` non riceve il puntatore: il motivo lo dice il contenitore (UI65). Con `aria-disabled` il suggerimento funziona.
+
+**Pannello flottante** (`fmcFloatingPanel`), per tendine, elenchi e calendari: si mette sull'elemento del pannello, creato con `@if` quando è aperto. Aprirlo e chiuderlo (Esc, clic fuori, focus) resta a chi lo usa.
+
+```html
+<div class="relative">
+  <button #anchor type="button" (click)="open.set(!open())">Scegli</button>
+  @if (open()) {
+  <div fmcFloatingPanel class="fmc-floating" [anchor]="anchor">…</div>
+  }
+</div>
+```
+
+| Input        | Valori                 | Default   | Cosa fa                                                                                     |
+| ------------ | ---------------------- | --------- | ------------------------------------------------------------------------------------------- |
+| `anchor`     | `HTMLElement`          | richiesto | l'elemento a cui il pannello sta accanto                                                    |
+| `align`      | `start`, `end`         | `start`   | bordo sinistro o destro allineato a quello dell'ancora (solo da sinistra a destra)          |
+| `matchWidth` | `none`, `min`, `exact` | `min`     | `min`: largo almeno quanto l'ancora, fino al bordo della finestra; `exact`: quanto l'ancora |
+| `placement`  | `below`, `above`       | `below`   | preferenza: si gira se non ci sta e dall'altra parte c'è più posto                          |
+| `gap`        | numero (px)            | `4`       | distanza dall'ancora                                                                        |
+
+- Usa l'API Popover nativa (`popover="manual"`), quindi sta nel top layer: sopra le finestre modali e mai tagliato da `overflow`. Resta nel DOM dove lo si scrive: dentro un `<dialog>` modale non è inerte.
+- Resta a 8 px dai bordi dell'area visibile (anche con la tastiera del telefono aperta, `visualViewport`) e segue scorrimento e ridimensionamenti. Lo spazio che c'è sta in `--fmc-floating-max-height` e `--fmc-floating-max-width`, e oltre il contenuto scorre dentro il pannello. Un limite più stretto si scrive `min(18rem, var(--fmc-floating-max-height))`.
+- `fmc-floating` dà l'aspetto del riquadro (fondo, bordo, ombra) dai token dei campi, o da `--brand-bg`, `--brand-text`, `--brand-border` e `--brand-dark` dove mancano.
+- Dove `showPopover` manca il pannello è in posizione assoluta sotto l'ancora (classe `fmc-floating-fallback`): pannello e ancora devono stare nello stesso genitore con `position: relative`.
+- La logica di posizione è la funzione pura `fmcFloatingPosition` (con `fmcFloatingWidth`), provata senza DOM.
+
+Nei test (jsdom non ha l'API Popover): `stubPopover()` di `@fmc/ui/testing` nel file di setup, accanto a `stubNativeDialog()`.
+
 ## Campi dei form (`@fmc/ui/form`)
 
 Un componente per tipo di campo, per i form reattivi (`formControlName`). L'errore lo sceglie il campo dai validatori del suo controllo, a campo toccato (anche con `markAllAsTouched()` all'invio):
@@ -405,7 +461,14 @@ constructor() {
 - Con il tasto Indietro del browser e il router di Angular, `withRouterConfig({ canceledNavigationResolution: 'computed' })` tiene in ordine la cronologia quando l'utente resta.
 - Il pacchetto non importa `@angular/router`: il guard è una funzione che il router accetta come `CanDeactivateFn`.
 
-Nei test (jsdom non ha `showModal()` e `close()`): `stubNativeDialog()` di `@fmc/ui/testing` nel file di setup (`setupFiles` del builder `@angular/build:unit-test`).
+Nei test jsdom non ha tutto quello che serve. Gli stub di `@fmc/ui/testing` si chiamano nel file di setup (`setupFiles` del builder `@angular/build:unit-test`):
+
+| Stub                 | Cosa aggiunge a jsdom                                                                                    | Per                               |
+| -------------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `stubNativeDialog()` | `showModal()` e `close()` di `<dialog>`                                                                  | finestre e pannelli               |
+| `stubPopover()`      | `showPopover()`, `hidePopover()`, `togglePopover()`, l'attributo `data-popover-open` e l'evento `toggle` | suggerimenti e pannelli flottanti |
+
+`stubPopover()` restituisce la funzione che lo toglie, per provare il ripiego senza Popover.
 
 ## Esito delle operazioni (`@fmc/ui/feedback`)
 
@@ -747,7 +810,7 @@ Il link resta nella pagina mentre si clicca (Firefox non scarica da un link stac
 
 ## Pagina-catalogo (`@fmc/ui/catalog`)
 
-`fmc-catalog` mostra ogni componente del pacchetto in ogni stato con i token del sito (S11): ogni tipo di campo in sei stati (normale, compilato, obbligatorio con aiuto, errore, disabilitato, sola lettura), campi con ricerca (`fmc-autocomplete-field`, `fmc-address-field`), pulsanti, etichette, messaggi, tabella nativa, tabella dei dati (`table`: ogni tipo di colonna, azioni con il motivo, righe espandibili e scelte, attesa, tabella vuota, celle proprie, ordinamento, 360 px e schede), finestra con un form, finestre di conferma (`fmc-confirm-dialog`), form dai metadati (`meta-form`), pagina di gestione (`crud`: con filtri, con un filtro di partenza, vuota, incorporata), utenti (`users`), cambio obbligato della password (`auth`), domanda delle modifiche non salvate, paginatore, schede (`tabs`, le due varianti), riordino delle righe (`reorder`, sezione da proiettare), ritaglio delle immagini (`crop`, sezione da proiettare), toast, schede numeriche, grafici (anche a barre orizzontali), durate (`format`) e dettaglio del log. È una pagina per chi sviluppa: testi in inglese, mai servita ai visitatori.
+`fmc-catalog` mostra ogni componente del pacchetto in ogni stato con i token del sito (S11): ogni tipo di campo in sei stati (normale, compilato, obbligatorio con aiuto, errore, disabilitato, sola lettura), campi con ricerca (`fmc-autocomplete-field`, `fmc-address-field`), pulsanti, suggerimento e pannello flottante (`tooltip`), etichette, messaggi, tabella nativa, tabella dei dati (`table`: ogni tipo di colonna, azioni con il motivo, righe espandibili e scelte, attesa, tabella vuota, celle proprie, ordinamento, 360 px e schede), finestra con un form, finestre di conferma (`fmc-confirm-dialog`), form dai metadati (`meta-form`), pagina di gestione (`crud`: con filtri, con un filtro di partenza, vuota, incorporata), utenti (`users`), cambio obbligato della password (`auth`), domanda delle modifiche non salvate, paginatore, schede (`tabs`, le due varianti), riordino delle righe (`reorder`, sezione da proiettare), ritaglio delle immagini (`crop`, sezione da proiettare), toast, schede numeriche, grafici (anche a barre orizzontali), durate (`format`) e dettaglio del log. È una pagina per chi sviluppa: testi in inglese, mai servita ai visitatori.
 
 Il form dai metadati e la pagina di gestione leggono da un `FmcCrudApi` finto che il catalogo fornisce da sé (`providers` del componente): risponde subito con cinque righe inventate, quindi il progetto che monta il catalogo non ha bisogno di `provideHttpClient` e la pagina non fa nessuna richiesta vera. Nell'app filtri, ordinamento, pagine e il form di «New customer» si provano; nel file statico (senza JavaScript) le righe sono già nella pagina ma le liste dei campi con ricerca, le righe aperte e le finestre restano chiuse.
 
@@ -786,7 +849,7 @@ Quando esce una versione nuova di Angular dentro l'intervallo, si aggiunge alla 
 ## Struttura
 
 - `projects/fmc-ui/src/`: punto di ingresso principale, quasi vuoto.
-- `projects/fmc-ui/<parte>/`: un punto di ingresso per parte (`format`, `form`, `meta-form`, `table`, `crud`, `dialog`, `paginator`, `tabs`, `opening-hours`, `reorder`, `crop`, `feedback`, `dashboard`, `log`, `mfa`, `auth`, `users`, `settings`, `files`, `http`, `texts`, `unsaved-changes`, `testing`, `catalog`), ognuno con `ng-package.json` e `src/public-api.ts`.
+- `projects/fmc-ui/<parte>/`: un punto di ingresso per parte (`format`, `form`, `meta-form`, `table`, `crud`, `dialog`, `paginator`, `tabs`, `opening-hours`, `reorder`, `crop`, `feedback`, `dashboard`, `log`, `mfa`, `auth`, `users`, `settings`, `files`, `http`, `texts`, `tooltip`, `unsaved-changes`, `testing`, `catalog`), ognuno con `ng-package.json` e `src/public-api.ts`.
 - Grafica solo con i token `--brand-*` e le classi `fmc-`. Testi solo dai token di `projects/fmc-ui/texts/`, con il default in inglese, senza `$localize`.
 - Un componente nuovo vuole uno scenario in `projects/fmc-ui/testing/texts/scenarios/` che lo mostri in ogni stato: senza, `texts-coverage.spec.ts` fallisce con il suo nome; con un testo scritto fisso, fallisce con il testo. `fixed-texts.spec.ts` controlla i sorgenti.
 
