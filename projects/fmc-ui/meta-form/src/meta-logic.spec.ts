@@ -1,5 +1,6 @@
 import {
   fmcAddressFill,
+  fmcAmountDecimals,
   fmcBuildBody,
   fmcBuildFields,
   fmcDedupeChoices,
@@ -10,6 +11,7 @@ import {
   fmcFlattenError,
   fmcHasValue,
   fmcIsoToLocal,
+  fmcNumberLimits,
   fmcSameValue,
   fmcSections,
   fmcServerErrorBody,
@@ -338,6 +340,21 @@ describe('fmcValidators', () => {
 
   it('does not apply the length of a text to a number or a select', () => {
     expect(run(field('q', { kind: 'number', meta: meta({ max_length: 1 }) }), 123)).toEqual([]);
+  });
+
+  it('takes the limits of an amount from max_digits, the stricter side winning', () => {
+    const decimal = (extra: Partial<FmcFieldMeta>) =>
+      fmcNumberLimits(meta({ type: 'decimal', decimal_places: 2, max_digits: 6, ...extra }));
+    expect(decimal({})).toEqual({ min: -9999.99, max: 9999.99 });
+    expect(decimal({ min_value: 0, max_value: 500 })).toEqual({ min: 0, max: 500 });
+    expect(decimal({ max_digits: 2 })).toEqual({ min: -0.99, max: 0.99 });
+    expect(decimal({ decimal_places: 0 })).toEqual({ min: -999999, max: 999999 });
+    // Nothing to say: more digits than a number holds, or no decimal_places
+    expect(decimal({ max_digits: 20 })).toEqual({ min: null, max: null });
+    expect(decimal({ decimal_places: undefined })).toEqual({ min: null, max: null });
+    expect(fmcAmountDecimals(meta({ type: 'decimal' }))).toBeNull();
+    expect(fmcAmountDecimals(meta({ type: 'float', decimal_places: 2 }))).toBeNull();
+    expect(fmcAmountDecimals(meta({ type: 'decimal', decimal_places: 0 }))).toBe(0);
   });
 });
 

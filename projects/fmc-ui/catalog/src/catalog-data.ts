@@ -492,7 +492,13 @@ export const META: FmcFormMetadata = {
         max_value: 52,
         initial: 12,
       },
-      price: { type: 'decimal', label: 'Price', min_value: 0 },
+      price: {
+        type: 'decimal',
+        label: 'Price',
+        min_value: 0,
+        max_digits: 10,
+        decimal_places: 2,
+      },
       notes: { type: 'string', label: 'Notes', help_text: 'Only the staff reads them.' },
       mail_password: { type: 'string', label: 'Mailbox password', max_length: 80 },
       internal_code: { type: 'string', label: 'Internal code', max_length: 20 },
@@ -543,7 +549,7 @@ export const META_CELLS: Readonly<Record<string, FmcFormCell>> = {
   next_visit: { span: 4 },
   visit_time: { span: 4 },
   visits_per_year: { span: 3 },
-  price: { span: 3 },
+  price: { span: 3, suffix: '€' },
   mail_password: { span: 6 },
   internal_code: { span: 6 },
 };

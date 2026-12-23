@@ -26,6 +26,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, type AbstractControl } fro
 import { FmcConfirmDialog } from '@fmc/ui/dialog';
 import {
   FmcAddressField,
+  FmcAmountField,
   FmcAutocompleteField,
   FmcCheckboxField,
   FmcCheckboxGroupField,
@@ -61,6 +62,7 @@ import {
 } from 'rxjs';
 import {
   fmcAddressFill,
+  fmcAmountDecimals,
   fmcBuildBody,
   fmcBuildFields,
   fmcDateMode,
@@ -145,6 +147,7 @@ interface Conflict {
     ReactiveFormsModule,
     NgTemplateOutlet,
     FmcAddressField,
+    FmcAmountField,
     FmcAutocompleteField,
     FmcCheckboxField,
     FmcCheckboxGroupField,
@@ -602,6 +605,10 @@ export class FmcMetaForm {
     if (initial == null || initial === '') return null;
     const value = String(initial);
     return f.choices.some((c) => String(c.value) === value) ? value : null;
+  }
+
+  protected amountDecimals(f: FmcFormField): number | null {
+    return fmcAmountDecimals(f.meta);
   }
 
   protected dateMode(f: FmcFormField): FmcDateMode {

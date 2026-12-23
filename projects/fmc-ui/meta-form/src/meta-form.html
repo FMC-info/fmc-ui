@@ -110,19 +110,36 @@
           />
         }
         @case ('number') {
-          <fmc-number-field
-            [formControlName]="f.name"
-            [fieldId]="fieldId(f)"
-            [label]="f.meta.label"
-            [required]="f.required"
-            [help]="help(f)"
-            [tooltip]="tooltip(f)"
-            [placeholder]="placeholder(f)"
-            [error]="fieldError(f)"
-            [step]="f.meta.type === 'integer' ? 1 : 'any'"
-            [min]="f.meta.min_value"
-            [max]="f.meta.max_value"
-          />
+          <!-- U36: a decimal with its decimals is an amount; its limits are validators -->
+          @let decimals = amountDecimals(f);
+          @if (decimals !== null) {
+            <fmc-amount-field
+              [formControlName]="f.name"
+              [fieldId]="fieldId(f)"
+              [label]="f.meta.label"
+              [required]="f.required"
+              [help]="help(f)"
+              [tooltip]="tooltip(f)"
+              [placeholder]="placeholder(f)"
+              [error]="fieldError(f)"
+              [decimals]="decimals"
+              [suffix]="cells()[f.name]?.suffix"
+            />
+          } @else {
+            <fmc-number-field
+              [formControlName]="f.name"
+              [fieldId]="fieldId(f)"
+              [label]="f.meta.label"
+              [required]="f.required"
+              [help]="help(f)"
+              [tooltip]="tooltip(f)"
+              [placeholder]="placeholder(f)"
+              [error]="fieldError(f)"
+              [step]="f.meta.type === 'integer' ? 1 : 'any'"
+              [min]="f.meta.min_value"
+              [max]="f.meta.max_value"
+            />
+          }
         }
         @case ('textarea') {
           <fmc-textarea-field

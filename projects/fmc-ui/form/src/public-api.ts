@@ -25,6 +25,7 @@ export * from './field-group';
 export * from './text-field';
 export * from './textarea-field';
 export * from './number-field';
+export * from './amount-field';
 export * from './date-parts';
 export { FMC_TODAY } from './today';
 export * from './date-field';

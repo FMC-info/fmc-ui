@@ -3,6 +3,7 @@ import { DeferBlockState } from '@angular/core/testing';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   FmcAddressField,
+  FmcAmountField,
   FmcAutocompleteField,
   FmcCheckboxField,
   FmcCheckboxGroupField,
@@ -124,6 +125,35 @@ class NumberHost {
     min: new FormControl<number | null>(0, Validators.min(1)),
     max: new FormControl<number | null>(12, Validators.max(9)),
     half: new FormControl<number | null>(null),
+  });
+}
+
+@Component({
+  imports: [ReactiveFormsModule, FmcAmountField],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  template: `
+    <form [formGroup]="form">
+      <fmc-amount-field
+        fieldId="a-req"
+        label="‹Price›"
+        placeholder="‹0.00›"
+        help="‹Short help›"
+        suffix="‹€›"
+        required
+        formControlName="req"
+      />
+      <fmc-amount-field fieldId="a-min" label="‹Minimum›" [min]="1" formControlName="min" />
+      <fmc-amount-field fieldId="a-max" label="‹Maximum›" [max]="9" formControlName="max" />
+      <fmc-amount-field fieldId="a-bad" label="‹Amount›" formControlName="bad" />
+    </form>
+  `,
+})
+class AmountHost {
+  readonly form = new FormGroup({
+    req: new FormControl<number | null>(null, Validators.required),
+    min: new FormControl<number | null>(0),
+    max: new FormControl<number | null>(12),
+    bad: new FormControl<number | null>(null),
   });
 }
 
@@ -543,6 +573,24 @@ const numberField: Scenario = {
   },
 };
 
+const amountField: Scenario = {
+  component: 'FmcAmountField',
+  async run(ctx) {
+    const fixture = await ctx.mount(AmountHost);
+    await ctx.check('untouched: placeholder, help, suffix');
+    fixture.componentInstance.form.markAllAsTouched();
+    await ctx.check('touched: required, minimum, maximum');
+    const bad = must<HTMLInputElement>(fixture.nativeElement, '#a-bad');
+    typeInto(bad, '12a');
+    await ctx.check('a text that is not a number');
+    // The locale of the scenarios is Italian: three digits after the comma
+    typeInto(bad, '1,234');
+    await ctx.check('too many decimals');
+    typeInto(bad, '1234567890123456');
+    await ctx.check('too many digits');
+  },
+};
+
 const dateField: Scenario = {
   component: 'FmcDateField',
   manualDeferBlocks: true,
@@ -747,6 +795,7 @@ export const formScenarios: readonly Scenario[] = [
   textField,
   textareaField,
   numberField,
+  amountField,
   dateField,
   dateRangeField,
   timeField,

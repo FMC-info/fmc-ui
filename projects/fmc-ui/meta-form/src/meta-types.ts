@@ -32,6 +32,9 @@ export interface FmcFieldMeta {
   min_length?: number;
   min_value?: number;
   max_value?: number;
+  /** Of a `decimal`: digits in all and after the point, as DRF gives them. */
+  max_digits?: number;
+  decimal_places?: number;
   /** Dallo `style` del serializer: tipo di input HTML (`time`, `tel`, `url`, `password`, `year`, `year-month`, `month`). */
   input_type?: string;
   placeholder?: string;
@@ -103,6 +106,8 @@ export interface FmcFormCell {
   options?: readonly FmcCellOption[];
   /** `year-month` and `year`: the years around this one that can be chosen (`fmc-date-field`). */
   years?: FmcYearSpan;
+  /** Text after an amount, inside its field (`€`, `h`): DRF does not say the unit. */
+  suffix?: string;
   /** Il campo non si disegna ma resta nel form e nel corpo inviato (un valore fisso, `prefill`). */
   hidden?: boolean;
 }

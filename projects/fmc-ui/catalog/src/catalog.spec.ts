@@ -63,6 +63,7 @@ describe('@fmc/ui/catalog', () => {
       'fmc-text-field': 3 * 6, // testo, email, telefono
       'fmc-password-field': 6,
       'fmc-number-field': 6,
+      'fmc-amount-field': 6,
       'fmc-textarea-field': 6,
       'fmc-date-field': 2 * 6,
       'fmc-time-field': 6,
@@ -106,9 +107,23 @@ describe('@fmc/ui/catalog', () => {
       'Choose a file.',
       'This type of file is not accepted.',
       'This address is already registered.',
+      // Amounts
+      'Enter a value of at most 1,000.00.',
+      'Use at most 2 decimal places.',
+      'Enter a valid number.',
     ]) {
       expect(text, message).toContain(message);
     }
+    const amounts = [...host.querySelectorAll<HTMLInputElement>('input.fmc-amount-input')];
+    expect(amounts.map((input) => input.value)).toEqual([
+      '1,234,567.50',
+      '0.00',
+      '12.50',
+      '1,500',
+      '1,234.50',
+      '14.884',
+      '12,34,5',
+    ]);
     // The date modes `year` and `month` draw a select of their own inside the date field
     const selects = [...host.querySelectorAll('fmc-select-field')].filter(
       (select) => !select.closest('fmc-date-field'),
@@ -327,7 +342,7 @@ describe('@fmc/ui/catalog', () => {
     expect(grids).toHaveLength(4);
     expect(grids[0].querySelector('.fmc-col-check fmc-checkbox-field')).not.toBeNull();
     for (const row of [grids[1], grids[2]]) {
-      expect(row.querySelector('.fmc-col-amount fmc-number-field')).not.toBeNull();
+      expect(row.querySelector('.fmc-col-amount fmc-amount-field')).not.toBeNull();
     }
     const frames = grids[3].querySelectorAll('.fmc-field-invalid');
     expect(frames).toHaveLength(6);
@@ -427,6 +442,7 @@ describe('@fmc/ui/catalog', () => {
       'fmc-date-field',
       'fmc-time-field',
       'fmc-number-field',
+      'fmc-amount-field',
       'fmc-textarea-field',
       'fmc-password-field',
     ]) {

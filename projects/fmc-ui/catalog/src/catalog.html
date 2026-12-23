@@ -51,6 +51,19 @@
                   [disabled]="!!s.disabled"
                 />
               }
+              @case ('amount') {
+                <fmc-amount-field
+                  [label]="k.title"
+                  suffix="€"
+                  placeholder="0.00"
+                  [required]="!!s.required"
+                  [help]="s.help"
+                  [error]="s.error"
+                  [readonly]="!!s.readonly"
+                  [ngModel]="value(k.kind, s)"
+                  [disabled]="!!s.disabled"
+                />
+              }
               @case ('date') {
                 <fmc-date-field
                   [label]="k.title"
@@ -380,6 +393,38 @@
       </div>
     </div>
 
+    <h3>Amounts</h3>
+    <div class="fmc-catalog-grid">
+      <div>
+        <p class="fmc-catalog-state">The decimal string of the API</p>
+        <fmc-amount-field label="Fee" suffix="€" formControlName="amountApi" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Zero is a value</p>
+        <fmc-amount-field label="Discount" suffix="€" formControlName="amountZero" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">With a unit</p>
+        <fmc-amount-field label="Time spent" suffix="h" formControlName="amountHours" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">No decimals</p>
+        <fmc-amount-field label="Pieces per box" [decimals]="0" formControlName="amountWhole" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Maximum</p>
+        <fmc-amount-field label="Deposit" suffix="€" [max]="1000" formControlName="amountOver" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Too many decimals</p>
+        <fmc-amount-field label="Total" suffix="€" formControlName="amountDecimals" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Not a number</p>
+        <fmc-amount-field label="Total" suffix="€" formControlName="amountText" />
+      </div>
+    </div>
+
     <h3>Date modes</h3>
     <div class="fmc-catalog-grid">
       <div>
@@ -492,7 +537,7 @@
         <fmc-date-field class="fmc-col" style="--fmc-span: 3" label="Due" formControlName="start" />
         <!-- Two columns asked, three taken: 0.000,00 is shown in full -->
         <div class="fmc-col fmc-col-amount" style="--fmc-span: 2">
-          <fmc-number-field label="Amount" formControlName="amount" />
+          <fmc-amount-field label="Amount" suffix="€" formControlName="amount" />
         </div>
       </div>
     }
@@ -532,7 +577,7 @@
         formControlName="contract"
       />
       <div class="fmc-col fmc-col-amount" style="--fmc-span: 4">
-        <fmc-number-field label="Fee" required formControlName="fee" />
+        <fmc-amount-field label="Fee" required formControlName="fee" />
       </div>
     </div>
   </section>

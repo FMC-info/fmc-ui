@@ -48,7 +48,7 @@ const FIELDS: NonNullable<FmcFormMetadata['actions']>['POST'] = {
   city2: { type: 'field', label: '‹Other city›', choices: [] },
   notes: { type: 'lines', label: '‹Notes›' },
   qty: { type: 'integer', label: '‹Quantity›', min_value: 1, max_value: 9 },
-  price: { type: 'decimal', label: '‹Price›' },
+  price: { type: 'decimal', label: '‹Price›', max_digits: 10, decimal_places: 2 },
   day: { type: 'date', label: '‹Day›' },
   at: { type: 'datetime', label: '‹At›' },
   opens: { type: 'string', label: '‹Opens›', input_type: 'time', max_length: 5 },

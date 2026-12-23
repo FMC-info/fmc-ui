@@ -104,6 +104,34 @@ export function fmcSpan(kind: FmcFieldKind, meta: FmcFieldMeta, cell?: FmcFormCe
   return wide.includes(kind) || meta.width === 'full' ? FMC_META_COLUMNS : FMC_META_DEFAULT_SPAN;
 }
 
+/**
+ * Decimals of the amount field (U36): a `decimal` with `decimal_places`, as DRF declares it.
+ * `null` for the other numbers, and for a decimal without them: its digits must all stay.
+ */
+export function fmcAmountDecimals(meta: FmcFieldMeta): number | null {
+  const places = meta.decimal_places;
+  return meta.type === 'decimal' && places != null && Number.isInteger(places) && places >= 0
+    ? places
+    : null;
+}
+
+/** Limits of a number: `min_value`, `max_value` and what `max_digits` of a decimal has room for. */
+export function fmcNumberLimits(meta: FmcFieldMeta): { min: number | null; max: number | null } {
+  let min = meta.min_value ?? null;
+  let max = meta.max_value ?? null;
+  const places = fmcAmountDecimals(meta);
+  if (places == null || meta.max_digits == null) return { min, max };
+  const whole = meta.max_digits - places;
+  // Beyond 15 digits a number cannot be compared: the field stops there by itself
+  if (whole >= 0 && meta.max_digits > 0 && meta.max_digits <= 15) {
+    // Written and read, not computed: the same number the field reads from «9999,99»
+    const limit = Number(`${'9'.repeat(whole) || '0'}.${'9'.repeat(places) || '0'}`);
+    min = min == null ? -limit : Math.max(min, -limit);
+    max = max == null ? limit : Math.min(max, limit);
+  }
+  return { min, max };
+}
+
 /** Data/ora ISO del backend → valore per `datetime-local` (`2026-06-19T14:30`), senza fuso. */
 export function fmcIsoToLocal(iso: string): string {
   const m = iso.match(/(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
@@ -269,8 +297,9 @@ export function fmcValidators(field: FmcFormField): ValidatorFn[] {
   if (text && meta.min_length) validators.push(Validators.minLength(meta.min_length));
   if (kind === 'text' && meta.type === 'email') validators.push(Validators.email);
   if (kind === 'number') {
-    if (meta.min_value != null) validators.push(Validators.min(meta.min_value));
-    if (meta.max_value != null) validators.push(Validators.max(meta.max_value));
+    const { min, max } = fmcNumberLimits(meta);
+    if (min != null) validators.push(Validators.min(min));
+    if (max != null) validators.push(Validators.max(max));
   }
   return validators;
 }

@@ -781,6 +781,40 @@
     border-radius: var(--brand-field-radius);
   }
 
+  /* Amount (U36): right-aligned with tabular digits; the suffix lies inside the field, on the
+     right. After the rules of the error, whose padding would take back the room of the suffix */
+  :where(.fmc-amount) {
+    position: relative;
+    min-width: 0;
+  }
+
+  :where(.fmc-amount > .fmc-input) {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 1ch for each character of the suffix, its distance from the border and a gap */
+  :where(.fmc-amount-suffixed > .fmc-input) {
+    padding-inline-end: calc(var(--fmc-suffix-length, 1) * 1ch + 1.25rem);
+  }
+
+  :where(.fmc-amount-suffixed > .fmc-input[aria-invalid='true']) {
+    padding-inline-end: calc(var(--fmc-suffix-length, 1) * 1ch + 1.25rem - 1px);
+  }
+
+  :where(.fmc-amount-suffix) {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0.75rem;
+    display: flex;
+    align-items: center;
+    font-size: 1rem;
+    color: var(--brand-field-placeholder);
+    white-space: nowrap;
+    /* A click on it goes to the input below */
+    pointer-events: none;
+  }
+
   /* Without the Popover API the panel keeps its height: the calendar is not a list to scroll */
   :where(.fmc-date-panel).fmc-floating-fallback {
     max-height: none;

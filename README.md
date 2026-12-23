@@ -18,6 +18,8 @@ Si importa dai punti di ingresso separati, mai dal principale: `import { formatD
 
 Durate `HH:MM` (D48, `@fmc/ui/format`): `formatDuration(minuti)` → `01:30` (ore a due cifre, anche oltre 99, `-03:00` se negativa, `''` se non è un numero), `formatHours(ore)` → `01:45` da ore decimali, `parseDuration(testo)` → minuti da `HH:MM`, `HH:MM:SS` o `D HH:MM:SS` (`null` se non valido).
 
+Importi (U36, `@fmc/ui/format`): `fmcParseAmount(testo, { locale, decimals })` e `fmcFormatAmount(valore, { locale, decimals })`, pure; `decimals` è 2 di default. Le regole di lettura sono nella sezione «Importi».
+
 ## Testi (`@fmc/ui/texts`)
 
 Il pacchetto non usa `$localize`. Ogni testo di un componente (visibile, `aria-label`, segnaposto, messaggio) viene da un **token tipizzato** con il default in inglese; nessun testo è scritto fisso in un componente (due test del pacchetto lo controllano). Il progetto li fornisce **tutti, in un file solo**, a livello dell'applicazione, dove li vedono anche le finestre aperte da un servizio:
@@ -124,7 +126,7 @@ Un componente per tipo di campo, per i form reattivi (`formControlName`). L'erro
 
 Errori:
 
-- Chiavi che il pacchetto conosce, in quest'ordine: `incomplete` (numero, data o ora scritti a metà: lo controlla il campo da sé), `required` (testo diverso per select, casella, gruppo di caselle e file), `email`, `minlength`, `maxlength`, `min`, `max`, `minDate` e `maxDate` (data fuori da `min` e `max` del campo: lo controlla il campo da sé). Limiti scritti nella lingua della pagina (`LOCALE_ID`; un mese come mese e anno). Il campo data ha in più `shortYear`, `noSuchDate` e `noSuchTime`, che vengono prima di tutte, e l'intervallo `dateRange`.
+- Chiavi che il pacchetto conosce, in quest'ordine: `incomplete` (numero, data o ora scritti a metà: lo controlla il campo da sé), `required` (testo diverso per select, casella, gruppo di caselle e file), `email`, `minlength`, `maxlength`, `min`, `max`, `minDate` e `maxDate` (data fuori da `min` e `max` del campo: lo controlla il campo da sé). Limiti scritti nella lingua della pagina (`LOCALE_ID`; un mese come mese e anno; per un importo come importo, `1.000,00`). Il campo data ha in più `shortYear`, `noSuchDate` e `noSuchTime`, e il campo importo `tooManyDecimals` e `tooManyDigits`, che vengono prima di tutte; l'intervallo ha `dateRange`.
 - L'errore passato con `error` (es. quello del server sul campo) vince sempre.
 - Le chiavi proprie del progetto (es. i requisiti della password) restano al progetto, che le mostra con `error` o vicino al campo; una chiave sconosciuta non mostra niente, mai un messaggio generico.
 - Aiuto ed errore restano visibili insieme, tutti e due in `aria-describedby`.
@@ -170,6 +172,34 @@ providers: [{ provide: FMC_FORM_TEXTS, useValue: FORM_TEXTS_IT }],
 - **Tastiera** (ARIA APG): a elenco chiuso giù, su, Invio e Spazio lo aprono, Home e Fine lo aprono sulla prima e sull'ultima voce. A elenco aperto frecce, Home, Fine, PagSu e PagGiù (di 10); Invio, Spazio e Alt+su scelgono; Tab sceglie e passa oltre; Esc chiude senza cambiare e **non chiude la finestra** intorno. Le lettere cercano la voce (più lettere entro 500 ms, la stessa lettera ripetuta passa alla successiva, senza accenti né maiuscole), anche a elenco chiuso. Le voci disabilitate si saltano.
 - **Nel DOM** non c'è più `<select>`: un `button role="combobox"` con classi `fmc-input fmc-select-button` (l'id è `fieldId`, il nome è l'etichetta, il valore letto è il suo testo) e, solo ad elenco aperto, un `ul role="listbox"` di `li role="option"` (`aria-selected` = voce scelta). Con `name` c'è un `input type="hidden"` con il valore. Un CSS o un test del progetto che cerca `select` va cambiato: nei test `chooseOption` di `@fmc/ui/testing`.
 - **CSS**: classi `fmc-select*` in `form.css`, che importa da sé `tooltip.css`.
+
+### Importi
+
+`fmc-amount-field` (U36) è un campo di testo con la tastiera dei decimali (`inputmode="decimal"`), allineato a destra con cifre tabulari.
+
+```html
+<fmc-amount-field label="Compenso" formControlName="fee" suffix="€" [min]="0" />
+```
+
+- **Input** propri: `decimals` (default 2), `suffix` (un'unità corta dentro il campo, `€` o `h`, fino a 4 caratteri perché `0.000,00` resti intero nella colonna `fmc-col-amount`; è letta dai lettori di schermo), `min` e `max` (errori `min` e `max`, col limite scritto come importo).
+- **Valore** `number` o `null`. In scrittura accetta anche la stringa decimale di DRF (`"1234.50"`), che resta nel controllo finché l'utente non cambia il numero. Riscrivere lo stesso numero non segna modifiche. `0` è un valore.
+- **Testo**: mentre si scrive non cambia; uscendo si vede `1.234,50`, e rientrando resta così e si modifica. `reset()` pulisce anche un testo non valido. Con `name` c'è un `input type="hidden"` con il numero col punto.
+- **Errori del testo** (il valore è `null`): `incomplete` (non è un numero, testo `incompleteNumber`), `tooManyDecimals` (`{max}` sono i decimali) e `tooManyDigits` (più di 15 cifre, quante ne tiene un `number`). I decimali in più non si arrotondano mai: anche un valore scritto dal form con più decimali (`14.884`) si vede intero, con l'errore. Il rumore di una somma in virgola mobile (`0.1 + 0.2`) non conta.
+
+Lettura in italiano (`it`); nelle lingue col punto decimale vale lo stesso con `.` e `,` scambiati (`1,234` in `en` è 1234). Separatori e gruppi vengono da `Intl`.
+
+| Scritto                                | Valore        | Perché                                                   |
+| -------------------------------------- | ------------- | -------------------------------------------------------- |
+| `1234,5`, `1.234,5`, `1.234,50`        | 1234.5        | virgola decimale, punto delle migliaia facoltativo       |
+| `1.234`                                | 1234          | un punto seguito da tre cifre separa le migliaia         |
+| `1234.5`, `1234.50`                    | 1234.5        | un solo punto, non seguito da tre cifre, è decimale      |
+| `1.234.567`                            | 1234567       |                                                          |
+| `,5` / `12,`                           | 0.5 / 12      |                                                          |
+| `€ 1 234,5`, `1.234,5 €`, `-€ 5`, `−5` | 1234.5, −5    | spazi (anche unificatori), `€` e segno meno sono ammessi |
+| `1,000`, `1,234`, `1234.5678`          | troppi decim. | con 2 decimali                                           |
+| `1.23.4`, `12,34,5`, `1234.567`, `12a` | non valido    | separatori fuori posto o lettere                         |
+
+`fmcFormatAmount` scrive sempre `decimals` decimali (arrotondando, come `Intl`: è una vista) e separa le migliaia anche con quattro cifre (`1.234,50`, pure in `it` e `es`), lo stesso formato delle colonne `money` della tabella. Accetta un `number` o la stringa di DRF; per ciò che non è un numero dà `''`; ciò che ha troppe cifre lo restituisce com'è (la stringa, o `String(valore)` da 10¹⁵ in su), senza inventarne.
 
 ### Data
 
@@ -276,7 +306,7 @@ Con `form.css`, anche senza il form dei metadati:
 <div class="fmc-grid">
   <fmc-text-field class="fmc-col" style="--fmc-span: 5" label="Voce" formControlName="item" />
   <div class="fmc-col fmc-col-amount" style="--fmc-span: 3">
-    <fmc-number-field label="Importo" formControlName="amount" />
+    <fmc-amount-field label="Importo" suffix="€" formControlName="amount" />
   </div>
   <div class="fmc-col fmc-col-check" style="--fmc-span: 4">
     <fmc-checkbox-field label="Rinnovo automatico" formControlName="renews" />
@@ -308,13 +338,14 @@ Il form generato dai metadati `OPTIONS` di DRF (U04): segue il modello Django e 
 ```
 
 - **Dati.** `path` (e `recordId` in modifica) carica `OPTIONS` e salva con `FmcCrudApi` (POST in creazione, PATCH in modifica); con `metadata` già pronto non fa richieste, e senza `path` non invia (`saved` emette il corpo). `record` dà i valori (le FK si leggono dall'oggetto annidato: `team_id` da `team.id`), `prefill` quelli di una copia.
+- **Importi** (U36): un `decimal` con `decimal_places` (DRF lo dà sempre) è un `fmc-amount-field` con quei decimali; `max_digits` diventa un limite in più su `min` e `max` (fino a 15 cifre). Il corpo inviato è un numero. `integer`, `float` e un `decimal` senza `decimal_places` restano `fmc-number-field`: nessuna cifra si perde.
 - **Sezioni** solo da `form_groups` (U23), con `fmc-field-group`. Senza gruppi, una sezione sola. Nota: `groupNotes[chiave]`. Contenuto proprio: `ng-template [fmcFormSection]="'chiave'"` (chiavi speciali `main` e `_other`).
 - **Errori**: un `400` mette il testo sul campo che l'ha causato (con `aria-invalid` e `aria-describedby`); `detail`, `non_field_errors` e i campi non disegnati vanno nel messaggio generale (`role="alert"`). Degli altri 4xx si mostra solo un `detail` testuale; rete assente e 5xx danno il messaggio generico.
 - **Conferma `409`**: `fmc-confirm-dialog` (focus su «Cancel») con il `detail` e il modello `fmcConflicts`; alla conferma si rimanda lo stesso corpo con `confirm: true` (`'true'` in `FormData`). fmc-django dà solo il `409` `confirm_required` con `detail`: leggere `confirm`, saltare il controllo e mettere `conflicts` nella risposta lo fa il backend del progetto.
 - **Segreti** in sola scrittura (`<campo>_set` nel record) e campi password: mai precompilati, vuoti non partono. **File e immagini**: limiti e formati dai metadati, ritaglio con `aspect_ratio`, `clearable`; JSON, o `FormData` solo se c'è un file (D13). In `FormData` una selezione multipla svuotata non scrive nessuna chiave e DRF su un PATCH la lascia invariata: per svuotarla insieme a un file serve un secondo PATCH in JSON. **Orari** con `@defer`. Select a cascata con caricamento fallito: il valore resta, con un avviso sotto il campo.
 - **Invio** protetto dal doppio clic; `hideActions` e `submit()` per chi tiene i pulsanti fuori; `dirtyChange` per `fmc-form-dialog` (U05). `cells`, `dependencies` e `lockedFields` costanti o signal: se cambiano a form aperto il form si ricostruisce.
 - **Griglia**: la stessa di `fmc-grid` (vedi «Griglia a 12 colonne»; le classi `fmc-meta-grid` e `fmc-meta-cell` restano), quindi una colonna sola quando la griglia, non lo schermo, è più stretta di 40rem (anche in una finestra stretta). Un campo `decimal` è una cella `fmc-col-amount` (almeno 3 colonne); una casella con `span` minore di 12 è una cella `fmc-col-check`.
-- **Funzioni pure** (provate senza DOM): `fmcBuildFields`, `fmcSections`, `fmcEnabledFields`, `fmcBuildBody`, `fmcSplitServerErrors`, `fmcAddressFill`. Testi: `FMC_META_FORM_TEXTS`. Foglio: `@fmc/ui/styles/meta-form.css`, dopo `form.css` (che ha la griglia), con `@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-meta-form.mjs';`.
+- **Funzioni pure** (provate senza DOM): `fmcAmountDecimals`, `fmcNumberLimits`, `fmcBuildFields`, `fmcSections`, `fmcEnabledFields`, `fmcBuildBody`, `fmcSplitServerErrors`, `fmcAddressFill`. Testi: `FMC_META_FORM_TEXTS`. Foglio: `@fmc/ui/styles/meta-form.css`, dopo `form.css` (che ha la griglia), con `@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-meta-form.mjs';`.
 
 Eccezioni per nome di campo (`cells`) e select a cascata (`dependencies`):
 
@@ -328,6 +359,7 @@ Eccezioni per nome di campo (`cells`) e select a cascata (`dependencies`):
 | `options`       | elenco chiuso: il campo diventa tendina                                              |
 | `hidden`        | non disegnato, ma nel corpo                                                          |
 | `years`         | `{ before, after }`: anni di un campo `year-month` (default 2 e 2) o `year`          |
+| `suffix`        | unità dentro un campo importo (`€`, `h`): DRF non la dice                            |
 
 ## Tabella (`@fmc/ui/table`)
 
@@ -588,6 +620,14 @@ expect(optionLabels(el.querySelector('fmc-select-field')!)).toEqual(['Select…'
 - Sono **sincrone**, anche in un test zoneless: disegnano con `TestBed.tick()` prima e dopo, senza `detectChanges()`. Ciò che la scelta avvia (richieste, timer) resta al test.
 - Lanciano un errore se la voce manca o è disabilitata, se il campo è disabilitato o in sola lettura, o se il selettore trova più campi.
 - La scelta porta il focus sul campo, come un clic.
+
+Un `fmc-amount-field` non ha bisogno di un aiuto proprio: si scrive nel suo `input` come in un campo di testo, e `blur` (o `change`) lo riscrive nel formato della pagina:
+
+```ts
+input.value = '1234,5';
+input.dispatchEvent(new Event('input')); // il valore del controllo è già 1234.5
+input.dispatchEvent(new Event('change')); // il testo diventa «1.234,50»
+```
 
 Per un `fmc-date-field` scritto come testo (data, data e ora, mese e anno) e per `fmc-date-range-field`:
 

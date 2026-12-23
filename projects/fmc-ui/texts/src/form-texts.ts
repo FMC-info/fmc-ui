@@ -50,6 +50,9 @@ export interface FmcFormTexts {
   min: string;
   max: string;
   incompleteNumber: string;
+  // Amount field: `{max}` is the number of decimals allowed
+  tooManyDecimals: string;
+  tooManyDigits: string;
   incompleteDate: string;
   incompleteTime: string;
   minDate: string;
@@ -129,6 +132,8 @@ export const FMC_FORM_TEXTS_EN: FmcFormTexts = {
   min: 'Enter a value of at least {min}.',
   max: 'Enter a value of at most {max}.',
   incompleteNumber: 'Enter a valid number.',
+  tooManyDecimals: 'Use at most {max} decimal places.',
+  tooManyDigits: 'This number has too many digits.',
   incompleteDate: 'Enter a complete date.',
   incompleteTime: 'Enter a complete time.',
   minDate: 'Enter a date from {min} onwards.',

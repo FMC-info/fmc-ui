@@ -476,6 +476,80 @@ describe('FmcMetaForm', () => {
     });
   });
 
+  describe('amounts (U36)', () => {
+    const decimal = (label: string, extra: Record<string, unknown> = {}) => ({
+      type: 'decimal',
+      label,
+      decimal_places: 2,
+      max_digits: 6,
+      ...extra,
+    });
+
+    const leave = async (name: string) => {
+      control(name).dispatchEvent(new Event('change'));
+      control(name).dispatchEvent(new Event('blur'));
+      await settle();
+    };
+
+    it('draws a decimal with decimal_places as an amount field, the other numbers as before', async () => {
+      await create((h) => h.cells.set({ price: { suffix: '€' } }));
+      await answerOptions(
+        actions({
+          price: decimal('Price'),
+          weight: decimal('Weight', { decimal_places: 3 }),
+          ratio: { type: 'decimal', label: 'Ratio' },
+          rate: { type: 'float', label: 'Rate' },
+          quantity: { type: 'integer', label: 'Quantity' },
+        }),
+      );
+      expect(control('price').classList).toContain('fmc-amount-input');
+      expect(control('price').closest('.fmc-amount')!.textContent!.trim()).toBe('€');
+      expect(control('weight').classList).toContain('fmc-amount-input');
+      // Without decimal_places a decimal keeps every digit, as before
+      for (const name of ['ratio', 'rate', 'quantity']) {
+        expect(control(name).type, name).toBe('number');
+      }
+      await type('weight', '1.2345');
+      await leave('weight');
+      expect(described('weight')).toContain('Use at most 3 decimal places.');
+    });
+
+    it('shows the string of DRF as an amount and sends back a number', async () => {
+      await create((h) => {
+        h.recordId.set(5);
+        h.record.set({ id: 5, price: '1234.50', total: '0.00' });
+      });
+      await answerOptions(
+        actions({ price: decimal('Price'), total: decimal('Total') }),
+        'api/clients/5/',
+      );
+      expect(control('price').value).toBe('1,234.50');
+      expect(control('total').value).toBe('0.00');
+      await leave('price');
+      expect(host.dirty.at(-1) ?? false).toBe(false);
+      await type('price', '1,300.5');
+      await leave('price');
+      expect(control('price').value).toBe('1,300.50');
+      expect(host.dirty.at(-1)).toBe(true);
+      await submit();
+      const req = http.expectOne({ method: 'PATCH', url: 'api/clients/5/' });
+      expect(req.request.body).toEqual({ price: 1300.5, total: 0 });
+      req.flush({});
+    });
+
+    it('limits an amount to the digits of max_digits, and to min_value', async () => {
+      await create();
+      await answerOptions(actions({ price: decimal('Price', { min_value: 0 }) }));
+      await type('price', '10000');
+      await leave('price');
+      expect(described('price')).toContain('Enter a value of at most 9,999.99.');
+      await type('price', '-1');
+      expect(described('price')).toContain('Enter a value of at least 0.00.');
+      await type('price', '9999.99');
+      expect(control('price').getAttribute('aria-invalid')).toBeNull();
+    });
+  });
+
   describe('saving', () => {
     it('creates with POST, sends JSON and emits saved with the answer', async () => {
       await create();

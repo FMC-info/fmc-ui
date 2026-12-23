@@ -95,6 +95,11 @@ export abstract class FmcFieldBase<T> implements ControlValueAccessor, AfterView
     return '';
   }
 
+  /** A limit as the messages of this field write it. */
+  protected formatNumber(value: number): string {
+    return new Intl.NumberFormat(this.locale).format(value);
+  }
+
   /**
    * Messaggi per le chiavi di errore che il campo mette da sé sul controllo (es. «il testo non è
    * un'opzione»), per chiave. Vincono sulle chiavi comuni di field-errors.ts.
@@ -113,7 +118,7 @@ export abstract class FmcFieldBase<T> implements ControlValueAccessor, AfterView
     return fmcErrorMessage(errors, this.texts, {
       required: this.requiredText(),
       incomplete: this.incompleteText(),
-      formatNumber: (n) => new Intl.NumberFormat(this.locale).format(n),
+      formatNumber: (n) => this.formatNumber(n),
       formatDate: (d) => formatIsoDate(d, this.locale),
     });
   });

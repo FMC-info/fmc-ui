@@ -3,4 +3,5 @@
  * Primo punto di ingresso del modello: mostra come se ne aggiunge uno nuovo.
  */
 
+export * from './amount';
 export * from './duration';

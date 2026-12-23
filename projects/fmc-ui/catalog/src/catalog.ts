@@ -36,6 +36,7 @@ import { FmcCell, FmcDataTable, FmcLeadingCell, FmcRowDetail, type FmcColumn } f
 import { FmcFloatingPanel, FmcTip } from '@fmc/ui/tooltip';
 import {
   FmcAddressField,
+  FmcAmountField,
   FmcAutocompleteField,
   FmcCheckboxField,
   FmcCheckboxGroupField,
@@ -107,6 +108,7 @@ type FieldKind =
   | 'tel'
   | 'password'
   | 'number'
+  | 'amount'
   | 'textarea'
   | 'date'
   | 'datetime'
@@ -134,6 +136,7 @@ const VALUES: Record<FieldKind, unknown> = {
   tel: '+39 02 1234567',
   password: 'x'.repeat(12),
   number: 42,
+  amount: 1234.5,
   textarea: 'A text on several lines,\nto show the long field.',
   date: '2026-12-09',
   datetime: '2026-12-09T10:30',
@@ -186,6 +189,7 @@ function hoursWeek(days: Record<string, unknown>): FmcWeeklyHours {
     FmcLeadingCell,
     FmcRowDetail,
     FmcAddressField,
+    FmcAmountField,
     FmcAutocompleteField,
     FmcConfirmDialog,
     FmcMetaForm,
@@ -248,6 +252,7 @@ export class FmcCatalog {
     { kind: 'tel', title: 'Phone' },
     { kind: 'password', title: 'Password' },
     { kind: 'number', title: 'Number' },
+    { kind: 'amount', title: 'Amount' },
     { kind: 'textarea', title: 'Long text' },
     { kind: 'date', title: 'Date' },
     { kind: 'datetime', title: 'Date and time' },
@@ -332,6 +337,14 @@ export class FmcCatalog {
     short: new FormControl('Too short', Validators.minLength(20)),
     quantity: new FormControl<number | null>(12, Validators.max(9)),
     day: new FormControl<string | null>('2025-12-31'),
+    // Amounts: the decimal string of the API, zero, a unit, and the values that are not taken
+    amountApi: new FormControl<number | string | null>('1234567.50'),
+    amountZero: new FormControl<number | null>(0),
+    amountHours: new FormControl<number | null>(12.5),
+    amountWhole: new FormControl<number | null>(1500),
+    amountOver: new FormControl<number | null>(1234.5),
+    amountDecimals: new FormControl<number | null>(14.884),
+    amountText: new FormControl<string | null>('12,34,5'),
     kind: new FormControl<number | null>(null, Validators.required),
     terms: new FormControl(false, Validators.requiredTrue),
     document: new FormControl<File | null>(null, Validators.required),
