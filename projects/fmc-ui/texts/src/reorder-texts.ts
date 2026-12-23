@@ -14,6 +14,9 @@ export interface FmcReorderTexts {
   moved: string;
   /** Annuncio quando il progetto rimette l'ordine di prima (salvataggio fallito). */
   notMoved: string;
+  // Suggestions of the two buttons (U41): what each one does, never its name again
+  moveUpTip: string;
+  moveDownTip: string;
 }
 
 export const FMC_REORDER_TEXTS_EN: FmcReorderTexts = {
@@ -21,6 +24,8 @@ export const FMC_REORDER_TEXTS_EN: FmcReorderTexts = {
   moveDown: 'Move down: {name}',
   moved: '{name}: position {position} of {total}',
   notMoved: '{name}: not moved, position {position} of {total}',
+  moveUpTip: 'Puts this row one place higher in the list.',
+  moveDownTip: 'Puts this row one place lower in the list.',
 };
 
 export const FMC_REORDER_TEXTS = new InjectionToken<FmcReorderTexts>('FMC_REORDER_TEXTS', {

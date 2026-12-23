@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { FMC_CHART_LOADER } from '@fmc/ui/dashboard';
 import { FMC_ADDRESS_DEBOUNCE_MS } from '@fmc/ui/form';
 import { FmcCrudApi } from '@fmc/ui/http';
+import { optionLabels } from '@fmc/ui/testing';
 import { FmcCatalog } from './catalog';
 import { FmcCatalogCrudApi } from './catalog-data';
 
@@ -62,6 +63,7 @@ describe('@fmc/ui/catalog', () => {
       'fmc-text-field': 3 * 6, // testo, email, telefono
       'fmc-password-field': 6,
       'fmc-number-field': 6,
+      'fmc-amount-field': 6,
       'fmc-textarea-field': 6,
       'fmc-date-field': 2 * 6,
       'fmc-time-field': 6,
@@ -105,16 +107,51 @@ describe('@fmc/ui/catalog', () => {
       'Choose a file.',
       'This type of file is not accepted.',
       'This address is already registered.',
+      // Amounts
+      'Enter a value of at most 1,000.00.',
+      'Use at most 2 decimal places.',
+      'Enter a valid number.',
     ]) {
       expect(text, message).toContain(message);
     }
-    const selects = [...host.querySelectorAll('fmc-select-field select')].map((s) =>
-      [...(s as HTMLSelectElement).options].map((o) => o.textContent!.trim()),
+    const amounts = [...host.querySelectorAll<HTMLInputElement>('input.fmc-amount-input')];
+    expect(amounts.map((input) => input.value)).toEqual([
+      '1,234,567.50',
+      '0.00',
+      '12.50',
+      '1,500',
+      '1,234.50',
+      '14.884',
+      '12,34,5',
+    ]);
+    // The date modes `year` and `month` draw a select of their own inside the date field
+    const selects = [...host.querySelectorAll('fmc-select-field')].filter(
+      (select) => !select.closest('fmc-date-field'),
     );
-    expect(selects.at(-3)![0]).toBe('Select…');
-    expect(selects.at(-2)).toEqual(['Second choice', 'First choice', 'Third choice', '—']);
-    expect(selects.at(-1)).toEqual(['Second choice', 'First choice', 'Third choice']);
-    expect(host.querySelectorAll('.fmc-date-parts select').length).toBe(2);
+    // The last one is the long option, checked on its own
+    const [noDefault, optional, required] = selects.slice(-4, -1).map(optionLabels);
+    expect(noDefault[0]).toBe('Select…');
+    expect(optional).toEqual(['Second choice', 'First choice', 'Third choice', '—']);
+    expect(required).toEqual(['Second choice', 'First choice', 'Third choice']);
+    expect(optionLabels(selects.at(-1)!).at(-1)).toContain('with the air handling units');
+    // Year and month in one field, with its value written
+    const month = host.querySelector<HTMLInputElement>(
+      'fmc-date-field[mode="year-month"] input.fmc-date-input',
+    )!;
+    expect(month.value).toContain('2026');
+    expect(host.querySelectorAll('fmc-date-field select')).toHaveLength(0);
+    // The ranges, with the errors of the group
+    expect(host.querySelectorAll('fmc-date-range-field')).toHaveLength(8);
+    for (const message of [
+      'The start is after the end.',
+      'Enter both dates.',
+      'Add the time, as hh:mm.',
+    ]) {
+      expect(host.textContent, message).toContain(message);
+    }
+    // A select and a date field inside a window
+    expect(page.querySelector('fmc-form-dialog fmc-select-field')).not.toBeNull();
+    expect(page.querySelector('fmc-form-dialog fmc-date-field')).not.toBeNull();
     expect(page.querySelector('.fmc-paginator-goto-input')).not.toBeNull();
   });
 
@@ -297,6 +334,20 @@ describe('@fmc/ui/catalog', () => {
     });
   });
 
+  it('shows the grid with a checkbox and repeated amounts, and the fields in error', async () => {
+    const page = await render();
+    const host = page.querySelector('[aria-labelledby="fmc-catalog-grid"]')!;
+    const grids = [...host.querySelectorAll('.fmc-grid')];
+    // Fields with a checkbox, two repeated rows aligned to them, and the fields in error
+    expect(grids).toHaveLength(4);
+    expect(grids[0].querySelector('.fmc-col-check fmc-checkbox-field')).not.toBeNull();
+    for (const row of [grids[1], grids[2]]) {
+      expect(row.querySelector('.fmc-col-amount fmc-amount-field')).not.toBeNull();
+    }
+    const frames = grids[3].querySelectorAll('.fmc-field-invalid');
+    expect(frames).toHaveLength(6);
+  });
+
   it('shows the autocomplete and address fields in their states', async () => {
     const page = await render();
     const host = page.querySelector('[aria-labelledby="fmc-catalog-search"]')!;
@@ -364,6 +415,24 @@ describe('@fmc/ui/catalog', () => {
     expect(dialogs[3].querySelector('[role="alert"]')!.textContent).toContain('3 invoices');
   });
 
+  it('shows a record with its rows, and the error of the server on the third one (U33)', async () => {
+    const fixture = await mount();
+    const host = fixture.nativeElement.querySelector(
+      '[aria-labelledby="fmc-catalog-rows"]',
+    ) as HTMLElement;
+    const rows = () => [...host.querySelectorAll<HTMLElement>('[data-fmc-row]')];
+    expect(rows()).toHaveLength(3);
+    for (const selector of ['fmc-text-field', 'fmc-amount-field', 'fmc-date-field']) {
+      expect(rows()[0].querySelector(selector), selector).not.toBeNull();
+    }
+    expect(rows()[0].querySelector('fmc-checkbox-field')).not.toBeNull();
+    host.querySelector<HTMLButtonElement>('.fmc-meta-submit')!.click();
+    await settle(fixture);
+    const invalid = [...host.querySelectorAll('[aria-invalid="true"]')];
+    expect(invalid).toHaveLength(1);
+    expect(rows()[2].contains(invalid[0])).toBe(true);
+  });
+
   it('shows the form from metadata with its sections, widths, enableWhen, secret and locked field', async () => {
     const fixture = await mount();
     const host = fixture.nativeElement.querySelector(
@@ -391,6 +460,7 @@ describe('@fmc/ui/catalog', () => {
       'fmc-date-field',
       'fmc-time-field',
       'fmc-number-field',
+      'fmc-amount-field',
       'fmc-textarea-field',
       'fmc-password-field',
     ]) {
@@ -445,9 +515,9 @@ describe('@fmc/ui/catalog', () => {
     expect(pages[0].querySelector('.fmc-crud-reset')!.getAttribute('data-tip')).toBeTruthy();
     // Filtro di partenza: solo i clienti attivi, e il filtro lo mostra
     expect(names(1)).toEqual(['Alpha S.r.l.', 'Delta & Figli']);
-    expect(pages[1].querySelector('.fmc-crud-filters select')).not.toBeNull();
-    const status = pages[1].querySelector<HTMLSelectElement>('.fmc-crud-filters select')!;
-    expect(status.selectedOptions[0].textContent!.trim()).toBe('Active');
+    const status = pages[1].querySelector('.fmc-crud-filters [role="combobox"]');
+    expect(status).not.toBeNull();
+    expect(status!.textContent!.trim()).toBe('Active');
     // Vuota
     expect(pages[2].querySelector('.fmc-table-empty')!.textContent).toContain(
       'There are no archived customers.',
@@ -545,6 +615,63 @@ describe('@fmc/ui/catalog', () => {
     expect(cells).toContain('90');
     expect(cells).toContain('1563');
     expect(cells).toContain('null');
+  });
+
+  it('shows a button with a tooltip, a floating box and a panel that opens', async () => {
+    const fixture = await mount();
+    const host = (fixture.nativeElement as HTMLElement).querySelector(
+      '[aria-labelledby="fmc-catalog-tooltip"]',
+    )!;
+    const [save, toggle] = host.querySelectorAll('button');
+    expect(save.getAttribute('aria-description')).toBe('Saves the changes and closes the card');
+    // The look of the panel is there with no JavaScript too
+    expect(host.querySelectorAll('.fmc-floating')).toHaveLength(1);
+    expect(host.querySelector('[popover]')).toBeNull();
+    toggle.click();
+    await settle(fixture);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(host.querySelector('.fmc-floating-panel')!.getAttribute('popover')).toBe('manual');
+  });
+
+  it('shows the message of each severity and who and when (U10, U40)', async () => {
+    const host = await render();
+    for (const tone of ['success', 'info', 'warning', 'error']) {
+      expect(host.querySelector(`fmc-message .alert-${tone}`), tone).not.toBeNull();
+    }
+    const stamps = host.querySelectorAll('[aria-labelledby="fmc-catalog-record"] fmc-record-stamp');
+    expect(stamps[0].querySelectorAll('p')).toHaveLength(2);
+    expect(stamps[1].querySelectorAll('p')).toHaveLength(1);
+    // And at the end of the edit of the form from metadata
+    expect(
+      host.querySelector('[aria-labelledby="fmc-catalog-meta-form"] fmc-record-stamp p'),
+    ).not.toBeNull();
+  });
+
+  it('shows stat cards with a link beside those without (U42)', async () => {
+    const host = await render();
+    const cards = Array.from(
+      host.querySelectorAll('[aria-labelledby="fmc-catalog-dashboard"] fmc-stat-card'),
+    );
+    const links = cards.map((card) => card.querySelector('a')?.getAttribute('href') ?? null);
+    expect(links.filter((href) => href === null).length).toBeGreaterThan(0);
+    expect(links.filter((href) => href?.includes('?')).length).toBe(2);
+  });
+
+  it('shows the log page with a row of every kind, and the detail of a deletion and a refusal', async () => {
+    const host = (await render()).querySelector<HTMLElement>(
+      '[aria-labelledby="fmc-catalog-log"]',
+    )!;
+    const page = host.querySelector('fmc-logs-page')!;
+    const column = (label: string) =>
+      [...page.querySelectorAll(`tbody td[data-label="${label}"]`)].map((cell) =>
+        cell.textContent!.replace(/\s+/g, ' ').trim(),
+      );
+    expect(column('Record')).toContain('Delta & Figli (#14)');
+    expect(column('Author')).toEqual(expect.arrayContaining(['Anonymous', 'Command: import']));
+    // The last row is as fmc-django 0.7.x sends it
+    expect(column('Code')).toContain('REGDB01I');
+    expect(host.querySelector('.fmc-log-reason')).not.toBeNull();
+    expect(host.querySelector('.fmc-log-data')).not.toBeNull();
   });
 
   it('shows buttons, tags, messages, table, dialog, stat cards, chart and log detail', async () => {

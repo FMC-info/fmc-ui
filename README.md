@@ -18,6 +18,8 @@ Si importa dai punti di ingresso separati, mai dal principale: `import { formatD
 
 Durate `HH:MM` (D48, `@fmc/ui/format`): `formatDuration(minuti)` → `01:30` (ore a due cifre, anche oltre 99, `-03:00` se negativa, `''` se non è un numero), `formatHours(ore)` → `01:45` da ore decimali, `parseDuration(testo)` → minuti da `HH:MM`, `HH:MM:SS` o `D HH:MM:SS` (`null` se non valido).
 
+Importi (U36, `@fmc/ui/format`): `fmcParseAmount(testo, { locale, decimals })` e `fmcFormatAmount(valore, { locale, decimals })`, pure; `decimals` è 2 di default. Le regole di lettura sono nella sezione «Importi».
+
 ## Testi (`@fmc/ui/texts`)
 
 Il pacchetto non usa `$localize`. Ogni testo di un componente (visibile, `aria-label`, segnaposto, messaggio) viene da un **token tipizzato** con il default in inglese; nessun testo è scritto fisso in un componente (due test del pacchetto lo controllano). Il progetto li fornisce **tutti, in un file solo**, a livello dell'applicazione, dove li vedono anche le finestre aperte da un servizio:
@@ -43,14 +45,102 @@ export const appConfig: ApplicationConfig = { providers: [...FMC_TEXT_PROVIDERS]
 | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `FMC_DIALOG_TEXTS`                                               | `fmc-dialog`, `fmc-confirm-dialog`, `fmc-form-dialog`, `fmc-drawer`, `fmc-unsaved-changes-dialog` (dalla 0.7.0) |
 | `FMC_PAGINATOR_TEXTS`                                            | `fmc-paginator` fuori dalla pagina di gestione (dalla 0.7.0)                                                    |
-| `FMC_TOAST_TEXTS`                                                | la X di `fmc-toast` (dalla 0.7.0)                                                                               |
-| `FMC_LOG_TEXTS`                                                  | `fmc-log-detail` (dalla 0.7.0)                                                                                  |
+| `FMC_TOAST_TEXTS`                                                | la X di `fmc-toast` (dalla 0.7.0) e di `fmc-message`                                                            |
+| `FMC_RECORD_TEXTS`                                               | `fmc-record-stamp`: «Created by … on …» e «Updated by … on …»                                                   |
+| `FMC_LOG_TEXTS`                                                  | `fmc-log-detail` (dalla 0.7.0) e `fmc-logs-page` (dalla 0.8.0)                                                  |
 | `FMC_MFA_TEXTS_TOKEN`                                            | doppia chiave (dalla 0.7.0; `FMC_MFA_TEXTS` resta l'oggetto di default)                                         |
-| `FMC_APP_SETTINGS_TEXTS_TOKEN`                                   | impostazioni (dalla 0.7.0; `FMC_APP_SETTINGS_TEXTS` resta l'oggetto di default)                                 |
+| `FMC_APP_SETTINGS_TEXTS_TOKEN`                                   | impostazioni (dalla 0.7.0); il suo `saving` lo annuncia anche il form dai metadati (dalla 0.8.0)                |
 | `FMC_USERS_TEXTS`, `FMC_AUTH_TEXTS`                              | utenti e password provvisoria, cambio obbligato e campo di accesso (dalla 0.7.0)                                |
 | `FMC_FORM_TEXTS`, `FMC_SEARCH_FIELD_TEXTS`                       | campi dei form, campi con ricerca                                                                               |
 | `FMC_TABLE_TEXTS`, `FMC_CRUD_TEXTS`, `FMC_META_FORM_TEXTS`       | tabella, pagina di gestione (con il suo paginatore e le sue finestre), form dai metadati                        |
 | `FMC_OPENING_HOURS_TEXTS`, `FMC_REORDER_TEXTS`, `FMC_CROP_TEXTS` | orari, riordino, ritaglio                                                                                       |
+
+## Suggerimenti e pannelli flottanti (`@fmc/ui/tooltip`)
+
+Base comune di suggerimenti, tendine e calendari (U41). Importa solo `@angular/core` e `@angular/common`, quindi ogni punto di ingresso può usarla. Nessun testo proprio: il testo lo passa chi la usa.
+
+```ts
+import { FmcFloatingPanel, FmcTip } from '@fmc/ui/tooltip';
+```
+
+Foglio da importare nel CSS globale, dopo i token (non serve nessun `@source`):
+
+```css
+@import '@fmc/ui/styles/tooltip.css';
+```
+
+**Suggerimento di un pulsante** (`fmcTip`):
+
+```html
+<button type="button" class="btn btn-primary" fmcTip="Salva le modifiche e chiude la scheda">
+  Salva
+</button>
+```
+
+- Fumetto scuro sopra il pulsante (sotto se sopra non c'è posto), con la freccia, lo stesso del «?» dei campi. Col mouse compare dopo 400 ms (`FMC_TIP_OPEN_MS`), con il focus da tastiera subito. **Con il tocco non compare**: testo o `aria-label` del pulsante devono bastare da soli.
+- Si chiude con un clic, uscendo col focus, o 150 ms (`FMC_TIP_CLOSE_MS`) dopo che il puntatore esce; resta aperto con il puntatore sul fumetto (WCAG 1.4.13). Uno solo aperto alla volta.
+- **Esc chiude il suggerimento e prosegue**: dentro una finestra lo stesso Esc chiude anche la finestra (U05). Il fumetto del «?» dei campi e gli elenchi invece fermano Esc.
+- Per i lettori di schermo il testo sta sempre in `aria-description` sul pulsante (non se è identico all'`aria-label`); il fumetto visivo è nascosto a loro. Testo `null` o vuoto: nessun effetto.
+- Il fumetto si crea solo quando si apre, dentro il `<dialog>` aperto attorno al pulsante o in `body`: una tabella con molti pulsanti non ha un nodo per ognuno.
+- Un pulsante `disabled` non riceve il puntatore: il motivo lo dice il contenitore (UI65). Con `aria-disabled` il suggerimento funziona.
+- `fmcTipPlacement="below"` lo apre sotto (sopra se sotto non c'è posto): per i pulsanti di una finestra di domanda, che hanno sopra il testo da leggere.
+
+**Ogni pulsante del pacchetto ha il suggerimento** (U41): una frase che dice cosa fa, mai il nome ripetuto, dai testi del suo componente (chiavi `…Tip`). Non lo hanno gli elementi che sono campi (la select, l'interruttore degli orari, le schede), i pallini «?», che aprono il loro fumetto, e i pulsanti spenti con il motivo (UI65): lì il fumetto è il motivo, mai due insieme. I pulsanti in più che il sito scrive nei suoi modelli prendono `fmcTip` dal sito.
+
+Perciò il foglio `tooltip.css` serve **a ogni componente con pulsanti**. `form.css` e `table.css` lo importano già; chi non importa nessuno dei due lo importa da sé (senza, il fumetto esce senza stile).
+
+**Azioni configurate dal sito**: il pacchetto non inventa la frase di ciò che non conosce.
+
+| Dove                                      | Campo                                        | Senza                                                                              |
+| ----------------------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `FmcCrudConfig`                           | `newTip`                                     | la frase generica di `FMC_CRUD_TEXTS.newTip`                                       |
+| `rowActions[]` (tabella e gestione)       | `tip`: testo, o funzione della riga          | **nessun fumetto**, e in sviluppo un `console.warn` una volta per azione           |
+| `confirm` di un'azione di riga (gestione) | `confirmTip`                                 | la frase generica di conferma                                                      |
+| `fmc-confirm-dialog`                      | `confirmTip`, `cancelTip`, `closeTip`        | le frasi generiche di `FMC_DIALOG_TEXTS`                                           |
+| `fmc-form-dialog`                         | `discardTip`, `keepTip`, `closeTip`          | come sopra                                                                         |
+| `fmc-dialog`, `fmc-drawer`                | `closeTip`                                   | come sopra                                                                         |
+| `fmc-meta-form`                           | `submitTip` (accanto a `submitLabel`)        | `saveTip`; con un `submitLabel` del sito, `submitTip` dei testi (promette l'invio) |
+| `fmc-password-field`                      | `showTip`, `hideTip`                         | le frasi di `FMC_FORM_TEXTS`                                                       |
+| `fmc-paginator`                           | `firstTip` … `lastTip`, `pageTip`, `gotoTip` | le frasi di `FMC_PAGINATOR_TEXTS`                                                  |
+| `fmc-toast`, `fmc-message`                | `closeTip`                                   | la frase di `FMC_TOAST_TEXTS`                                                      |
+
+**Il colore segue il ruolo** (U41), uguale in tutte le pagine:
+
+| Ruolo      | Classe        | Pulsanti                                                                                              |
+| ---------- | ------------- | ----------------------------------------------------------------------------------------------------- |
+| principale | `btn-primary` | salva, conferma, nuovo (anche «Aggiungi passkey»)                                                     |
+| secondario | `btn-outline` | annulla, indietro, chiudi, e le alternative di pari peso (riprova, «Reset», copia e scarica i codici) |
+| pericolo   | `btn-error`   | elimina e conferma di eliminazione, chiudi o lascia senza salvare                                     |
+| testo      | `btn-ghost`   | azioni minori, icone di riga e di finestra                                                            |
+
+I pulsanti senza `btn` (calendario, orari, paginatore, riordino, ritaglio, file) seguono gli stessi ruoli con le classi del loro foglio.
+
+**Pannello flottante** (`fmcFloatingPanel`), per tendine, elenchi e calendari: si mette sull'elemento del pannello, creato con `@if` quando è aperto. Aprirlo e chiuderlo (Esc, clic fuori, focus) resta a chi lo usa.
+
+```html
+<div class="relative">
+  <button #anchor type="button" (click)="open.set(!open())">Scegli</button>
+  @if (open()) {
+  <div fmcFloatingPanel class="fmc-floating" [anchor]="anchor">…</div>
+  }
+</div>
+```
+
+| Input        | Valori                 | Default   | Cosa fa                                                                                     |
+| ------------ | ---------------------- | --------- | ------------------------------------------------------------------------------------------- |
+| `anchor`     | `HTMLElement`          | richiesto | l'elemento a cui il pannello sta accanto                                                    |
+| `align`      | `start`, `end`         | `start`   | bordo sinistro o destro allineato a quello dell'ancora (solo da sinistra a destra)          |
+| `matchWidth` | `none`, `min`, `exact` | `min`     | `min`: largo almeno quanto l'ancora, fino al bordo della finestra; `exact`: quanto l'ancora |
+| `placement`  | `below`, `above`       | `below`   | preferenza: si gira se non ci sta e dall'altra parte c'è più posto                          |
+| `gap`        | numero (px)            | `4`       | distanza dall'ancora                                                                        |
+
+- Usa l'API Popover nativa (`popover="manual"`), quindi sta nel top layer: sopra le finestre modali e mai tagliato da `overflow`. Resta nel DOM dove lo si scrive: dentro un `<dialog>` modale non è inerte.
+- Resta a 8 px dai bordi dell'area visibile (anche con la tastiera del telefono aperta, `visualViewport`) e segue scorrimento e ridimensionamenti. Lo spazio che c'è sta in `--fmc-floating-max-height` e `--fmc-floating-max-width`, e oltre il contenuto scorre dentro il pannello. Un limite più stretto si scrive `min(18rem, var(--fmc-floating-max-height))`.
+- `fmc-floating` dà l'aspetto del riquadro (fondo, bordo, ombra) dai token dei campi, o da `--brand-bg`, `--brand-text`, `--brand-border` e `--brand-dark` dove mancano.
+- Dove `showPopover` manca il pannello è in posizione assoluta sotto l'ancora (classe `fmc-floating-fallback`): pannello e ancora devono stare nello stesso genitore con `position: relative`.
+- La logica di posizione è la funzione pura `fmcFloatingPosition` (con `fmcFloatingWidth`), provata senza DOM.
+
+Nei test (jsdom non ha l'API Popover): `stubPopover()` di `@fmc/ui/testing` nel file di setup, accanto a `stubNativeDialog()`.
 
 ## Campi dei form (`@fmc/ui/form`)
 
@@ -68,11 +158,11 @@ Un componente per tipo di campo, per i form reattivi (`formControlName`). L'erro
 
 Errori:
 
-- Chiavi che il pacchetto conosce, in quest'ordine: `incomplete` (numero, data o ora scritti a metà: lo controlla il campo da sé), `required` (testo diverso per select, casella, gruppo di caselle e file), `email`, `minlength`, `maxlength`, `min`, `max`, `minDate` e `maxDate` (data fuori da `min` e `max` del campo: lo controlla il campo da sé). Limiti scritti nella lingua della pagina (`LOCALE_ID`).
+- Chiavi che il pacchetto conosce, in quest'ordine: `incomplete` (numero, data o ora scritti a metà: lo controlla il campo da sé), `required` (testo diverso per select, casella, gruppo di caselle e file), `email`, `minlength`, `maxlength`, `min`, `max`, `minDate` e `maxDate` (data fuori da `min` e `max` del campo: lo controlla il campo da sé). Limiti scritti nella lingua della pagina (`LOCALE_ID`; un mese come mese e anno; per un importo come importo, `1.000,00`). Il campo data ha in più `shortYear`, `noSuchDate` e `noSuchTime`, e il campo importo `tooManyDecimals` e `tooManyDigits`, che vengono prima di tutte; l'intervallo ha `dateRange`.
 - L'errore passato con `error` (es. quello del server sul campo) vince sempre.
 - Le chiavi proprie del progetto (es. i requisiti della password) restano al progetto, che le mostra con `error` o vicino al campo; una chiave sconosciuta non mostra niente, mai un messaggio generico.
 - Aiuto ed errore restano visibili insieme, tutti e due in `aria-describedby`.
-- Funzioni `fmcErrorMessage` (scelta del messaggio, senza DOM) e `formatIsoDate`.
+- Funzioni `fmcErrorMessage` (scelta del messaggio, senza DOM) e `formatIsoDate`; i limiti `minDate` e `maxDate` sono scritti come li scrive il campo (anno di quattro cifre, con l'ora se il limite ce l'ha). `fmc-date-field` e `fmc-date-range-field` ricontrollano il valore quando cambiano `min`, `max` o `years`.
 
 Da sapere:
 
@@ -81,11 +171,11 @@ Da sapere:
 - `fmc-file-field limitText`: limiti di peso e formati («Massimo 5 MB»), sempre sotto il pulsante e in `aria-describedby`, qualunque lunghezza. Non vanno uniti all'aiuto: unito a un testo lungo finirebbe nel fumetto.
 - `required` mette asterisco e `aria-required`; la validazione resta del form. Una casella da spuntare per forza (consenso) vuole `Validators.requiredTrue`; se il suo testo ha un link, lo si passa come `ng-template` in `labelTemplate` (`label` resta, in testo semplice).
 - `labelHidden` nasconde l'etichetta alla vista e la lascia ai lettori di schermo: per i campi nelle righe di una tabella, dove il titolo sta in colonna. `label` resta obbligatoria. Vale per i campi con l'etichetta sopra; casella e gruppo di caselle non lo hanno.
-- La select ha una voce vuota che emette `null`. Senza `defaultValue` è «Select…» in cima (`selectPlaceholder`, o l'input `emptyLabel`). Con `defaultValue` l'opzione di default va in cima e la voce in cima sparisce; se il campo non è `required`, in fondo c'è «—» (`clearOption`) per svuotarlo. Il valore iniziale lo dà il form (di solito il default). `allowEmpty="false"` toglie ogni voce vuota quando un valore c'è sempre.
+- `fmc-select-field`: la select del pacchetto, con voci a capo e mai tagliate. Vedi «Select» qui sotto.
 - Disabilitato solo dal form (`control.disable()`), non con un attributo.
-- `fmc-date-field withTime` accetta e restituisce `YYYY-MM-DDTHH:mm` (senza secondi né fuso): un valore con il fuso va convertito prima.
-- `fmc-date-field mode`: `date` (default, controllo nativo), `year` (una select, valore numero), `year-month` (due select, mese e anno, valore `YYYY-MM`; non `input type=month`, che Firefox e Safari mostrano come testo libero) e `month` (una select, valore da 1 a 12). Mesi nella lingua della pagina (`LOCALE_ID`) con `Intl` e l'iniziale maiuscola; anni da `min` e `max` (anche `"2020"` o una data intera), altrimenti quest'anno −10…+10, dal più recente. In `year-month` con una sola parte scelta il form riceve `null` e il campo ha l'errore `incomplete`. Testi `month`, `year` e `selectPlaceholder` di `FMC_FORM_TEXTS`; funzioni `monthNames` e `yearRange`.
-- La select in sola lettura si mostra disabilitata (il controllo nativo non ha una sola lettura).
+- `fmc-date-field withTime` accetta e restituisce `YYYY-MM-DDTHH:mm` (senza secondi né fuso): un valore con il fuso va convertito prima. Con un fuso esplicito (`…Z`, `+02:00`) il campo resta **vuoto**, come il campo nativo, per non mostrare l'ora di un altro fuso come locale; il valore del form non cambia finché non lo si riscrive, i limiti non si controllano e in sviluppo un avviso lo dice.
+- `fmc-date-field mode`: `date` (default, vedi «Data» qui sotto), `year-month` (valore `YYYY-MM`, vedi «Mese e anno»), `year` (numero) e `month` (da 1 a 12). `year` e `month` sono la select del pacchetto (vedi «Select»), con la stessa etichetta, gli stessi id ed errori del campo data: i mesi nella lingua della pagina (`LOCALE_ID`) con `Intl` e l'iniziale maiuscola; gli anni da `min` e `max` (anche `"2020"` o una data intera), altrimenti quest'anno −10…+10 (o `years`), dal più recente, con in più un anno già salvato che sta fuori. Funzioni `monthNames` e `yearRange`.
+- La select in sola lettura si mostra disabilitata, con `aria-readonly`.
 - `fmc-file-field` si vede come un pulsante tenue («Choose image», «Change file»… da `FMC_FORM_TEXTS`), che è una seconda etichetta del campo nativo: il campo resta nella pagina, fuori dalla vista ma raggiungibile da tastiera (Spazio o Invio aprono la scelta). Non accetta più un file trascinato sopra. Sotto il pulsante: nome e peso del file scelto (in `aria-describedby`) e, per ogni immagine scelta, l'anteprima, o il testo `previewUnavailable` se il browser non sa disegnarla (es. HEIC). Con `image`, prima della scelta, l'anteprima di `currentUrl`.
 - `fmc-file-field` ha come valore il `File` scelto (o `null`): un file di un tipo che non rispetta `accept` (estensioni, tipi MIME, famiglie come `image/*`; funzione `fileMatchesAccept`) o oltre `maxSize` (byte) non entra nel form, mostra subito il suo errore (`fileWrongType` con `{types}`, `fileTooLarge` con `{max}`, o gli input `wrongTypeMessage` e `tooLargeMessage`) e lascia il controllo non valido (`fileType`, `fileTooLarge`) finché non se ne sceglie un altro. La finestra del browser filtra già con `accept`, ma «Tutti i file» la salta. Con `currentUrl` mostra il file già salvato e `required` non vale più. Limiti e formati li legge il progetto dai metadati del backend. Con `aspectRatio` (e `cropMaxSize`, default 1024) l'immagine scelta passa dalla finestra di ritaglio di `@fmc/ui/crop`, se il progetto la registra: vedi la sezione «Ritaglio delle immagini».
 - `fmc-file-field clearable`: con un file salvato (`currentUrl`) compare «Remove»; premuto, il valore del controllo diventa `''` (= da togliere al salvataggio), l'anteprima sparisce, un testo lo dice e il pulsante diventa «Cancel», che rimette `null` (= invariato). Un file scelto dopo «Remove» vince; senza file salvato, con un file appena scelto, disabilitato o in sola lettura non c'è pulsante. Se `currentUrl` si svuota con la rimozione pendente, il valore torna `null` senza segnare il form come modificato. Il valore è quindi `File | '' | null`. Testi: `removeFile`, `undoRemoveFile`, `removeFileLabel`, `undoRemoveFileLabel` (`{label}`), `fileWillBeRemoved`, `fileRemovalCancelled`.
@@ -96,7 +186,109 @@ Da sapere:
 providers: [{ provide: FMC_FORM_TEXTS, useValue: FORM_TEXTS_IT }],
 ```
 
-Campi con ricerca (combobox ARIA: frecce per scorrere, **Invio sceglie senza inviare il form**, **Esc chiude l'elenco** e dentro una finestra non la chiude; il secondo Esc è della finestra):
+### Select
+
+`fmc-select-field` non è la `<select>` del browser, che non manda a capo le voci, ma il modello ARIA «select-only combobox», uguale su telefono e computer.
+
+```html
+<fmc-select-field
+  label="Servizio"
+  formControlName="service"
+  [options]="services"
+  [defaultValue]="1"
+/>
+```
+
+- **Valore**: quello dell'opzione (`FmcOption`: `value`, `label`, `disabled`), col suo tipo. La voce vuota emette `null`. Senza `defaultValue` è «Select…» in cima (`selectPlaceholder`, o l'input `emptyLabel`). Con `defaultValue` l'opzione di default va in cima e la voce in cima sparisce; se il campo non è `required`, in fondo c'è «—» (`clearOption`) per svuotarlo. Il valore iniziale lo dà il form (di solito il default). `allowEmpty="false"` toglie ogni voce vuota quando un valore c'è sempre. Un valore che non è fra le opzioni lascia il campo vuoto; si aggiorna quando le opzioni arrivano. Aprire l'elenco non lo cambia: nessuna voce è attiva, Tab, Invio e Spazio chiudono senza scegliere, la freccia giù parte dalla prima voce e la freccia su dall'ultima.
+- **Elenco**: pannello flottante, mai tagliato da finestre o contenitori che scorrono, largo almeno quanto il campo e fino a 40rem (mai oltre i bordi della finestra), voci a capo e alte almeno 44 px, spunta sulla voce scelta. Nel campo chiuso un valore lungo finisce con i puntini (solo lì). Si chiude con un clic fuori, uscendo col focus, se il campo si disabilita, va in sola lettura o si scorre fuori vista.
+- **Tastiera** (ARIA APG): a elenco chiuso giù, su, Invio e Spazio lo aprono, Home e Fine lo aprono sulla prima e sull'ultima voce. A elenco aperto frecce, Home, Fine, PagSu e PagGiù (di 10); Invio, Spazio e Alt+su scelgono; Tab sceglie e passa oltre; Esc chiude senza cambiare e **non chiude la finestra** intorno. Le lettere cercano la voce (più lettere entro 500 ms, la stessa lettera ripetuta passa alla successiva, senza accenti né maiuscole), anche a elenco chiuso. Le voci disabilitate si saltano.
+- **Nel DOM** non c'è più `<select>`: un `button role="combobox"` con classi `fmc-input fmc-select-button` (l'id è `fieldId`, il nome è l'etichetta, il valore letto è il suo testo) e, solo ad elenco aperto, un `ul role="listbox"` di `li role="option"` (`aria-selected` = voce scelta). Con `name` c'è un `input type="hidden"` con il valore. Un CSS o un test del progetto che cerca `select` va cambiato: nei test `chooseOption` di `@fmc/ui/testing`.
+- **CSS**: classi `fmc-select*` in `form.css`, che importa da sé `tooltip.css`.
+
+### Importi
+
+`fmc-amount-field` (U36) è un campo di testo con la tastiera dei decimali (`inputmode="decimal"`), allineato a destra con cifre tabulari.
+
+```html
+<fmc-amount-field label="Compenso" formControlName="fee" suffix="€" [min]="0" />
+```
+
+- **Input** propri: `decimals` (default 2), `suffix` (un'unità corta dentro il campo, `€` o `h`, fino a 4 caratteri perché `0.000,00` resti intero nella colonna `fmc-col-amount`; è letta dai lettori di schermo), `min` e `max` (errori `min` e `max`, col limite scritto come importo).
+- **Valore** `number` o `null`. In scrittura accetta anche la stringa decimale di DRF (`"1234.50"`), che resta nel controllo finché l'utente non cambia il numero. Riscrivere lo stesso numero non segna modifiche. `0` è un valore.
+- **Testo**: mentre si scrive non cambia; uscendo si vede `1.234,50`, e rientrando resta così e si modifica. `reset()` pulisce anche un testo non valido. Con `name` c'è un `input type="hidden"` con il numero col punto.
+- **Errori del testo** (il valore è `null`): `incomplete` (non è un numero, testo `incompleteNumber`), `tooManyDecimals` (`{max}` sono i decimali) e `tooManyDigits` (più di 15 cifre, quante ne tiene un `number`). I decimali in più non si arrotondano mai: anche un valore scritto dal form con più decimali (`14.884`) si vede intero, con l'errore. Il rumore di una somma in virgola mobile (`0.1 + 0.2`) non conta.
+
+Lettura in italiano (`it`); nelle lingue col punto decimale vale lo stesso con `.` e `,` scambiati (`1,234` in `en` è 1234). Separatori e gruppi vengono da `Intl`.
+
+| Scritto                                | Valore        | Perché                                                   |
+| -------------------------------------- | ------------- | -------------------------------------------------------- |
+| `1234,5`, `1.234,5`, `1.234,50`        | 1234.5        | virgola decimale, punto delle migliaia facoltativo       |
+| `1.234`                                | 1234          | un punto seguito da tre cifre separa le migliaia         |
+| `1234.5`, `1234.50`                    | 1234.5        | un solo punto, non seguito da tre cifre, è decimale      |
+| `1.234.567`                            | 1234567       |                                                          |
+| `,5` / `12,`                           | 0.5 / 12      |                                                          |
+| `€ 1 234,5`, `1.234,5 €`, `-€ 5`, `−5` | 1234.5, −5    | spazi (anche unificatori), `€` e segno meno sono ammessi |
+| `1,000`, `1,234`, `1234.5678`          | troppi decim. | con 2 decimali                                           |
+| `1.23.4`, `12,34,5`, `1234.567`, `12a` | non valido    | separatori fuori posto o lettere                         |
+
+`fmcFormatAmount` scrive sempre `decimals` decimali (arrotondando, come `Intl`: è una vista) e separa le migliaia anche con quattro cifre (`1.234,50`, pure in `it` e `es`), lo stesso formato delle colonne `money` della tabella. Accetta un `number` o la stringa di DRF; per ciò che non è un numero dà `''`; ciò che ha troppe cifre lo restituisce com'è (la stringa, o `String(valore)` da 10¹⁵ in su), senza inventarne.
+
+### Data
+
+`fmc-date-field` (U31) è un campo di testo nel formato della lingua (`LOCALE_ID`), con dentro a destra il pulsante del calendario; con `withTime` il testo ha anche l'ora.
+
+```html
+<fmc-date-field label="Scadenza" formControlName="due" min="2026-01-01" />
+```
+
+- **Valore**: invariato, `YYYY-MM-DD` o `null`. C'è solo quando il testo è una data; altrimenti è `null` con l'errore `incomplete`, `shortYear` (anno a due cifre: rifiutato, il secolo non si indovina; testo `shortYearDate`) o `noSuchDate` (31/02; testo `noSuchDate`). Un valore con l'ora (`2026-03-05T10:30`) mostra la data e resta com'è finché l'utente non lo tocca.
+- **Scrittura**: `it` → `gg/mm/aaaa`, `en-US` → `mm/dd/yyyy`, `de` → `dd.mm.yyyy`. Si accettano `/ . -` o spazi, una o due cifre per giorno e mese (`1/2/2026` è l'1 febbraio in `it`, il 2 gennaio in `en-US`), otto cifre attaccate (`05032026`) e una data ISO incollata; una con il fuso (`2026-03-05T23:30Z`) è rifiutata con `incomplete`, anche nel campo mese e anno, perché il giorno scritto può non essere quello locale. All'uscita un testo valido si riscrive (`01/02/2026`), uno sbagliato resta. Il segnaposto viene dai testi `dayPlaceholder`, `monthPlaceholder` e `yearPlaceholder`; `placeholder`, se passato, vince; `autocomplete` di default è `off`.
+- **Calendario** (ARIA APG «Date Picker Dialog»), caricato con `@defer` alla prima apertura: un mese, sei righe, settimana secondo la lingua (lunedì in italiano), mese e anno avanti e indietro, «Today» e «Clear» in fondo. Si apre dal pulsante, o con giù (anche Alt+giù) dal campo. Frecce (giorno e settimana), Home e Fine (inizio e fine settimana), PagSu e PagGiù (mese), con Maiusc l'anno; Invio e Spazio scelgono, chiudono e riportano il focus da dove si era aperto; Tab resta nel pannello; Esc chiude senza scegliere e **non chiude la finestra** intorno. Si chiude anche con un clic fuori. I giorni fuori da `min` e `max` sono spenti e il focus non ci va.
+- Il passaggio del focus al calendario non segna il campo come toccato: conta l'uscita da tutto il campo. `reset()` pulisce anche un testo scritto a metà.
+- In sola lettura e disabilitato non c'è il pulsante.
+- **«Oggi»** è il giorno locale del browser. Un sito dà il suo (es. il giorno della sede, D07) con `FMC_TODAY`, una funzione letta a ogni apertura:
+
+```ts
+import { FMC_TODAY } from '@fmc/ui/form';
+
+providers: [{ provide: FMC_TODAY, useValue: () => office.today() /* 'YYYY-MM-DD' */ }],
+```
+
+- **Nel DOM** non ci sono `input type="date"` né `datetime-local`: un `input type="text"` con classi `fmc-input fmc-date-input` (l'id è `fieldId`), un `button.fmc-date-button` e, con `name`, un `input type="hidden"` con il valore ISO (l'invio nativo di un form resta in ISO). A pannello aperto, `[role="dialog"].fmc-calendar` con una `table[role="grid"]`, giorni `td[data-date]`, mesi `td[data-month]`. Un CSS o un test del progetto che cerca `input[type=date]` o `datetime-local` va cambiato: nei test `setDateField`. Vale anche per i campi `date` e `datetime` di `fmc-meta-form` e dei filtri di `fmc-crud-page`.
+- **CSS**: classi `fmc-date*`, `fmc-calendar*`, `fmc-months*`, `fmc-time-spinners` e `fmc-spin*` in `form.css`; celle e pulsanti di 44 px. Il calendario è largo 326 px e alto 387; dove non ci sta (con l'ora è più alto) il pannello scorre.
+- **Peso**: calendario, mesi e ore sono in file a parte, caricati alla prima apertura di un pannello.
+
+**Con l'ora** (`withTime`):
+
+- **Testo** `gg/mm/aaaa hh:mm` (nell'ordine della lingua), 24 ore in ogni lingua: ore di una o due cifre, minuti di due, separati da `:` o `.`; anche dodici cifre attaccate (`050320261430`) e una data e ora ISO incollata (secondi scartati). Un ISO incollato **con il fuso** (`…Z`, `+02:00`) è rifiutato con l'errore `incomplete` (testo `incompleteDate`) e valore `null`: la sua ora non è quella locale, e il testo resta da correggere.
+- **L'ora non si inventa mai**: un giorno senza ora lascia il valore a `null` con l'errore `incomplete` (testo `missingTime`); `25:00` dà `noSuchTime`. Niente mezzanotte di ripiego.
+- **Pannello**: sotto il calendario due campi «spinbutton» (ARIA APG), ore e minuti, scrivibili, con pulsanti su e giù di 44 px (frecce, Home, Fine; i pulsanti non sono soste del Tab). I minuti vanno di 5 in 5 (da 07 a 10 o a 05), ogni altro valore si scrive. Scelto il giorno il pannello resta aperto e il fuoco va alle ore; dare l'ora mette i minuti a 00; cambiare giorno conserva l'ora; «Today» mette il giorno e lascia l'ora; «Done» chiude.
+- `min` e `max` con o senza ora: un limite di sola data vale per tutto il giorno.
+
+### Mese e anno
+
+`<fmc-date-field mode="year-month" />` (U35) è un campo solo: testo `mm/aaaa` (ordine e separatore della lingua), pulsante a destra e pannello con la griglia dei dodici mesi e le frecce dell'anno.
+
+- **Valore** `YYYY-MM` o `null`. Si leggono anche `3/2026`, `032026` e `2026-03`; l'anno a due cifre è rifiutato (`shortYear`).
+- **Anni**: da due anni prima a due dopo quest'anno (`FMC_TODAY`), o quelli dell'input `years` (`{ before: 1, after: 5 }`, tipo `FmcYearSpan`). `min` e `max` (`2026-03`, una data, o il solo anno) vincono su `years`. Un mese fuori intervallo scritto a mano dà `minDate` o `maxDate`.
+- **Un valore già salvato** fuori intervallo resta scritto e valido finché non si cambia; le frecce dell'anno arrivano fino a lui.
+- **Tastiera** della griglia: frecce (mese e riga), Home e Fine (riga), PagSu e PagGiù (anno), Invio e Spazio scelgono, Esc come nel calendario. In fondo «This month» e «Clear».
+
+### Intervallo di date
+
+```html
+<fmc-date-range-field label="Periodo" formControlName="period" [withTime]="false" />
+```
+
+- **Valore** `FmcDateRange`: `{ from, to }` in ISO come `fmc-date-field`, `null` se i due estremi sono vuoti.
+- Un gruppo con il nome di `label` e due campi data («From» e «To», o `fromLabel` e `toLabel`), affiancati e a capo dove non ci stanno, ognuno con il suo calendario. `withTime`, `min` e `max` valgono per tutti e due.
+- **Errori del controllo**: `required` (un messaggio solo per i due estremi, `requiredRange`) e `dateRange` (il «dal» dopo l'«al») li dice il gruppo; `from` e `to` tengono gli errori di un estremo (testo a metà, ora mancante, fuori da `min` e `max`), detti sotto quell'estremo.
+- Un intervallo aperto da un lato è valido, salvo `required`. Nel calendario di «al» i giorni prima di «dal» restano scegliibili (spenti bloccherebbero chi sposta il periodo partendo dalla fine): lo dice l'errore.
+- Nel DOM gli input hanno id `<fieldId>-from` e `<fieldId>-to`; con `name`, i campi nascosti sono `<name>-from` e `<name>-to`.
+
+### Campi con ricerca
+
+Combobox ARIA: frecce per scorrere, **Invio sceglie senza inviare il form**, **Esc chiude l'elenco** e dentro una finestra non la chiude; il secondo Esc è della finestra.
 
 - `fmc-autocomplete-field`: chiave esterna con ricerca al posto della tendina (UI63). `[options]` come la select (`FmcOption`), `[maxRows]` (default 10). Filtra in locale senza accenti né maiuscole; il valore è quello dell'opzione, col suo tipo. Scrivere non cambia il valore: si sceglie con clic o Invio, o uscendo con un testo identico a un'opzione. Un altro testo all'uscita dà l'errore `autocompleteNoMatch` e il valore non cambia; svuotare il testo mette il valore a `null`.
 - `fmc-address-field`: campo «via» con suggerimenti di indirizzo (UI62, I07). Non dipende da `HttpClient`: `[suggest]` è una funzione del progetto, `(q) => Observable<FmcAddressSuggestion[]>`, che chiama l'endpoint dove gira `suggest()` di fmc-django. `(picked)` emette il suggerimento scelto (`label`, `street`, `street_number`, `city`, `postal_code`, `province_name`); il valore del controllo resta il testo scritto e lo cambia chi ospita il campo, riempiendo gli altri campi. Si cerca da 3 caratteri, 250 ms dopo l'ultimo tasto, annullando la richiesta precedente. Se il servizio non risponde, sotto il campo compare un avviso e il campo resta scrivibile.
@@ -115,7 +307,7 @@ Campi con ricerca (combobox ARIA: frecce per scorrere, **Invio sceglie senza inv
 />
 ```
 
-I testi dei due campi stanno in un token a parte, `FMC_SEARCH_FIELD_TEXTS` (`noResults`, `loading`, `unavailable`, `noMatch`, `resultsAvailable`, `moreResults`). Stile: classi `fmc-combobox*` in `form.css`, righe da 44 px sul telefono.
+I testi dei due campi stanno in un token a parte, `FMC_SEARCH_FIELD_TEXTS` (`noResults`, `loading`, `unavailable`, `noMatch`, `resultsAvailable`, `moreResults`). Stile: classi `fmc-combobox*` in `form.css`, righe da 44 px. L'elenco è un pannello flottante largo quanto il campo, mai tagliato da finestre o contenitori che scorrono.
 
 L'aspetto sta in un foglio da importare nel CSS globale del progetto, dopo i token:
 
@@ -126,6 +318,35 @@ L'aspetto sta in un foglio da importare nel CSS globale del progetto, dopo i tok
 Token che il progetto deve definire: `--brand-field-text`, `--brand-field-bg`, `--brand-field-border`, `--brand-field-placeholder`, `--brand-field-radius`, `--brand-field-focus`, `--brand-field-ring`, `--brand-field-error`, `--brand-field-disabled-bg`, `--brand-field-readonly-border` e, per il fumetto del tooltip, `--brand-dark`. Facoltativo `--brand-field-required`: il colore dell'asterisco dei campi obbligatori, che di default è quello del testo (il rosso resta all'errore). Le icone dell'errore sono di Bootstrap Icons, che il progetto importa già (C06).
 
 I campi non usano i componenti di DaisyUI: il loro aspetto viene tutto da `form.css`. Un progetto può quindi spegnere `checkbox`, `select` e `textarea` di DaisyUI (fmcinfo lo fa: i nomi dei tipi di campo nel template del form generato facevano generare a Tailwind il CSS di quei componenti). **Finché un progetto li tiene spenti, i campi di `@fmc/ui/form` non devono usare le classi `checkbox`, `select` e `textarea` di DaisyUI**: resterebbero senza stile.
+
+### Campo in errore
+
+Un campo che mostra un errore ha la classe `fmc-field-invalid` sulla sua cornice (`fmc-field-frame`; l'host per gruppo di caselle e orari di apertura, che contano anche gli errori dei giorni). `form.css` ne fa un bordo di 2 px senza spostare il layout (pulsante della password e del file compresi; la casella ha un contorno) e l'etichetta nel colore `--brand-field-error`; l'asterisco resta del suo colore e l'anello del focus resta visibile. Le pagine non lo ridisegnano; un controllo scritto a mano prende il bordo con `class="fmc-input"` e `aria-invalid="true"`.
+
+### Griglia a 12 colonne
+
+Con `form.css`, anche senza il form dei metadati:
+
+| Classe           | Cosa fa                                                                                                |
+| ---------------- | ------------------------------------------------------------------------------------------------------ |
+| `fmc-grid`       | 12 colonne; sotto i 40rem di larghezza della griglia (non dello schermo) una colonna sola              |
+| `fmc-col`        | occupa `--fmc-span` colonne (1-12, default 6); figlia di `fmc-grid`                                    |
+| `fmc-col-amount` | con `fmc-col`, per un importo: almeno 3 colonne, così `0.000,00` si vede per intero                    |
+| `fmc-col-check`  | con `fmc-col`, per una casella accanto a dei campi: allineata ai controlli. Solo se non è a riga piena |
+
+```html
+<div class="fmc-grid">
+  <fmc-text-field class="fmc-col" style="--fmc-span: 5" label="Voce" formControlName="item" />
+  <div class="fmc-col fmc-col-amount" style="--fmc-span: 3">
+    <fmc-amount-field label="Importo" suffix="€" formControlName="amount" />
+  </div>
+  <div class="fmc-col fmc-col-check" style="--fmc-span: 4">
+    <fmc-checkbox-field label="Rinnovo automatico" formControlName="renews" />
+  </div>
+</div>
+```
+
+Le righe ripetute di una scheda (voci, contatti, avvisi) usano una `fmc-grid` per riga con le stesse colonne: restano allineate ai campi sopra. La griglia è un container: in una riga flex o in un contenitore che si stringe sul contenuto le serve una larghezza propria (prende il 100 % di quella che trova).
 
 ## Form dai metadati (`@fmc/ui/meta-form`)
 
@@ -143,30 +364,115 @@ Il form generato dai metadati `OPTIONS` di DRF (U04): segue il modello Django e 
   (cancelled)="close()"
   (dirtyChange)="dirty.set($event)"
 >
-  <ng-template fmcFormSection="place" let-form>…righe annidate…</ng-template>
+  <ng-template fmcFormSection="place" let-form>…contenuto proprio…</ng-template>
   <ng-template fmcConflicts let-conflicts="conflicts">…elenco…</ng-template>
 </fmc-meta-form>
 ```
 
 - **Dati.** `path` (e `recordId` in modifica) carica `OPTIONS` e salva con `FmcCrudApi` (POST in creazione, PATCH in modifica); con `metadata` già pronto non fa richieste, e senza `path` non invia (`saved` emette il corpo). `record` dà i valori (le FK si leggono dall'oggetto annidato: `team_id` da `team.id`), `prefill` quelli di una copia.
+- **Importi** (U36): un `decimal` con `decimal_places` (DRF lo dà sempre) è un `fmc-amount-field` con quei decimali; `max_digits` diventa un limite in più su `min` e `max` (fino a 15 cifre). Il corpo inviato è un numero. `integer`, `float` e un `decimal` senza `decimal_places` restano `fmc-number-field`: nessuna cifra si perde.
 - **Sezioni** solo da `form_groups` (U23), con `fmc-field-group`. Senza gruppi, una sezione sola. Nota: `groupNotes[chiave]`. Contenuto proprio: `ng-template [fmcFormSection]="'chiave'"` (chiavi speciali `main` e `_other`).
 - **Errori**: un `400` mette il testo sul campo che l'ha causato (con `aria-invalid` e `aria-describedby`); `detail`, `non_field_errors` e i campi non disegnati vanno nel messaggio generale (`role="alert"`). Degli altri 4xx si mostra solo un `detail` testuale; rete assente e 5xx danno il messaggio generico.
 - **Conferma `409`**: `fmc-confirm-dialog` (focus su «Cancel») con il `detail` e il modello `fmcConflicts`; alla conferma si rimanda lo stesso corpo con `confirm: true` (`'true'` in `FormData`). fmc-django dà solo il `409` `confirm_required` con `detail`: leggere `confirm`, saltare il controllo e mettere `conflicts` nella risposta lo fa il backend del progetto.
 - **Segreti** in sola scrittura (`<campo>_set` nel record) e campi password: mai precompilati, vuoti non partono. **File e immagini**: limiti e formati dai metadati, ritaglio con `aspect_ratio`, `clearable`; JSON, o `FormData` solo se c'è un file (D13). In `FormData` una selezione multipla svuotata non scrive nessuna chiave e DRF su un PATCH la lascia invariata: per svuotarla insieme a un file serve un secondo PATCH in JSON. **Orari** con `@defer`. Select a cascata con caricamento fallito: il valore resta, con un avviso sotto il campo.
 - **Invio** protetto dal doppio clic; `hideActions` e `submit()` per chi tiene i pulsanti fuori; `dirtyChange` per `fmc-form-dialog` (U05). `cells`, `dependencies` e `lockedFields` costanti o signal: se cambiano a form aperto il form si ricostruisce.
-- **Funzioni pure** (provate senza DOM): `fmcBuildFields`, `fmcSections`, `fmcEnabledFields`, `fmcBuildBody`, `fmcSplitServerErrors`, `fmcAddressFill`. Testi: `FMC_META_FORM_TEXTS`. Foglio: `@fmc/ui/styles/meta-form.css`, con `@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-meta-form.mjs';`.
+- **Esito** (U10): dopo un salvataggio riuscito c'è `fmc-message` in cima («Saved.», chiave `saved` di `FMC_META_FORM_TEXTS`) e il toast; resta fino all'invio dopo, alla X o a un altro record. Dopo un rifiuto c'è il messaggio generale in cima e il toast; «Check the highlighted fields.» sparisce quando tutti i campi segnalati sono stati cambiati, un messaggio del server resta fino all'invio dopo. Si annuncia una volta sola: il toast è solo visivo dove il messaggio dice la stessa cosa (è annunciato se `(saved)` chiude subito il form). Senza `path` non c'è esito del successo: non si è salvato niente.
+  - **Niente doppioni**: se il gestore di `(saved)` ha già mandato un suo toast, o l'interceptor del progetto ne ha mandato uno di errore per quella richiesta, il form non aggiunge il suo. Un gestore che manda il toast **più tardi** (dopo una seconda richiesta) mette `[toast]="false"`. `[savedMessage]="false"` toglie il messaggio del successo, come fa la pagina di gestione nella sua finestra: lì il successo lo dice lei.
+- **Chi e quando** (U40): in modifica, in fondo al form, `fmc-record-stamp` con i campi del record, aggiornati con la risposta del salvataggio (vedi «Chi e quando»). Mai in creazione né in copia.
+- **Griglia**: la stessa di `fmc-grid` (vedi «Griglia a 12 colonne»; le classi `fmc-meta-grid` e `fmc-meta-cell` restano), quindi una colonna sola quando la griglia, non lo schermo, è più stretta di 40rem (anche in una finestra stretta). Un campo `decimal` è una cella `fmc-col-amount` (almeno 3 colonne); una casella con `span` minore di 12 è una cella `fmc-col-check`.
+- **Righe collegate** (U33): un serializer annidato con `many=True` è un elenco di righe, vedi «Righe annidate».
+- **Funzioni pure** (provate senza DOM): `fmcAmountDecimals`, `fmcNumberLimits`, `fmcBuildFields`, `fmcSections`, `fmcEnabledFields`, `fmcBuildBody`, `fmcSplitServerErrors`, `fmcAddressFill`, più la classe `FmcServerErrors`. Testi: `FMC_META_FORM_TEXTS`. Foglio: `@fmc/ui/styles/meta-form.css`, dopo `form.css` (che ha la griglia), con `@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-meta-form.mjs';`.
 
 Eccezioni per nome di campo (`cells`) e select a cascata (`dependencies`):
 
 | Chiave          | Effetto                                                                              |
 | --------------- | ------------------------------------------------------------------------------------ |
 | `span`          | colonne su 12 (default 6; 12 per testo lungo, file, orari, scelta multipla, casella) |
-| `enableWhen`    | `'altro'` o `{ field, equals }`; spento = disabilitato e svuotato                    |
+| `enableWhen`    | `'altro'` o `{ field, equals }`; spento = disabilitato e svuotato (elenchi: sotto)   |
 | `autocomplete`  | FK con `fmc-autocomplete-field` (non è l'attributo HTML `autocomplete` dei metadati) |
 | `addressSearch` | `{ suggest, fill? }`, `fmc-address-field`                                            |
 | `placeholder`   | esempio del valore atteso                                                            |
 | `options`       | elenco chiuso: il campo diventa tendina                                              |
 | `hidden`        | non disegnato, ma nel corpo                                                          |
+| `years`         | `{ before, after }`: anni di un campo `year-month` (default 2 e 2) o `year`          |
+| `suffix`        | unità dentro un campo importo (`€`, `h`): DRF non la dice                            |
+| `rows`          | di un elenco di righe, vedi sotto                                                    |
+
+### Righe annidate (U33)
+
+Una scheda con righe collegate (piano, avvisi, contatti) si salva con **una sola richiesta**: il serializer annida le righe, il backend le scrive in una sola transazione (D39). Il form non fa richieste in più.
+
+**Contratto con il backend.**
+
+- `OPTIONS`: l'elenco (`many=True`) è `{ "type": "field", "required", "read_only", "label", "child": { "type": "nested object", "children": { …campi… } } }` (DRF lo dà da sé). `min_length` e `max_length` dell'elenco diventano il minimo e il massimo di righe.
+- Il corpo: `"contacts": [{…}, {…}]`, con i valori convertiti come i campi semplici (date, mese → primo giorno, decimali, segreti vuoti non inviati). Una riga salvata porta il suo `id`: **il backend riconosce le righe dall'`id`** (senza = nuova; non inviata = da eliminare). In una copia (`prefill`) gli `id` non ci sono.
+- **`include` vale solo per le righe ancora da creare.** Una riga salvata (quella del record, o partita in un salvataggio riuscito) parte sempre, è sempre controllata e il focus va sui suoi errori, anche se l'utente l'ha svuotata: non inviarla la cancellerebbe. Si elimina solo con «Remove», secondo `canRemove` e `min`.
+- **Una riga nuova è vuota solo se non ha errori oltre `required`.** Con un testo che non è un valore (data o importo scritti male) o un valore rifiutato, anche in una riga interna, parte, è controllata e blocca il salvataggio, con il focus sull'errore. Vale subito per un valore di `create` o `initial` che un validatore dei metadati rifiuta (lunghezze, email, minimo e massimo); per quelli che rifiuta solo il componente del campo (es. decimali di troppo) la riga conta dal cambio successivo di un valore nell'elenco, e un salvataggio prima la lascia fuori.
+- **Un salvataggio fermo lo dice sempre**: se nessun errore è a video (un campo non disegnato o `hidden`) compare il messaggio generale `checkFields`.
+- **Durante il salvataggio** i campi del form e delle righe sono `inert`: ciò che si scrivesse in quel momento andrebbe perso con la risposta. Una regione `role="status"` fuori dalla parte `inert` annuncia `saving` di `FMC_APP_SETTINGS_TEXTS_TOKEN`: **lo fornisce anche un sito senza la pagina delle impostazioni**, o l'annuncio esce in inglese. A risposta arrivata il focus torna dov'era, o va sul primo errore; se il campo non c'è più o è bloccato va sul messaggio che chiede di ricaricare, altrimenti sul primo campo del form. Vale anche per una richiesta che finisce senza risposta né errore (un interceptor che risponde `EMPTY`): il form torna usabile.
+- La risposta: dovrebbe tornare l'elenco, con tutti i campi scrivibili delle righe. Le righe salvate si ritrovano per `id`, quelle nuove per i **valori inviati** (con la tolleranza delle conversioni: `10` e `"10.00"`, `10:30` e `10:30:00`, spazi intorno, data e ora con il fuso), in qualunque ordine: mai un `id` dato per posizione. Se non è certo (due righe nuove uguali, un valore che il server ha riscritto, righe in più) l'elenco si **ricostruisce dalla risposta**, nel suo ordine. Se la risposta non basta per ricostruirlo (senza elenco, righe senza `id` o senza un campo) e c'erano righe nuove, l'elenco resta visibile ma disabilitato, **non si invia più** (il server lo lascia com'è) e sotto compare «saved. Reload the page to change these rows» (`rowsStale`): inviarlo di nuovo creerebbe doppioni. Lo stesso, anche senza righe nuove, per una risposta con **meno righe** di quelle inviate, pure dentro le righe di un elenco da ricostruire: nessuna riga sparisce dallo schermo senza dirlo. Senza righe nuove e senza elenco nella risposta si continua a inviare. Una password o un segreto di una riga salvata non è più obbligatorio (`<campo>_set` se c'è).
+- **`enableWhen` su un elenco**: spento, le righe restano (disabilitate, senza pulsanti) e **la chiave non parte**, quindi il server le lascia; riacceso, tornano modificabili. In creazione parte `[]` (non c'è niente da conservare, e DRF può pretendere la chiave).
+- Il `400` nel formato nativo di DRF, con **l'indice delle righe inviate** e `{}` per quelle valide: `{"contacts": [{}, {}, {"email": ["…"]}]}`, a più livelli, `non_field_errors` dentro una riga, `{"contacts": ["…"]}` per l'elenco intero (lette anche le forme `{"2": {…}}` e `{"non_field_errors": […]}`).
+- **Il record deve contenere l'elenco.** Se manca (es. la riga di una lista che non lo serializza) le righe non si disegnano né si inviano, con un avviso in sviluppo: un elenco vuoto cancellerebbe quelle salvate.
+- **Con un file** il corpo è `FormData`, con i nomi che DRF legge (`contacts[0]email`, `visits[0]jobs[0]note`, `parse_html_list`). `FormData` non sa dire «elenco svuotato» né più valori di una scelta multipla dentro una riga: in quei casi il form non invia e lo scrive sotto l'elenco.
+
+**Cosa fa il form.** Ogni riga è una `fmc-grid` con gli stessi campi, validatori e `dirty` del resto della scheda, un titolo («Contacts, row 2»), «Remove» e, sotto, «Add»; il focus va sul primo campo della riga nuova, o sulla vicina dopo una rimozione, e una regione `role="status"` lo annuncia. L'errore del server va sotto il campo della riga, sparisce quando quel campo cambia, segue la sua riga se se ne toglie un'altra; «Salva» resta attivo. Le righe possono contenere altre righe. Il campo `id` e quelli `read_only` non si disegnano. Niente riordino, niente `dependencies` dentro le righe. Un **oggetto singolo** annidato (`nested object`) non si disegna e non si invia (avviso in sviluppo): lo scrive il progetto, se serve.
+
+```ts
+const cells: Record<string, FmcFormCell> = {
+  contacts: {
+    rows: {
+      cells: { name: { span: 5 }, email: { span: 7 }, fee: { suffix: '€' } },
+      create: () => ({ primary: false }), // valori di una riga nuova
+      include: (row) => !!(row['name'] || row['email']), // una riga nuova vuota e senza errori non parte
+      canRemove: (row) => !row['locked'],
+      addLabel: 'Aggiungi un contatto',
+    },
+  },
+};
+```
+
+| Chiave di `rows` | Effetto                                                                               |
+| ---------------- | ------------------------------------------------------------------------------------- |
+| `cells`          | eccezioni dei campi della riga (`span`, `suffix`, `enableWhen` fra campi della riga…) |
+| `create`         | valori di una riga nuova, sopra gli `initial` dei metadati                            |
+| `include`        | `false` = riga **nuova** non inviata né controllata (riceve i valori dei controlli)   |
+| `min`, `max`     | righe ammesse, al posto di `min_length` e `max_length`                                |
+| `canAdd`         | booleano o funzione delle righe (default sì)                                          |
+| `canRemove`      | booleano o funzione di riga e indice (default sì)                                     |
+| `addLabel`       | testo del pulsante che aggiunge                                                       |
+
+**Righe disegnate dal progetto**: `ng-template fmcFormRows="contacts"` (`visits.jobs` per righe dentro righe), anche dentro `<fmc-crud-page>`. Titolo, errore dell'elenco e annuncio restano del form; `data-fmc-row` sull'elemento di ogni riga dà il focus dopo aggiunta e rimozione.
+
+```html
+<ng-template fmcFormRows="contacts" let-rows let-error="error" let-add="add" let-remove="remove">
+  @for (row of rows.controls; track row; let i = $index) {
+  <div data-fmc-row [formGroup]="row">…{{ error('[' + i + '].email') }}…</div>
+  }
+  <button type="button" (click)="add()">Aggiungi</button>
+</ng-template>
+```
+
+Nel contesto: `$implicit` e `rows` (il `FormArray`), `error(percorso)` relativo all'elenco (`'[2].email'`, `'[2]'`, `''`), `add()`, `remove(i)`, `canAdd`, `canRemove(i)`.
+
+### Errori per percorso nei form scritti a mano
+
+`FmcServerErrors` (`@fmc/ui/form`, riesportata da `@fmc/ui/meta-form`) legge il corpo di un `400`. È immutabile: si tiene in un signal.
+
+```ts
+const errors = new FmcServerErrors(err.error, {
+  fields: ['title', 'contacts[].email'], // ciò che il form mostra
+  labels: { contacts: 'Contatti' },
+}).mapRows('contacts', [0, 2, 3]); // indice della riga inviata → riga del form
+errors.at('contacts[2].email'); // testo o null
+errors.list('contacts'); // errore dell'elenco
+errors.row('contacts', 2); // non_field_errors di una riga
+errors.general; // ciò che non ha un campo, con la sua etichetta
+this.errors.set(errors.without('contacts[2].email')); // il campo è cambiato
+this.errors.set(errors.removeRow('contacts', 2)); // tolta una riga
+```
+
+Si passa solo il corpo di un `400`. Nessun errore si perde: un percorso non elencato in `fields` va in `general`.
 
 ## Tabella (`@fmc/ui/table`)
 
@@ -189,14 +495,14 @@ Scheletro della tabella guidato da una configurazione (U03, UI65), su `table`, `
 
 - **Colonne** (`FmcColumn<T>`): `key` (con il punto per i campi annidati), `label`, `type` (`text`, `number`, `money`, `date`, `datetime`, `datetimestack`, `month`, `badge`, `state`, `dot`, `icon`, `image`, `link`, `download`, `downloads`, `list`), `align`, `minWidth`, `sub`, `mono`, `bold`, `suffix`, `preline`, `emptyLabel`, `states` e `labelKey` (con `FmcBadgeVariant`: `success`, `warning`, `error`, `info`, `neutral`, `primary`), `format`, `help`. Date, mesi e importi con le funzioni di Angular, nella lingua della pagina (`LOCALE_ID`): il progetto registra il locale con `registerLocaleData`. Formati nel token `FMC_TABLE_FORMATS`.
 - **Opzioni** (`FmcTableOptions<T>`): `label` (nome accessibile della tabella e della regione), `rowKey` (default `id`), `rowName`, `expandable`, `expandableWhen`, `expandMode` (`single` o `multiple`), `selectable`, `selectableRow`, `rowClass`, `mobile` (`scroll` o `cards`), `canView`, `canCopy`, `canEdit`, `canDelete`, `rowActions`, `emptyText`, `leadingLabel`.
-- **Azioni di riga** (`FmcRowAction<T>`: `key`, `label`, `icon`, `variant`, `visible`, `disabledReason`, `reasonDisplay`). Un'azione disabilitata dice sempre il motivo (UI65): `disabledReason` dà il testo, che sta in un contenitore con il suggerimento di DaisyUI (raggiungibile da tastiera e col tocco) e in un testo nascosto collegato con `aria-describedby`, oppure, con `reasonDisplay: 'text'`, come testo visibile accanto. Mai solo `title`.
+- **Azioni di riga** (`FmcRowAction<T>`: `key`, `label`, `tip` (il suggerimento, U41: testo o funzione della riga), `icon`, `variant`, `visible`, `disabledReason`, `reasonDisplay`). Un'azione disabilitata dice sempre il motivo (UI65): `disabledReason` dà il testo, che sta in un contenitore con il suggerimento di DaisyUI (raggiungibile da tastiera e col tocco) e in un testo nascosto collegato con `aria-describedby`, oppure, con `reasonDisplay: 'text'`, come testo visibile accanto. Mai solo `title`.
 - **Una sola barra di scorrimento orizzontale**, gemella e incollata in fondo allo schermo: nessun antenato della tabella deve avere `overflow`.
 - Testi in inglese da tradurre con `FMC_TABLE_TEXTS`. Funzioni pure: `fmcTableMinWidth`, `FMC_COLUMN_MIN_WIDTH`, `fmcResolve`, `fmcActionState`, `fmcIsRowToggleClick`.
 - Il riordino delle righe non è nella tabella: si usa `@fmc/ui/reorder` su una tabella propria.
 - **Ordinamento** facoltativo: colonne con `sortable` (e `sortKey` se il backend usa un altro nome), input `ordering` e output `orderingChange` (nessuno → `campo` → `-campo` → nessuno, `aria-sort` sull'intestazione). La tabella non riordina le righe: lo fa chi le dà. Funzioni `fmcSortKey`, `fmcSortState`, `fmcNextOrdering`.
 
 ```css
-@import '@fmc/ui/styles/table.css';
+@import '@fmc/ui/styles/table.css'; /* con tooltip.css, per i suggerimenti dei pulsanti */
 @source '../node_modules/@fmc/ui/fesm2022/fmc-ui-table.mjs';
 ```
 
@@ -211,6 +517,7 @@ La pagina di gestione guidata da una configurazione (U02): una tabella da gestir
   <ng-template fmcCell="status" let-row let-value="value">…</ng-template>
   <ng-template fmcRowDetail let-row>…</ng-template>
   <ng-template fmcFormSection="place" let-form>…</ng-template>
+  <ng-template fmcFormRows="contacts" let-rows>…</ng-template>
   <ng-template fmcConflicts let-conflicts="conflicts">…</ng-template>
 </fmc-crud-page>
 ```
@@ -232,10 +539,13 @@ export const CLIENTS: FmcCrudConfig<Client> = {
 
 - **Ricerca libera** (`type: 'search'`, U27): `{ key: 'search', label: 'Cerca', type: 'search', placeholder: 'Cerca per nome o codice' }` è un campo `type="search"` che mostra solo il segnaposto, usato anche come nome accessibile; `label` nomina il filtro solo in un errore del server. Il filtro `text` resta con la sua etichetta visibile.
 - **Azioni non permesse su una riga**: `table.editDisabledReason(row)` e `table.deleteDisabledReason(row)` tengono il pulsante, spento, con il motivo (UI65). `form.lockedFieldsFor(record)` blocca campi secondo il record aperto (`null` in creazione), in più a `lockedFields`. `externalDelete` lascia l'eliminazione a chi ospita la pagina (`removeRequested`). `unsavedChanges` (segnale) dice se il form aperto ha modifiche non salvate, per `fmcTrackUnsavedChanges`. Chi esegue da sé un'azione di riga ricarica con `reload({ restoreFocus: true })` e, chiusa una sua finestra, chiama `restoreFocus()`.
-- **Elenco**: `FmcCrudApi.list` con `fmcListParams`; una richiesta nuova annulla la precedente (A18); cambiare filtri, ordinamento, righe per pagina o `externalFilters` riporta alla pagina 1. `fixedParams` vincono su `defaultFilters`, filtri propri ed `externalFilters`, non su `page`, `page_size` e `ordering` quando la pagina li imposta (elenco paginato, ordinamento attivo; altrimenti passa il valore fisso; `defaultOrdering` è l'ordinamento di partenza, non fisso); `defaultFilters` sono i valori di partenza, anche dopo «Reset» (spento, con il motivo, finché i filtri non cambiano: UI65). Filtri `text` (con attesa), `select` (`options` o `optionsPath` + `optionMap`), `date`, `datetime-range` (`key` e `keyTo`). Ordinamento: colonne `sortable`, parametro `ordering`, `defaultOrdering`.
-- **Scrittura**: nuovo, modifica e copia in `fmc-form-dialog` con `fmc-meta-form` (`form`: `cells`, `dependencies`, `groupNotes`, `lockedFields`, `width`, `ownPassword` per chiedere la password di chi agisce solo in alcune modifiche); con modifiche non salvate la chiusura chiede conferma (U05); esito con un toast e ricarica. Con `externalForm` la pagina emette `createRequested`, `editRequested` e `copyRequested` e non apre niente. Eliminazione con `fmc-confirm-dialog` (`danger`); un `400` mostra il `detail` del server nella finestra. Azioni di riga (`FmcCrudRowAction`): con `action` il POST a `<path><id>/<action>/` (con `confirm` facoltativo); senza `action` solo `(rowAction)`. Download delle colonne `download` e `downloads` con il nome del backend (D50): `<path><id>/download/` o `downloadPath`. `canView` apre il dettaglio in sola lettura.
+- **Elenco**: `FmcCrudApi.list` con `fmcListParams`; una richiesta nuova annulla la precedente (A18); cambiare filtri, ordinamento, righe per pagina o `externalFilters` riporta alla pagina 1. `fixedParams` vincono su `defaultFilters`, filtri propri ed `externalFilters`, non su `page`, `page_size` e `ordering` quando la pagina li imposta (elenco paginato, ordinamento attivo; altrimenti passa il valore fisso; `defaultOrdering` è l'ordinamento di partenza, non fisso); `defaultFilters` sono i valori di partenza, anche dopo «Reset» (spento, con il motivo, finché i filtri non cambiano: UI65). Filtri `text` (con attesa), `select` (`options` o `optionsPath` + `optionMap`), `date`, `date-range` e `datetime-range` (`key` e `keyTo`: un `fmc-date-range-field`, con le etichette `rangeFrom` e `rangeTo` di `FMC_CRUD_TEXTS`; senza `keyTo`, il solo inizio). Un intervallo sbagliato (il «dal» dopo l'«al», un estremo scritto a metà) non parte, nemmeno quando cambia un altro filtro: resta l'ultimo chiesto. Lo stesso vale per una data sola (`date`, intervallo senza `keyTo`) mentre la si corregge; svuotata, parte senza data. Una data lasciata a metà accende «Reset», che la svuota. Ordinamento: colonne `sortable`, parametro `ordering`, `defaultOrdering`.
+- **Scrittura**: nuovo, modifica e copia in `fmc-form-dialog` con `fmc-meta-form` (`form`: `cells`, `dependencies`, `groupNotes`, `lockedFields`, `width`, `ownPassword` per chiedere la password di chi agisce solo in alcune modifiche); con modifiche non salvate la chiusura chiede conferma (U05); esito e ricarica. Con `externalForm` la pagina emette `createRequested`, `editRequested` e `copyRequested` e non apre niente. Eliminazione con `fmc-confirm-dialog` (`danger`); un `400` mostra il `detail` del server nella finestra. Azioni di riga (`FmcCrudRowAction`): con `action` il POST a `<path><id>/<action>/` (con `confirm` facoltativo); senza `action` solo `(rowAction)`. Download delle colonne `download` e `downloads` con il nome del backend (D50): `<path><id>/download/` o `downloadPath`. `canView` apre il dettaglio in sola lettura, con in fondo `fmc-record-stamp` (U40): le colonne che il timbro mostra già (`created_by`, `created_by_name`, `created_at`, `updated_*`) non si ripetono fra le righe.
+- **Esito di ogni azione** (U10): creazione, modifica, copia, eliminazione, azione di riga e download fallito danno un messaggio in testa alla pagina (con `embedded`, in testa al riquadro) **e** un toast, che è solo visivo perché l'annuncio lo fa il messaggio. Il messaggio resta fino all'azione dopo (nuovo, modifica, copia, elimina, azione di riga, download) o alla sua X; ordinamento, filtri e cambio pagina non lo tolgono. Ciò che fallisce dentro una finestra resta scritto nella finestra, con il toast sopra di lei. Un elenco che non si carica ha il suo riquadro con «Try again» (il messaggio non lo ripete) e il toast. Chi esegue da sé un'azione usa `showOutcome({ severity, summary, detail? })` e, quando ne comincia un'altra fuori dalla pagina, `clearOutcome()`.
+- **Filtri dall'indirizzo** (U42): l'input `initialFilters` apre l'elenco già filtrato, con una sola richiesta, al posto di `defaultFilters`; «Reset» torna ai `defaultFilters` ed è acceso finché i filtri sono diversi. Se quello che si passa non ha nessun valore, valgono i `defaultFilters`; se ne ha almeno uno, sostituisce i default di **tutti** i filtri dichiarati (una scheda dice per intero che cosa conta: un filtro non nominato resta vuoto). Se il contenuto cambia a pagina aperta si riapplica; lo stesso contenuto in un oggetto nuovo non tocca quello che l'utente ha cambiato. L'indirizzo lo può scrivere chiunque: passano solo le chiavi di `filters` (le due di un intervallo comprese), con valori che si potrebbero dare a mano (date `AAAA-MM-GG`, con ora `AAAA-MM-GGTHH:mm`; in un filtro con l'ora un giorno da solo vale dalle 00:00 per `key` e fino alle 23:59 per `keyTo`, e i secondi si scartano; una scelta fra quelle di `options`, un intervallo non al contrario); il resto non parte e in sviluppo un avviso lo nomina. **Un valore scartato** (una scelta fuori da `options`, un intervallo al contrario, che cade con tutti e due gli estremi) **non filtra**: l'elenco è più largo di quanto chiede l'indirizzo, e in produzione niente lo dice. Se non resta nessun valore valido valgono i `defaultFilters`; senza, l'elenco è **non filtrato**. Le scelte di `optionsPath` non si conoscono all'apertura: il valore parte com'è e la tendina lo mostra quando arrivano. Di un parametro ripetuto vale l'ultimo. `fmcFiltersFromParams(queryParams, config.filters)` legge dai parametri solo le chiavi dei filtri, senza importare il router.
 - `embedded`: senza intestazione né filtri propri, filtri dalla pagina con `externalFilters` (UI66). `deleteName(row)` dà il nome nelle conferme. `context` passa un `HttpContext` alle richieste, per l'interceptor degli errori. `reload()` e `clearSelection()` sono pubblici; output `saved` e `removed`.
-- Testi in inglese da tradurre con `FMC_CRUD_TEXTS` (31 chiavi, con il paginatore in `paginator`). Funzioni pure: `fmcListParams`, `fmcFiltersChanged`, `fmcListErrorText`, `fmcErrorDetail`, `fmcDetailRows`.
+- **Suggerimenti** (U41): `newTip`, `rowActions[].tip` e `confirm.confirmTip` nella configurazione; gli altri pulsanti li prendono da `FMC_CRUD_TEXTS` e da quelli delle parti che la pagina compone.
+- Testi in inglese da tradurre con `FMC_CRUD_TEXTS` (41 chiavi, con il paginatore in `paginator`). Funzioni pure: `fmcListParams`, `fmcFiltersChanged`, `fmcListErrorText`, `fmcErrorDetail`, `fmcDetailRows`.
 - Servono `provideFmcCrudApi({ prefix })` e `<fmc-toast>` nel layout.
 
 ```css
@@ -268,7 +578,64 @@ Da sapere:
 - `horizontal`: barre orizzontali (solo `type="bar"`), categorie in verticale e valori in orizzontale. L'altezza si dà con `height`, per esempio in base al numero di barre: `<fmc-chart type="bar" horizontal [height]="rows * 34 + 'px'" … />`.
 - La legenda c'è con più serie e in torta e ciambella; `[legend]="true"` la mostra anche con una serie sola.
 
-Altri token del foglio: `--brand-primary`, `--brand-on-primary`, `--brand-text`, `--brand-text-muted`, `--brand-font-heading`, `--brand-bg` e `--brand-dark` (fondo e ombra della scheda).
+### Scheda con il link (U42)
+
+Con `path` la scheda è un link alla pagina dei record contati, con `filters` nella query: un vero `<a href>` (si apre in un'altra scheda, sta nell'HTML del prerender, segue `<base href>` e quindi il prefisso di lingua), grande quanto la scheda, con un solo Tab. Il nome accessibile è etichetta e valore, la nota e il suggerimento lo descrivono. Che è un link lo dicono la freccia e la sottolineatura sotto il puntatore o il focus, non solo il colore. Senza `path` la scheda è quella di sempre.
+
+| Input     | Tipo                                                               | Note                                                                                     |
+| --------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| `path`    | `string \| (string \| number)[]` (`FmcStatPath`)                   | Dalla radice dell'app (`/preventivi`, `['/clienti', id]`), senza query.                  |
+| `filters` | `Record<string, string \| number \| boolean \| null \| undefined>` | I valori vuoti (`''`, `null`, `undefined`) si tolgono; `0` e `false` restano.            |
+| `tip`     | `string`                                                           | Suggerimento facoltativo del link (`fmcTip`); vuole `tooltip.css`. Senza `path` non c'è. |
+
+Perché il clic passi dal router, senza ricaricare la pagina, l'app dà il suo `Router` una volta sola:
+
+```ts
+// app.config.ts
+import { provideRouter, Router } from '@angular/router';
+import { provideFmcStatLinks } from '@fmc/ui/dashboard';
+
+export const appConfig: ApplicationConfig = {
+  providers: [provideRouter(routes), provideFmcStatLinks(Router)],
+};
+```
+
+`@angular/router` è una peer **facoltativa**: nessun punto di ingresso lo importa, quindi chi usa `@fmc/ui/dashboard` senza il router non deve installarlo. Senza `provideFmcStatLinks` il link funziona lo stesso, ma lo segue il browser caricando la pagina da capo, e in sviluppo un avviso lo dice. Ctrl, Cmd, Maiusc, Alt e tasto centrale restano sempre al browser.
+
+Esempio completo, dalla dashboard all'elenco filtrato:
+
+```html
+<!-- dashboard: il conteggio e il link usano gli stessi filtri -->
+<fmc-stat-card
+  label="Preventivi in attesa"
+  [value]="counts().waiting"
+  icon="bi bi-file-earmark-text"
+  path="/admin/preventivi"
+  [filters]="{ status: 'sent' }"
+  tip="Apre l’elenco dei preventivi in attesa di risposta."
+/>
+```
+
+```ts
+// pagina dell'elenco, sulla rotta 'admin/preventivi'
+@Component({
+  imports: [FmcCrudPage],
+  template: `<fmc-crud-page [config]="config" [initialFilters]="initialFilters()" />`,
+})
+export class Quotes {
+  protected readonly config = QUOTES; // ha il filtro { key: 'status', type: 'select', … }
+  // queryParams risponde subito: l'elenco si apre con una sola richiesta, già filtrata, e si
+  // riapplica quando cambia l'indirizzo restando sulla stessa rotta
+  protected readonly initialFilters = toSignal(
+    inject(ActivatedRoute).queryParams.pipe(
+      map((params) => fmcFiltersFromParams(params, QUOTES.filters)),
+    ),
+    { requireSync: true },
+  );
+}
+```
+
+Con `withComponentInputBinding()` si può invece leggere ogni parametro da un `input()` con il suo nome: `computed(() => ({ status: this.status() }))`.
 
 Il progetto carica DaisyUI con `card` non escluso e fa leggere a Tailwind il codice del pacchetto, altrimenti `card-body` non viene generato: `@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-dashboard.mjs';`. Nei test `FMC_CHART_LOADER` sostituisce Chart.js con una classe finta (jsdom non disegna su canvas). Se Chart.js non si carica, il grafico scrive un errore in console senza dati e la tabella resta.
 
@@ -278,32 +645,72 @@ Il progetto carica DaisyUI con `card` non escluso e fa leggere a Tailwind il cod
 
 ## Log di audit (`@fmc/ui/log`)
 
-Dettaglio di una riga del log di fmc-django (`Log.detail`): azione su `badge` di DaisyUI con il colore della gravità, descrizione, tabella delle modifiche e istantanea dei dati. La lista dei log resta del progetto (scheletro CRUD, filtri, domini del log), che usa il dettaglio nella riga espansa:
+La pagina dei log (`fmc-logs-page`, dalla 0.8.0) e il dettaglio di una riga (`fmc-log-detail`), sulle API del log di fmc-django 0.8.0.
+
+### Pagina dei log
 
 ```html
-<fmc-log-detail
-  [detail]="row.detail"
-  [type]="row.type"
-  [message]="row.message"
-  changesLabel="Changes"
-  fieldLabel="Field"
-  oldLabel="Before"
-  newLabel="After"
-/>
+<fmc-logs-page [config]="LOGS" [initialFilters]="initialFilters()" />
 ```
 
-- `message` (facoltativo, dalla 0.5.0): il testo della riga (`message` di fmc-django 0.4.0 e dopo), in cima come testo semplice; senza, o vuoto, non compare niente. Non conta per `hasFmcLogDetail`: la riga si apre solo se ci sono modifiche o istantanea.
-- `hasFmcLogDetail(detail)` dice se c'è qualcosa da aprire (modifiche o istantanea), per mostrare il pulsante di espansione solo lì.
+```ts
+protected readonly LOGS: FmcLogsConfig = { path: 'system/logs/' }; // il resto è facoltativo
+```
+
+**Solo staff**: lo garantiscono le API (`403` agli altri) e le rotte del progetto (guard, voce di menu nella sezione Sistema, U19). La pagina non controlla l'utente.
+
+- Sta su `fmc-crud-page`, in sola lettura: niente nuovo, modifica, elimina. Colonne: data e ora, severità (colore e testo), codice, app e oggetto, messaggio, record, autore. La riga si apre su `fmc-log-detail` quando c'è qualcosa da vedere. Sul telefono ogni riga è una scheda (`mobile: 'cards'`).
+- **Nessuna colonna si ordina**: l'ordine è quello del server (le righe più recenti prima), che non accetta `ordering`.
+- **Record**: `record_name`, nelle eliminazioni con l'id (`Alfa (#12)`); senza nome, `entity_display` (o `entity`) e `#object_id`.
+- **Autore**: `author_display`, poi `created_by_name`, poi un testo secondo `author_kind` (con `#id` se c'è l'utente): mai vuoto.
+- **Filtri**: ricerca libera (`search`), periodo con ora (`date_from`, `date_to`), app (`domain`), oggetto (`object_code`), severità, entità, utente (`created_by`, con «senza utente» = `none`), codice (`code`, con i jolly `*` e `%` scritti nel segnaposto). `action` e `object_id` compaiono solo se li dà `initialFilters` (un collegamento alla storia di un record).
+- **Scelte dei filtri**: una sola richiesta, `GET <path>choices/`, prima dell'elenco, che parte quando risponde. Se fallisce la pagina lo dice e resta usabile con ricerca, periodo e codice; un filtro dato dall'indirizzo resta, con il suo valore come unica scelta. Anche con le scelte caricate, un valore dell'indirizzo che non è fra loro si aggiunge (etichetta = valore): toglierlo allargherebbe l'elenco. Con un backend 0.7.x (`choices/` risponde 404) app, oggetto, severità e `created_by=none` non si disegnano e non si mandano: quel server li ignora o li rifiuta. Ogni riga ha un nome proprio per i pulsanti (codice, data e ora, `#id`).
+- **`config`** (`FmcLogsConfig`): `path` (obbligatorio), `title`, `subtitle`, `pageSize`, `initialFilters` (l'input con lo stesso nome vince), `columns` e `filters` in più; una colonna o un filtro con la stessa `key` di uno del pacchetto ne prende il posto. L'input `context` passa un `HttpContext` a ogni richiesta.
+
+**Contratto** (`FmcLogRow`, `FmcLogChoices`):
+
+| Richiesta                                        | Risposta                                                                       |
+| ------------------------------------------------ | ------------------------------------------------------------------------------ |
+| `GET <path>?page&page_size` e i filtri qui sopra | `{ count, results: FmcLogRow[] }`                                              |
+| `GET <path>choices/`                             | `{ domains, objects, severities, entities, users }`, ognuno `{value, label}[]` |
+
+**fmc-django**: serve la 0.8.0. Con la 0.7.x le righe si leggono (`service`, `subsystem`, `type`, `type_display` al posto dei nomi nuovi, con le sigle al posto dei nomi di app e oggetto) e funzionano ricerca, codice con i jolly e periodo: `choices/` non c'è (`404`), quindi mancano i filtri a scelta, la pagina lo dice e chiede il periodo **per giorni**, l'unico che la 0.7.x accetta. `action`, `object_id` ed `entity` da `initialFilters` filtrano; `domain`, `object_code` e `severity` sono ignorati dal server, e `created_by=none` risponde `400`.
+
+### Dettaglio di una riga
+
+Azione su `badge` di DaisyUI con il colore della gravità, descrizione, motivi di un rifiuto, tabella delle modifiche e copia dei dati. Lo usa la pagina; chi ha una lista sua lo mette nella riga espansa:
+
+```html
+<fmc-log-detail [detail]="row.detail" [severity]="row.severity" [message]="row.message" />
+```
+
+- `severity` (dalla 0.8.0); `type` è il vecchio nome e vale se `severity` manca.
+- `message` (facoltativo, dalla 0.5.0): il testo della riga (`message` di fmc-django 0.4.0 e dopo), in cima come testo semplice; senza, o vuoto, non compare niente. Non conta per `hasFmcLogDetail`.
+- `detail.reasons` (fmc-django 0.8.0): per ogni motivo campo (con la sua etichetta), messaggio, codice e numero dei record collegati. `detail.data_labels` dà i nomi leggibili della copia; oggetti ed elenchi si mostrano a elenco, mai come JSON; i vero e falso come «Yes» e «No».
+- I **campi automatici** (`created_by`, `created_at`, `updated_by`, `updated_at` e i `…_id` e `…_by_name`) non si mostrano né fra le modifiche né nella copia, neanche nelle righe vecchie (L31). L'id del record resta nella copia.
+- `changesLabel`, `fieldLabel`, `oldLabel`, `newLabel`: come prima, vincono sul token. Sul telefono ogni modifica sta in verticale.
+- `hasFmcLogDetail(detail)` dice se c'è qualcosa da aprire (modifiche, copia o motivi).
 - `FMC_LOG_SEVERITY` dà il colore del `badge` (`info`, `warning`, `error`, `neutral`) per ogni gravità (`I`, `W`, `E`, `S`, `F`; `C` nelle righe vecchie).
-- I valori arrivano già oscurati dal backend: il componente non filtra niente.
+- I valori arrivano già oscurati dal backend: il componente non oscura niente.
+
+### Testi e stile
+
+Testi: `FMC_LOG_TEXTS` (dettaglio e pagina); la pagina usa anche quelli di `crud`, `table` e `form`.
 
 ```css
-@import '@fmc/ui/styles/log.css';
+/* Per la pagina, in quest'ordine dopo form.css: log.css corregge misure di crud.css e table.css */
+@import '@fmc/ui/styles/table.css';
+@import '@fmc/ui/styles/meta-form.css';
+@import '@fmc/ui/styles/crud.css';
+@import '@fmc/ui/styles/log.css'; /* da solo basta a chi usa solo fmc-log-detail */
+
+@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-log.mjs';
+/* La pagina: anche fmc-ui-crud.mjs, fmc-ui-table.mjs e gli altri della pagina di gestione */
 ```
 
-Token: `--brand-text`, `--brand-text-muted`, `--brand-border`, `--brand-surface`, `--brand-error-text`, `--brand-success-text`, `--brand-font-mono` (facoltativo).
+Token: `--brand-text`, `--brand-text-muted`, `--brand-border`, `--brand-surface`, `--brand-error-text`, `--brand-success-text`, `--brand-font-mono` e `--brand-font-body` (facoltativi). `badge`, `alert` e `loading` di DaisyUI non vanno nell'exclude; le classi `badge-info`, `badge-warning`, `badge-error`, `badge-neutral` sono scritte per intero nel codice del pacchetto. La pagina vuole `provideHttpClient`, `provideFmcCrudApi({ prefix })` e `<fmc-toast>`.
 
-Il badge dell'azione è `badge` di DaisyUI: il progetto non lo esclude e fa leggere a Tailwind il codice del pacchetto (`@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-log.mjs';`), dove le classi `badge-info`, `badge-warning`, `badge-error`, `badge-neutral` sono scritte per intero.
+**Peso per chi usa solo il dettaglio.** La pagina e il crud non finiscono nel pacchetto dell'app (`sideEffects`). Resta però qualche kB: i file caricati dopo dei campi (`import()` di `@fmc/ui/form`, che il crud porta con sé) fanno tenere a esbuild codice che condividono e producono file mai scaricati. In un'app di prova con il solo `fmc-log-detail`: 141,2 kB (41,8 compressi), contro 129,9 (38,8) senza la dipendenza dal crud. In un'app che usa già i campi dei form la differenza non c'è.
 
 ## Finestre e pannelli (`@fmc/ui/dialog`)
 
@@ -324,6 +731,8 @@ Su `<dialog>` nativo con `showModal()`: il browser tiene il focus dentro e rende
 ```
 
 `fmc-drawer`: lo stesso sul lato sinistro, alto come lo schermo (menu su mobile); colori con `panelClass`.
+
+I pulsanti delle finestre hanno il suggerimento (U41): il foglio `tooltip.css` va importato. La X ha `closeTip`; il sito mette `fmcTip` sui pulsanti che scrive in `fmcDialogActions`.
 
 `fmc-form-dialog`, per ogni finestra che contiene un form. Il clic fuori non la chiude; Esc, la X e «Annulla» la chiudono subito se non ci sono modifiche, altrimenti chiedono «Chiudere senza salvare?» con il focus su «Continua a modificare».
 
@@ -405,11 +814,79 @@ constructor() {
 - Con il tasto Indietro del browser e il router di Angular, `withRouterConfig({ canceledNavigationResolution: 'computed' })` tiene in ordine la cronologia quando l'utente resta.
 - Il pacchetto non importa `@angular/router`: il guard è una funzione che il router accetta come `CanDeactivateFn`.
 
-Nei test (jsdom non ha `showModal()` e `close()`): `stubNativeDialog()` di `@fmc/ui/testing` nel file di setup (`setupFiles` del builder `@angular/build:unit-test`).
+Nei test jsdom non ha tutto quello che serve. Gli stub di `@fmc/ui/testing` si chiamano nel file di setup (`setupFiles` del builder `@angular/build:unit-test`):
+
+| Stub                 | Cosa aggiunge a jsdom                                                                                    | Per                               |
+| -------------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `stubNativeDialog()` | `showModal()` e `close()` di `<dialog>`                                                                  | finestre e pannelli               |
+| `stubPopover()`      | `showPopover()`, `hidePopover()`, `togglePopover()`, l'attributo `data-popover-open` e l'evento `toggle` | suggerimenti e pannelli flottanti |
+
+`stubPopover()` restituisce la funzione che lo toglie, per provare il ripiego senza Popover.
+
+Per scegliere in `fmc-select-field` (e in un `fmc-autocomplete-field`), nei test:
+
+```ts
+chooseOption('.fmc-crud-filters [role="combobox"]', 'Attivi');
+chooseOption(el.querySelector('#kind')!, /azienda/i);
+expect(optionLabels(el.querySelector('fmc-select-field')!)).toEqual(['Select…', 'Uno', 'Due']);
+```
+
+- Il campo si dà come elemento (`fmc-select-field`, il suo `combobox` o un contenitore con un solo campo) o come selettore CSS cercato nel documento.
+- `chooseOption` apre l'elenco, clicca la voce con quel testo (intero, o `RegExp`) e lo lascia chiuso; `optionLabels` dà i testi delle voci nell'ordine in cui si vedono. In un autocompletamento, una voce oltre le `maxRows` righe viene cercata scrivendone il testo.
+- Sono **sincrone**, anche in un test zoneless: disegnano con `TestBed.tick()` prima e dopo, senza `detectChanges()`. Ciò che la scelta avvia (richieste, timer) resta al test.
+- Lanciano un errore se la voce manca o è disabilitata, se il campo è disabilitato o in sola lettura, o se il selettore trova più campi.
+- La scelta porta il focus sul campo, come un clic.
+
+Un `fmc-amount-field` non ha bisogno di un aiuto proprio: si scrive nel suo `input` come in un campo di testo, e `blur` (o `change`) lo riscrive nel formato della pagina:
+
+```ts
+input.value = '1234,5';
+input.dispatchEvent(new Event('input')); // il valore del controllo è già 1234.5
+input.dispatchEvent(new Event('change')); // il testo diventa «1.234,50»
+```
+
+Per un `fmc-date-field` scritto come testo (data, data e ora, mese e anno) e per `fmc-date-range-field`:
+
+```ts
+setDateField('.fmc-crud-filters fmc-date-field', '2026-03-05');
+setDateField(el.querySelector('#due')!, '31/02/2026'); // per provare un errore
+setDateField('#due', null); // svuota
+setDateField('#meeting', '2026-03-05T14:30'); // withTime
+setDateField('#start', '2026-03'); // year-month
+setDateField('fmc-date-range-field', '2026-03-05', 'from'); // o 'to', o l'input `#period-from`
+```
+
+- Il valore è quello ISO del campo (uguale in ogni lingua, la scelta più semplice) o il testo che scriverebbe la persona nel formato della pagina; `null` svuota. Scrive nel campo senza aprire il pannello; un testo valido resta nel formato della pagina.
+- Il campo si dà come elemento (`fmc-date-field`, il suo `input` o un contenitore con un solo campo data) o come selettore CSS; di un intervallo si dà un estremo, o l'intervallo e il terzo argomento. È **sincrona** come `chooseOption`; non dà il focus e non segna il controllo come toccato. Lancia un errore se il campo è disabilitato o in sola lettura, o se trova zero o più campi. I modi `year` e `month` sono select: per loro `chooseOption`.
 
 ## Esito delle operazioni (`@fmc/ui/feedback`)
 
-Toast senza PrimeNG. `fmc-toast` una volta nel layout (`top` per la distanza dall'alto; il nome della X da `FMC_TOAST_TEXTS`); gli scheletri chiamano `FmcToastService.add()` con la stessa forma di `MessageService` di PrimeNG:
+L'esito di un'azione è un messaggio in testa alla pagina o alla scheda (`fmc-message`) **e** un toast (U10). Gli scheletri (`crud`, `meta-form`, `users`, `settings`, `mfa`) lo fanno da sé.
+
+```css
+@import '@fmc/ui/styles/tooltip.css'; /* suggerimento della X di toast e messaggio */
+/* classi `alert` di DaisyUI scritte nel pacchetto */
+@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-feedback.mjs';
+```
+
+**Messaggio** (`fmc-message`): `severity` (`success`, `info`, `warn`, `error`; default `info`), `summary` (`null` = niente, e non occupa spazio), `detail`, `closable` (default sì), `closeLabel`, output `closed` (la X non toglie da sé: lo fa chi svuota `summary`, che sposta anche il focus). La regione `role="status"` è nella pagina anche vuota; un errore è un `role="alert"`. Il progetto non mette `alert` nell'exclude di DaisyUI.
+
+```ts
+protected readonly message = new FmcMessageState(); // success(), error(), show(), clear()
+```
+
+```html
+<fmc-message
+  [severity]="message.severity()"
+  [summary]="message.summary()"
+  [detail]="message.detail()"
+  (closed)="message.clear()"
+/>
+```
+
+`clear()` si chiama quando comincia l'azione dopo, così le stesse parole dette due volte si annunciano due volte.
+
+**Toast**: senza PrimeNG. `fmc-toast` una volta nel layout (`top` per la distanza dall'alto; il nome della X da `FMC_TOAST_TEXTS`); gli scheletri chiamano `FmcToastService.add()` con la stessa forma di `MessageService` di PrimeNG:
 
 ```ts
 inject(FmcToastService).add({
@@ -421,7 +898,24 @@ inject(FmcToastService).add({
 
 Gravità `success`, `info`, `warn`, `error`; `life` in millisecondi (4000 se manca, 0 finché non si chiude con la X). Con il mouse o il focus sui messaggi la scadenza si ferma (`pause`, `resume`). Il contenitore ha `role="status"` ed esiste anche vuoto, così il lettore di schermo annuncia i messaggi; un errore ha anche `role="alert"`. `inline` lo mette nella pagina invece che fisso in alto a destra (catalogo statico). Token: `--brand-{success,info,warning,error}-{bg,text,border}`.
 
-Il contenitore non sta nel top layer: un toast mandato mentre una finestra modale è aperta resterebbe sotto e non verrebbe annunciato. Si manda a finestra chiusa (l'esito di un salvataggio); gli errori di un form restano sul form.
+- **Sopra le finestre**: con un messaggio il contenitore è un `popover="manual"`, quindi sta nel top layer, anche sopra una finestra modale aperta dopo (si riapre; non tocca il focus). Vuoto è chiuso; la regione annunciata sta fuori dal popover e c'è sempre. Una regola del sito su `fmc-toast` (`position`, `z-index`) non lo sposta. Senza l'API Popover resta `position: fixed` come prima.
+- **Dentro una finestra modale il toast è inerte**: si vede, non si annuncia e la sua X non riceve il clic, che passa a ciò che c'è sotto (lo sfondo della finestra: quelle che si chiudono con il clic fuori si chiudono). A finestra chiusa la X funziona. Ciò che va letto o fatto dentro una finestra si scrive nella finestra.
+- **Limite noto: la X del toast sopra una finestra.** Con aperti una `fmc-confirm-dialog` o un `fmc-dialog` con `closeOnBackdrop` di default, il clic sulla X del toast **chiude la finestra** e ciò che vi era scritto si perde. Una conferma viene annullata, mai confermata. `fmc-form-dialog` non si chiude con il clic fuori.
+- **`announce: false`**: toast solo visivo, per parole che annuncia già un altro elemento (`fmc-message`); è fuori dall'albero di accessibilità e la sua X fuori dal Tab, quindi vuole una `life`.
+
+## Chi e quando (`@fmc/ui/record`)
+
+`fmc-record-stamp` (U40): «Created by {name} on {date}» e «Updated by {name} on {date}» in piccolo, sola lettura. `fmc-meta-form` lo mette in fondo alla modifica e `fmc-crud-page` in fondo al dettaglio; una pagina con un dettaglio suo lo mette da sé:
+
+```html
+<fmc-record-stamp [record]="customer()" />
+```
+
+- **Campi del record** (contratto con il backend): `created_by` e `updated_by` **testo** (o `created_by_name` e `updated_by_name`, che vincono), `created_at` e `updated_at` in ISO. Un id numerico o un oggetto come autore non si mostrano (resta «Created on {date}»); senza data resta «Created by {name}»; una data non valida non si scrive; senza niente il componente non occupa spazio.
+- **«Updated» si tace** quando non dice altro da «Created»: stesso autore (o nessuno) e meno di un secondo di distanza, o nessuna data. Così un record appena creato ha una riga sola.
+- **Data** nel formato dei campi data (`LOCALE_ID`), con l'ora nel fuso del browser; un valore con il solo giorno resta quel giorno.
+- **Testi** dal token `FMC_RECORD_TEXTS`; colore dal token `--brand-text-muted`. Lo stile è nel componente: nessun foglio da importare.
+- Funzioni: `fmcStampKeys(record)` (i campi che il timbro ha preso, per non ripeterli) e `fmcStampFields(risposta)` (solo quei campi, per chi li conserva: una risposta può portare un segreto).
 
 ## Paginatore (`@fmc/ui/paginator`)
 
@@ -438,6 +932,8 @@ Il contenitore non sta nel top layer: un toast mandato mentre una finestra modal
 ```
 
 Sul telefono (`pointer: coarse`) pulsanti, select e campo hanno un'area di tocco di 44×44 px senza cambiare aspetto (alti 40 px; select e campo stanno dentro un `label` senza testo, classe `fmc-paginator-field`).
+
+I pulsanti hanno il suggerimento (U41; input `firstTip`, `prevTip`, `nextTip`, `lastTip`, `pageTip` con `{page}`, `gotoTip`): si importa `@import '@fmc/ui/styles/tooltip.css';`.
 
 `pageChange` porta pagina e righe; cambiando le righe si riparte dalla prima. Testi da `FMC_PAGINATOR_TEXTS`; per un paginatore solo gli input `report`, `pageLabel` (segnaposto `{page}`, `{pages}`, `{total}`), `navLabel`, `firstLabel`, `prevLabel`, `nextLabel`, `lastLabel`, `sizeLabel`, `gotoLabel`, `gotoButton`, `gotoError` (segnaposto `{pages}`). Token: `--brand-bg`, `--brand-surface`, `--brand-text`, `--brand-text-muted`, `--brand-primary-soft`, `--brand-field-*` (facoltativi).
 
@@ -577,6 +1073,7 @@ protected reorder(event: FmcReorderEvent): void {
 Stile: un foglio da importare nel CSS globale dopo i token, in `@layer components` e a specificità zero (come `form.css`); non serve nessun `@source`:
 
 ```css
+@import '@fmc/ui/styles/tooltip.css'; /* suggerimenti di «Su» e «Giù» */
 @import '@fmc/ui/styles/reorder.css';
 ```
 
@@ -625,6 +1122,7 @@ providers: [provideFmcImageCropper()];
 Stile: un foglio da importare nel CSS globale dopo i token, in `@layer components` e a specificità zero; non serve nessun `@source` (il pacchetto non ha classi di DaisyUI nel template):
 
 ```css
+@import '@fmc/ui/styles/tooltip.css'; /* suggerimenti dei pulsanti della finestra */
 @import '@fmc/ui/styles/crop.css';
 ```
 
@@ -660,9 +1158,11 @@ Pagine sulle API della doppia chiave di fmc-django (`api/auth/mfa/`). Servono `p
 
 - `fmc-mfa-verify [ticket] [methods] (done) (backToLogin)`: secondo passo del login. Quando il login risponde con `mfa_required` (`isFmcMfaLoginStep`), la pagina tiene il ticket in memoria (mai nell'indirizzo) e mostra questo componente; `done` arriva a sessione aperta.
 - `fmc-mfa-setup [ticket] [methods] (done) (cancelled) (backToLogin)`: attivazione dell'app di autenticazione o di una passkey. Con il ticket e `setup_required` è la prima configurazione obbligatoria, e la conferma apre la sessione. Alla prima attivazione mostra i codici di riserva una volta.
-- `fmc-mfa-manage`: pagina dell'utente collegato (metodi, passkey, codici rimasti, codici nuovi, rimozione con conferma). Usa `FmcToastService`: serve `fmc-toast` nel layout.
+- `fmc-mfa-manage`: pagina dell'utente collegato (metodi, passkey, codici rimasti, codici nuovi, rimozione con conferma). L'esito di un'attivazione o di una rimozione è in cima (`fmc-message`) e in un toast: serve `fmc-toast` nel layout.
 
 Le passkey usano le funzioni WebAuthn del browser (`PublicKeyCredential.parse*OptionsFromJSON`); se mancano, la scelta della passkey non compare (e se era l'unico metodo permesso lo dice un avviso). Il QR è un SVG disegnato dal componente con i moduli di `qrcode.create`, senza `innerHTML`; `qrcode` è CommonJS: per togliere l'avviso della build si aggiunge `"allowedCommonJsDependencies": ["qrcode"]` alle opzioni di build. Nei test si sostituiscono i token `FMC_WEBAUTHN` e `FMC_QR_MATRIX`. I testi vengono dal token `FMC_MFA_TEXTS_TOKEN`; l'input `texts` (parziale) vince voce per voce (`FMC_MFA_TEXTS` è l'oggetto con i default inglesi). Al cambio di passo il focus va sul titolo del passo nuovo.
+
+I pulsanti hanno il suggerimento (U41): si importa `tooltip.css` (lo fa già `form.css`, che serve ai campi di queste pagine).
 
 I componenti di `mfa` e `settings` usano classi di DaisyUI e Tailwind nei template (`alert`, `btn`, `card`, `loading`, `sr-only`): il progetto le genera solo se legge i file del pacchetto, con `@source "../node_modules/@fmc/ui/fesm2022/fmc-ui-mfa.mjs";` (e `fmc-ui-settings.mjs`) nel suo CSS. Token usati: `--brand-bg`, `--brand-border`, `--brand-dark`, `--brand-primary`, `--brand-surface`, `--brand-text-muted`, `--brand-font-heading`, `--brand-font-mono`.
 
@@ -723,6 +1223,7 @@ filter_map = {"search": ("username__icontains", "email__icontains"), "is_active"
 - **Azioni** con conferma: disattiva e riattiva, elimina (se l'API risponde `user_has_traces` la stessa finestra propone di disattivare), reimposta la password (una conferma sola: per chi ha l'email dice già che è l'ultima risorsa e manda subito `confirm: true`; il 409 si vede solo se l'email è stata aggiunta dopo la lettura dell'elenco, o se il serializer del progetto non la espone), sblocca la doppia chiave (`mfaReset: false` la toglie). Eliminazione e password provvisoria (dalla 0.7.1, con fmc-django 0.7.2) chiedono nella finestra la password di chi agisce e la mandano in `current_password`, con `confirm: true` nella stessa richiesta per l'ultima risorsa: vuota non parte niente, sbagliata il messaggio del server va sotto il campo, che si svuota; alla chiusura sparisce come la password provvisoria. La disattivazione proposta dopo `user_has_traces` non la chiede. Dalla 0.7.2 (con fmc-django 0.7.3) la chiede anche il form di modifica, in fondo e solo finché l'email è diversa da quella caricata. Quelle non permesse (un superuser per chi non lo è, sé stessi) si vedono spente con il motivo (UI65). Le regole vere restano quelle del server.
 - **Password provvisoria** (creazione e reset): una volta sola, in una finestra con «Copy» e l'avviso che non si vedrà più; chiusa, sparisce. Non passa da toast, console, URL, archivi del browser (`localStorage`, `sessionStorage`) né da `(saved)`. «Copy» la mette negli appunti del sistema, che la pagina non può svuotare: con la cronologia degli appunti accesa (Windows) resta lì. Il progetto non registra i corpi delle risposte nel suo interceptor e non mette la pagina in un `@if` che si spegne mentre rilegge la sessione: la finestra sparirebbe con la password, e servirebbe un altro reset.
 - `rowActions` del progetto: con `action` le esegue la pagina, senza arrivano in `(rowAction)`. `unsavedChanges` per il guard.
+- `initialFilters` apre il pannello già filtrato, come in `fmc-crud-page` (U42): `[initialFilters]="{ is_active: '0' }"`, o i `queryParams` della rotta.
 - Finestra da sola: `fmc-temporary-password` (`password`, `user`, `(closed)`).
 
 Servono `provideFmcCrudApi({ prefix })` e `<fmc-toast>`. Testi: `FMC_USERS_TEXTS`, più quelli di `crud`, `table`, `meta-form`, `form` e `dialog`. Stile: gli stessi fogli della pagina di gestione e `@source` di `fmc-ui-users.mjs`.
@@ -743,13 +1244,13 @@ Il link resta nella pagina mentre si clicca (Firefox non scarica da un link stac
 
 ## Impostazioni (`@fmc/ui/settings`)
 
-`fmc-app-settings`: pagina dello staff su `api/manage/system/settings/` (GET e PATCH), con posta in uscita e destinatari delle notifiche dei contatti. Invia solo i campi cambiati; la password non si rilegge mai (`mail_password_set` dice se c'è) e lasciata vuota resta quella salvata. Errori sotto il campo, `detail` in cima, esito con `FmcToastService`. Testi dal token `FMC_APP_SETTINGS_TEXTS_TOKEN`; l'input `texts` (parziale) vince voce per voce.
+`fmc-app-settings`: pagina dello staff su `api/manage/system/settings/` (GET e PATCH), con posta in uscita e destinatari delle notifiche dei contatti. Invia solo i campi cambiati; la password non si rilegge mai (`mail_password_set` dice se c'è) e lasciata vuota resta quella salvata. Errori sotto il campo, `detail` in cima, esito del salvataggio in cima (`fmc-message`) e in un toast. Testi dal token `FMC_APP_SETTINGS_TEXTS_TOKEN`; l'input `texts` (parziale) vince voce per voce. I pulsanti hanno il suggerimento (U41): si importa `tooltip.css` (lo fa già `form.css`, che serve ai campi della pagina).
 
 ## Pagina-catalogo (`@fmc/ui/catalog`)
 
-`fmc-catalog` mostra ogni componente del pacchetto in ogni stato con i token del sito (S11): ogni tipo di campo in sei stati (normale, compilato, obbligatorio con aiuto, errore, disabilitato, sola lettura), campi con ricerca (`fmc-autocomplete-field`, `fmc-address-field`), pulsanti, etichette, messaggi, tabella nativa, tabella dei dati (`table`: ogni tipo di colonna, azioni con il motivo, righe espandibili e scelte, attesa, tabella vuota, celle proprie, ordinamento, 360 px e schede), finestra con un form, finestre di conferma (`fmc-confirm-dialog`), form dai metadati (`meta-form`), pagina di gestione (`crud`: con filtri, con un filtro di partenza, vuota, incorporata), utenti (`users`), cambio obbligato della password (`auth`), domanda delle modifiche non salvate, paginatore, schede (`tabs`, le due varianti), riordino delle righe (`reorder`, sezione da proiettare), ritaglio delle immagini (`crop`, sezione da proiettare), toast, schede numeriche, grafici (anche a barre orizzontali), durate (`format`) e dettaglio del log. È una pagina per chi sviluppa: testi in inglese, mai servita ai visitatori.
+`fmc-catalog` mostra ogni componente del pacchetto in ogni stato con i token del sito (S11): ogni tipo di campo in sei stati (normale, compilato, obbligatorio con aiuto, errore, disabilitato, sola lettura), campi con ricerca (`fmc-autocomplete-field`, `fmc-address-field`), pulsanti, suggerimento e pannello flottante (`tooltip`), etichette, messaggi, tabella nativa, tabella dei dati (`table`: ogni tipo di colonna, azioni con il motivo, righe espandibili e scelte, attesa, tabella vuota, celle proprie, ordinamento, 360 px e schede), finestra con un form, finestre di conferma (`fmc-confirm-dialog`), form dai metadati (`meta-form`), pagina di gestione (`crud`: con filtri, con un filtro di partenza, vuota, incorporata), utenti (`users`), cambio obbligato della password (`auth`), domanda delle modifiche non salvate, paginatore, schede (`tabs`, le due varianti), riordino delle righe (`reorder`, sezione da proiettare), ritaglio delle immagini (`crop`, sezione da proiettare), messaggi in testa (le quattro gravità) e toast, chi e quando (`record`), schede numeriche, grafici (anche a barre orizzontali), durate (`format`) e log di audit (`log`: pagina e dettaglio). È una pagina per chi sviluppa: testi in inglese, mai servita ai visitatori.
 
-Il form dai metadati e la pagina di gestione leggono da un `FmcCrudApi` finto che il catalogo fornisce da sé (`providers` del componente): risponde subito con cinque righe inventate, quindi il progetto che monta il catalogo non ha bisogno di `provideHttpClient` e la pagina non fa nessuna richiesta vera. Nell'app filtri, ordinamento, pagine e il form di «New customer» si provano; nel file statico (senza JavaScript) le righe sono già nella pagina ma le liste dei campi con ricerca, le righe aperte e le finestre restano chiuse.
+Il form dai metadati, la pagina di gestione e la pagina dei log leggono da un `FmcCrudApi` finto che il catalogo fornisce da sé (`providers` del componente): risponde subito con cinque righe inventate, quindi il progetto che monta il catalogo non ha bisogno di `provideHttpClient` e la pagina non fa nessuna richiesta vera. Nell'app filtri, ordinamento, pagine e il form di «New customer» si provano; nel file statico (senza JavaScript) le righe sono già nella pagina ma le liste dei campi con ricerca, le righe aperte e le finestre restano chiuse.
 
 Il progetto la monta in un'app di sola build (in fmcinfo `angular/catalog/`) con i suoi stili e DaisyUI; `prestart` ne fa il prerender in `design/preview/`, da aprire dal PC come file. I componenti del sito pubblico (DaisyUI) li mette il progetto:
 
@@ -777,7 +1278,9 @@ La libreria si costruisce con la versione principale di Angular più vecchia anc
 
 `@angular/cdk` (peer facoltativa, solo per `@fmc/ui/reorder`) ha lo stesso intervallo di Angular e la versione abbinata a quella dell'app; il job `compat` costruisce l'app prima senza il CDK e senza `ngx-image-cropper` (tutto il resto, catalogo, `table`, `meta-form`, `crud`, `users` e `auth` compresi, con i loro fogli di stile) e poi con il CDK e `reorder`. Prima ancora costruisce l'app con i soli testi di `@fmc/ui/texts` in `app.config.ts` e controlla che nel pacchetto non ci sia il codice dei componenti, poi con il guard di `@fmc/ui/unsaved-changes` nelle rotte e controlla che le finestre non entrino nel pacchetto iniziale.
 
-`@fmc/ui/auth` e `@fmc/ui/users` (dalla 0.7.0) vogliono fmc-django 0.7.0 o dopo; `@fmc/ui/users` 0.7.1 è fatta per fmc-django 0.7.2, che controlla la password di chi agisce; con la 0.7.0 e la 0.7.1 funziona, ma il server ignora `current_password`. `@fmc/ui/users` 0.7.2 è fatta per fmc-django 0.7.3, che la controlla anche nel cambio dell'email di un altro utente; con la 0.7.2 funziona, ma lì il server la ignora. Gli altri punti di ingresso non cambiano richieste.
+`@fmc/ui/auth` e `@fmc/ui/users` (dalla 0.7.0) vogliono fmc-django 0.7.0 o dopo; `@fmc/ui/users` 0.7.1 è fatta per fmc-django 0.7.2, che controlla la password di chi agisce; con la 0.7.0 e la 0.7.1 funziona, ma il server ignora `current_password`. `@fmc/ui/users` 0.7.2 è fatta per fmc-django 0.7.3, che la controlla anche nel cambio dell'email di un altro utente; con la 0.7.2 funziona, ma lì il server la ignora. Gli altri punti di ingresso non cambiano richieste, salvo `fmc-logs-page` di `@fmc/ui/log` (dalla 0.8.0): vuole fmc-django 0.8.0 per i filtri a scelta; con la 0.7.x elenco, ricerca, codice e periodo per giorni (vedi «Log di audit»).
+
+`@angular/router` (peer facoltativa dalla 0.8.0, per la scheda con il link di `@fmc/ui/dashboard`, U42) ha lo stesso intervallo di Angular. Nessun punto di ingresso lo importa: il progetto passa il suo `Router` a `provideFmcStatLinks`. Il job `compat` controlla che `Router` vada bene a quella funzione e alla fine toglie il pacchetto e costruisce un'app con la scheda con il link.
 
 `ngx-image-cropper` (peer facoltativa, solo per `@fmc/ui/crop`) ha un intervallo suo, `>=9.1.7 <10` (la versione con cui il ritaglio è stato scritto e provato fino alla prossima MAJOR: è una libreria di terzi, non segue Angular); il job `compat` prova l'app senza la libreria e poi con la libreria e `crop`.
 
@@ -786,7 +1289,7 @@ Quando esce una versione nuova di Angular dentro l'intervallo, si aggiunge alla 
 ## Struttura
 
 - `projects/fmc-ui/src/`: punto di ingresso principale, quasi vuoto.
-- `projects/fmc-ui/<parte>/`: un punto di ingresso per parte (`format`, `form`, `meta-form`, `table`, `crud`, `dialog`, `paginator`, `tabs`, `opening-hours`, `reorder`, `crop`, `feedback`, `dashboard`, `log`, `mfa`, `auth`, `users`, `settings`, `files`, `http`, `texts`, `unsaved-changes`, `testing`, `catalog`), ognuno con `ng-package.json` e `src/public-api.ts`.
+- `projects/fmc-ui/<parte>/`: un punto di ingresso per parte (`format`, `form`, `meta-form`, `table`, `crud`, `dialog`, `paginator`, `tabs`, `opening-hours`, `reorder`, `crop`, `feedback`, `record`, `dashboard`, `log`, `mfa`, `auth`, `users`, `settings`, `files`, `http`, `texts`, `tooltip`, `unsaved-changes`, `testing`, `catalog`), ognuno con `ng-package.json` e `src/public-api.ts`.
 - Grafica solo con i token `--brand-*` e le classi `fmc-`. Testi solo dai token di `projects/fmc-ui/texts/`, con il default in inglese, senza `$localize`.
 - Un componente nuovo vuole uno scenario in `projects/fmc-ui/testing/texts/scenarios/` che lo mostri in ogni stato: senza, `texts-coverage.spec.ts` fallisce con il suo nome; con un testo scritto fisso, fallisce con il testo. `fixed-texts.spec.ts` controlla i sorgenti.
 

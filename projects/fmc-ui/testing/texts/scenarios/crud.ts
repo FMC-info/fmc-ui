@@ -1,7 +1,8 @@
 import { FmcCrudPage, type FmcCrudConfig } from '@fmc/ui/crud';
 import type { FmcFormMetadata } from '@fmc/ui/meta-form';
+import { chooseOption, optionLabels } from '@fmc/ui/testing';
 import type { Scenario, ScenarioContext } from '../scenario';
-import { captureDownloads, choose, must, mustAll, typeInto } from './helpers';
+import { captureDownloads, must, mustAll, typeInto } from './helpers';
 
 interface Row {
   id: number;
@@ -49,11 +50,12 @@ const CONFIG: FmcCrudConfig<Row> = {
       key: 'reset',
       label: '‹Reset access›',
       icon: 'shield-x',
+      tip: '‹What the reset does›',
       action: 'mfa-reset',
       confirm: { title: '‹Reset access?›', message: '‹Reset the access of {name}›', danger: true },
     },
-    { key: 'ping', label: '‹Ping›', icon: 'bell', action: 'ping' },
-    { key: 'note', label: '‹Note›', icon: 'chat' },
+    { key: 'ping', label: '‹Ping›', tip: '‹What the ping does›', icon: 'bell', action: 'ping' },
+    { key: 'note', label: '‹Note›', tip: '‹What the note does›', icon: 'chat' },
   ],
 };
 
@@ -114,7 +116,11 @@ const crudPage: Scenario = {
     await api.list(ROWS, 600);
     await ctx.check('the list: filters with «Reset» off, rows, actions, paginator');
 
-    choose(must<HTMLSelectElement>(root, '.fmc-crud-filters select'), '0');
+    const filter = must(root, '.fmc-crud-filters [role="combobox"]');
+    filter.click();
+    await ctx.check('the list of a filter is open');
+    // The first choice after the empty entry
+    chooseOption(filter, optionLabels(filter)[1]);
     await ctx.settle();
     await api.list(ROWS, 600);
     await ctx.check('a filter is set: «Reset» is on');

@@ -83,6 +83,15 @@ describe('@fmc/ui/log', () => {
     expect(host.querySelector('table')?.getAttribute('aria-label')).toBe('Changes');
   });
 
+  it('names each value of a change, for the stacked rows of a phone', () => {
+    const host = render(
+      { changes: [{ field: 'a', old: 1, new: 2 }] },
+      { oldLabel: 'Prima', newLabel: 'Dopo' },
+    );
+    expect(host.querySelector('.fmc-log-old')?.getAttribute('data-label')).toBe('Prima');
+    expect(host.querySelector('.fmc-log-new')?.getAttribute('data-label')).toBe('Dopo');
+  });
+
   it('shows the snapshot as a list of keys and values', () => {
     const host = render({ data: { name: 'Alpha', tags: ['a', 'b'], email: '' } });
     const rows = [...host.querySelectorAll('.fmc-log-data-row')].map((r) => [
@@ -91,9 +100,121 @@ describe('@fmc/ui/log', () => {
     ]);
     expect(rows).toEqual([
       ['name', 'Alpha'],
-      ['tags', '["a","b"]'],
+      ['tags', 'a, b'],
       ['email', '—'],
     ]);
+  });
+
+  // A row copied from the old register, before the API removed the automatic fields (L31)
+  const OLD_ROW: FmcLogDetailData = {
+    action: 'update',
+    changes: [
+      { field: 'city', label: 'City', old: 'Como', new: 'Milano' },
+      { field: 'updated_at', label: 'Updated at', old: '2025-01-01', new: '2025-02-01' },
+      { field: 'updated_by_id', old: 1, new: 2 },
+      { field: 'created_by_name', old: 'a', new: 'b' },
+    ],
+    data: {
+      id: 128,
+      name: 'Alpha',
+      created_by: 3,
+      created_at: '2025-01-01',
+      updated_by_id: 4,
+      updated_by_name: 'anna',
+    },
+  };
+
+  it('hides the automatic fields of an old row from the changes and from the copy', () => {
+    const host = render(OLD_ROW);
+    const changed = [...host.querySelectorAll('tbody th')].map((th) => th.textContent);
+    expect(changed).toEqual(['City']);
+    const copied = [...host.querySelectorAll('.fmc-log-data-row > dt')].map((dt) => dt.textContent);
+    // The id of a deleted record stays: it is how the record is found again (L31)
+    expect(copied).toEqual(['id', 'name']);
+  });
+
+  it('draws no empty table when only automatic fields changed, and has nothing to open', () => {
+    const only: FmcLogDetailData = {
+      changes: [{ field: 'updated_at', old: 1, new: 2 }],
+      data: { created_at: '2025-01-01' },
+    };
+    const host = render(only);
+    expect(host.querySelector('table')).toBeNull();
+    expect(host.querySelector('.fmc-log-data')).toBeNull();
+    expect(hasFmcLogDetail(only)).toBe(false);
+  });
+
+  it('names the keys of the copy with data_labels, the key itself without one', () => {
+    const host = render({
+      data: { name: 'Alpha', vat: '1' },
+      data_labels: { name: 'Company name' },
+    });
+    const copied = [...host.querySelectorAll('.fmc-log-data-row > dt')].map((dt) => dt.textContent);
+    expect(copied).toEqual(['Company name', 'vat']);
+  });
+
+  it('shows nested objects and lists as readable lists, not as JSON', () => {
+    const host = render({
+      data: {
+        address: { street: 'Via Roma', active: true, note: null },
+        rows: [{ kind: 'a' }, { kind: 'b' }],
+        empty: [],
+      },
+    });
+    expect(host.textContent).not.toMatch(/[{}[\]"]/);
+    const nested = [...host.querySelectorAll('.fmc-log-object-row')].map((row) => [
+      row.querySelector('dt')?.textContent,
+      row.querySelector('dd')?.textContent,
+    ]);
+    expect(nested).toEqual([
+      ['street', 'Via Roma'],
+      ['active', 'Yes'],
+      ['note', '—'],
+      ['kind', 'a'],
+      ['kind', 'b'],
+    ]);
+    expect(host.querySelectorAll('.fmc-log-list > li')).toHaveLength(2);
+  });
+
+  it('shows the reasons of an anomaly: field, message, code and the count of linked records', () => {
+    const rejected: FmcLogDetailData = {
+      action: 'rejected',
+      reasons: [
+        { field: 'contacts.0.email', label: 'Contacts › #1 › Email', code: 'invalid' },
+        { field: 'vat', message: 'This field is required.', code: 'required' },
+        { label: 'Invoices', code: 'protected', count: 3 },
+        { code: 'more', count: 2 },
+      ],
+    };
+    const host = render(rejected);
+    const items = [...host.querySelectorAll('.fmc-log-reason')].map((li) =>
+      [...li.children].map((child) => child.textContent),
+    );
+    expect(items).toEqual([
+      ['Contacts › #1 › Email', 'invalid'],
+      ['vat', 'This field is required.', 'required'],
+      ['Invoices', 'Linked records: 3', 'protected'],
+      ['Other reasons not listed: 2'],
+    ]);
+    expect(host.querySelector('.fmc-log-title')?.textContent).toBe('Reasons');
+    expect(hasFmcLogDetail(rejected)).toBe(true);
+  });
+
+  it('writes a value that looks like HTML as text', () => {
+    const host = render({
+      data: { note: '<b>x</b>' },
+      reasons: [{ message: '<i>y</i>', code: 'invalid' }],
+    });
+    expect(host.querySelector('b, i:not(.bi)')).toBeNull();
+    expect(host.textContent).toContain('<b>x</b>');
+  });
+
+  it('takes the colour from severity, and from type, its old name, without it', () => {
+    const badge = (inputs: Record<string, unknown>) =>
+      render({ action: 'update' }, inputs).querySelector('.fmc-log-action')!.classList;
+    expect(badge({ severity: 'E' })).toContain('badge-error');
+    expect(badge({ type: 'W' })).toContain('badge-warning');
+    expect(badge({ severity: 'E', type: 'W' })).toContain('badge-error');
   });
 
   it('says whether there is something to open', () => {

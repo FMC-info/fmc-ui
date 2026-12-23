@@ -7,7 +7,9 @@ import {
 import { ChangeDetectionStrategy, Component, signal, viewChild } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { FmcToastService } from '@fmc/ui/feedback';
 import { FmcAddressField, FmcFileField, type FmcAddressSuggestion } from '@fmc/ui/form';
+import { chooseOption, optionLabels, setDateField } from '@fmc/ui/testing';
 import { of } from 'rxjs';
 import { FmcMetaForm } from './meta-form';
 import { FmcConflicts, FmcFormSection } from './meta-templates';
@@ -37,6 +39,7 @@ import type {
       [hideActions]="hideActions()"
       [submitLabel]="submitLabel()"
       [ownPassword]="ownPassword()"
+      [toast]="toast()"
       (saved)="saved.push($event)"
       (cancelled)="cancelledCount = cancelledCount + 1"
       (dirtyChange)="dirty.push($event)"
@@ -68,6 +71,7 @@ class Host {
   readonly hideActions = signal(false);
   readonly submitLabel = signal<string | null>(null);
   readonly ownPassword = signal<FmcFormOwnPassword | null>(null);
+  readonly toast = signal(true);
   readonly form = viewChild.required(FmcMetaForm);
   readonly saved: unknown[] = [];
   readonly dirty: boolean[] = [];
@@ -294,10 +298,13 @@ describe('FmcMetaForm', () => {
       expect(control('qty').max).toBe('9');
       expect(control('qty').step).toBe('1');
       expect(control('price').step).toBe('any');
-      expect(control('day').type).toBe('date');
-      expect(control('at').type).toBe('datetime-local');
+      // A date, with or without the time, is the text field of the package
+      expect(control('day').classList).toContain('fmc-date-input');
+      expect(control('at').classList).toContain('fmc-date-input');
+      expect(control('at').type).toBe('text');
       expect(control('opens').type).toBe('time');
-      expect((control('year') as unknown as HTMLSelectElement).tagName).toBe('SELECT');
+      // The year mode of the date field is the select of the package
+      expect(control('year').getAttribute('role')).toBe('combobox');
       expect(control('active').type).toBe('checkbox');
       expect(control('active').checked).toBe(true);
       expect(el.querySelectorAll('.fmc-check-item input[type="checkbox"]')).toHaveLength(2);
@@ -314,7 +321,8 @@ describe('FmcMetaForm', () => {
       await type('notes', 'Line 1\nLine 2');
       await type('qty', '3');
       await type('price', '12.5');
-      await type('day', '2026-03-05');
+      setDateField('[id$="-day"]', '2026-03-05');
+      await settle();
       await type('at', '2026-03-05T09:30');
       await type('opens', '08:15');
       const box = el.querySelectorAll<HTMLInputElement>(
@@ -354,6 +362,38 @@ describe('FmcMetaForm', () => {
       expect(req.request.body).not.toHaveProperty('day');
       req.flush({});
     });
+
+    it('takes a month in one field, with the years of the cell, saved as its first day', async () => {
+      await create((h) => h.cells.set({ since: { years: { before: 0, after: 1 } } }));
+      await answerOptions(
+        actions({ since: { type: 'date', label: 'Since', input_type: 'year-month' } }),
+      );
+      const now = new Date().getFullYear();
+      expect(control('since').classList).toContain('fmc-date-input');
+      await type('since', `${now - 1}-03`);
+      control('since').dispatchEvent(new Event('blur'));
+      await settle();
+      expect(control('since').getAttribute('aria-invalid')).toBe('true');
+      await type('since', `${now}-03`);
+      await submit();
+      const req = http.expectOne({ method: 'POST', url: 'api/clients/' });
+      expect(req.request.body).toEqual({ since: `${now}-03-01` });
+      req.flush({});
+    });
+  });
+
+  describe('suggestions of the buttons (U41)', () => {
+    const submitTip = () => el.querySelector('.fmc-meta-submit')!.getAttribute('aria-description');
+
+    it('says what sending does, also with a label of the host', async () => {
+      await create();
+      await answerOptions(META);
+      expect(submitTip()).toBe('Stores what you have written in the form.');
+      // A label of the host may not be a save: the sentence promises only the sending
+      host.submitLabel.set('Send');
+      await settle();
+      expect(submitTip()).toBe('Sends what you have written in the form.');
+    });
   });
 
   describe('focus', () => {
@@ -361,6 +401,17 @@ describe('FmcMetaForm', () => {
       await create((h) => h.focusFirst.set(true));
       await answerOptions(META);
       expect(document.activeElement).toBe(control('name'));
+    });
+
+    it('puts the focus on a first field that is a select, not on the next input', async () => {
+      await create((h) => h.focusFirst.set(true));
+      await answerOptions(
+        actions({
+          kind: { type: 'choice', label: 'Kind', choices: [{ value: 1, display_name: 'One' }] },
+          name: { type: 'string', label: 'Name', max_length: 50 },
+        }),
+      );
+      expect(document.activeElement).toBe(control('kind'));
     });
   });
 
@@ -410,6 +461,109 @@ describe('FmcMetaForm', () => {
       const req = http.expectOne({ method: 'POST', url: 'api/clients/' });
       expect(req.request.body).toMatchObject({ email: 'fixed@example.com', name: 'A' });
       req.flush({});
+    });
+  });
+
+  describe('grid (U37, U38)', () => {
+    const fields = actions({
+      active: { type: 'boolean', label: 'Active' },
+      urgent: { type: 'boolean', label: 'Urgent' },
+      price: { type: 'decimal', label: 'Price' },
+      quantity: { type: 'integer', label: 'Quantity' },
+    });
+    const cell = (name: string) => control(name).closest<HTMLElement>('.fmc-meta-cell')!;
+
+    it('marks the cell of a checkbox that is narrower than the row, not of a full one', async () => {
+      await create((h) => h.cells.set({ active: { span: 4 } }));
+      await answerOptions(fields);
+      expect(cell('active').classList).toContain('fmc-col-check');
+      expect(cell('urgent').style.getPropertyValue('--fmc-span')).toBe('12');
+      expect(cell('urgent').classList).not.toContain('fmc-col-check');
+      // Only checkboxes: a narrow number field is not one
+      expect(cell('price').classList).not.toContain('fmc-col-check');
+    });
+
+    it('gives a decimal the cell of an amount, whatever its span, and not an integer', async () => {
+      await create((h) => h.cells.set({ price: { span: 2 } }));
+      await answerOptions(fields);
+      expect(cell('price').classList).toContain('fmc-col-amount');
+      expect(cell('price').style.getPropertyValue('--fmc-span')).toBe('2');
+      expect(cell('quantity').classList).not.toContain('fmc-col-amount');
+      expect(cell('active').classList).not.toContain('fmc-col-amount');
+    });
+  });
+
+  describe('amounts (U36)', () => {
+    const decimal = (label: string, extra: Record<string, unknown> = {}) => ({
+      type: 'decimal',
+      label,
+      decimal_places: 2,
+      max_digits: 6,
+      ...extra,
+    });
+
+    const leave = async (name: string) => {
+      control(name).dispatchEvent(new Event('change'));
+      control(name).dispatchEvent(new Event('blur'));
+      await settle();
+    };
+
+    it('draws a decimal with decimal_places as an amount field, the other numbers as before', async () => {
+      await create((h) => h.cells.set({ price: { suffix: '€' } }));
+      await answerOptions(
+        actions({
+          price: decimal('Price'),
+          weight: decimal('Weight', { decimal_places: 3 }),
+          ratio: { type: 'decimal', label: 'Ratio' },
+          rate: { type: 'float', label: 'Rate' },
+          quantity: { type: 'integer', label: 'Quantity' },
+        }),
+      );
+      expect(control('price').classList).toContain('fmc-amount-input');
+      expect(control('price').closest('.fmc-amount')!.textContent!.trim()).toBe('€');
+      expect(control('weight').classList).toContain('fmc-amount-input');
+      // Without decimal_places a decimal keeps every digit, as before
+      for (const name of ['ratio', 'rate', 'quantity']) {
+        expect(control(name).type, name).toBe('number');
+      }
+      await type('weight', '1.2345');
+      await leave('weight');
+      expect(described('weight')).toContain('Use at most 3 decimal places.');
+    });
+
+    it('shows the string of DRF as an amount and sends back a number', async () => {
+      await create((h) => {
+        h.recordId.set(5);
+        h.record.set({ id: 5, price: '1234.50', total: '0.00' });
+      });
+      await answerOptions(
+        actions({ price: decimal('Price'), total: decimal('Total') }),
+        'api/clients/5/',
+      );
+      expect(control('price').value).toBe('1,234.50');
+      expect(control('total').value).toBe('0.00');
+      await leave('price');
+      expect(host.dirty.at(-1) ?? false).toBe(false);
+      await type('price', '1,300.5');
+      await leave('price');
+      expect(control('price').value).toBe('1,300.50');
+      expect(host.dirty.at(-1)).toBe(true);
+      await submit();
+      const req = http.expectOne({ method: 'PATCH', url: 'api/clients/5/' });
+      expect(req.request.body).toEqual({ price: 1300.5, total: 0 });
+      req.flush({});
+    });
+
+    it('limits an amount to the digits of max_digits, and to min_value', async () => {
+      await create();
+      await answerOptions(actions({ price: decimal('Price', { min_value: 0 }) }));
+      await type('price', '10000');
+      await leave('price');
+      expect(described('price')).toContain('Enter a value of at most 9,999.99.');
+      await type('price', '-1');
+      expect(described('price')).toContain('Enter a value of at least 0.00.');
+      await type('price', '9999.99');
+      expect(control('price').getAttribute('aria-invalid')).toBeNull();
     });
   });
 
@@ -636,6 +790,208 @@ describe('FmcMetaForm', () => {
     });
   });
 
+  describe('the outcome (U10)', () => {
+    const head = () => el.querySelector<HTMLElement>('form.fmc-meta-form > fmc-message');
+    const headText = () => (head()?.textContent ?? '').trim();
+    const toasts = () =>
+      TestBed.inject(FmcToastService)
+        .messages()
+        .map((m) => [m.severity, m.summary, (m as { announce?: boolean }).announce ?? true]);
+    const start = async () => {
+      await create();
+      await answerOptions(META);
+      await type('name', 'Rossi');
+    };
+    const post = () => http.expectOne({ method: 'POST', url: 'api/clients/' });
+    const refuse = async (body: object, status = 400) => {
+      await submit();
+      post().flush(body, { status, statusText: 'x' });
+      await settle();
+    };
+
+    it('says a save in the head of the form and with a toast, announced once', async () => {
+      await start();
+      await submit();
+      post().flush({ id: 9 });
+      await settle();
+      expect(head()!.querySelector('[role="status"]')!.textContent).toContain('Saved.');
+      expect(toasts()).toEqual([['success', 'Saved.', false]]);
+    });
+
+    it('drops the success at the next send and keeps it when the host puts the answer in', async () => {
+      await start();
+      await submit();
+      post().flush({ id: 9 });
+      await settle();
+      host.record.set({ id: 9, name: 'Rossi' });
+      await settle();
+      await answerOptions(META, 'api/clients/9/');
+      expect(headText()).toBe('Saved.');
+      await submit();
+      expect(headText()).toBe('');
+      http.expectOne({ method: 'PATCH', url: 'api/clients/9/' }).flush({ id: 9 });
+      await settle();
+      expect(headText()).toBe('Saved.');
+      // Another record: what was said is not about it
+      host.record.set({ id: 10, name: 'Bianchi' });
+      await settle();
+      await answerOptions(META, 'api/clients/10/');
+      expect(headText()).toBe('');
+    });
+
+    it('puts the focus on «Save» when the message is closed with its X', async () => {
+      await start();
+      await submit();
+      post().flush({ id: 9 });
+      await settle();
+      head()!.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click();
+      await settle();
+      expect(headText()).toBe('');
+      expect(document.activeElement).toBe(el.querySelector('.fmc-meta-submit'));
+    });
+
+    it('can be asked for no toast', async () => {
+      await create((h) => h.toast.set(false));
+      await answerOptions(META);
+      await type('name', 'Rossi');
+      await refuse({ name: ['Already used.'] });
+      await submit();
+      post().flush({ id: 9 });
+      await settle();
+      expect(headText()).toBe('Saved.');
+      expect(toasts()).toEqual([]);
+    });
+
+    it('keeps «check the fields» until they are corrected, with a visual toast', async () => {
+      await start();
+      await refuse({ name: ['Already used.'], city: ['Unknown.'] });
+      expect(alertText()).toContain('Check the highlighted fields.');
+      expect(toasts()).toEqual([['error', 'Check the highlighted fields.', false]]);
+      await type('name', 'Verdi');
+      expect(alertText()).toContain('Check the highlighted fields.');
+      await type('city', 'Roma');
+      expect(alertText()).toBeUndefined();
+    });
+
+    it('keeps a general message of the server when the fields are corrected', async () => {
+      await start();
+      await refuse({ name: ['Already used.'], detail: 'Not allowed.' });
+      await type('name', 'Verdi');
+      expect(alertText()).toContain('Not allowed.');
+    });
+
+    it('adds no toast when (saved) has already sent one', async () => {
+      await start();
+      const service = TestBed.inject(FmcToastService);
+      host.saved.push = (...items: unknown[]) => {
+        service.add({ severity: 'success', summary: 'Mine.' });
+        return Array.prototype.push.apply(host.saved, items);
+      };
+      await submit();
+      post().flush({ id: 9 });
+      await settle();
+      expect(toasts().map((t) => t[1])).toEqual(['Mine.']);
+      expect(headText()).toBe('Saved.');
+    });
+
+    it('adds no toast when the interceptor of the project has told the failure', async () => {
+      await start();
+      await submit();
+      TestBed.inject(FmcToastService).add({ severity: 'error', summary: 'Server down.' });
+      post().flush('boom', { status: 500, statusText: 'x' });
+      await settle();
+      expect(toasts().map((t) => t[1])).toEqual(['Server down.']);
+    });
+
+    it('announces the toast of a success when the host closes the form at once', async () => {
+      await start();
+      host.saved.push = (...items: unknown[]) => {
+        fixture.nativeElement.querySelector('fmc-meta-form').remove();
+        return Array.prototype.push.apply(host.saved, items);
+      };
+      await submit();
+      post().flush({ id: 9 });
+      await settle();
+      expect(toasts()).toEqual([['success', 'Saved.', true]]);
+    });
+
+    it('says nothing of a save without a path, where nothing has been sent', async () => {
+      await create((h) => {
+        h.path.set(null);
+        h.metadata.set(META);
+      });
+      await type('name', 'Rossi');
+      await submit();
+      expect(host.saved).toHaveLength(1);
+      expect(headText()).toBe('');
+      expect(toasts()).toEqual([]);
+    });
+  });
+
+  describe('who and when (U40)', () => {
+    const stamp = () =>
+      (el.querySelector('fmc-record-stamp')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const RECORD = {
+      id: 5,
+      name: 'Rossi',
+      created_by: 'anna',
+      created_at: '2026-03-05T10:30:00',
+      updated_by: 'bruno',
+      updated_at: '2026-12-09T14:05:00',
+    };
+
+    it('stands at the end of the form of a record being edited', async () => {
+      await create((h) => {
+        h.recordId.set(5);
+        h.record.set(RECORD);
+      });
+      await answerOptions(META, 'api/clients/5/');
+      expect(el.querySelector('form.fmc-meta-form')!.lastElementChild!.tagName).toBe(
+        'FMC-RECORD-STAMP',
+      );
+      expect(stamp()).toContain('Created by anna on');
+      expect(stamp()).toContain('Updated by bruno on');
+    });
+
+    it('is not there on a creation, nor on a copy', async () => {
+      await create((h) => h.prefill.set(RECORD));
+      await answerOptions(META);
+      expect(el.querySelector('form.fmc-meta-form')).not.toBeNull();
+      expect(el.querySelector('fmc-record-stamp')).toBeNull();
+    });
+
+    it('follows the answer of a save while the form stays open', async () => {
+      await create((h) => {
+        h.recordId.set(5);
+        h.record.set(RECORD);
+      });
+      await answerOptions(META, 'api/clients/5/');
+      await submit();
+      http
+        .expectOne({ method: 'PATCH', url: 'api/clients/5/' })
+        .flush({ id: 5, updated_by: 'carla', updated_at: '2026-12-23T09:00:00' });
+      await settle();
+      expect(stamp()).toContain('Created by anna on');
+      expect(stamp()).toContain('Updated by carla on');
+    });
+
+    it('keeps of the answer only who and when: it may carry a temporary password', async () => {
+      await create((h) => {
+        h.recordId.set(5);
+        h.record.set(RECORD);
+      });
+      await answerOptions(META, 'api/clients/5/');
+      await submit();
+      http
+        .expectOne({ method: 'PATCH', url: 'api/clients/5/' })
+        .flush({ id: 5, temporary_password: 'Once-Only-42', updated_by: 'carla' });
+      await settle();
+      const meta = fixture.debugElement.query(By.directive(FmcMetaForm)).componentInstance;
+      const stamped = (meta as unknown as { stamped: () => object }).stamped();
+      expect(JSON.stringify(stamped)).not.toContain('Once-Only-42');
+    });
+  });
+
   describe('confirmation (409)', () => {
     const conflict = {
       detail: 'This activity overlaps with others.',
@@ -748,6 +1104,16 @@ describe('FmcMetaForm', () => {
       expect(control('current_password')).toBeNull();
       await type('name', 'Bianchi');
       expect(control('current_password')).not.toBeNull();
+    });
+
+    it('cannot be changed while the save is away', async () => {
+      await edit();
+      await type('name', 'Bianchi');
+      await type('current_password', 'Mia-Chiave');
+      await submit();
+      expect(control('current_password').closest('[inert]')).not.toBeNull();
+      http.expectOne({ method: 'PATCH', url: 'api/clients/5/' }).flush({});
+      await settle();
     });
 
     it('goes in the FormData when there is a file', async () => {
@@ -1089,11 +1455,7 @@ describe('FmcMetaForm', () => {
       await create((h) => h.cells.set({ vat: { enableWhen: { field: 'kind', equals: 2 } } }));
       await answerOptions(kind);
       expect(control('vat').disabled).toBe(true);
-      const select = control('kind') as unknown as HTMLSelectElement;
-      select.selectedIndex = [...select.options].findIndex(
-        (o) => o.textContent!.trim() === 'Company',
-      );
-      select.dispatchEvent(new Event('change'));
+      chooseOption(control('kind'), 'Company');
       await settle();
       expect(control('vat').disabled).toBe(false);
     });
@@ -1127,9 +1489,10 @@ describe('FmcMetaForm', () => {
         h.record.set({ id: 1, team: { id: 8 }, tags: [2] });
       });
       await answerOptions(fk, 'api/clients/1/');
-      const select = control('team_id') as unknown as HTMLSelectElement;
-      expect(select.tagName).toBe('SELECT');
-      expect(select.options[select.selectedIndex].textContent!.trim()).toBe('Red');
+      const select = control('team_id');
+      expect(select.tagName).toBe('BUTTON');
+      expect(select.getAttribute('aria-haspopup')).toBe('listbox');
+      expect(select.textContent!.trim()).toBe('Red');
       await submit();
       const req = http.expectOne({ method: 'PATCH', url: 'api/clients/1/' });
       expect(req.request.body).toEqual({ team_id: 8, tags: [2] });
@@ -1163,10 +1526,8 @@ describe('FmcMetaForm', () => {
         }),
       );
       await answerOptions(actions({ port: { type: 'integer', label: 'Port' } }));
-      const select = control('port') as unknown as HTMLSelectElement;
-      expect(select.tagName).toBe('SELECT');
-      select.selectedIndex = [...select.options].findIndex((o) => o.textContent!.includes('587'));
-      select.dispatchEvent(new Event('change'));
+      expect(control('port').getAttribute('aria-haspopup')).toBe('listbox');
+      chooseOption(control('port'), /587/);
       await settle();
       await submit();
       const req = http.expectOne({ method: 'POST', url: 'api/clients/' });
@@ -1282,15 +1643,10 @@ describe('FmcMetaForm', () => {
     };
 
     const choose = async (name: string, label: string) => {
-      const select = control(name) as unknown as HTMLSelectElement;
-      select.selectedIndex = [...select.options].findIndex((o) => o.textContent!.trim() === label);
-      select.dispatchEvent(new Event('change'));
+      chooseOption(control(name), label);
       await settle();
     };
-    const texts = (name: string) =>
-      [...(control(name) as unknown as HTMLSelectElement).options].map((o) =>
-        o.textContent!.trim(),
-      );
+    const texts = (name: string) => optionLabels(control(name));
 
     it('waits for the driver, loads the choices when it changes and drops the cancelled request (A18)', async () => {
       await create((h) => h.dependencies.set([dependency]));
@@ -1333,7 +1689,7 @@ describe('FmcMetaForm', () => {
         .expectOne((r) => r.url === 'api/contracts/' && r.params.get('company') === '1')
         .flush({ count: 1, results: [{ id: 9, name: 'Contract A1' }] });
       await settle();
-      expect((control('contract_id') as unknown as HTMLSelectElement).value).not.toBe('');
+      expect(control('contract_id').textContent!.trim()).toBe('Contract A1');
       await choose('company_id', 'Beta');
       await wait(200);
       http.expectOne((r) => r.params.get('company') === '2').flush({ count: 0, results: [] });

@@ -8,8 +8,9 @@ import {
   type FmcFormCell,
   type FmcFormMetadata,
 } from '@fmc/ui/meta-form';
-import type { Scenario } from '../scenario';
-import { choose, must, typeInto } from './helpers';
+import { chooseOption, optionLabels } from '@fmc/ui/testing';
+import type { Scenario, ScenarioContext } from '../scenario';
+import { chooseFiles, must, typeInto } from './helpers';
 
 // Metadata texts are marked data; the form's own texts come from the tokens.
 
@@ -47,7 +48,7 @@ const FIELDS: NonNullable<FmcFormMetadata['actions']>['POST'] = {
   city2: { type: 'field', label: '‹Other city›', choices: [] },
   notes: { type: 'lines', label: '‹Notes›' },
   qty: { type: 'integer', label: '‹Quantity›', min_value: 1, max_value: 9 },
-  price: { type: 'decimal', label: '‹Price›' },
+  price: { type: 'decimal', label: '‹Price›', max_digits: 10, decimal_places: 2 },
   day: { type: 'date', label: '‹Day›' },
   at: { type: 'datetime', label: '‹At›' },
   opens: { type: 'string', label: '‹Opens›', input_type: 'time', max_length: 5 },
@@ -158,7 +159,8 @@ const metaForm: Scenario = {
     await blocks[0].render(DeferBlockState.Complete);
 
     // Cascading selects wait for the driving field, then load, then come back empty or fail
-    choose(must<HTMLSelectElement>(root, '[id$="-kind"]'), '0');
+    const kind = must(root, '[id$="-kind"]');
+    chooseOption(kind, optionLabels(kind)[1]);
     await ctx.wait(250);
     await ctx.check('cascading selects: loading the choices');
     ctx.http
@@ -216,8 +218,90 @@ const metaForm: Scenario = {
       .expectOne({ method: 'PATCH', url: 'api/clients/5/' })
       .flush({}, { status: 409, statusText: 'Conflict' });
     await ctx.check('confirmation required (409) without a detail from the server');
+    must<HTMLButtonElement>(root, '.fmc-confirm-dialog-confirm').click();
+    await ctx.settle();
+    ctx.http.expectOne({ method: 'PATCH', url: 'api/clients/5/' }).flush({ id: 5 });
+    await ctx.check('saved: the message at the head and the toast (U10)');
+    fixture.destroy();
+
+    // A label of the host for the submit button, with no suggestion of its own
+    const own = await ctx.mount(FmcMetaForm, { metadata: {}, submitLabel: '‹Send›' });
+    await ctx.check('a submit button with the label of the host');
+    own.destroy();
+
+    await rows(ctx);
   },
 };
+
+/** U33: the rows of a nested serializer, added, removed and refused. */
+async function rows(ctx: ScenarioContext): Promise<void> {
+  const fixture = await ctx.mount(RowsHost);
+  const root = fixture.nativeElement as HTMLElement;
+  await ctx.check('a list of rows, with the buttons of each');
+  must<HTMLButtonElement>(root, '.fmc-meta-row-add').click();
+  await ctx.check('a row added');
+  must<HTMLButtonElement>(root, '.fmc-meta-row-remove').click();
+  await ctx.check('a row removed');
+
+  must<HTMLButtonElement>(root, '.fmc-meta-submit').click();
+  await ctx.settle();
+  ctx.http.expectOne({ method: 'PATCH', url: 'api/contracts/3/' }).flush(
+    {
+      contacts: [{ email: ['‹Already used›'], id: ['‹Unknown row›'] }],
+    },
+    { status: 400, statusText: 'Bad request' },
+  );
+  await ctx.check('a field of a row refused (400), and what has no field in the general message');
+
+  chooseFiles(must<HTMLInputElement>(root, 'input[type=file]'), new File(['x'], '‹scan.txt›'));
+  must<HTMLButtonElement>(root, '.fmc-meta-row-remove').click();
+  await ctx.settle();
+  must<HTMLButtonElement>(root, '.fmc-meta-submit').click();
+  await ctx.check('a list emptied together with a file: nothing is sent');
+  fixture.destroy();
+
+  const stale = await ctx.mount(RowsHost);
+  const page = stale.nativeElement as HTMLElement;
+  // The saved row goes (its marked address is not a valid email), an empty one is sent
+  must<HTMLButtonElement>(page, '.fmc-meta-row-add').click();
+  await ctx.settle();
+  must<HTMLButtonElement>(page, '.fmc-meta-row-remove').click();
+  await ctx.settle();
+  must<HTMLButtonElement>(page, '.fmc-meta-submit').click();
+  await ctx.settle();
+  ctx.http.expectOne({ method: 'PATCH', url: 'api/contracts/3/' }).flush({ id: 3 });
+  await ctx.check('saved without the new rows in the answer: the list asks for a reload');
+}
+
+const ROWS_METADATA: FmcFormMetadata = {
+  actions: {
+    POST: {
+      scan: { type: 'file upload', label: '‹Scan›' },
+      contacts: {
+        type: 'field',
+        label: '‹Contacts›',
+        help_text: '‹Who gets it›',
+        child: {
+          type: 'nested object',
+          children: {
+            id: { type: 'integer', label: '‹Id›', read_only: true },
+            email: { type: 'email', label: '‹Email›' },
+          },
+        },
+      },
+    },
+  },
+};
+
+@Component({
+  imports: [FmcMetaForm],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  template: '<fmc-meta-form path="contracts/" [metadata]="metadata" [record]="record" />',
+})
+class RowsHost {
+  protected readonly metadata = ROWS_METADATA;
+  protected readonly record = { id: 3, contacts: [{ id: 31, email: '‹a@x.it›' }] };
+}
 
 export const metaFormScenarios: readonly Scenario[] = [metaForm];
 

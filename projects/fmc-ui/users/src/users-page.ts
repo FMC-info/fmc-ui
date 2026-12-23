@@ -21,7 +21,6 @@ import {
   type FmcCrudRowAction,
 } from '@fmc/ui/crud';
 import { FmcConfirmDialog } from '@fmc/ui/dialog';
-import { FmcToastService } from '@fmc/ui/feedback';
 import { FmcCrudApi } from '@fmc/ui/http';
 import { fmcTableFormat, type FmcRowActionEvent } from '@fmc/ui/table';
 import { FMC_USERS_TEXTS } from '@fmc/ui/texts';
@@ -38,7 +37,6 @@ import type { FmcCurrentUser, FmcUserRow, FmcUsersConfig } from './users-types';
 
 // U25/AU13/UI65 users panel on `fmc-crud-page`; one confirm dialog driven by the `pending` signal
 
-const TOAST_LIFE = 4000;
 const DISABLE = 'fmc-users-disable';
 const ENABLE = 'fmc-users-enable';
 const RESET = 'fmc-users-reset-password';
@@ -60,6 +58,7 @@ interface ConfirmView {
   header: string;
   message: string;
   confirmLabel: string;
+  confirmTip: string;
   danger: boolean;
 }
 
@@ -104,6 +103,7 @@ const OWN_PASSWORD_KINDS = new Set<Kind>(['delete', 'reset']);
       <fmc-crud-page
         [config]="crudConfig"
         [context]="context()"
+        [initialFilters]="initialFilters()"
         (saved)="onSaved($event)"
         (removeRequested)="ask('delete', $event)"
         (rowAction)="onRowAction($event)"
@@ -122,6 +122,9 @@ const OWN_PASSWORD_KINDS = new Set<Kind>(['delete', 'reset']);
       [confirmLabel]="view().confirmLabel"
       [cancelLabel]="texts.cancel"
       [closeLabel]="texts.close"
+      [confirmTip]="view().confirmTip"
+      [cancelTip]="texts.cancelTip"
+      [closeTip]="texts.closeTip"
       [danger]="view().danger"
       [busy]="busy()"
       [error]="error()"
@@ -130,7 +133,10 @@ const OWN_PASSWORD_KINDS = new Set<Kind>(['delete', 'reset']);
       (hidden)="restoreFocus()"
     >
       @if (asksOwnPassword()) {
-        <div class="fmc-users-own-password fmc-field">
+        <div
+          class="fmc-users-own-password fmc-field"
+          [class.fmc-field-invalid]="!!ownPasswordError()"
+        >
           <label class="fmc-field-label" [for]="ownPasswordId">{{ texts.ownPasswordLabel }}</label>
           <input
             [id]="ownPasswordId"
@@ -173,6 +179,8 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
   readonly config = input<FmcUsersConfig<T>>({});
   /** Context of every request, for projects that show errors themselves. */
   readonly context = input<HttpContext | null>(null);
+  /** U42: the filters the list opens with, from the address (as in `fmc-crud-page`). */
+  readonly initialFilters = input<Readonly<Record<string, unknown>> | null | undefined>(null);
 
   /** After a form save: the row, never with `temporary_password`. */
   readonly saved = output<T>();
@@ -180,7 +188,6 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
   readonly rowAction = output<FmcRowActionEvent<T>>();
 
   private readonly api = inject(FmcCrudApi);
-  private readonly toasts = inject(FmcToastService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly texts = inject(FMC_USERS_TEXTS);
@@ -204,6 +211,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
       {
         key: DISABLE,
         label: t.actionDisable,
+        tip: t.actionDisableTip,
         icon: 'person-dash',
         variant: 'warning',
         visible: (row) => row.is_active,
@@ -212,6 +220,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
       {
         key: ENABLE,
         label: t.actionEnable,
+        tip: t.actionEnableTip,
         icon: 'person-check',
         variant: 'success',
         visible: (row) => !row.is_active,
@@ -220,6 +229,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
       {
         key: RESET,
         label: t.actionResetPassword,
+        tip: t.actionResetPasswordTip,
         icon: 'key',
         disabledReason: (row) => restrictions(row).resetPassword,
       },
@@ -229,6 +239,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
             {
               key: MFA,
               label: t.actionMfaReset,
+              tip: t.actionMfaResetTip,
               icon: 'shield-lock',
               disabledReason: (row: T) => restrictions(row).mfaReset,
             },
@@ -242,6 +253,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
       path: this.path(),
       singular: t.singular,
       newLabel: t.newLabel,
+      newTip: t.newTip,
       columns: fmcUsersColumns(login, t, config.columns),
       filters: fmcUsersFilters(login, t, config),
       canCreate: config.canCreate !== false,
@@ -408,7 +420,8 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
     }
     this.pending.set(null);
     this.forgetOwnPassword();
-    this.toasts.add({ severity: 'success', summary: this.doneText(pending), life: TOAST_LIFE });
+    // U10: in the one message of the list, which clears it at the next action
+    this.crud()?.showOutcome({ severity: 'success', summary: this.doneText(pending) });
     this.crud()?.reload({ restoreFocus: true });
   }
 
@@ -474,7 +487,15 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
 
   private confirmView(pending: Pending<T> | null): ConfirmView {
     const t = this.texts;
-    if (!pending) return { header: '', message: '', confirmLabel: t.close, danger: false };
+    if (!pending) {
+      return {
+        header: '',
+        message: '',
+        confirmLabel: t.close,
+        confirmTip: t.closeTip,
+        danger: false,
+      };
+    }
     const values = { name: this.nameOf(pending.row), detail: pending.detail };
     const say = (template: string): string => fmcTableFormat(template, values);
     switch (pending.kind) {
@@ -483,6 +504,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
           header: say(t.disableTitle),
           message: say(t.disableMessage),
           confirmLabel: t.disableConfirm,
+          confirmTip: t.disableConfirmTip,
           danger: true,
         };
       case 'enable':
@@ -490,6 +512,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
           header: say(t.enableTitle),
           message: say(t.enableMessage),
           confirmLabel: t.enableConfirm,
+          confirmTip: t.enableConfirmTip,
           danger: false,
         };
       case 'delete':
@@ -498,6 +521,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
             header: say(t.tracesTitle),
             message: say(t.tracesDisabledMessage),
             confirmLabel: t.close,
+            confirmTip: t.closeTip,
             danger: false,
           };
         }
@@ -506,6 +530,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
             header: say(t.tracesTitle),
             message: say(t.tracesMessage),
             confirmLabel: t.disableConfirm,
+            confirmTip: t.disableConfirmTip,
             danger: true,
           };
         }
@@ -513,6 +538,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
           header: say(t.deleteTitle),
           message: say(t.deleteMessage),
           confirmLabel: t.deleteConfirm,
+          confirmTip: t.deleteConfirmTip,
           danger: true,
         };
       case 'reset':
@@ -521,6 +547,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
             header: say(t.resetLastResortTitle),
             message: say(t.resetLastResortMessage),
             confirmLabel: t.resetLastResortConfirm,
+            confirmTip: t.resetConfirmTip,
             danger: true,
           };
         }
@@ -528,6 +555,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
           header: say(t.resetTitle),
           message: say(t.resetMessage),
           confirmLabel: t.resetConfirm,
+          confirmTip: t.resetConfirmTip,
           danger: true,
         };
       case 'mfa':
@@ -535,6 +563,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
           header: say(t.mfaResetTitle),
           message: say(t.mfaResetMessage),
           confirmLabel: t.mfaResetConfirm,
+          confirmTip: t.mfaResetConfirmTip,
           danger: false,
         };
     }

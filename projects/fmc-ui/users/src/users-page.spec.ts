@@ -11,6 +11,7 @@ import { FMC_LOGIN_FIELD } from '@fmc/ui/auth';
 import { FmcCrudPage } from '@fmc/ui/crud';
 import { FmcToastService } from '@fmc/ui/feedback';
 import { FmcMetaForm, type FmcFormMetadata } from '@fmc/ui/meta-form';
+import { chooseOption, optionLabels } from '@fmc/ui/testing';
 import { FMC_USERS_TEXTS } from '@fmc/ui/texts';
 import { FmcTemporaryPassword } from './temporary-password';
 import { browserTraces, holdsSecret, MARKED_USERS_TEXTS } from './test-texts';
@@ -86,6 +87,7 @@ const refusal = (status: number) => ({ status, statusText: 'Refused' });
         [currentUser]="current()"
         [config]="config()"
         [context]="context()"
+        [initialFilters]="initialFilters()"
         (saved)="saved.push($event)"
         (rowAction)="actions.push([$event.action.key, $event.row.id])"
       />
@@ -97,6 +99,7 @@ class Host {
   readonly current = signal<FmcCurrentUser | null>(ME_SUPER);
   readonly config = signal<FmcUsersConfig<User>>({});
   readonly context = signal<HttpContext | null>(null);
+  readonly initialFilters = signal<Record<string, string> | null>(null);
   readonly saved: unknown[] = [];
   readonly actions: [string, number | string][] = [];
   readonly page = viewChild.required(FmcUsersPage);
@@ -107,6 +110,7 @@ interface Options {
   current?: FmcCurrentUser | null;
   config?: FmcUsersConfig<User>;
   context?: HttpContext;
+  initialFilters?: Record<string, string>;
 }
 
 describe('@fmc/ui/users, FmcUsersPage', () => {
@@ -153,6 +157,7 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
     host.current.set(options.current === undefined ? ME_SUPER : options.current);
     host.config.set(options.config ?? {});
     host.context.set(options.context ?? null);
+    host.initialFilters.set(options.initialFilters ?? null);
     document.body.appendChild(root());
     await settle();
   }
@@ -209,23 +214,18 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
     element.click();
     await settle();
   };
-  const choose = async (select: HTMLSelectElement, value: string) => {
-    select.value = value;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
-    await settle();
-  };
   const typeInto = async (input: HTMLInputElement, value: string) => {
     input.value = value;
     input.dispatchEvent(new Event('input', { bubbles: true }));
     await settle();
   };
-  /** Picks a select option by its text: the option value is its position. */
-  const pick = async (select: HTMLSelectElement, label: string) => {
-    const option = qa<HTMLOptionElement>('option', select).find((o) => text(o) === label)!;
-    await choose(select, option.value);
+  /** Picks a select option by its text. */
+  const pick = async (select: HTMLElement, label: string) => {
+    chooseOption(select, label);
+    await settle();
   };
-  const statusSelect = () => qa<HTMLSelectElement>('.fmc-crud-filters select')[0];
-  const emailSelect = () => qa<HTMLSelectElement>('.fmc-crud-filters select')[1];
+  const statusSelect = () => qa('.fmc-crud-filters [role="combobox"]')[0];
+  const emailSelect = () => qa('.fmc-crud-filters [role="combobox"]')[1];
   const newButton = () => q<HTMLButtonElement>('.fmc-crud-new');
 
   const openDialogs = () => qa<HTMLDialogElement>('dialog[open]');
@@ -526,23 +526,15 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       await open();
       const search = q<HTMLInputElement>('.fmc-crud-filters input[type="search"]');
       expect(search.getAttribute('placeholder')).toBe('«searchPlaceholder»');
-      const selects = qa<HTMLSelectElement>('.fmc-crud-filters select');
+      const selects = qa('.fmc-crud-filters [role="combobox"]');
       expect(selects).toHaveLength(2);
-      expect(qa('option', selects[0]).map((o) => text(o))).toEqual([
-        '«statusAny»',
-        '«active»',
-        '«disabled»',
-      ]);
-      expect(qa('option', selects[1]).map((o) => text(o))).toEqual([
-        '«emailAny»',
-        '«emailWithout»',
-        '«emailWith»',
-      ]);
+      expect(optionLabels(selects[0])).toEqual(['«statusAny»', '«active»', '«disabled»']);
+      expect(optionLabels(selects[1])).toEqual(['«emailAny»', '«emailWithout»', '«emailWith»']);
     });
 
     it('has no filter for the email when the email is the access field', async () => {
       await open({ login: 'email' });
-      expect(qa('.fmc-crud-filters select')).toHaveLength(1);
+      expect(qa('.fmc-crud-filters [role="combobox"]')).toHaveLength(1);
     });
 
     it('asks only the active ones with 1 and only the disabled with 0', async () => {
@@ -583,16 +575,23 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       });
     });
 
+    it('opens filtered with initialFilters, with one request (U42)', async () => {
+      await create({ initialFilters: { is_active: '0' } });
+      await answerList([BIANCHI], (r) => expect(r.request.params.get('is_active')).toBe('0'));
+      http.expectNone(isList);
+      expect(q<HTMLButtonElement>('.fmc-crud-reset-button').disabled).toBe(false);
+    });
+
     it('takes a filter away with false', async () => {
       await open({ config: { searchKey: false, activeKey: false, withoutEmailKey: false } });
-      expect(qa('.fmc-crud-filters input, .fmc-crud-filters select')).toHaveLength(0);
+      expect(qa('.fmc-crud-filters input, .fmc-crud-filters [role="combobox"]')).toHaveLength(0);
     });
 
     it('puts the filters of the project after the standard ones', async () => {
       await open({
         config: { filters: [{ key: 'company', label: 'Company', type: 'text' }] },
       });
-      expect(qa('.fmc-crud-filters input, .fmc-crud-filters select')).toHaveLength(4);
+      expect(qa('.fmc-crud-filters input, .fmc-crud-filters [role="combobox"]')).toHaveLength(4);
       const labels = qa('.fmc-crud-filters .fmc-field-label').map((label) => text(label));
       expect(labels.at(-1)).toContain('Company');
       expect(labels.slice(0, -1).join(' ')).not.toContain('Company');
@@ -1108,6 +1107,24 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       expect(toasts()).toEqual(['«disableDone»']);
       await answerList([ADMIN, { ...ROSSI, is_active: false }, BIANCHI, VERDI]);
       expect(cellsOf('rossi')[2]).toBe('«disabled»');
+    });
+
+    it('says it also at the head of the page, in the one message of the list', async () => {
+      await open();
+      await ask('rossi', '«actionDisable»');
+      await click(confirmButton());
+      http
+        .expectOne({ method: 'PATCH', url: 'api/users/2/' })
+        .flush({ ...ROSSI, is_active: false });
+      await settle();
+      const messages = qa('fmc-crud-page > fmc-message');
+      expect(messages).toHaveLength(1);
+      expect(text(messages[0])).toBe('«disableDone»');
+      expect(TestBed.inject(FmcToastService).messages()[0]).toMatchObject({ announce: false });
+      await answerList([ADMIN, { ...ROSSI, is_active: false }, BIANCHI, VERDI]);
+      await ask('bianchi', '«actionEnable»');
+      expect(text(q('fmc-crud-page > fmc-message'))).toBe('');
+      await click(cancelButton());
     });
 
     it('asks, without red, before enabling, and sends is_active true', async () => {
@@ -1699,7 +1716,10 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       await settle();
       await drainLists();
       // While the dialog is open the list changes (a filter) and the row is gone
+      const inDialog = document.activeElement as HTMLElement;
       await pick(statusSelect(), '«disabled»');
+      // The choice took the focus: jsdom does not make the page behind a modal dialog inert
+      inDialog.focus();
       await answerList([BIANCHI]);
       expect(trigger.isConnected).toBe(false);
       await click(passwordButton('«close»'));
@@ -1747,8 +1767,11 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
         q('.fmc-users-own-password-error', confirmDialog()!),
       );
       expect(document.activeElement).toBe(field);
+      // U34: the hook of the thick border and of the coloured label
+      expect(field.closest('.fmc-field')!.classList).toContain('fmc-field-invalid');
       await typeInto(field, OWN);
       expect(q('.fmc-users-own-password-error', confirmDialog()!)).toBeNull();
+      expect(field.closest('.fmc-field')!.classList).not.toContain('fmc-field-invalid');
       await click(confirmButton());
       http.expectOne(DELETE).flush(null, NO_CONTENT);
       await settle();

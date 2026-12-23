@@ -38,9 +38,6 @@ export interface FmcFormTexts {
   selectPlaceholder: string;
   /** Voce in fondo alla select facoltativa con default, per svuotarla. */
   clearOption: string;
-  /** Data in «anno e mese»: voce vuota e nome di ciascuna delle due select. */
-  month: string;
-  year: string;
   // Errori: `{min}` e `{max}` sono il limite, scritto nella lingua della pagina
   required: string;
   requiredSelect: string;
@@ -53,10 +50,76 @@ export interface FmcFormTexts {
   min: string;
   max: string;
   incompleteNumber: string;
+  // Amount field: `{max}` is the number of decimals allowed
+  tooManyDecimals: string;
+  tooManyDigits: string;
   incompleteDate: string;
   incompleteTime: string;
   minDate: string;
   maxDate: string;
+  // Date field with calendar. The three letters groups make the placeholder («dd/mm/yyyy»), in the
+  // order and with the separator of the language of the page
+  dayPlaceholder: string;
+  monthPlaceholder: string;
+  yearPlaceholder: string;
+  /** Name of the calendar button; `{label}` is the label of the field. */
+  chooseDate: string;
+  /** The same with a date in the field; `{date}` is that date in words. */
+  changeDate: string;
+  /** Name of the calendar panel; `{label}` is the label of the field. */
+  calendarLabel: string;
+  previousMonth: string;
+  nextMonth: string;
+  previousYear: string;
+  nextYear: string;
+  today: string;
+  clearDate: string;
+  calendarLoadError: string;
+  shortYearDate: string;
+  noSuchDate: string;
+  // Month and year: the same field, with a panel of the twelve months. `{label}` and `{date}` as above
+  chooseMonth: string;
+  changeMonth: string;
+  thisMonth: string;
+  // Date and time: the end of the placeholder, the two spinbuttons and the button that closes
+  timePlaceholder: string;
+  missingTime: string;
+  noSuchTime: string;
+  hours: string;
+  minutes: string;
+  increaseHours: string;
+  decreaseHours: string;
+  increaseMinutes: string;
+  decreaseMinutes: string;
+  done: string;
+  // Range of dates
+  rangeFrom: string;
+  rangeTo: string;
+  dateRange: string;
+  requiredRange: string;
+  // Suggestions of the buttons (U41): what each one does, never its name again
+  showPasswordTip: string;
+  hidePasswordTip: string;
+  selectAllTip: string;
+  deselectAllTip: string;
+  chooseFileTip: string;
+  removeFileTip: string;
+  undoRemoveFileTip: string;
+  /** Of the button of the date field, and of the month field. */
+  calendarTip: string;
+  monthPanelTip: string;
+  previousMonthTip: string;
+  nextMonthTip: string;
+  previousYearTip: string;
+  nextYearTip: string;
+  todayTip: string;
+  thisMonthTip: string;
+  clearDateTip: string;
+  doneTip: string;
+  increaseHoursTip: string;
+  decreaseHoursTip: string;
+  increaseMinutesTip: string;
+  decreaseMinutesTip: string;
 }
 
 export const FMC_FORM_TEXTS_EN: FmcFormTexts = {
@@ -81,8 +144,6 @@ export const FMC_FORM_TEXTS_EN: FmcFormTexts = {
   moreInfo: 'More information about {label}',
   selectPlaceholder: 'Select…',
   clearOption: '—',
-  month: 'Month',
-  year: 'Year',
   required: 'This field is required.',
   requiredSelect: 'Choose an option.',
   requiredCheckbox: 'Check this box to continue.',
@@ -94,10 +155,65 @@ export const FMC_FORM_TEXTS_EN: FmcFormTexts = {
   min: 'Enter a value of at least {min}.',
   max: 'Enter a value of at most {max}.',
   incompleteNumber: 'Enter a valid number.',
+  tooManyDecimals: 'Use at most {max} decimal places.',
+  tooManyDigits: 'This number has too many digits.',
   incompleteDate: 'Enter a complete date.',
   incompleteTime: 'Enter a complete time.',
   minDate: 'Enter a date from {min} onwards.',
   maxDate: 'Enter a date up to {max}.',
+  dayPlaceholder: 'dd',
+  monthPlaceholder: 'mm',
+  yearPlaceholder: 'yyyy',
+  chooseDate: 'Choose date: {label}',
+  changeDate: 'Change date: {label}, {date} selected',
+  calendarLabel: 'Calendar: {label}',
+  previousMonth: 'Previous month',
+  nextMonth: 'Next month',
+  previousYear: 'Previous year',
+  nextYear: 'Next year',
+  today: 'Today',
+  clearDate: 'Clear',
+  calendarLoadError: 'The calendar could not be loaded.',
+  shortYearDate: 'Write the year with four digits.',
+  noSuchDate: 'This date does not exist.',
+  chooseMonth: 'Choose month: {label}',
+  changeMonth: 'Change month: {label}, {date} selected',
+  thisMonth: 'This month',
+  timePlaceholder: 'hh:mm',
+  missingTime: 'Add the time, as hh:mm.',
+  noSuchTime: 'This time does not exist.',
+  hours: 'Hours',
+  minutes: 'Minutes',
+  increaseHours: 'Increase hours',
+  decreaseHours: 'Decrease hours',
+  increaseMinutes: 'Increase minutes',
+  decreaseMinutes: 'Decrease minutes',
+  done: 'Done',
+  rangeFrom: 'From',
+  rangeTo: 'To',
+  dateRange: 'The start is after the end.',
+  requiredRange: 'Enter both dates.',
+  showPasswordTip: 'Lets you read the characters you have typed.',
+  hidePasswordTip: 'Covers the characters again, so nobody can read them.',
+  selectAllTip: 'Ticks every choice of this group.',
+  deselectAllTip: 'Unticks every choice of this group.',
+  chooseFileTip: 'Opens the files of your device to pick one.',
+  removeFileTip: 'Marks the saved file to be deleted when you save.',
+  undoRemoveFileTip: 'Keeps the saved file, as it was.',
+  calendarTip: 'Opens a calendar to pick the day.',
+  monthPanelTip: 'Opens a list of months to pick one.',
+  previousMonthTip: 'Shows the month before the one on screen.',
+  nextMonthTip: 'Shows the month after the one on screen.',
+  previousYearTip: 'Goes one year back.',
+  nextYearTip: 'Goes one year forward.',
+  todayTip: 'Puts the date of today in the field.',
+  thisMonthTip: 'Puts the current month in the field.',
+  clearDateTip: 'Empties the field.',
+  doneTip: 'Keeps the date and time chosen and closes the calendar.',
+  increaseHoursTip: 'Moves the time one hour later.',
+  decreaseHoursTip: 'Moves the time one hour earlier.',
+  increaseMinutesTip: 'Moves the time forward to the next five minutes.',
+  decreaseMinutesTip: 'Moves the time back to the five minutes before.',
 };
 
 export const FMC_FORM_TEXTS = new InjectionToken<FmcFormTexts>('FMC_FORM_TEXTS', {

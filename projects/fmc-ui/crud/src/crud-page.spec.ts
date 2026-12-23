@@ -6,9 +6,10 @@ import {
 } from '@angular/common/http/testing';
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { FmcToastService } from '@fmc/ui/feedback';
-import { FmcConflicts, FmcFormSection, type FmcFormMetadata } from '@fmc/ui/meta-form';
+import { FmcToast, FmcToastService } from '@fmc/ui/feedback';
+import { FmcConflicts, FmcFormRows, FmcFormSection, type FmcFormMetadata } from '@fmc/ui/meta-form';
 import { FmcCell, FmcRowDetail, type FmcRowActionEvent } from '@fmc/ui/table';
+import { chooseOption, optionLabels, setDateField } from '@fmc/ui/testing';
 import { FmcCrudPage } from './crud-page';
 import type { FmcCrudConfig } from './crud-types';
 
@@ -80,7 +81,7 @@ const CONFIG: FmcCrudConfig<Row> = {
 };
 
 @Component({
-  imports: [FmcCrudPage, FmcCell, FmcRowDetail, FmcFormSection, FmcConflicts],
+  imports: [FmcCrudPage, FmcCell, FmcRowDetail, FmcFormSection, FmcConflicts, FmcFormRows],
   changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <fmc-crud-page
@@ -110,6 +111,21 @@ const CONFIG: FmcCrudConfig<Row> = {
             <li>{{ c.client }}</li>
           }
         </ul>
+      </ng-template>
+      <ng-template
+        fmcFormRows="contacts"
+        let-rows
+        let-error="error"
+        let-add="add"
+        let-remove="remove"
+      >
+        @for (row of rows.controls; track row; let i = $index) {
+          <div class="own-row" data-fmc-row>
+            <span class="own-error">{{ error('[' + i + '].email') }}</span>
+            <button type="button" class="own-remove" (click)="remove(i)">-</button>
+          </div>
+        }
+        <button type="button" class="own-add" (click)="add()">+</button>
       </ng-template>
     </fmc-crud-page>
   `,
@@ -182,7 +198,12 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
     element.click();
     await settle();
   };
-  const choose = async (select: HTMLSelectElement, value: string) => {
+  const choose = async (select: HTMLElement, label: string) => {
+    chooseOption(select, label);
+    await settle();
+  };
+  // The paginator keeps the native select
+  const chooseSize = async (select: HTMLSelectElement, value: string) => {
     select.value = value;
     select.dispatchEvent(new Event('change', { bubbles: true }));
     await settle();
@@ -192,7 +213,7 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
     input.dispatchEvent(new Event('input', { bubbles: true }));
     await settle();
   };
-  const statusSelect = () => q<HTMLSelectElement>('.fmc-crud-filters select');
+  const statusSelect = () => q<HTMLButtonElement>('.fmc-crud-filters [role="combobox"]');
   const searchInput = () => q<HTMLInputElement>('.fmc-crud-filters input');
   const toasts = () =>
     TestBed.inject(FmcToastService)
@@ -245,7 +266,7 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       await settle();
       expect(bodyRows()).toHaveLength(2);
       // il filtro parte già scelto
-      expect(statusSelect().selectedOptions[0].textContent?.trim()).toBe('Active');
+      expect(statusSelect().textContent?.trim()).toBe('Active');
     });
 
     it('has a heading, the subtitle and the new button, and names the table after the title', async () => {
@@ -317,11 +338,11 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
 
     it('drops the answer of a request that was overtaken (A18)', async () => {
       await open();
-      await choose(statusSelect(), '1');
+      await choose(statusSelect(), 'Closed');
       // La richiesta nuova sostituisce la vecchia: nel frattempo non ce n'è una sola in volo
       const slow = listRequest();
       expect(param(slow, 'status')).toBe('C');
-      await choose(statusSelect(), '0');
+      await choose(statusSelect(), 'Active');
       expect(slow.cancelled).toBe(true);
       const fast = listRequest();
       expect(param(fast, 'status')).toBe('A');
@@ -333,7 +354,7 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
 
     it('reloads on demand with the same filters', async () => {
       await open();
-      await choose(statusSelect(), '1');
+      await choose(statusSelect(), 'Closed');
       await answer([row(2, 'Bianchi', 'C')]);
       const page = fixture.debugElement.children[0].componentInstance as FmcCrudPage<Row>;
       page.reload();
@@ -368,7 +389,7 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       expect(param(third, 'page')).toBe('3');
       third.flush({ count: 60, results: ROWS });
       await settle();
-      await choose(statusSelect(), '1');
+      await choose(statusSelect(), 'Closed');
       const request = listRequest();
       expect(param(request, 'page')).toBe('1');
       expect(param(request, 'status')).toBe('C');
@@ -380,7 +401,7 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       await open(ROWS, 60);
       await click(button('Page 2'));
       await answer(ROWS, 60);
-      await choose(q<HTMLSelectElement>('fmc-paginator select'), '50');
+      await chooseSize(q<HTMLSelectElement>('fmc-paginator select'), '50');
       const request = listRequest();
       expect(param(request, 'page')).toBe('1');
       expect(param(request, 'page_size')).toBe('50');
@@ -460,21 +481,203 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       await answer();
       expect(searchInput().getAttribute('placeholder')).toBe('e.g. Ros*');
       const select = statusSelect();
-      expect([...select.options].map((o) => o.textContent?.trim())).toEqual([
-        'Anyone',
-        'Alfa',
-        'Beta',
-      ]);
-      expect(qa('.fmc-crud-filters input[type="date"]')).toHaveLength(1);
-      expect(qa('.fmc-crud-filters input[type="datetime-local"]')).toHaveLength(2);
+      expect(optionLabels(select)).toEqual(['Anyone', 'Alfa', 'Beta']);
+      // The single date and the two ends of the range, all the text field of the package
+      expect(qa('.fmc-crud-filters input.fmc-date-input')).toHaveLength(3);
+      expect(qa('.fmc-crud-filters fmc-date-range-field input.fmc-date-input')).toHaveLength(2);
       const labels = qa('.fmc-crud-filters .fmc-field-label').map((l) => l.textContent?.trim());
       expect(labels).toContain('When (from)');
       expect(labels).toContain('When (to)');
-      await choose(select, '1');
+      await choose(select, 'Beta');
       const request = listRequest();
       expect(param(request, 'admin')).toBe('6');
       request.flush({ count: 0, results: [] });
       await settle();
+    });
+
+    it('asks the list again only when the date of a filter changes, with its ISO value', async () => {
+      await create((h) =>
+        h.config.set({ ...CONFIG, filters: [{ key: 'day', label: 'Day', type: 'date' }] }),
+      );
+      await answer();
+      const day = q<HTMLInputElement>('.fmc-crud-filters input.fmc-date-input');
+      // A half written date changes nothing: no request (http.verify would find it)
+      for (const half of ['5', '5/', '5/3/20']) setDateField(day, half);
+      await settle();
+      http.expectNone((r) => r.method === 'GET' && r.url === 'api/clients/');
+      setDateField(day, '2026-03-05');
+      await settle();
+      const request = listRequest();
+      expect(param(request, 'day')).toBe('2026-03-05');
+      request.flush({ count: 0, results: [] });
+      await settle();
+    });
+  });
+
+  describe('date filters (U31)', () => {
+    const range = (type: 'date-range' | 'datetime-range') => ({
+      ...CONFIG,
+      filters: [
+        { key: 'date_from', keyTo: 'date_to', label: 'When', type },
+        { key: 'search', label: 'Search' },
+      ],
+    });
+    const from = () => q<HTMLInputElement>('[data-fmc-range="from"] input.fmc-date-input');
+    const to = () => q<HTMLInputElement>('[data-fmc-range="to"] input.fmc-date-input');
+    const resetButton = () => q<HTMLButtonElement>('.fmc-crud-reset-button');
+    const write = async (input: HTMLInputElement, value: string | null) => {
+      setDateField(input, value);
+      await settle();
+    };
+    const openWith = async (config: FmcCrudConfig<Row>) => {
+      await create((h) => h.config.set(config));
+      await answer();
+    };
+    const sent = async () => {
+      const request = listRequest();
+      const params = Object.fromEntries(
+        request.request.params.keys().map((key) => [key, request.request.params.get(key)]),
+      );
+      request.flush({ count: 0, results: [] });
+      await settle();
+      delete params['page'];
+      delete params['page_size'];
+      return params;
+    };
+    const nothingSent = () =>
+      http.expectNone((r) => r.method === 'GET' && r.url === 'api/clients/');
+
+    it('keeps the query of datetime-range: the two ends with their time', async () => {
+      await openWith(range('datetime-range'));
+      // No locale here: the fields read the American format
+      await write(from(), '3/5/2026 10:30');
+      expect(await sent()).toEqual({ date_from: '2026-03-05T10:30' });
+      await write(to(), '2026-03-06T18:00');
+      expect(await sent()).toEqual({
+        date_from: '2026-03-05T10:30',
+        date_to: '2026-03-06T18:00',
+      });
+      expect(qa('.fmc-crud-filters .fmc-field-label').map((l) => l.textContent?.trim())).toEqual(
+        expect.arrayContaining(['When (from)', 'When (to)']),
+      );
+    });
+
+    it('sends the two days of a date-range', async () => {
+      await openWith(range('date-range'));
+      await write(from(), '3/5/2026');
+      expect(await sent()).toEqual({ date_from: '2026-03-05' });
+      await write(to(), '3/6/2026');
+      expect(await sent()).toEqual({ date_from: '2026-03-05', date_to: '2026-03-06' });
+    });
+
+    it('asks nothing while the range is wrong, also when another filter changes', async () => {
+      await openWith(range('date-range'));
+      await write(from(), '3/20/2026');
+      await sent();
+      await write(to(), '3/5/2026');
+      nothingSent();
+      expect(q('.fmc-crud-filters .fmc-field-error')).toBeNull();
+      await typeInto(q<HTMLInputElement>('input.fmc-input:not(.fmc-date-input)'), 'ros');
+      await wait(450);
+      await settle();
+      // The search goes, the range stays the one last asked
+      expect(await sent()).toEqual({ date_from: '2026-03-20', search: 'ros' });
+      await write(to(), '3/25/2026');
+      expect(await sent()).toEqual({
+        date_from: '2026-03-20',
+        date_to: '2026-03-25',
+        search: 'ros',
+      });
+    });
+
+    it('asks nothing with an end half written, and asks again once it is emptied', async () => {
+      await openWith(range('date-range'));
+      await write(from(), '3/5/2026');
+      await sent();
+      await write(to(), '3/6/2026');
+      await sent();
+      await write(to(), '3/6/202');
+      nothingSent();
+      await write(to(), '');
+      expect(await sent()).toEqual({ date_from: '2026-03-05' });
+    });
+
+    for (const type of ['date', 'date-range', 'datetime-range'] as const) {
+      it(`keeps the last day of a «${type}» filter alone while it is corrected`, async () => {
+        const value = type === 'datetime-range' ? '2026-03-05T10:00' : '2026-03-05';
+        const written = type === 'datetime-range' ? '3/5/2026 10:00' : '3/5/2026';
+        await openWith({
+          ...CONFIG,
+          filters: [
+            { key: 'day', label: 'Day', type },
+            { key: 'search', label: 'Search' },
+          ],
+        });
+        const day = () => q<HTMLInputElement>('.fmc-crud-filters input.fmc-date-input');
+        await write(day(), written);
+        expect(await sent()).toEqual({ day: value });
+        await write(day(), '3/5/202');
+        nothingSent();
+        await typeInto(q<HTMLInputElement>('input.fmc-input:not(.fmc-date-input)'), 'ros');
+        await wait(450);
+        await settle();
+        expect(await sent()).toEqual({ day: value, search: 'ros' });
+        // Emptied for real: no day
+        await write(day(), '');
+        expect(await sent()).toEqual({ search: 'ros' });
+      });
+    }
+
+    it('turns Reset on for a half written date of an empty filter, and empties it', async () => {
+      await openWith({ ...CONFIG, filters: [{ key: 'day', label: 'Day', type: 'date' }] });
+      const day = () => q<HTMLInputElement>('.fmc-crud-filters input.fmc-date-input');
+      await write(day(), '5/3');
+      nothingSent();
+      expect(resetButton().disabled).toBe(false);
+      await click(resetButton());
+      expect(day().value).toBe('');
+      expect(resetButton().disabled).toBe(true);
+      // The values did not change: no new request
+      nothingSent();
+    });
+
+    it('does the same for a half written end of a range, and puts a range back', async () => {
+      await openWith(range('date-range'));
+      await write(to(), '5/3');
+      nothingSent();
+      expect(resetButton().disabled).toBe(false);
+      await click(resetButton());
+      expect(to().value).toBe('');
+      expect(resetButton().disabled).toBe(true);
+      nothingSent();
+
+      await write(from(), '3/5/2026');
+      await sent();
+      await write(to(), '1/1');
+      await click(resetButton());
+      expect(await sent()).toEqual({});
+      expect(from().value).toBe('');
+      expect(to().value).toBe('');
+    });
+
+    it('starts a range from the default filters and goes back to them', async () => {
+      await create((h) =>
+        h.config.set({
+          ...range('date-range'),
+          defaultFilters: { date_from: '2026-01-01', date_to: '2026-01-31' },
+        }),
+      );
+      expect(await sent()).toEqual({ date_from: '2026-01-01', date_to: '2026-01-31' });
+      // jsdom here runs without a locale: the format is the American one
+      expect(from().value).toBe('01/01/2026');
+      expect(to().value).toBe('01/31/2026');
+      expect(resetButton().disabled).toBe(true);
+      await write(from(), '2026-01-10');
+      await sent();
+      await click(resetButton());
+      expect(await sent()).toEqual({ date_from: '2026-01-01', date_to: '2026-01-31' });
+      expect(from().value).toBe('01/01/2026');
+      expect(to().value).toBe('01/31/2026');
     });
   });
 
@@ -553,7 +756,7 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       await answer();
       // I filtri di partenza non sono «filtri da togliere»
       expect(resetButton().disabled).toBe(true);
-      await choose(statusSelect(), '1');
+      await choose(statusSelect(), 'Closed');
       await answer();
       expect(resetButton().disabled).toBe(false);
       expect(q('.fmc-crud-reset').hasAttribute('data-tip')).toBe(false);
@@ -565,7 +768,7 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       expect(param(request, 'page')).toBe('1');
       request.flush({ count: 2, results: ROWS });
       await settle();
-      expect(statusSelect().selectedOptions[0].textContent?.trim()).toBe('Active');
+      expect(statusSelect().textContent?.trim()).toBe('Active');
       expect(resetButton().disabled).toBe(true);
     });
 
@@ -716,7 +919,9 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       await settle();
       expect(formDialog().hasAttribute('open')).toBe(true);
       expect(text('.fmc-form-dialog .fmc-field-error')).toContain('Already used.');
-      expect(toasts()).toEqual([]);
+      // The refusal has its visual toast, never the one of a save (U10)
+      const shown = TestBed.inject(FmcToastService).messages();
+      expect(shown.map((m) => [m.severity, m.announce])).toEqual([['error', false]]);
     });
 
     it('closes at once with Esc when nothing was written', async () => {
@@ -764,6 +969,31 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       expect(host.events.copy).toEqual([ROWS[0]]);
       http.expectNone({ method: 'OPTIONS', url: 'api/clients/' });
       expect(formDialog().hasAttribute('open')).toBe(false);
+    });
+
+    it('takes the suggestions of the configuration, else those of the texts (U41)', async () => {
+      const tipOf = (selector: string) => q(selector).getAttribute('aria-description');
+      await open();
+      expect(tipOf('.fmc-crud-new')).toBe('Opens an empty form to add an item to the list.');
+      await click(button('Reset access', bodyRows()[0]));
+      expect(tipOf('.fmc-confirm-dialog-confirm')).toBe('Goes ahead with what this window asks.');
+      await click(q('.fmc-confirm-dialog-cancel'));
+
+      const [reset, ...others] = CONFIG.rowActions!;
+      host.config.set({
+        ...CONFIG,
+        newTip: 'Opens the sheet of a new client.',
+        rowActions: [
+          { ...reset, confirm: { ...reset.confirm!, confirmTip: 'Signs the client out.' } },
+          ...others,
+        ],
+      });
+      await settle();
+      lists().forEach((request) => request.flush({ count: ROWS.length, results: ROWS }));
+      await settle();
+      expect(tipOf('.fmc-crud-new')).toBe('Opens the sheet of a new client.');
+      await click(button('Reset access', bodyRows()[0]));
+      expect(tipOf('.fmc-confirm-dialog-confirm')).toBe('Signs the client out.');
     });
 
     it('hides new, edit and delete when the config turns them off', async () => {
@@ -847,6 +1077,37 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       expect(page.unsavedChanges()).toBe(false);
     });
 
+    it('hands the rows of a list to the `fmcFormRows` template of the page (U33)', async () => {
+      await open();
+      await click(q('.fmc-crud-new'));
+      optionsRequest().flush({
+        actions: {
+          POST: {
+            contacts: {
+              type: 'field',
+              label: 'Contacts',
+              child: {
+                type: 'nested object',
+                children: { email: { type: 'email', label: 'Email' } },
+              },
+            },
+          },
+        },
+      });
+      await settle();
+      await click(q('.own-add'));
+      await click(q('.own-add'));
+      expect(qa('.own-row')).toHaveLength(2);
+      await click(q('.fmc-meta-submit'));
+      http
+        .expectOne({ method: 'POST', url: 'api/clients/' })
+        .flush({ contacts: [{}, { email: ['Taken.'] }] }, { status: 400, statusText: 'Bad' });
+      await settle();
+      expect(qa('.own-error').map((e) => e.textContent)).toEqual(['', 'Taken.']);
+      await click(q('.own-remove'));
+      expect(qa('.own-error').map((e) => e.textContent)).toEqual(['Taken.']);
+    });
+
     it('puts the own content of a section of the page inside the form', async () => {
       await open();
       await click(q('.fmc-crud-new'));
@@ -905,7 +1166,7 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       expect(alert.getAttribute('role')).toBe('alert');
       expect(alert.textContent).toContain('3 activities are linked.');
       expect(q<HTMLButtonElement>('.fmc-confirm-dialog-confirm').disabled).toBe(false);
-      expect(toasts()).toEqual([]);
+      expect(toasts()).toEqual(['It cannot be deleted: 3 activities are linked.']);
       expect(host.events.removed).toEqual([]);
       http.expectNone((r) => r.method === 'GET' && r.url === 'api/clients/');
     });
@@ -1034,7 +1295,7 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       await settle();
       expect(confirmDialog().hasAttribute('open')).toBe(true);
       expect(q('.fmc-confirm-dialog-error').textContent).toContain('You cannot reset yourself.');
-      expect(toasts()).toEqual([]);
+      expect(toasts()).toEqual(['You cannot reset yourself.']);
     });
 
     it('POSTs at once an action without confirmation, and tells a failure with a toast', async () => {
@@ -1263,6 +1524,125 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
     });
   });
 
+  describe('the outcome of an action (U10)', () => {
+    const head = () => q('fmc-crud-page > fmc-message');
+    const headText = () => (head()?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const silent = () =>
+      TestBed.inject(FmcToastService)
+        .messages()
+        .map((m) => [m.summary, (m as { announce?: boolean }).announce ?? true]);
+    const save = async () => {
+      await click(q('.fmc-crud-new'));
+      http.expectOne({ method: 'OPTIONS', url: 'api/clients/' }).flush(META);
+      await settle();
+      await typeInto(q<HTMLInputElement>('fmc-meta-form [id$="-name"]'), 'Verdi');
+      await click(q('.fmc-meta-submit'));
+      http.expectOne({ method: 'POST', url: 'api/clients/' }).flush({ id: 3, name: 'Verdi' });
+      await settle();
+      await answer();
+    };
+
+    it('says a save in the head of the page and with a toast, announced once', async () => {
+      await open();
+      await save();
+      expect(headText()).toBe('Saved.');
+      expect(head().querySelector('[role="status"]')!.textContent).toContain('Saved.');
+      // The message is the one announced: the toast with the same words is only visual
+      expect(silent()).toEqual([['Saved.', false]]);
+      // The form inside the window says nothing of its own
+      expect(qa('fmc-meta-form fmc-message').map((m) => m.textContent!.trim())).not.toContain(
+        'Saved.',
+      );
+    });
+
+    it('drops the success at the next action, and keeps an error until then', async () => {
+      await open();
+      await save();
+      await click(button('Ping', bodyRows()[0]));
+      expect(headText()).toBe('');
+      http
+        .expectOne({ method: 'POST', url: 'api/clients/1/ping/' })
+        .flush({ detail: 'No way.' }, { status: 400, statusText: 'Bad request' });
+      await settle();
+      expect(head().querySelector('[role="alert"]')!.textContent).toContain('No way.');
+      TestBed.inject(FmcToastService).clear();
+      await settle();
+      expect(headText()).toBe('No way.');
+      await click(button('Delete', bodyRows()[0]));
+      expect(headText()).toBe('');
+      await click(q('.fmc-confirm-dialog-cancel'));
+    });
+
+    it('keeps the message through a sort, a filter or a change of page', async () => {
+      await open(ROWS, 100);
+      await click(button('Ping', bodyRows()[0]));
+      http.expectOne({ method: 'POST', url: 'api/clients/1/ping/' }).flush({});
+      await settle();
+      await answer(ROWS, 100);
+      await choose(statusSelect(), 'Active');
+      await answer(ROWS, 100);
+      expect(headText()).toBe('Done.');
+    });
+
+    it('closes the message with its X and puts the focus on «New»', async () => {
+      await open();
+      await save();
+      const close = head().querySelector<HTMLButtonElement>('button[aria-label="Close"]')!;
+      close.focus();
+      await click(close);
+      expect(headText()).toBe('');
+      expect(document.activeElement).toBe(q('.fmc-crud-new'));
+    });
+
+    it('keeps the box of a list that cannot be loaded, with a visual toast', async () => {
+      await create();
+      listRequest().flush('boom', { status: 500, statusText: 'Server error' });
+      await settle();
+      expect(q('.fmc-crud-error').textContent).toContain('The list could not be loaded.');
+      expect(silent()).toEqual([['The list could not be loaded.', false]]);
+      // Not twice in the page
+      expect(headText()).toBe('');
+    });
+
+    it('says the refusal of a confirmation in its window and with a visual toast', async () => {
+      await open();
+      await click(button('Delete', bodyRows()[0]));
+      await click(q('.fmc-confirm-dialog-confirm'));
+      http
+        .expectOne({ method: 'DELETE', url: 'api/clients/1/' })
+        .flush({ detail: 'Linked.' }, { status: 400, statusText: 'Bad request' });
+      await settle();
+      expect(head()).not.toBeNull();
+      expect(headText()).toBe('');
+      expect(silent()).toEqual([['Linked.', false]]);
+    });
+
+    it('announces the outcome once, with the toast container in the page', async () => {
+      const toast = TestBed.createComponent(FmcToast);
+      document.body.appendChild(toast.nativeElement);
+      try {
+        await open();
+        await save();
+        await toast.whenStable();
+        const announced = Array.from(
+          document.querySelectorAll('[role="status"], [role="alert"], [aria-live]'),
+        )
+          .flatMap((region) => Array.from(region.querySelectorAll('p')))
+          .filter((p) => !p.closest('[aria-hidden="true"]') && p.textContent!.includes('Saved.'));
+        expect(new Set(announced).size).toBe(1);
+        expect((toast.nativeElement as HTMLElement).textContent).toContain('Saved.');
+      } finally {
+        toast.nativeElement.remove();
+      }
+    });
+
+    it('puts the message at the head of an embedded list', async () => {
+      await create((h) => h.config.set({ ...CONFIG, embedded: true }));
+      await answer();
+      expect(q('fmc-crud-page').firstElementChild!.tagName).toBe('FMC-MESSAGE');
+    });
+  });
+
   describe('details of a row (canView)', () => {
     it('opens a read-only window with the columns as the table writes them', async () => {
       await create((h) => h.config.set({ ...CONFIG, canView: true }));
@@ -1277,6 +1657,32 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       expect(pairs[1]).toEqual(['Status', 'A']);
       // il file non si ripete nel dettaglio
       expect(pairs.map((p) => p[0])).not.toContain('File');
+    });
+
+    it('says who and when at its end, without repeating it among the rows (U40)', async () => {
+      const columns: FmcCrudConfig<Row>['columns'] = [
+        { key: 'name', label: 'Name' },
+        { key: 'created_by', label: 'Author' },
+        { key: 'created_at', label: 'Made on', type: 'datetime' },
+        // An id is not a name: the stamp leaves it to the columns
+        { key: 'updated_by', label: 'Editor id' },
+      ];
+      await create((h) => h.config.set({ ...CONFIG, canView: true, columns }));
+      await answer([
+        {
+          ...ROWS[0],
+          created_by: 'anna',
+          created_at: '2026-03-05T10:30:00',
+          updated_by: 7,
+        } as unknown as Row,
+      ]);
+      await click(button('View', bodyRows()[0]));
+      expect(text('fmc-crud-page > fmc-dialog fmc-record-stamp')).toContain('Created by anna on');
+      expect(text('fmc-crud-page > fmc-dialog fmc-record-stamp')).not.toContain('Updated');
+      expect(qa('.fmc-crud-detail-item dt').map((dt) => dt.textContent!.trim())).toEqual([
+        'Name',
+        'Editor id',
+      ]);
     });
   });
 });

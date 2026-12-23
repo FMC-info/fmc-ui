@@ -14,12 +14,14 @@ import * as metaForm from '@fmc/ui/meta-form';
 import * as mfa from '@fmc/ui/mfa';
 import * as openingHours from '@fmc/ui/opening-hours';
 import * as paginator from '@fmc/ui/paginator';
+import * as record from '@fmc/ui/record';
 import * as reorder from '@fmc/ui/reorder';
 import * as settings from '@fmc/ui/settings';
 import * as table from '@fmc/ui/table';
 import * as tabs from '@fmc/ui/tabs';
 import * as testing from '@fmc/ui/testing';
 import * as texts from '@fmc/ui/texts';
+import * as tooltip from '@fmc/ui/tooltip';
 import * as unsavedChanges from '@fmc/ui/unsaved-changes';
 import * as users from '@fmc/ui/users';
 import type { EntryPointModule } from './marked-texts';
@@ -42,12 +44,14 @@ export const ENTRY_POINT_MODULES: Readonly<Record<string, EntryPointModule>> = {
   mfa,
   'opening-hours': openingHours,
   paginator,
+  record,
   reorder,
   settings,
   table,
   tabs,
   testing,
   texts,
+  tooltip,
   'unsaved-changes': unsavedChanges,
   users,
 };

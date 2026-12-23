@@ -496,6 +496,16 @@ describe('FmcMfaManage', () => {
     await settle(fixture);
     expect(add).toHaveBeenCalledWith(expect.objectContaining({ severity: 'success' }));
     expect(el(fixture).textContent).toContain('No passkeys.');
+    // Also at the head of the section; the toast is then only visual
+    expect(el(fixture).querySelector('section > fmc-message')!.textContent!.trim()).not.toBe('');
+    expect(add).toHaveBeenCalledWith(expect.objectContaining({ announce: false }));
+  });
+
+  it('names «Remove» of a passkey with the word order of the texts (removeNamed)', async () => {
+    await create();
+    fixture.componentRef.setInput('texts', { removeNamed: '{name}: remove it' });
+    await settle(fixture);
+    expect(el(fixture).querySelector('[aria-label="Portatile: remove it"]')).not.toBeNull();
   });
 
   it('shows the refusal of the backend for the last method', async () => {

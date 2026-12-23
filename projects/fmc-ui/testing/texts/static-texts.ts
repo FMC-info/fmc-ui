@@ -47,6 +47,12 @@ export const TEXT_ATTRIBUTE_NAMES: ReadonlySet<string> = new Set([
   'emptyLabel',
   'closeLabel',
   'message',
+  // Suggestions of the buttons (U41)
+  'fmcTip',
+  'closeTip',
+  'confirmTip',
+  'cancelTip',
+  'submitTip',
 ]);
 
 export interface StaticFinding {
@@ -187,8 +193,13 @@ export const TECHNICAL_INPUTS: Readonly<Record<string, { value: string; why: str
   'FmcDialog.width': { value: 'min(520px, 96vw)', why: 'CSS width' },
   'FmcDialog.placement': { value: 'center', why: 'where the panel sits, a layout keyword' },
   'FmcDrawer.width': { value: 'min(300px, 85vw)', why: 'CSS width' },
+  'FmcFloatingPanel.align': { value: 'start', why: 'side of the anchor, a layout keyword' },
+  'FmcFloatingPanel.matchWidth': { value: 'min', why: 'how wide the panel is, a layout keyword' },
+  'FmcFloatingPanel.placement': { value: 'below', why: 'side of the anchor, a layout keyword' },
   'FmcFormDialog.width': { value: 'min(960px, 96vw)', why: 'CSS width' },
+  'FmcTip.fmcTipPlacement': { value: 'above', why: 'side of the button, a layout keyword' },
   'FmcToast.top': { value: '16px', why: 'CSS distance from the top' },
+  'FmcMessage.severity': { value: 'info', why: 'severity keyword, a colour and an icon' },
   'FmcDateField.mode': { value: 'date', why: 'kind of control, not shown' },
   'FmcNumberField.step': { value: 'any', why: 'HTML step attribute' },
   'FmcTextField.type': { value: 'text', why: 'HTML type of the input' },

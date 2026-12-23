@@ -12,7 +12,13 @@
  *   (autocompletamento e indirizzo) usano solo questi token, più --brand-dark per l'ombra.
  * - Bordo e sfondo sempre visibili, segnaposto di colore diverso dal testo, focus con anello,
  *   errore con bordo e testo (mai solo il colore: c'è anche l'icona), sola lettura riconoscibile.
+ * - Grid of twelve columns for the fields of a card: fmc-grid, fmc-col, fmc-col-amount and
+ *   fmc-col-check (at the end of the sheet).
+ * - The list of the select and of the search fields is a floating panel (@fmc/ui/tooltip): its
+ *   sheet comes with this one.
  */
+
+@import './tooltip.css';
 
 @layer components {
   :where(.fmc-field, .fmc-field-stack) {
@@ -203,17 +209,14 @@
     box-shadow: 0 0 0 3px var(--brand-field-ring);
   }
 
-  :where(.fmc-input[aria-invalid='true'], .fmc-checkbox[aria-invalid='true']) {
-    border-color: var(--brand-field-error);
-  }
-
   :where(.fmc-input:disabled) {
     background: var(--brand-field-disabled-bg);
     cursor: not-allowed;
     opacity: 0.75;
   }
 
-  :where(.fmc-input:read-only:not(:disabled, select)) {
+  /* Not for the select: a button is always :read-only */
+  :where(.fmc-input:read-only:not(:disabled, select, button)) {
     border-style: dashed;
     border-color: var(--brand-field-readonly-border);
   }
@@ -298,20 +301,6 @@
     opacity: 0.75;
   }
 
-  /* Data in «anno e mese»: mese e anno affiancati, il mese più largo */
-  :where(.fmc-date-parts) {
-    display: flex;
-    gap: 0.5rem;
-  }
-
-  :where(.fmc-date-parts > .fmc-input:first-child) {
-    flex: 3 1 0;
-  }
-
-  :where(.fmc-date-parts > .fmc-input:last-child) {
-    flex: 2 1 0;
-  }
-
   /* File: il campo nativo resta nella pagina, fuori dalla vista ma raggiungibile da tastiera
      (mai display:none); si vede il pulsante, la sua seconda etichetta */
   :where(.fmc-file-pick) {
@@ -392,10 +381,6 @@
     box-shadow: 0 0 0 3px var(--brand-field-ring);
   }
 
-  :where(.fmc-file-input[aria-invalid='true'] + .fmc-file-button) {
-    border-color: var(--brand-field-error);
-  }
-
   :where(.fmc-file-input:disabled + .fmc-file-button) {
     background: var(--brand-field-disabled-bg);
     cursor: not-allowed;
@@ -418,34 +403,121 @@
     overflow-wrap: anywhere;
   }
 
-  /* Campi con ricerca (fmc-autocomplete-field, fmc-address-field): il campo è un .fmc-input e
-     l'elenco un riquadro sotto di lui, sopra il resto della pagina. Larghezza = quella del campo,
-     mai oltre: a 390 px niente scorrimento orizzontale, le righe lunghe vanno a capo. L'elenco
-     scorre da sé oltre i 18rem (o metà schermo), così non allunga la pagina né una finestra. */
-  :where(fmc-combobox-popup) {
-    display: contents;
-  }
-
-  :where(.fmc-combobox) {
+  /* Select (U39): a button that looks like a field. The arrow has its own room, so the value never
+     goes under it; a long value is cut here only, the list shows it whole */
+  :where(.fmc-select, .fmc-combobox) {
     position: relative;
     min-width: 0;
   }
 
-  :where(.fmc-combobox-popup) {
-    position: absolute;
-    inset-inline: 0;
-    top: calc(100% + 4px);
-    z-index: 30;
-    box-sizing: border-box;
-    max-height: min(18rem, 50vh);
-    overflow-x: hidden;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    color: var(--brand-field-text);
-    background: var(--brand-field-bg);
-    border: 1px solid var(--brand-field-border);
-    border-radius: var(--brand-field-radius);
-    box-shadow: 0 6px 16px color-mix(in srgb, var(--brand-dark) 18%, transparent);
+  :where(.fmc-select-button) {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    text-align: start;
+  }
+
+  :where(.fmc-select-button:not(:disabled)) {
+    cursor: pointer;
+  }
+
+  :where(.fmc-select-button[aria-expanded='true']) {
+    border-color: var(--brand-field-focus);
+  }
+
+  :where(.fmc-select-value) {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :where(.fmc-select-placeholder) {
+    color: var(--brand-field-placeholder);
+  }
+
+  :where(.fmc-select-arrow) {
+    flex: none;
+    font-size: 0.85em;
+    color: var(--brand-field-placeholder);
+  }
+
+  /* The panels of the select and of the search fields: as long as 18rem or the room there is, then
+     they scroll. The class of the floating panel is in the selector so that the sheet of the panel,
+     imported a second time by the project, does not undo these two rules */
+  :where(.fmc-select-panel, .fmc-combobox-popup).fmc-floating-panel {
+    max-height: min(18rem, var(--fmc-floating-max-height, 50vh));
+    overflow: hidden auto;
+  }
+
+  /* A long option wraps at 40rem; a wider field still wins (its width is the panel's min-width) */
+  :where(.fmc-select-panel).fmc-floating-panel {
+    max-width: min(40rem, var(--fmc-floating-max-width, calc(100vw - 16px)));
+  }
+
+  /* Without the Popover API the panel is as wide as the field */
+  :where(.fmc-select-panel).fmc-floating-fallback {
+    width: 100%;
+  }
+
+  :where(.fmc-select-list) {
+    margin: 0;
+    padding: 0.25rem 0;
+    list-style: none;
+  }
+
+  /* Active row (keyboard): background and bar. Chosen row: tick and weight. Never colour alone */
+  :where(.fmc-select-option) {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.75rem;
+    line-height: 1.4;
+    cursor: pointer;
+    border-inline-start: 3px solid transparent;
+  }
+
+  :where(.fmc-select-label) {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  :where(.fmc-select-check) {
+    flex: none;
+    color: var(--brand-field-focus);
+    visibility: hidden;
+  }
+
+  :where(.fmc-select-option[aria-selected='true']:not(.fmc-select-placeholder)) {
+    font-weight: 600;
+  }
+
+  :where(.fmc-select-option[aria-selected='true'] .fmc-select-check) {
+    visibility: visible;
+  }
+
+  :where(.fmc-select-option:not([aria-disabled='true']):hover) {
+    background: color-mix(in srgb, var(--brand-field-focus) 6%, var(--brand-field-bg));
+  }
+
+  :where(.fmc-select-option.fmc-select-active) {
+    background: color-mix(in srgb, var(--brand-field-focus) 12%, var(--brand-field-bg));
+    border-inline-start-color: var(--brand-field-focus);
+  }
+
+  :where(.fmc-select-option[aria-disabled='true']) {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  /* Campi con ricerca (fmc-autocomplete-field, fmc-address-field): il campo è un .fmc-input e
+     l'elenco un pannello flottante accanto a lui, mai tagliato da finestre o contenitori che
+     scorrono. Larghezza = quella del campo: le righe lunghe vanno a capo. */
+  :where(fmc-combobox-popup) {
+    display: contents;
   }
 
   :where(.fmc-combobox-list) {
@@ -459,7 +531,7 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    min-height: 2.25rem;
+    min-height: 2.75rem;
     padding: 0.4rem 0.75rem;
     overflow-wrap: anywhere;
     cursor: pointer;
@@ -505,18 +577,20 @@
     white-space: nowrap;
   }
 
-  /* Telefono e touch: righe alte 44 px (WCAG 2.5.5) */
-  @media (pointer: coarse), (max-width: 640px) {
-    :where(.fmc-combobox-option) {
-      min-height: 2.75rem;
-    }
-  }
-
   /* Colori forzati: la riga attiva si riconosce dal contorno */
   @media (forced-colors: active) {
-    :where(.fmc-combobox-option[aria-selected='true']) {
+    :where(.fmc-combobox-option[aria-selected='true'], .fmc-select-option.fmc-select-active) {
       outline: 2px solid Highlight;
       outline-offset: -2px;
+    }
+
+    /* A transparent border is painted here: the unused bar would show on every row */
+    :where(.fmc-select-option, .fmc-combobox-option) {
+      border-inline-start-color: Canvas;
+    }
+
+    :where(.fmc-select-check) {
+      color: CanvasText;
     }
   }
 
@@ -613,5 +687,482 @@
     background: none;
     border: 0;
     cursor: pointer;
+  }
+
+  /* Field in error (U34): 2 px border and label in the error colour. These rules stay last, so they
+     win over focus, read-only and the attached button; the focus ring is a shadow and stays. The
+     extra pixel comes out of the padding, so nothing moves; a real border (not an inset shadow)
+     also survives forced colours */
+  :where(.fmc-field-invalid .fmc-field-label) {
+    color: var(--brand-field-error);
+  }
+
+  :where(.fmc-input[aria-invalid='true']) {
+    padding: calc(0.5rem - 1px) calc(0.75rem - 1px);
+    border-width: 2px;
+    border-color: var(--brand-field-error);
+  }
+
+  /* Password: the outline goes around the button too; the shared side is the input's border */
+  :where(.fmc-input-group .fmc-input[aria-invalid='true'] + .fmc-input-addon) {
+    padding-inline-end: calc(0.75rem - 1px);
+    border-width: 2px;
+    border-inline-start-width: 0;
+    border-color: var(--brand-field-error);
+  }
+
+  :where(.fmc-file-input[aria-invalid='true'] + .fmc-file-button) {
+    padding: calc(0.5rem - 1px) calc(1rem - 1px);
+    border-width: 2px;
+    border-color: var(--brand-field-error);
+  }
+
+  /* A native checkbox draws no border: an outline, which takes no room */
+  :where(.fmc-checkbox[aria-invalid='true']) {
+    outline: 2px solid var(--brand-field-error);
+    outline-offset: 1px;
+  }
+
+  /* Outside the 3 px focus ring, not over it */
+  :where(.fmc-checkbox[aria-invalid='true']:focus-visible) {
+    outline-offset: 3px;
+  }
+
+  @media (forced-colors: active) {
+    :where(.fmc-checkbox[aria-invalid='true']:focus-visible) {
+      outline-color: Highlight;
+    }
+  }
+
+  /* Date field (U31): the calendar button lies inside the field, on the right. After the rules of
+     the error, whose padding would take back the room of the button */
+  :where(.fmc-date) {
+    position: relative;
+    min-width: 0;
+  }
+
+  :where(.fmc-date > .fmc-input) {
+    padding-inline-end: 2.75rem;
+  }
+
+  :where(.fmc-date > .fmc-input[aria-invalid='true']) {
+    padding-inline-end: calc(2.75rem - 1px);
+  }
+
+  :where(.fmc-date-button) {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    padding: 0;
+    font: inherit;
+    color: var(--brand-field-text);
+    background: transparent;
+    border: 0;
+    border-radius: var(--brand-field-radius);
+    cursor: pointer;
+  }
+
+  :where(.fmc-date-button:focus-visible) {
+    outline: 2px solid var(--brand-field-focus);
+    outline-offset: -4px;
+  }
+
+  /* Hover paints around the icon only: the whole button would cover the border of the field */
+  :where(.fmc-date-button > .bi) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: var(--brand-field-radius);
+  }
+
+  /* Amount (U36): right-aligned with tabular digits; the suffix lies inside the field, on the
+     right. After the rules of the error, whose padding would take back the room of the suffix */
+  :where(.fmc-amount) {
+    position: relative;
+    min-width: 0;
+  }
+
+  :where(.fmc-amount > .fmc-input) {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 1ch for each character of the suffix, its distance from the border and a gap */
+  :where(.fmc-amount-suffixed > .fmc-input) {
+    padding-inline-end: calc(var(--fmc-suffix-length, 1) * 1ch + 1.25rem);
+  }
+
+  :where(.fmc-amount-suffixed > .fmc-input[aria-invalid='true']) {
+    padding-inline-end: calc(var(--fmc-suffix-length, 1) * 1ch + 1.25rem - 1px);
+  }
+
+  :where(.fmc-amount-suffix) {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0.75rem;
+    display: flex;
+    align-items: center;
+    font-size: 1rem;
+    color: var(--brand-field-placeholder);
+    white-space: nowrap;
+    /* A click on it goes to the input below */
+    pointer-events: none;
+  }
+
+  /* Without the Popover API the panel keeps its height: the calendar is not a list to scroll */
+  :where(.fmc-date-panel).fmc-floating-fallback {
+    max-height: none;
+  }
+
+  /* Calendar: seven columns of 44 px, six rows in every month. It has no motion of its own */
+  :where(.fmc-calendar, .fmc-calendar-loading) {
+    display: block;
+    box-sizing: border-box;
+    width: 20.25rem;
+    max-width: 100%;
+  }
+
+  /* As low as the targets of 44 px allow: under 390 px high, so that it fits above or below a field
+     in the middle of a phone screen */
+  :where(.fmc-calendar) {
+    padding: 0.25rem 0.5rem;
+  }
+
+  :where(.fmc-calendar-loading) {
+    height: 24rem;
+  }
+
+  :where(.fmc-calendar-failed) {
+    padding: 0.75rem;
+  }
+
+  :where(.fmc-calendar-head) {
+    display: flex;
+    align-items: center;
+  }
+
+  :where(.fmc-calendar-title) {
+    flex: 1;
+    min-width: 0;
+    font-weight: 700;
+    font-size: 0.95rem;
+    text-align: center;
+  }
+
+  :where(.fmc-calendar-nav) {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    font: inherit;
+    color: var(--brand-field-text);
+    background: transparent;
+    border: 0;
+    border-radius: var(--brand-field-radius);
+    cursor: pointer;
+  }
+
+  :where(.fmc-calendar-grid) {
+    margin: 0 auto;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+
+  :where(.fmc-calendar-grid th) {
+    position: relative;
+    width: 2.75rem;
+    padding: 0;
+    line-height: 1.25rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-align: center;
+    color: var(--brand-field-placeholder);
+  }
+
+  :where(.fmc-calendar-grid td) {
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    text-align: center;
+    vertical-align: middle;
+  }
+
+  :where(.fmc-calendar-grid td[data-date], .fmc-calendar-grid td[data-month]) {
+    cursor: pointer;
+  }
+
+  /* The ring of the focus is drawn on the day inside, which forced colours keep */
+  :where(.fmc-calendar-grid td:focus-visible) {
+    outline: none;
+  }
+
+  :where(.fmc-calendar-day) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: var(--brand-field-radius);
+  }
+
+  :where(
+    .fmc-calendar-grid td[data-date]:not([aria-disabled='true']):hover > .fmc-calendar-day,
+    .fmc-calendar-grid td[data-month]:not([aria-disabled='true']):hover > .fmc-calendar-day,
+    .fmc-calendar-nav:not([aria-disabled='true']):hover,
+    .fmc-calendar-action:not(:disabled):hover,
+    .fmc-date-button:hover > .bi
+  ) {
+    background: color-mix(in srgb, var(--brand-field-focus) 12%, var(--brand-field-bg));
+  }
+
+  /* Today (or this month): a ring and weight. Chosen one: filled. Focus: a ring outside, with a
+     gap */
+  :where(.fmc-calendar-grid td[aria-current='date'] > .fmc-calendar-day) {
+    font-weight: 700;
+    border: 2px solid var(--brand-field-focus);
+  }
+
+  :where(.fmc-calendar-grid td[aria-selected='true'] > .fmc-calendar-day) {
+    font-weight: 700;
+    color: var(--brand-field-bg);
+    background: var(--brand-field-focus);
+  }
+
+  :where(.fmc-calendar-grid td:focus-visible > .fmc-calendar-day) {
+    outline: 2px solid var(--brand-field-focus);
+    outline-offset: 2px;
+  }
+
+  :where(.fmc-calendar-nav:focus-visible, .fmc-calendar-action:focus-visible) {
+    outline: 2px solid var(--brand-field-focus);
+    outline-offset: -2px;
+  }
+
+  :where(
+    .fmc-calendar-grid td[aria-disabled='true'],
+    .fmc-calendar-nav[aria-disabled='true'],
+    .fmc-calendar-action:disabled
+  ) {
+    cursor: not-allowed;
+    opacity: 0.35;
+  }
+
+  /* The names of the days in full, for screen readers only */
+  :where(.fmc-calendar-sr) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  :where(.fmc-calendar-foot) {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding-top: 0.25rem;
+    border-top: 1px solid var(--brand-field-border);
+  }
+
+  /* The twelve months (U35): three columns across the panel, targets of 44 px and more */
+  :where(.fmc-months .fmc-calendar-title) {
+    font-size: 1.05rem;
+  }
+
+  :where(.fmc-months-grid) {
+    width: 100%;
+    margin-block: 0.25rem;
+  }
+
+  :where(.fmc-calendar-grid.fmc-months-grid td) {
+    width: 33.333%;
+    height: 3rem;
+  }
+
+  :where(.fmc-months-grid td > .fmc-calendar-day) {
+    width: calc(100% - 0.5rem);
+  }
+
+  /* With the time the panel is taller and may scroll: the buttons stay at its bottom, and the
+     control that takes the focus is not scrolled under them */
+  :where(.fmc-time-spinners ~ .fmc-calendar-foot) {
+    position: sticky;
+    bottom: 0;
+    padding-bottom: 0.25rem;
+    background: var(--brand-field-bg);
+  }
+
+  :where(.fmc-date-panel:has(.fmc-time-spinners)) {
+    scroll-padding-bottom: 3.5rem;
+  }
+
+  /* Time of the day, under the days: hours and minutes side by side, buttons of 44 px */
+  :where(.fmc-time-spinners) {
+    display: flex;
+    justify-content: space-around;
+    gap: 0.5rem;
+    padding-block: 0.25rem;
+    border-top: 1px solid var(--brand-field-border);
+  }
+
+  :where(.fmc-spin) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+  }
+
+  :where(.fmc-spin-label) {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--brand-field-placeholder);
+  }
+
+  :where(.fmc-spin-row) {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  :where(.fmc-spin-button) {
+    border: 1px solid var(--brand-field-border);
+  }
+
+  :where(.fmc-input.fmc-spin-input) {
+    width: 3.25rem;
+    padding-inline: 0.25rem;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  :where(.fmc-calendar-action) {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    font: inherit;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--brand-field-text);
+    background: transparent;
+    border: 1px solid var(--brand-field-border);
+    border-radius: var(--brand-field-radius);
+    cursor: pointer;
+  }
+
+  /* Forced colours paint over backgrounds: the chosen day keeps the colours of a selection */
+  @media (forced-colors: active) {
+    :where(.fmc-calendar-grid td[aria-selected='true'] > .fmc-calendar-day) {
+      forced-color-adjust: none;
+      color: HighlightText;
+      background: Highlight;
+    }
+
+    :where(.fmc-calendar-grid td[aria-current='date'] > .fmc-calendar-day) {
+      border-color: CanvasText;
+    }
+
+    :where(.fmc-calendar-grid td[aria-disabled='true']) {
+      color: GrayText;
+      opacity: 1;
+    }
+  }
+
+  /* Range of dates (U31): the two ends side by side, one under the other where they do not fit */
+  :where(.fmc-date-range) {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  :where(.fmc-date-range > legend) {
+    margin-bottom: 0.25rem;
+    padding: 0;
+  }
+
+  :where(.fmc-date-range-ends) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.5rem 0.75rem;
+  }
+
+  :where(.fmc-date-range-ends > fmc-date-field) {
+    flex: 1 1 10rem;
+    min-width: 0;
+  }
+
+  /* «dd/mm/yyyy hh:mm» and the button need more room */
+  :where(.fmc-date-range-time > fmc-date-field) {
+    flex-basis: 13rem;
+  }
+
+  /* Public grid of twelve columns (U37), shared with the metadata form (.fmc-meta-*):
+       <div class="fmc-grid"><fmc-text-field class="fmc-col" style="--fmc-span: 4" /></div>
+     The columns follow the width of the grid, not of the screen (container query) */
+  :where(.fmc-grid, .fmc-meta-grid) {
+    /* A column with no --fmc-span takes the default, even inside a column that has one */
+    --fmc-span: initial;
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    align-items: start;
+    gap: 1rem 1.125rem;
+    /* A container has no width of its own: it takes the one around it */
+    container: fmc-grid / inline-size;
+    width: 100%;
+    min-width: 0;
+  }
+
+  :where(.fmc-col, .fmc-meta-cell) {
+    grid-column: span var(--fmc-span, 6);
+    min-width: 0;
+  }
+
+  /* An amount shows 0.000,00 in full: three columns are at least 9rem down to the one column
+     threshold, and a row without room sends it to the next one. min-width makes it wrap in a
+     flex row too */
+  :where(.fmc-col-amount) {
+    grid-column: span max(3, var(--fmc-span, 6));
+    min-width: min(100%, 9rem);
+  }
+
+  @container fmc-grid (max-width: 40rem) {
+    :where(.fmc-col, .fmc-meta-cell) {
+      grid-column: 1 / -1;
+    }
+  }
+
+  /* A checkbox beside fields (U38) lines up with the controls, not with the labels: an empty line
+     as tall as a label, then the box centred on the height of a control. Help and error come
+     after, so they move nothing. On one column there is nothing to line up with */
+  @container fmc-grid (width > 40rem) {
+    :where(.fmc-col-check)::before {
+      content: '\a0';
+      display: block;
+      margin-bottom: 0.25rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    :where(.fmc-col-check .fmc-field-check) {
+      align-items: center;
+      min-height: 2.75rem;
+    }
+
+    :where(.fmc-col-check .fmc-checkbox) {
+      margin-top: 0;
+    }
   }
 }

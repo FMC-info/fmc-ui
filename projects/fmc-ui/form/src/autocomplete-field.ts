@@ -82,6 +82,7 @@ export const FMC_AUTOCOMPLETE_NO_MATCH = 'autocompleteNoMatch';
           (blur)="blur()"
         />
         <fmc-combobox-popup
+          [anchor]="control"
           [fieldId]="fieldId()"
           [listId]="listId()"
           [label]="label()"

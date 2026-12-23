@@ -100,6 +100,11 @@ export interface FmcRowAction<T extends object = object> {
   key: string;
   /** Nome del pulsante di sola icona (`aria-label`). */
   label: string;
+  /**
+   * Suggestion of the button (U41): a sentence that says what it does, not its name again. Without
+   * it the button has no bubble and, in development, the table says so once in the console.
+   */
+  tip?: string | ((row: T) => string | null);
   /** Icona di Bootstrap Icons senza prefisso (`shield-x`). */
   icon: string;
   variant?: FmcActionVariant;

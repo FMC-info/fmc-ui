@@ -2,6 +2,8 @@
  * Aspetto di @fmc/ui/log. Il progetto lo importa nel suo foglio globale, dopo i token:
  *   @import '@fmc/ui/styles/log.css';
  *
+ * - `fmc-logs-page` sta su @fmc/ui/crud: con lei si importano anche table.css, meta-form.css e
+ *   crud.css, prima di questo foglio, e form.css per i campi dei filtri.
  * - In @layer components e a specificità zero con :where(), come form.css.
  * - Token del sito: --brand-text, --brand-text-muted, --brand-border, --brand-surface,
  *   --brand-error-text (valore prima), --brand-success-text (valore dopo), --brand-font-mono
@@ -9,6 +11,64 @@
  */
 
 @layer components {
+  /* The width also for a detail row of a table shown as cards, which is a flex box */
+  :where(fmc-log-detail) {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    text-align: left;
+  }
+
+  :where(fmc-logs-page) {
+    display: block;
+    min-width: 0;
+  }
+
+  :where(.fmc-logs-waiting) {
+    display: flex;
+    justify-content: center;
+    padding: 2rem 1rem;
+    color: var(--brand-text-muted);
+  }
+
+  :where(.fmc-logs-notice) {
+    margin-bottom: 1rem;
+  }
+
+  :where(.fmc-logs-area) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  :where(.fmc-logs-message, .fmc-logs-wrap) {
+    overflow-wrap: anywhere;
+  }
+
+  /* As cards the sentence of a row takes a line of its own, under its label */
+  @media (max-width: 639.98px) {
+    :where(.fmc-logs .fmc-table-cards .fmc-logs-message) {
+      flex-basis: 100%;
+      text-align: left;
+    }
+
+    :where(.fmc-logs .fmc-table-cards .fmc-logs-area) {
+      align-items: flex-end;
+    }
+  }
+
+  /* Room for the whole placeholder of the search and for the two ends of the period side by side,
+     with their time. Under 40rem crud.css gives every filter the whole line */
+  @media (min-width: 40.0625rem) {
+    :where(.fmc-logs .fmc-crud-filter:has(input[type='search'])) {
+      flex-basis: 20rem;
+      max-width: 28rem;
+    }
+
+    :where(.fmc-logs .fmc-crud-filter-range) {
+      flex-basis: 30rem;
+    }
+  }
+
   :where(.fmc-log-detail) {
     display: flex;
     flex-direction: column;
@@ -55,13 +115,62 @@
     letter-spacing: 0.03em;
   }
 
-  :where(.fmc-log-field) {
-    white-space: nowrap;
+  :where(.fmc-log-field, .fmc-log-old, .fmc-log-new) {
+    overflow-wrap: anywhere;
   }
 
   :where(.fmc-log-old, .fmc-log-new) {
     font-family: var(--brand-font-mono, ui-monospace, monospace);
-    overflow-wrap: anywhere;
+    white-space: pre-line;
+  }
+
+  /* On a phone three columns are slivers: each change is the field, then the value before and the
+     one after on the whole width, named by `data-label` as the cards of the table do */
+  @media (max-width: 639.98px) {
+    :where(
+      .fmc-log-changes,
+      .fmc-log-changes tbody,
+      .fmc-log-changes tbody tr,
+      .fmc-log-changes tbody th
+    ) {
+      display: block;
+    }
+
+    :where(.fmc-log-changes thead) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    :where(.fmc-log-changes tbody tr) {
+      padding-block: 0.5rem;
+      border-bottom: 1px solid var(--brand-border);
+    }
+
+    :where(.fmc-log-changes tbody th, .fmc-log-changes tbody td) {
+      padding: 0.125rem 0;
+      border-bottom: 0;
+    }
+
+    :where(.fmc-log-changes tbody td) {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    :where(.fmc-log-changes td > *) {
+      flex: 1;
+      min-width: 0;
+    }
+
+    :where(.fmc-log-changes td[data-label])::before {
+      content: attr(data-label);
+      flex: 0 0 4rem;
+      font-family: var(--brand-font-body, inherit);
+      color: var(--brand-text-muted);
+    }
   }
 
   :where(.fmc-log-old) {
@@ -102,8 +211,97 @@
 
   :where(.fmc-log-data dd) {
     flex: 1;
+    min-width: 0;
     margin: 0;
     font-size: 0.75rem;
     overflow-wrap: anywhere;
+    white-space: pre-line;
+  }
+
+  :where(.fmc-log-title) {
+    margin: 0 0 0.375rem;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    color: var(--brand-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  :where(.fmc-log-reasons) {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid var(--brand-border);
+    border-radius: 8px;
+  }
+
+  :where(.fmc-log-reason) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.75rem;
+    padding: 0.375rem 0.75rem;
+    border-bottom: 1px solid var(--brand-border);
+    overflow-wrap: anywhere;
+  }
+
+  :where(.fmc-log-reason:last-child) {
+    border-bottom: none;
+  }
+
+  :where(.fmc-log-reason-field) {
+    font-weight: 600;
+  }
+
+  :where(.fmc-log-reason-code) {
+    margin-inline-start: auto;
+    font-family: var(--brand-font-mono, ui-monospace, monospace);
+    font-size: 0.6875rem;
+    color: var(--brand-text-muted);
+  }
+
+  /* What a value holds, nested: after the rules of the copy, whose `dt` it must not take */
+  :where(.fmc-log-object) {
+    margin: 0;
+  }
+
+  :where(.fmc-log-object-row) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.5rem;
+  }
+
+  :where(.fmc-log-object-row > dt) {
+    flex: 0 0 auto;
+    font-weight: 600;
+    color: var(--brand-text-muted);
+    text-transform: none;
+  }
+
+  :where(.fmc-log-object-row > dd) {
+    flex: 1 1 4rem;
+  }
+
+  :where(.fmc-log-list) {
+    margin: 0;
+    padding-inline-start: 1rem;
+    list-style: disc;
+  }
+}
+
+/* In the layer of the rules of table.css that they change. The detail of a card stays joined to
+   its row: with the gap of the cards it could be read as the next one's */
+@layer utilities {
+  @media (max-width: 639.98px) {
+    :where(.fmc-logs .fmc-table-cards > tbody > tr.fmc-row-expanded) {
+      border-bottom-left-radius: 0;
+      border-bottom-right-radius: 0;
+    }
+
+    :where(.fmc-logs .fmc-table-cards > tbody > tr.fmc-detail-row) {
+      margin-top: -0.75rem;
+      border-top: 0;
+      border-radius: 0 0 0.75rem 0.75rem;
+    }
   }
 }

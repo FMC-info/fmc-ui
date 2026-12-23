@@ -1,5 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { FmcTip } from '@fmc/ui/tooltip';
 import { FmcFieldBase, provideFieldAccessor } from './field-base';
 import { FmcFieldTip } from './field-tip';
 import { type FmcOption } from './select-field';
@@ -20,7 +21,7 @@ export interface FmcGroupOption<V = string | number> extends FmcOption<V> {
   selector: 'fmc-checkbox-group-field',
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [provideFieldAccessor(() => FmcCheckboxGroupField)],
-  host: { class: 'fmc-field' },
+  host: { class: 'fmc-field', '[class.fmc-field-invalid]': '!!fieldError()' },
   template: `
     <fieldset
       class="fmc-check-fieldset"
@@ -56,6 +57,7 @@ export interface FmcGroupOption<V = string | number> extends FmcOption<V> {
               type="button"
               class="fmc-check-all"
               [disabled]="isDisabled() || readonly()"
+              [fmcTip]="allChecked(group.options) ? texts.deselectAllTip : texts.selectAllTip"
               (click)="toggleAll(group.options)"
             >
               {{ allChecked(group.options) ? deselectAllText() : selectAllText() }}
@@ -103,7 +105,7 @@ export interface FmcGroupOption<V = string | number> extends FmcOption<V> {
       </div>
     </ng-template>
   `,
-  imports: [NgTemplateOutlet, FmcFieldTip],
+  imports: [NgTemplateOutlet, FmcFieldTip, FmcTip],
 })
 export class FmcCheckboxGroupField<V = string | number> extends FmcFieldBase<V[]> {
   readonly options = input<readonly FmcGroupOption<V>[]>([]);

@@ -183,6 +183,23 @@ describe('FmcAppSettings', () => {
     ]);
   });
 
+  it('says the save also at the head of the card, until the next action', async () => {
+    const toast = TestBed.inject(FmcToastService);
+    await load();
+    await type('host', 'x.example.org');
+    saveButton().click();
+    http.expectOne(URL_SETTINGS).flush({ ...DATA, mail_host: 'x.example.org' });
+    await fixture.whenStable();
+    const head = () => el.querySelector('.card-body > fmc-message');
+    expect(head()?.textContent).toContain('Settings saved.');
+    // Announced once: by the message
+    expect(toast.messages()[0]).toMatchObject({ announce: false });
+    await type('host', 'y.example.org');
+    cancelButton().click();
+    await fixture.whenStable();
+    expect(head()?.textContent?.trim()).toBe('');
+  });
+
   it('takes the texts from the input, keeping the English defaults for the rest', async () => {
     fixture.componentRef.setInput('texts', { save: 'Salva' });
     await load();

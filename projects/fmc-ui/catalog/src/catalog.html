@@ -51,6 +51,19 @@
                   [disabled]="!!s.disabled"
                 />
               }
+              @case ('amount') {
+                <fmc-amount-field
+                  [label]="k.title"
+                  suffix="€"
+                  placeholder="0.00"
+                  [required]="!!s.required"
+                  [help]="s.help"
+                  [error]="s.error"
+                  [readonly]="!!s.readonly"
+                  [ngModel]="value(k.kind, s)"
+                  [disabled]="!!s.disabled"
+                />
+              }
               @case ('date') {
                 <fmc-date-field
                   [label]="k.title"
@@ -374,6 +387,42 @@
           formControlName="requiredDefault"
         />
       </div>
+      <div>
+        <p class="fmc-catalog-state">Very long option (whole in the list)</p>
+        <fmc-select-field label="Service" [options]="longOptions" formControlName="longLabel" />
+      </div>
+    </div>
+
+    <h3>Amounts</h3>
+    <div class="fmc-catalog-grid">
+      <div>
+        <p class="fmc-catalog-state">The decimal string of the API</p>
+        <fmc-amount-field label="Fee" suffix="€" formControlName="amountApi" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Zero is a value</p>
+        <fmc-amount-field label="Discount" suffix="€" formControlName="amountZero" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">With a unit</p>
+        <fmc-amount-field label="Time spent" suffix="h" formControlName="amountHours" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">No decimals</p>
+        <fmc-amount-field label="Pieces per box" [decimals]="0" formControlName="amountWhole" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Maximum</p>
+        <fmc-amount-field label="Deposit" suffix="€" [max]="1000" formControlName="amountOver" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Too many decimals</p>
+        <fmc-amount-field label="Total" suffix="€" formControlName="amountDecimals" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Not a number</p>
+        <fmc-amount-field label="Total" suffix="€" formControlName="amountText" />
+      </div>
     </div>
 
     <h3>Date modes</h3>
@@ -389,6 +438,146 @@
       <div>
         <p class="fmc-catalog-state">Month only</p>
         <fmc-date-field label="Month" mode="month" formControlName="month" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Year and month, saved years ago (kept)</p>
+        <fmc-date-field label="Start" mode="year-month" formControlName="yearMonthSaved" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Year and month, required</p>
+        <fmc-date-field label="End" mode="year-month" required formControlName="yearMonthEmpty" />
+      </div>
+    </div>
+
+    <h3>Date and time</h3>
+    <div class="fmc-catalog-grid">
+      <div>
+        <p class="fmc-catalog-state">With a value</p>
+        <fmc-date-field label="Appointment" withTime formControlName="at" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">A day without its time</p>
+        <fmc-date-field label="Appointment" withTime formControlName="atDayOnly" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Required, empty</p>
+        <fmc-date-field label="Appointment" withTime required formControlName="atEmpty" />
+      </div>
+    </div>
+
+    <h3>Range of dates</h3>
+    <div class="fmc-catalog-wide">
+      <div>
+        <p class="fmc-catalog-state">Empty</p>
+        <fmc-date-range-field label="Period" formControlName="periodEmpty" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">With a value</p>
+        <fmc-date-range-field label="Period" formControlName="period" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">With the time, open on one side</p>
+        <fmc-date-range-field label="Period" withTime formControlName="periodOpen" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">The start after the end</p>
+        <fmc-date-range-field label="Period" formControlName="periodWrong" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Required, one end missing</p>
+        <fmc-date-range-field label="Period" required formControlName="periodRequired" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">An end without its time</p>
+        <fmc-date-range-field label="Period" withTime formControlName="periodHalf" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Read-only</p>
+        <fmc-date-range-field label="Period" readonly formControlName="period" />
+      </div>
+      <div>
+        <p class="fmc-catalog-state">Disabled</p>
+        <fmc-date-range-field label="Period" formControlName="periodDisabled" />
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="fmc-catalog-grid" [formGroup]="grid">
+    <h2 id="fmc-catalog-grid">Grid and errors (&#64;fmc/ui/styles/form.css)</h2>
+    <p>
+      Twelve columns: <code>fmc-grid</code>, <code>fmc-col</code> with <code>--fmc-span</code>,
+      <code>fmc-col-amount</code> and <code>fmc-col-check</code>. Narrower than 40rem, one column.
+    </p>
+
+    <h3>Fields with a checkbox, then repeated rows</h3>
+    <div class="fmc-grid">
+      <fmc-text-field
+        class="fmc-col"
+        style="--fmc-span: 5"
+        label="Description"
+        formControlName="description"
+      />
+      <fmc-date-field class="fmc-col" style="--fmc-span: 3" label="Start" formControlName="start" />
+      <div class="fmc-col fmc-col-check" style="--fmc-span: 4">
+        <fmc-checkbox-field
+          label="Renews by itself"
+          help="Help under the checkbox"
+          formControlName="renews"
+        />
+      </div>
+    </div>
+    @for (row of gridRows; track row) {
+      <div class="fmc-grid fmc-catalog-spaced">
+        <fmc-text-field
+          class="fmc-col"
+          style="--fmc-span: 5"
+          label="Item"
+          formControlName="description"
+        />
+        <fmc-date-field class="fmc-col" style="--fmc-span: 3" label="Due" formControlName="start" />
+        <!-- Two columns asked, three taken: 0.000,00 is shown in full -->
+        <div class="fmc-col fmc-col-amount" style="--fmc-span: 2">
+          <fmc-amount-field label="Amount" suffix="€" formControlName="amount" />
+        </div>
+      </div>
+    }
+
+    <h3>Fields in error</h3>
+    <div class="fmc-grid">
+      <fmc-text-field
+        class="fmc-col"
+        style="--fmc-span: 4"
+        label="Name"
+        required
+        formControlName="name"
+      />
+      <fmc-password-field
+        class="fmc-col"
+        style="--fmc-span: 4"
+        label="Password"
+        required
+        formControlName="secret"
+      />
+      <div class="fmc-col fmc-col-check" style="--fmc-span: 4">
+        <fmc-checkbox-field label="I accept the terms" required formControlName="terms" />
+      </div>
+      <fmc-checkbox-group-field
+        class="fmc-col"
+        style="--fmc-span: 4"
+        label="Channels"
+        required
+        [options]="options"
+        formControlName="channels"
+      />
+      <fmc-file-field
+        class="fmc-col"
+        style="--fmc-span: 4"
+        label="Contract"
+        required
+        formControlName="contract"
+      />
+      <div class="fmc-col fmc-col-amount" style="--fmc-span: 4">
+        <fmc-amount-field label="Fee" required formControlName="fee" />
       </div>
     </div>
   </section>
@@ -451,23 +640,85 @@
 
   <section aria-labelledby="fmc-catalog-buttons">
     <h2 id="fmc-catalog-buttons">Buttons (DaisyUI btn)</h2>
+    <p class="fmc-catalog-state">
+      The colour follows the role (U41): primary to save, confirm and create; secondary to cancel
+      and go back; danger to delete; text for minor actions and row icons. Every button has a
+      suggestion that says what it does (hover it, or reach it with Tab).
+    </p>
     <div class="fmc-catalog-row">
-      <button type="button" class="btn btn-primary btn-sm">
+      <button
+        type="button"
+        class="btn btn-primary btn-sm"
+        fmcTip="Saves the changes and closes the card."
+      >
         <i class="bi bi-check-lg" aria-hidden="true"></i> Primary
       </button>
-      <button type="button" class="btn btn-outline btn-sm">Secondary</button>
-      <button type="button" class="btn btn-error btn-sm">
+      <button
+        type="button"
+        class="btn btn-outline btn-sm"
+        fmcTip="Leaves the card without storing the changes."
+      >
+        Secondary
+      </button>
+      <button
+        type="button"
+        class="btn btn-error btn-sm"
+        fmcTip="Deletes the record for good, after a confirmation."
+      >
         <i class="bi bi-trash" aria-hidden="true"></i> Danger
       </button>
-      <button type="button" class="btn btn-ghost btn-sm">Text</button>
+      <button
+        type="button"
+        class="btn btn-ghost btn-sm"
+        fmcTip="Shows the rest of the information."
+      >
+        Text
+      </button>
       <button type="button" class="btn btn-primary btn-sm" disabled>
         <span class="loading loading-spinner loading-sm" aria-hidden="true"></span> Working
       </button>
       <button type="button" class="btn btn-primary btn-sm" disabled>Disabled</button>
-      <button type="button" class="btn btn-ghost btn-sm btn-circle" aria-label="Edit">
+      <button
+        type="button"
+        class="btn btn-ghost btn-sm btn-circle"
+        aria-label="Edit"
+        fmcTip="Opens the record to change its data."
+      >
         <i class="bi bi-pencil" aria-hidden="true"></i>
       </button>
     </div>
+  </section>
+
+  <section aria-labelledby="fmc-catalog-tooltip">
+    <h2 id="fmc-catalog-tooltip">Tooltip and floating panel (&#64;fmc/ui/tooltip)</h2>
+    <div class="fmc-catalog-row">
+      <button
+        type="button"
+        class="btn btn-primary btn-sm"
+        fmcTip="Saves the changes and closes the card"
+      >
+        Save
+      </button>
+      <div class="fmc-catalog-anchor">
+        <button
+          #panelAnchor
+          type="button"
+          class="btn btn-outline btn-sm"
+          fmcTip="Opens or closes the example panel"
+          [attr.aria-expanded]="panelOpen()"
+          (click)="panelOpen.set(!panelOpen())"
+        >
+          Floating panel
+        </button>
+        @if (panelOpen()) {
+          <div fmcFloatingPanel class="fmc-floating fmc-catalog-panel" [anchor]="panelAnchor">
+            Above everything, never cut: close it with the same button.
+          </div>
+        }
+      </div>
+    </div>
+    <p class="fmc-catalog-state">The box of a panel</p>
+    <div class="fmc-floating fmc-catalog-panel">Border, shadow and background of fmc-floating.</div>
   </section>
 
   <section aria-labelledby="fmc-catalog-states">
@@ -775,6 +1026,9 @@
         (cancelled)="ignore()"
       >
         <fmc-text-field label="Company name" [ngModel]="'Alpha S.r.l.'" required />
+        <fmc-select-field label="Service" [options]="longOptions" [ngModel]="1" />
+        <!-- The calendar opens above the window -->
+        <fmc-date-field label="Next visit" [ngModel]="'2026-12-09'" />
         <div fmcDialogActions>
           <button type="button" class="btn btn-outline btn-sm">Cancel</button>
           <button type="button" class="btn btn-primary btn-sm">
@@ -897,6 +1151,23 @@
         <h3>Body that would have been sent</h3>
         <pre class="fmc-catalog-body">{{ metaBody() }}</pre>
       }
+    </div>
+  </section>
+
+  <section aria-labelledby="fmc-catalog-rows">
+    <h2 id="fmc-catalog-rows">A record with its rows (&#64;fmc/ui/meta-form)</h2>
+    <p class="fmc-catalog-state">
+      A nested serializer is a list of rows on the same grid, saved with the record in one request.
+      Press “Save”: the fake server refuses the email of the third contact, the message goes on that
+      field and “Save” stays on.
+    </p>
+    <div class="fmc-catalog-form">
+      <fmc-meta-form
+        [path]="rowsPath"
+        [metadata]="rowsMeta"
+        [record]="rowsRecord"
+        [cells]="rowsCells"
+      />
     </div>
   </section>
 
@@ -1034,7 +1305,30 @@
 
   <section aria-labelledby="fmc-catalog-toast">
     <h2 id="fmc-catalog-toast">Operation results (&#64;fmc/ui/feedback)</h2>
+    <p class="fmc-catalog-state">
+      The message at the head of a page or of a card (<code>fmc-message</code>), one of each
+      severity; it stays until the next action or its X.
+    </p>
+    <fmc-message severity="success" summary="Saved." />
+    <fmc-message severity="info" summary="Information." detail="With a detail." />
+    <fmc-message severity="warn" summary="Warning." />
+    <fmc-message severity="error" summary="The item could not be deleted." />
+    <p class="fmc-catalog-state">
+      The toast, which goes on its own; in the app it is above the modal windows too.
+    </p>
     <fmc-toast inline />
+  </section>
+
+  <section aria-labelledby="fmc-catalog-record">
+    <h2 id="fmc-catalog-record">Who and when (&#64;fmc/ui/record)</h2>
+    <p class="fmc-catalog-state">
+      From the automatic fields of a record, in the format of the page: at the end of an edit and of
+      a detail. An author given only as an id is left out.
+    </p>
+    <h3>Created and then updated</h3>
+    <fmc-record-stamp [record]="stampedRecord" />
+    <h3>Only created, the author given as an id</h3>
+    <fmc-record-stamp [record]="stampedById" />
   </section>
 
   <section aria-labelledby="fmc-catalog-dashboard">
@@ -1048,6 +1342,25 @@
         hint="+12% on last month"
       />
       <fmc-stat-card label="Open quotes" [value]="5" icon="bi bi-file-earmark-text" />
+    </div>
+    <h3>Cards that lead to the counted records (the addresses are examples)</h3>
+    <div class="fmc-catalog-grid">
+      <fmc-stat-card
+        label="Active customers"
+        [value]="21"
+        icon="bi bi-people"
+        path="/customers"
+        [filters]="{ is_active: 1 }"
+        tip="Opens the list of the active customers."
+      />
+      <fmc-stat-card
+        label="Quotes waiting"
+        [value]="3"
+        icon="bi bi-file-earmark-text"
+        hint="Older than 30 days"
+        path="/quotes"
+        [filters]="{ status: 'sent', date_to: '2026-11-30' }"
+      />
     </div>
     <h3>Chart (drawn only in the app)</h3>
     <fmc-chart
@@ -1099,8 +1412,19 @@
   </section>
 
   <section aria-labelledby="fmc-catalog-log">
-    <h2 id="fmc-catalog-log">Log detail (&#64;fmc/ui/log)</h2>
-    <fmc-log-detail [detail]="logDetail" type="I" message="Contract updated: the price changed." />
+    <h2 id="fmc-catalog-log">Audit log (&#64;fmc/ui/log)</h2>
+    <h3>The page, with a row of every kind</h3>
+    <fmc-logs-page [config]="logsConfig" />
+    <h3>Detail of a change</h3>
+    <fmc-log-detail
+      [detail]="logDetail"
+      severity="I"
+      message="Contract updated: the price changed."
+    />
+    <h3>Detail of a deletion: the copy of the record</h3>
+    <fmc-log-detail [detail]="logDeletion" severity="I" />
+    <h3>Detail of a refused request: the reasons</h3>
+    <fmc-log-detail [detail]="logRefusal" severity="W" />
   </section>
 
   <!-- Sezione di @fmc/ui/reorder: la mette il progetto che lo usa, perché richiede il CDK -->

@@ -13,22 +13,37 @@ import {
   inject,
   Injector,
   input,
+  isDevMode,
   linkedSignal,
   LOCALE_ID,
   output,
   signal,
   untracked,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { FmcConfirmDialog, FmcDialog, FmcFormDialog } from '@fmc/ui/dialog';
-import { FmcToastService } from '@fmc/ui/feedback';
+import {
+  FmcMessage,
+  FmcMessageState,
+  FmcToastService,
+  type FmcMessageContent,
+} from '@fmc/ui/feedback';
 import { downloadBlob } from '@fmc/ui/files';
-import { FmcDateField, FmcSelectField, FmcTextField, type FmcOption } from '@fmc/ui/form';
+import {
+  FmcDateField,
+  FmcDateRangeField,
+  FmcSelectField,
+  FmcTextField,
+  type FmcDateRange,
+  type FmcOption,
+} from '@fmc/ui/form';
 import { FmcCrudApi, fmcPathSegment, type FmcId } from '@fmc/ui/http';
-import { FmcConflicts, FmcFormSection, FmcMetaForm } from '@fmc/ui/meta-form';
+import { FmcConflicts, FmcFormRows, FmcFormSection, FmcMetaForm } from '@fmc/ui/meta-form';
 import { FmcPaginator, type FmcPageChange } from '@fmc/ui/paginator';
+import { FmcRecordStamp, fmcStampKeys } from '@fmc/ui/record';
 import {
   FMC_TABLE_FORMATS,
   FmcCell,
@@ -40,6 +55,7 @@ import {
   type FmcRowActionEvent,
 } from '@fmc/ui/table';
 import { FMC_CRUD_TEXTS, FMC_TABLE_TEXTS } from '@fmc/ui/texts';
+import { FmcTip } from '@fmc/ui/tooltip';
 import {
   catchError,
   distinctUntilChanged,
@@ -58,10 +74,13 @@ import {
   fmcFilterChoice,
   fmcFilterOptions,
   fmcFiltersChanged,
+  fmcIsRangeFilter,
+  fmcKeepApplied,
   fmcLastPage,
   fmcListErrorText,
   fmcListParams,
   fmcPageSizes,
+  fmcRangeValues,
   fmcRecordName,
   fmcSameParams,
   fmcShowPager,
@@ -69,6 +88,7 @@ import {
   type FmcCrudParams,
   type FmcCrudParamValue,
 } from './crud-logic';
+import { fmcCleanFilters, fmcOpeningFilters } from './crud-initial';
 import type { FmcCrudConfig, FmcCrudFilter, FmcCrudRowAction } from './crud-types';
 
 /** Righe per richiesta quando si caricano le scelte di un filtro: si scorrono tutte le pagine. */
@@ -100,18 +120,26 @@ let nextId = 0;
  *   un segnale collegato alla loro chiave, non un `set` da ricordare. Un filtro di testo parte
  *   350 ms dopo l'ultimo tasto; i filtri a scelta e di data subito. «Reset» è spento, con il motivo
  *   (UI65), finché i filtri sono quelli di partenza.
+ * - **From the address** (U42): `initialFilters` opens the list already filtered, with one request;
+ *   it takes the place of `defaultFilters`, «Reset» goes back to them, and it is applied again when
+ *   its content changes.
  * - **Nuovo e modifica**: `fmc-meta-form` dentro `fmc-form-dialog` (U05): con modifiche non salvate
- *   Esc, la X e «Annulla» chiedono prima conferma. Dopo il salvataggio la finestra si chiude, un toast
- *   dà l'esito e l'elenco si ricarica. Con `externalForm` la finestra non c'è: la pagina emette
- *   `createRequested`, `editRequested` e `copyRequested`.
+ *   Esc, la X e «Annulla» chiedono prima conferma. Dopo il salvataggio la finestra si chiude, l'esito
+ *   si vede in testa e nel toast e l'elenco si ricarica. Con `externalForm` la finestra non c'è: la
+ *   pagina emette `createRequested`, `editRequested` e `copyRequested`.
+ * - **Outcome** (U10): every action is told by `fmc-message` at the head and by a toast, which is
+ *   then only visual. The message goes at the next action (new, edit, copy, delete, row action,
+ *   download) or with its X, not with a sort, a filter or a change of page. What fails inside a
+ *   window is told there, with a visual toast; a list that cannot be loaded keeps its own box. A host that runs an action
+ *   itself says it with `showOutcome()`.
  * - **Eliminazione e azioni di riga con conferma**: `fmc-confirm-dialog`. L'eliminazione è `danger`;
  *   un `400` (il `ProtectedError` con i record collegati) lascia aperta la finestra con il `detail`
  *   del server. Un'azione con `action` fa un POST a `<path><id>/<action>/`; senza, la pagina emette
  *   `rowAction`.
  * - **Download**: colonne `download` e `downloads`, con `FmcCrudApi.download` e il nome dato dal
  *   backend (D50).
- * - **Eccezioni** (K02): i modelli `fmcCell` e `fmcRowDetail` della tabella e `fmcFormSection` e
- *   `fmcConflicts` del form si scrivono dentro `<fmc-crud-page>` e la pagina li inoltra.
+ * - **Eccezioni** (K02): i modelli `fmcCell` e `fmcRowDetail` della tabella e `fmcFormSection`,
+ *   `fmcFormRows` e `fmcConflicts` del form si scrivono dentro `<fmc-crud-page>` e la pagina li inoltra.
  * - `reload()` ricarica l'elenco; con `embedded` la pagina non ha intestazione né filtri propri.
  *
  * Gli errori di richiesta li mostra la pagina (riquadro con «Riprova», messaggi nelle finestre, toast):
@@ -128,14 +156,19 @@ let nextId = 0;
     FmcConfirmDialog,
     FmcDataTable,
     FmcDateField,
+    FmcDateRangeField,
     FmcDialog,
     FmcFormDialog,
+    FmcFormRows,
     FmcFormSection,
+    FmcMessage,
     FmcMetaForm,
     FmcPaginator,
+    FmcRecordStamp,
     FmcRowDetail,
     FmcSelectField,
     FmcTextField,
+    FmcTip,
   ],
   templateUrl: './crud-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -143,6 +176,11 @@ let nextId = 0;
 })
 export class FmcCrudPage<T extends object = object> {
   readonly config = input.required<FmcCrudConfig<T>>();
+  /**
+   * U42: the values the filters open with, in place of `defaultFilters`, as read from the address
+   * (`fmcFiltersFromParams`, or the query params as they are). «Reset» goes back to the defaults.
+   */
+  readonly initialFilters = input<Readonly<Record<string, unknown>> | null | undefined>(null);
   /** I filtri della pagina che ospita un elenco incorporato: si sommano ai propri e riportano alla pagina 1. */
   readonly externalFilters = input<Readonly<Record<string, FmcCrudParamValue>>>({});
   /** Contesto delle richieste, per chi mostra da sé gli errori (lo legge l'interceptor del progetto). */
@@ -168,8 +206,12 @@ export class FmcCrudPage<T extends object = object> {
   protected readonly cellTemplates = contentChildren(FmcCell);
   protected readonly detailTemplate = contentChild(FmcRowDetail);
   protected readonly sectionTemplates = contentChildren(FmcFormSection);
+  protected readonly rowTemplates = contentChildren(FmcFormRows);
   protected readonly conflictsTemplate = contentChild(FmcConflicts);
   private readonly table = viewChild(FmcDataTable);
+  // The date filters, for what they hold written and not yet a value
+  private readonly dateFields = viewChildren(FmcDateField);
+  private readonly rangeFields = viewChildren(FmcDateRangeField);
 
   private readonly api = inject(FmcCrudApi);
   private readonly toasts = inject(FmcToastService);
@@ -186,13 +228,28 @@ export class FmcCrudPage<T extends object = object> {
 
   // --- Elenco --------------------------------------------------------------------------------
 
+  private readonly cleaned = computed(() =>
+    fmcCleanFilters(this.initialFilters(), this.config().filters ?? []),
+  );
+  // Compared by content: the same values in a new object do not undo what the user changed
+  private readonly initial = computed(() => this.cleaned().values, { equal: fmcSameParams });
+  private readonly rejected = computed(() => this.cleaned().rejected.join(', '));
+  private readonly opening = computed(() => {
+    const { filters, defaultFilters } = this.config();
+    return fmcOpeningFilters(filters ?? [], defaultFilters, this.initial());
+  });
+
   /** Ciò che si vede nei campi dei filtri; quello che si chiede al server è `appliedFilters`. */
   protected readonly filterValues = linkedSignal<Record<string, string>>(() => ({
-    ...this.config().defaultFilters,
+    ...this.opening(),
   }));
   private readonly appliedFilters = linkedSignal<Record<string, string>>(() => ({
-    ...this.config().defaultFilters,
+    ...this.opening(),
   }));
+  // What the range fields hold: the object each one gave, so that ngModel does not write it back
+  protected readonly ranges = linkedSignal<Record<string, FmcDateRange | null>>(() =>
+    fmcRangeValues(this.config().filters ?? [], this.opening()),
+  );
   protected readonly ordering = linkedSignal(() => this.config().defaultOrdering ?? '');
   protected readonly pageSize = linkedSignal(() => this.config().pageSize ?? FMC_CRUD_PAGE_SIZE);
 
@@ -211,6 +268,11 @@ export class FmcCrudPage<T extends object = object> {
     source: this.listKey,
     computation: () => 1,
   });
+
+  /** The message at the head of the page (U10). */
+  protected readonly message = new FmcMessageState();
+  // The last toast there was when a request left: what comes later may have told its failure
+  private toastsBefore = -1;
 
   private readonly reloadTick = signal(0);
   protected readonly rows = signal<readonly T[]>([]);
@@ -248,8 +310,12 @@ export class FmcCrudPage<T extends object = object> {
   protected readonly showPager = computed(() =>
     fmcShowPager(this.config().paginated === true, this.count(), this.pageSizes()),
   );
-  protected readonly filtersChanged = computed(() =>
-    fmcFiltersChanged(this.filterValues(), this.config().defaultFilters),
+  // A date left half written counts: Reset is the way to empty it
+  protected readonly filtersChanged = computed(
+    () =>
+      fmcFiltersChanged(this.filterValues(), this.config().defaultFilters) ||
+      this.dateFields().some((field) => field.halfWritten()) ||
+      this.rangeFields().some((field) => field.halfWritten()),
   );
 
   // --- Scelte dei filtri da un endpoint ------------------------------------------------------
@@ -300,13 +366,20 @@ export class FmcCrudPage<T extends object = object> {
     const pending = this.pending();
     const singular = this.config().singular;
     if (!pending)
-      return { header: '', message: '', confirmLabel: this.texts.confirm, danger: false };
+      return {
+        header: '',
+        message: '',
+        confirmLabel: this.texts.confirm,
+        confirmTip: this.texts.confirmTip,
+        danger: false,
+      };
     const name = this.recordName(pending.row) || singular;
     if (pending.kind === 'delete') {
       return {
         header: fmcTableFormat(this.texts.deleteTitle, { singular }),
         message: fmcTableFormat(this.texts.deleteMessage, { name }),
         confirmLabel: this.texts.delete,
+        confirmTip: this.texts.deleteConfirmTip,
         danger: true,
       };
     }
@@ -315,6 +388,7 @@ export class FmcCrudPage<T extends object = object> {
       header: confirm?.title ?? '',
       message: fmcTableFormat(confirm?.message ?? '', { name }),
       confirmLabel: confirm?.confirmLabel ?? this.texts.confirm,
+      confirmTip: confirm?.confirmTip ?? this.texts.confirmTip,
       danger: !!confirm?.danger,
     };
   });
@@ -325,14 +399,15 @@ export class FmcCrudPage<T extends object = object> {
   );
   protected readonly viewRows = computed(() => {
     const row = this.viewing();
-    return row
-      ? fmcDetailRows(
-          this.config().columns,
-          row,
-          { locale: this.locale, formats: this.tableFormats },
-          this.tableTexts,
-        )
-      : [];
+    if (!row) return [];
+    // U40: who and when stand in the stamp at the end, not twice
+    const stamped = fmcStampKeys(row);
+    return fmcDetailRows(
+      this.config().columns.filter((column) => !stamped.includes(column.key)),
+      row,
+      { locale: this.locale, formats: this.tableFormats },
+      this.tableTexts,
+    );
   });
 
   constructor() {
@@ -345,6 +420,7 @@ export class FmcCrudPage<T extends object = object> {
         tap(() => {
           this.loading.set(true);
           this.loadError.set('');
+          this.toastsBefore = this.toasts.messages().at(-1)?.id ?? -1;
         }),
         switchMap((request) =>
           this.api.list<T>(request.path, request.params, this.context() ?? undefined).pipe(
@@ -360,6 +436,7 @@ export class FmcCrudPage<T extends object = object> {
           this.rows.set([]);
           this.count.set(0);
           this.loadError.set(fmcListErrorText(err, this.filters(), this.texts.loadError));
+          this.toastError(this.loadError());
           this.settleFocus();
           return;
         }
@@ -374,6 +451,28 @@ export class FmcCrudPage<T extends object = object> {
     effect(() => {
       const filters = this.filters();
       untracked(() => this.loadFilterOptions(filters));
+    });
+
+    // A held date emptied gets no new value: what it says now is asked when nothing holds it
+    let half = 0;
+    effect(() => {
+      const now = this.dateFields().filter((field) => field.halfWritten()).length;
+      if (now < half) untracked(() => this.applyFilters());
+      half = now;
+    });
+
+    // U42: new filters from the address replace also a date left half written
+    effect(() => {
+      this.initial();
+      untracked(() => this.discardHalfWrittenDates());
+    });
+    effect(() => {
+      const names = this.rejected();
+      if (names && isDevMode()) {
+        console.warn(
+          `fmc-crud-page: initialFilters ignored (not a filter of the page, or not a value it takes): ${names}`,
+        );
+      }
     });
 
     this.destroyRef.onDestroy(() => {
@@ -400,6 +499,36 @@ export class FmcCrudPage<T extends object = object> {
     this.table()?.clearSelection();
   }
 
+  // --- Outcome (U10) -------------------------------------------------------------------------
+
+  /** For hosts that ran an action themselves: the message at the head and the toast. */
+  showOutcome(content: FmcMessageContent): void {
+    this.message.show(content);
+    // The message announces it: the toast is only visual
+    this.toasts.add({ ...content, life: TOAST_LIFE, announce: false });
+  }
+
+  /** For hosts: an action of theirs starts, what was said before is no longer about it. */
+  clearOutcome(): void {
+    this.message.clear();
+  }
+
+  protected closeOutcome(): void {
+    this.message.clear();
+    // The X is gone with the message: the focus does not stay on the body of the page
+    afterNextRender(() => this.restoreFocus(), { injector: this.injector });
+  }
+
+  // The box in place of the table, or the window, holds the message and announces it
+  private toastError(summary: string): void {
+    const told = this.toasts
+      .messages()
+      .some((m) => m.severity === 'error' && m.id > this.toastsBefore);
+    if (!told) {
+      this.toasts.add({ severity: 'error', summary, life: TOAST_LIFE, announce: false });
+    }
+  }
+
   // --- Filtri --------------------------------------------------------------------------------
 
   protected fieldId(key: string): string {
@@ -421,15 +550,62 @@ export class FmcCrudPage<T extends object = object> {
     }
   }
 
+  protected filterKind(filter: FmcCrudFilter): string {
+    if (fmcIsRangeFilter(filter)) return 'range';
+    const type = filter.type ?? 'text';
+    // A range with no `keyTo` is its start alone
+    return type === 'date-range' || type === 'datetime-range' ? 'start' : type;
+  }
+
+  protected setRange(filter: FmcCrudFilter, range: FmcDateRange | null): void {
+    this.ranges.update((all) => ({ ...all, [filter.key]: range }));
+    this.filterValues.update((values) => ({
+      ...values,
+      [filter.key]: range?.from ?? '',
+      [filter.keyTo!]: range?.to ?? '',
+    }));
+    clearTimeout(this.filterTimer);
+    this.applyFilters();
+  }
+
   private applyFilters(): void {
-    this.appliedFilters.set({ ...this.filterValues() });
+    const wrong = this.filters().filter((filter) =>
+      fmcIsRangeFilter(filter) ? this.wrongRange(filter) : this.halfDate(filter),
+    );
+    this.appliedFilters.set(fmcKeepApplied(this.filterValues(), this.appliedFilters(), wrong));
+  }
+
+  /** A date filter alone (also a range with no `keyTo`) half written: not to be asked. */
+  private halfDate(filter: FmcCrudFilter): boolean {
+    const id = this.fieldId(filter.key);
+    return !!this.dateFields()
+      .find((field) => field.fieldId() === id)
+      ?.halfWritten();
+  }
+
+  /** The start after the end, or an end half written: not to be asked. */
+  private wrongRange(filter: FmcCrudFilter): boolean {
+    const range = this.ranges()[filter.key];
+    if (range?.from && range.to && range.from > range.to) return true;
+    const id = this.fieldId(filter.key);
+    return !!this.rangeFields()
+      .find((field) => field.fieldId() === id)
+      ?.halfWritten();
+  }
+
+  // A half written date of a filter already empty would get no new value to replace it
+  private discardHalfWrittenDates(): void {
+    this.dateFields().forEach((field) => field.discardHalfWritten());
+    this.rangeFields().forEach((field) => field.discardHalfWritten());
   }
 
   protected resetFilters(): void {
     clearTimeout(this.filterTimer);
+    this.discardHalfWrittenDates();
     const start = { ...this.config().defaultFilters };
     this.filterValues.set(start);
     this.appliedFilters.set({ ...start });
+    this.ranges.set(fmcRangeValues(this.filters(), start));
     // Il pulsante si spegne: il focus torna al primo filtro invece di perdersi
     afterNextRender(
       () =>
@@ -481,16 +657,19 @@ export class FmcCrudPage<T extends object = object> {
   // --- Form ----------------------------------------------------------------------------------
 
   protected startCreate(): void {
+    this.message.clear();
     if (this.config().externalForm) this.createRequested.emit();
     else this.openForm(null, null);
   }
 
   protected startEdit(row: T): void {
+    this.message.clear();
     if (this.config().externalForm) this.editRequested.emit(row);
     else this.openForm(row, null);
   }
 
   protected startCopy(row: T): void {
+    this.message.clear();
     if (this.config().externalForm) this.copyRequested.emit(row);
     else this.openForm(null, row);
   }
@@ -509,9 +688,9 @@ export class FmcCrudPage<T extends object = object> {
   }
 
   protected formSaved(response: unknown): void {
-    // La finestra si chiude prima del toast: un toast sotto una finestra modale non si leggerebbe
+    // La finestra si chiude prima dell'esito: dentro una finestra modale non si leggerebbe
     this.closeForm();
-    this.notify(this.texts.saved);
+    this.showOutcome({ severity: 'success', summary: this.texts.saved });
     this.focusAfterLoad = 'restore';
     this.reload();
     this.saved.emit(response);
@@ -571,6 +750,7 @@ export class FmcCrudPage<T extends object = object> {
   // --- Eliminazione e azioni di riga ---------------------------------------------------------
 
   protected askDelete(row: T): void {
+    this.message.clear();
     if (this.config().externalDelete) {
       this.removeRequested.emit(row);
       return;
@@ -580,6 +760,7 @@ export class FmcCrudPage<T extends object = object> {
   }
 
   protected onRowAction(event: FmcRowActionEvent<T>): void {
+    this.message.clear();
     const action = this.config().rowActions?.find((a) => a.key === event.action.key);
     if (!action?.action) {
       this.rowAction.emit(event);
@@ -613,6 +794,7 @@ export class FmcCrudPage<T extends object = object> {
       );
       return;
     }
+    this.toastsBefore = this.toasts.messages().at(-1)?.id ?? -1;
     this.busy.set(true);
     const context = this.context() ?? undefined;
     const call: Observable<unknown> =
@@ -623,11 +805,13 @@ export class FmcCrudPage<T extends object = object> {
       next: () => {
         this.busy.set(false);
         this.pending.set(null);
-        this.notify(
-          pending.kind === 'delete'
-            ? this.texts.deleted
-            : (pending.action.doneMessage ?? this.texts.actionDone),
-        );
+        this.showOutcome({
+          severity: 'success',
+          summary:
+            pending.kind === 'delete'
+              ? this.texts.deleted
+              : (pending.action.doneMessage ?? this.texts.actionDone),
+        });
         this.focusAfterLoad = 'restore';
         this.reload();
         if (pending.kind === 'delete') this.removed.emit(pending.row);
@@ -638,16 +822,17 @@ export class FmcCrudPage<T extends object = object> {
           fmcErrorDetail(err) ??
             (pending.kind === 'delete' ? this.texts.deleteError : this.texts.actionError),
         );
+        this.toastError(this.confirmError());
       },
     });
   }
 
-  /** Un'azione senza conferma: parte subito, e l'esito è un toast (anche l'errore, non c'è una finestra). */
+  /** Un'azione senza conferma: parte subito, e l'esito si dice sulla pagina (non c'è una finestra). */
   private runAction(action: FmcCrudRowAction<T>, row: T): void {
     if (this.actionRunning()) return;
     const id = this.idOf(row);
     if (id === null) {
-      this.toasts.add({ severity: 'error', summary: this.texts.actionError, life: TOAST_LIFE });
+      this.showOutcome({ severity: 'error', summary: this.texts.actionError });
       return;
     }
     this.actionRunning.set(true);
@@ -657,16 +842,18 @@ export class FmcCrudPage<T extends object = object> {
       .subscribe({
         next: () => {
           this.actionRunning.set(false);
-          this.notify(action.doneMessage ?? this.texts.actionDone);
+          this.showOutcome({
+            severity: 'success',
+            summary: action.doneMessage ?? this.texts.actionDone,
+          });
           this.focusAfterLoad = 'restore';
           this.reload();
         },
         error: (err: unknown) => {
           this.actionRunning.set(false);
-          this.toasts.add({
+          this.showOutcome({
             severity: 'error',
             summary: fmcErrorDetail(err) ?? this.texts.actionError,
-            life: TOAST_LIFE,
           });
         },
       });
@@ -675,21 +862,23 @@ export class FmcCrudPage<T extends object = object> {
   // --- Download ------------------------------------------------------------------------------
 
   protected download(event: FmcDownloadEvent<T>): void {
+    this.message.clear();
     const config = this.config();
+    const failed = () => this.showOutcome({ severity: 'error', summary: this.texts.downloadError });
     let path: string | null;
     if (config.downloadPath) path = config.downloadPath(event);
     else {
       const id = this.idOf(event.row);
       // Senza id non c'è un indirizzo da scaricare: lo si dice, invece di chiedere `clients/undefined/…`
       if (id === null) {
-        this.toasts.add({ severity: 'error', summary: this.texts.downloadError, life: TOAST_LIFE });
+        failed();
         return;
       }
       try {
         path = `${config.path}${fmcPathSegment(id)}/download/`;
       } catch {
         // un id come `..` cambierebbe l'indirizzo: non si chiede niente
-        this.toasts.add({ severity: 'error', summary: this.texts.downloadError, life: TOAST_LIFE });
+        failed();
         return;
       }
     }
@@ -700,12 +889,7 @@ export class FmcCrudPage<T extends object = object> {
       .subscribe({
         // Il nome lo dà il backend (D50); senza, quello del pacchetto
         next: ({ blob, filename }) => downloadBlob(blob, filename ?? this.texts.downloadName),
-        error: () =>
-          this.toasts.add({
-            severity: 'error',
-            summary: this.texts.downloadError,
-            life: TOAST_LIFE,
-          }),
+        error: failed,
       });
   }
 
@@ -720,9 +904,5 @@ export class FmcCrudPage<T extends object = object> {
 
   private recordName(row: T): string {
     return fmcRecordName(this.config(), row);
-  }
-
-  private notify(summary: string): void {
-    this.toasts.add({ severity: 'success', summary, life: TOAST_LIFE });
   }
 }

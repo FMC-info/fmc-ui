@@ -1,13 +1,19 @@
 import {
+  afterRenderEffect,
   booleanAttribute,
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
+  ElementRef,
   inject,
   Injectable,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 import { FMC_TOAST_TEXTS } from '@fmc/ui/texts';
+import { FmcTip } from '@fmc/ui/tooltip';
+import { FMC_SEVERITY_ICONS, type FmcToastSeverity } from './severity';
 
 /**
  * Toast con l'esito delle operazioni (U10), senza PrimeNG. `FmcToastService.add()` ha la stessa
@@ -20,19 +26,22 @@ import { FMC_TOAST_TEXTS } from '@fmc/ui/texts';
  * millisecondi (4000 se manca; 0 lo lascia finché non si chiude con la X); con il mouse o il
  * focus sopra i messaggi la scadenza si ferma e riparte da capo quando escono (WCAG 2.2.1).
  *
- * Il contenitore è `position: fixed` fuori dal top layer: un toast mandato mentre una finestra
- * modale (`<dialog>` con `showModal()`) è aperta resterebbe sotto e non verrebbe annunciato.
- * Si mandano a finestra chiusa (come l'esito di un salvataggio); gli errori di un form restano
- * sul form.
+ * With messages the box is a `popover="manual"`, so it is above modal windows, also those opened
+ * after it; inside a modal window it is inert (to be read, not clicked). The live region stands
+ * outside the popover, to be there also while it is closed. Without the Popover API the box stays
+ * `position: fixed` as it was.
  */
-
-export type FmcToastSeverity = 'success' | 'info' | 'warn' | 'error';
 
 export interface FmcToastMessage {
   severity: FmcToastSeverity;
   summary: string;
   detail?: string;
   life?: number;
+  /**
+   * `false`: only visual, for words that something else announces (`fmc-message`). The toast is
+   * then out of the accessibility tree and its X out of the Tab order, so give it a `life`.
+   */
+  announce?: boolean;
 }
 
 export interface FmcToastItem extends FmcToastMessage {
@@ -90,13 +99,6 @@ export class FmcToastService {
   }
 }
 
-const ICONS: Record<FmcToastSeverity, string> = {
-  success: 'bi-check-circle',
-  info: 'bi-info-circle',
-  warn: 'bi-exclamation-triangle',
-  error: 'bi-x-circle',
-};
-
 // Nome dei token del sito per ogni gravità (warn → warning)
 const TOKENS: Record<FmcToastSeverity, string> = {
   success: 'success',
@@ -107,16 +109,32 @@ const TOKENS: Record<FmcToastSeverity, string> = {
 
 @Component({
   selector: 'fmc-toast',
+  imports: [FmcTip],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
+    /* The second half undoes the style the browser gives to [popover] */
     .fmc-toast {
       position: fixed;
+      inset: auto;
       right: 16px;
       z-index: 60;
-      display: flex;
       flex-direction: column;
       gap: 8px;
       width: min(360px, calc(100vw - 32px));
+      height: fit-content;
+      margin: 0;
+      border: 0;
+      padding: 0;
+      overflow: visible;
+      background: transparent;
+      color: inherit;
+    }
+    /* Two rules: a browser that does not know the second selector keeps the first */
+    .fmc-toast:not([popover]) {
+      display: flex;
+    }
+    .fmc-toast:popover-open {
+      display: flex;
     }
     .fmc-toast.fmc-toast-inline {
       position: static;
@@ -162,43 +180,48 @@ const TOKENS: Record<FmcToastSeverity, string> = {
     }
   `,
   template: `
-    <div
-      class="fmc-toast"
-      [class.fmc-toast-inline]="inline()"
-      role="status"
-      aria-live="polite"
-      [style.top]="top()"
-      (mouseenter)="hold('mouse', true)"
-      (mouseleave)="hold('mouse', false)"
-      (focusin)="hold('focus', true)"
-      (focusout)="leaveFocus($event)"
-    >
-      @for (m of toasts.messages(); track m.id) {
-        <div
-          class="fmc-toast-item"
-          [class]="'fmc-toast-' + m.severity"
-          [attr.role]="m.severity === 'error' ? 'alert' : null"
-          [style.--fmc-toast-bg]="token(m, 'bg')"
-          [style.--fmc-toast-text]="token(m, 'text')"
-          [style.--fmc-toast-border]="token(m, 'border')"
-        >
-          <i class="bi" [class]="icon(m)" aria-hidden="true"></i>
-          <div class="fmc-toast-text">
-            <p class="fmc-toast-summary">{{ m.summary }}</p>
-            @if (m.detail) {
-              <p class="fmc-toast-detail">{{ m.detail }}</p>
-            }
-          </div>
-          <button
-            type="button"
-            class="fmc-toast-close"
-            [attr.aria-label]="closeLabel()"
-            (click)="close(m.id)"
+    <div class="fmc-toast-region" role="status" aria-live="polite">
+      <div
+        #box
+        class="fmc-toast"
+        [class.fmc-toast-inline]="inline()"
+        [style.top]="top()"
+        (mouseenter)="hold('mouse', true)"
+        (mouseleave)="hold('mouse', false)"
+        (focusin)="hold('focus', true)"
+        (focusout)="leaveFocus($event)"
+      >
+        @for (m of toasts.messages(); track m.id) {
+          <div
+            class="fmc-toast-item"
+            [class]="'fmc-toast-' + m.severity"
+            [attr.role]="m.severity === 'error' && m.announce !== false ? 'alert' : null"
+            [attr.aria-hidden]="m.announce === false ? 'true' : null"
+            [style.--fmc-toast-bg]="token(m, 'bg')"
+            [style.--fmc-toast-text]="token(m, 'text')"
+            [style.--fmc-toast-border]="token(m, 'border')"
           >
-            <i class="bi bi-x-lg" aria-hidden="true"></i>
-          </button>
-        </div>
-      }
+            <i class="bi" [class]="icon(m)" aria-hidden="true"></i>
+            <div class="fmc-toast-text">
+              <p class="fmc-toast-summary">{{ m.summary }}</p>
+              @if (m.detail) {
+                <p class="fmc-toast-detail">{{ m.detail }}</p>
+              }
+            </div>
+            <button
+              type="button"
+              class="fmc-toast-close"
+              [attr.aria-label]="closeLabel()"
+              [attr.tabindex]="m.announce === false ? -1 : null"
+              [fmcTip]="closeTip()"
+              (mousedown)="keepFocusOut($event, m)"
+              (click)="close(m.id)"
+            >
+              <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
+          </div>
+        }
+      </div>
     </div>
   `,
 })
@@ -209,11 +232,78 @@ export class FmcToast {
   /** Distanza dall'alto (es. sotto una barra fissa). */
   readonly top = input('16px');
   readonly closeLabel = input(this.texts.close);
+  /** Suggestion of the X (U41). */
+  readonly closeTip = input(this.texts.closeTip);
   /** Nella pagina invece che fisso in alto a destra (catalogo statico). */
   readonly inline = input(false, { transform: booleanAttribute });
 
   protected readonly toasts = inject(FmcToastService);
   private readonly holding = { mouse: false, focus: false };
+  private readonly box = viewChild.required<ElementRef<HTMLElement>>('box');
+  private raised = false;
+  private windows: MutationObserver | null = null;
+
+  constructor() {
+    // Browser only (afterRenderEffect does not run while prerendering)
+    afterRenderEffect({
+      write: () => {
+        const box = this.box().nativeElement;
+        const inline = this.inline();
+        const shown = this.toasts.messages().length > 0;
+        if (typeof box.showPopover !== 'function') return;
+        if (inline) {
+          this.lower(box);
+          box.removeAttribute('popover');
+          return;
+        }
+        box.setAttribute('popover', 'manual');
+        if (shown) this.raise(box);
+        else this.lower(box);
+      },
+    });
+    inject(DestroyRef).onDestroy(() => this.windows?.disconnect());
+  }
+
+  private raise(box: HTMLElement): void {
+    // A browser refuses to show a popover that is not in the page
+    if (this.raised || !box.isConnected) return;
+    this.raised = true;
+    box.showPopover();
+    const doc = box.ownerDocument;
+    const Observer = doc.defaultView!.MutationObserver;
+    // A modal window opened now would be above: the box goes on top again
+    this.windows = new Observer((records) => {
+      const opened = records.some(
+        ({ target }) =>
+          (target as Element).tagName === 'DIALOG' && (target as Element).matches('[open]'),
+      );
+      // With the focus inside no window is above (the box would be inert), and hiding would lose it
+      if (!opened || box.contains(doc.activeElement)) return;
+      box.hidePopover();
+      box.showPopover();
+    });
+    this.windows.observe(doc.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
+  }
+
+  private lower(box: HTMLElement): void {
+    if (!this.raised) return;
+    this.raised = false;
+    this.windows?.disconnect();
+    this.windows = null;
+    try {
+      box.hidePopover();
+    } catch {
+      // Already out of the page: the browser has hidden it, older ones throw
+    }
+    // A closed popover sends no `mouseleave` or `focusout`: nothing is held any more
+    this.holding.mouse = this.holding.focus = false;
+    this.toasts.resume();
+  }
+
+  /** A click on the X of a hidden toast must not move the focus into it. */
+  protected keepFocusOut(event: Event, m: FmcToastItem): void {
+    if (m.announce === false) event.preventDefault();
+  }
 
   protected hold(by: 'mouse' | 'focus', on: boolean): void {
     this.holding[by] = on;
@@ -235,7 +325,7 @@ export class FmcToast {
   }
 
   protected icon(m: FmcToastItem): string {
-    return ICONS[m.severity];
+    return FMC_SEVERITY_ICONS[m.severity];
   }
 
   protected token(m: FmcToastItem, part: 'bg' | 'text' | 'border'): string {

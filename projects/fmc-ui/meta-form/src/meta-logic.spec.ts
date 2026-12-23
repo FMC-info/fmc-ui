@@ -1,5 +1,6 @@
 import {
   fmcAddressFill,
+  fmcAmountDecimals,
   fmcBuildBody,
   fmcBuildFields,
   fmcDedupeChoices,
@@ -10,6 +11,7 @@ import {
   fmcFlattenError,
   fmcHasValue,
   fmcIsoToLocal,
+  fmcNumberLimits,
   fmcSameValue,
   fmcSections,
   fmcServerErrorBody,
@@ -70,6 +72,14 @@ describe('fmcFieldKind', () => {
     ['hours', 'hours', { type: 'opening_hours' }, 'hours'],
     ['password by input_type', 'secret', { type: 'string', input_type: 'password' }, 'password'],
     ['password by name', 'password', { type: 'string' }, 'password'],
+    [
+      'a list with children (nested serializer)',
+      'contacts',
+      { type: 'field', child: { type: 'nested object', children: {} } },
+      'rows',
+    ],
+    ['a list without children', 'codes', { type: 'list', child: { type: 'string' } }, 'text'],
+    ['one nested object', 'address', { type: 'nested object', children: {} }, 'nested'],
   ];
   for (const [title, name, extra, kind] of cases) {
     it(`${title} -> ${kind}`, () => {
@@ -339,6 +349,21 @@ describe('fmcValidators', () => {
   it('does not apply the length of a text to a number or a select', () => {
     expect(run(field('q', { kind: 'number', meta: meta({ max_length: 1 }) }), 123)).toEqual([]);
   });
+
+  it('takes the limits of an amount from max_digits, the stricter side winning', () => {
+    const decimal = (extra: Partial<FmcFieldMeta>) =>
+      fmcNumberLimits(meta({ type: 'decimal', decimal_places: 2, max_digits: 6, ...extra }));
+    expect(decimal({})).toEqual({ min: -9999.99, max: 9999.99 });
+    expect(decimal({ min_value: 0, max_value: 500 })).toEqual({ min: 0, max: 500 });
+    expect(decimal({ max_digits: 2 })).toEqual({ min: -0.99, max: 0.99 });
+    expect(decimal({ decimal_places: 0 })).toEqual({ min: -999999, max: 999999 });
+    // Nothing to say: more digits than a number holds, or no decimal_places
+    expect(decimal({ max_digits: 20 })).toEqual({ min: null, max: null });
+    expect(decimal({ decimal_places: undefined })).toEqual({ min: null, max: null });
+    expect(fmcAmountDecimals(meta({ type: 'decimal' }))).toBeNull();
+    expect(fmcAmountDecimals(meta({ type: 'float', decimal_places: 2 }))).toBeNull();
+    expect(fmcAmountDecimals(meta({ type: 'decimal', decimal_places: 0 }))).toBe(0);
+  });
 });
 
 describe('fmcSections', () => {
@@ -563,6 +588,25 @@ describe('fmcBuildBody', () => {
     );
     expect((multi.body as FormData).get('confirm')).toBe('true');
     expect(fmcBuildBody([field('a')], { a: 'x' }).body).not.toHaveProperty('confirm');
+  });
+
+  it('writes the rows of a list in FormData, and says which list it cannot carry', () => {
+    const tags = field('tags', { kind: 'multiselect', initial: [] });
+    const list = field('contacts', { kind: 'rows', initial: [{ id: 1 }] });
+    const fields = [list, field('logo', { kind: 'file' })];
+    const file = new File(['x'], 'a.png');
+    const row = (values: Record<string, unknown>) => ({ id: 1, fields: [tags], values });
+    const one = fmcBuildBody(fields, { contacts: [row({ tags: ['a'] })], logo: file });
+    expect((one.body as FormData).get('contacts[0]tags')).toBe('a');
+    expect(one.unsent).toBeUndefined();
+    // DRF would keep only the last value of a multiple choice inside a row
+    const two = fmcBuildBody(fields, { contacts: [row({ tags: ['a', 'b'] })], logo: file });
+    expect(two.unsent).toEqual(['contacts']);
+    // In JSON nothing is lost
+    expect(fmcBuildBody(fields, { contacts: [] })).toEqual({
+      body: { contacts: [] },
+      multipart: false,
+    });
   });
 });
 

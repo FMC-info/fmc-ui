@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { FMC_LOG_TEXTS } from '@fmc/ui/texts';
 
@@ -9,12 +10,25 @@ export interface FmcLogChange {
   new: unknown;
 }
 
+/** Why a request was refused (L32): validation, constraint, blocked deletion, refusal. */
+export interface FmcLogReason {
+  field?: string;
+  label?: string;
+  code?: string;
+  message?: string;
+  /** Linked records that block a deletion; with the code `more`, the reasons left out. */
+  count?: number;
+}
+
 /** Forma di `Log.detail` scritta da `log_event` di fmc-django. */
 export interface FmcLogDetailData {
   action?: string;
   info?: string;
-  changes?: FmcLogChange[];
-  data?: Record<string, unknown>;
+  changes?: FmcLogChange[] | null;
+  data?: Record<string, unknown> | null;
+  /** Readable names of the keys of `data` (fmc-django 0.8.0). */
+  data_labels?: Record<string, string> | null;
+  reasons?: FmcLogReason[] | null;
 }
 
 /** Colore del badge di DaisyUI per la gravità del log (L05); `C` solo nelle righe vecchie copiate. */
@@ -36,18 +50,48 @@ const BADGE = {
   neutral: 'badge-neutral',
 } as const;
 
-/** Il dettaglio ha qualcosa da aprire (modifiche o istantanea): serve a chi decide se espandere la riga. */
-export function hasFmcLogDetail(detail: FmcLogDetailData | null | undefined): boolean {
-  return !!(detail && (detail.changes?.length || (detail.data && Object.keys(detail.data).length)));
+/** The DaisyUI class of the badge of a severity; not part of the public API. */
+export function logBadgeClass(severity: string): string {
+  return BADGE[FMC_LOG_SEVERITY[severity] ?? 'info'];
 }
 
+// L31: the fields the model fills by itself. The API of 0.8.0 removes them; older rows still have them
+const AUTOMATIC_FIELD = /^(created|updated)_(at|by|by_id|by_name)$/;
+
+function shownChanges(detail: FmcLogDetailData): FmcLogChange[] {
+  return (detail.changes ?? []).filter((change) => !AUTOMATIC_FIELD.test(change.field));
+}
+
+function shownData(detail: FmcLogDetailData): [string, unknown][] {
+  return Object.entries(detail.data ?? {}).filter(([key]) => !AUTOMATIC_FIELD.test(key));
+}
+
+/** A value ready to be written: a text, a list or the keys of an object. */
+interface Value {
+  text?: string;
+  items?: Value[];
+  entries?: { key: string; value: Value }[];
+}
+
+/** Il dettaglio ha qualcosa da aprire: serve a chi decide se espandere la riga. */
+export function hasFmcLogDetail(detail: FmcLogDetailData | null | undefined): boolean {
+  return (
+    !!detail &&
+    (shownChanges(detail).length > 0 || shownData(detail).length > 0 || !!detail.reasons?.length)
+  );
+}
+
+let nextId = 0;
+
 /**
- * Dettaglio di una riga del log di audit (fmc-django): azione, descrizione, tabella delle
- * modifiche (prima e dopo) e istantanea dei dati. Solo presentazione: la pagina della lista resta
- * del progetto. I valori arrivano già oscurati dal backend (`[REDACTED]`): qui non si filtra niente.
+ * Dettaglio di una riga del log di audit (fmc-django): azione, descrizione, motivi di un rifiuto,
+ * tabella delle modifiche (prima e dopo) e copia dei dati. Solo presentazione: la pagina della
+ * lista è `fmc-logs-page`. I valori arrivano già oscurati dal backend (`[REDACTED]`): qui non si
+ * oscura niente; si tolgono solo i campi automatici (L31), che le righe vecchie hanno ancora.
  */
 @Component({
   selector: 'fmc-log-detail',
+  imports: [NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="fmc-log-detail">
@@ -67,6 +111,30 @@ export function hasFmcLogDetail(detail: FmcLogDetailData | null | undefined): bo
         </div>
       }
 
+      @if (reasons().length) {
+        <div class="fmc-log-section" role="group" [attr.aria-labelledby]="uid + '-reasons'">
+          <p class="fmc-log-title" [id]="uid + '-reasons'">{{ texts.reasons }}</p>
+          <ul class="fmc-log-reasons">
+            @for (r of reasons(); track $index) {
+              <li class="fmc-log-reason">
+                @if (r.name) {
+                  <span class="fmc-log-reason-field">{{ r.name }}</span>
+                }
+                @if (r.message) {
+                  <span class="fmc-log-reason-message">{{ r.message }}</span>
+                }
+                @if (r.count) {
+                  <span class="fmc-log-reason-count">{{ r.count }}</span>
+                }
+                @if (r.code) {
+                  <code class="fmc-log-reason-code">{{ r.code }}</code>
+                }
+              </li>
+            }
+          </ul>
+        </div>
+      }
+
       @if (changes().length) {
         <table class="fmc-log-changes" [attr.aria-label]="changesLabel()">
           <thead>
@@ -77,11 +145,21 @@ export function hasFmcLogDetail(detail: FmcLogDetailData | null | undefined): bo
             </tr>
           </thead>
           <tbody>
-            @for (c of changes(); track c.field) {
+            @for (c of changes(); track $index) {
               <tr>
-                <th scope="row" class="fmc-log-field">{{ c.label || c.field }}</th>
-                <td class="fmc-log-old">{{ format(c.old) }}</td>
-                <td class="fmc-log-new">{{ format(c.new) }}</td>
+                <th scope="row" class="fmc-log-field">{{ c.label }}</th>
+                <td class="fmc-log-old" [attr.data-label]="oldLabel()">
+                  <ng-container
+                    [ngTemplateOutlet]="written"
+                    [ngTemplateOutletContext]="{ $implicit: c.old }"
+                  />
+                </td>
+                <td class="fmc-log-new" [attr.data-label]="newLabel()">
+                  <ng-container
+                    [ngTemplateOutlet]="written"
+                    [ngTemplateOutletContext]="{ $implicit: c.new }"
+                  />
+                </td>
               </tr>
             }
           </tbody>
@@ -89,24 +167,67 @@ export function hasFmcLogDetail(detail: FmcLogDetailData | null | undefined): bo
       }
 
       @if (dataRows().length) {
-        <dl class="fmc-log-data">
-          @for (r of dataRows(); track r.key) {
-            <div class="fmc-log-data-row">
-              <dt>{{ r.key }}</dt>
-              <dd>{{ r.value }}</dd>
+        <div class="fmc-log-section" role="group" [attr.aria-labelledby]="uid + '-data'">
+          <p class="fmc-log-title" [id]="uid + '-data'">{{ texts.data }}</p>
+          <dl class="fmc-log-data">
+            @for (r of dataRows(); track r.key) {
+              <div class="fmc-log-data-row">
+                <dt>{{ r.label }}</dt>
+                <dd>
+                  <ng-container
+                    [ngTemplateOutlet]="written"
+                    [ngTemplateOutletContext]="{ $implicit: r.value }"
+                  />
+                </dd>
+              </div>
+            }
+          </dl>
+        </div>
+      }
+    </div>
+
+    <!-- A value, and what it holds: never raw JSON, never HTML -->
+    <ng-template #written let-value>
+      @if (value.entries) {
+        <dl class="fmc-log-object">
+          @for (e of value.entries; track e.key) {
+            <div class="fmc-log-object-row">
+              <dt>{{ e.key }}</dt>
+              <dd>
+                <ng-container
+                  [ngTemplateOutlet]="written"
+                  [ngTemplateOutletContext]="{ $implicit: e.value }"
+                />
+              </dd>
             </div>
           }
         </dl>
+      } @else if (value.items) {
+        <ul class="fmc-log-list">
+          @for (item of value.items; track $index) {
+            <li>
+              <ng-container
+                [ngTemplateOutlet]="written"
+                [ngTemplateOutletContext]="{ $implicit: item }"
+              />
+            </li>
+          }
+        </ul>
+      } @else {
+        <span>{{ value.text }}</span>
       }
-    </div>
+    </ng-template>
   `,
 })
 export class FmcLogDetail {
   // G03: default texts from the token; declared before the inputs that read it
-  private readonly texts = inject(FMC_LOG_TEXTS);
+  protected readonly texts = inject(FMC_LOG_TEXTS);
+  protected readonly uid = `fmc-log-${nextId++}`;
 
   readonly detail = input.required<FmcLogDetailData>();
   /** Gravità della riga (I, W, E, S, F; C nelle righe vecchie): colore dell'azione. */
+  readonly severity = input('');
+  /** The old name of `severity` (fmc-django 0.7.x); `severity` wins. */
   readonly type = input('');
   /**
    * Il testo della riga (`message` del log di fmc-django 0.4.0 e dopo), in cima come testo.
@@ -119,18 +240,59 @@ export class FmcLogDetail {
   readonly oldLabel = input(this.texts.before);
   readonly newLabel = input(this.texts.after);
 
-  protected readonly badgeClass = computed(() => BADGE[FMC_LOG_SEVERITY[this.type()] ?? 'info']);
-  protected readonly changes = computed(() => this.detail().changes ?? []);
-  protected readonly dataRows = computed(() =>
-    Object.entries(this.detail().data ?? {}).map(([key, value]) => ({
-      key,
-      value: this.format(value),
+  protected readonly badgeClass = computed(() => logBadgeClass(this.severity() || this.type()));
+  protected readonly changes = computed(() =>
+    shownChanges(this.detail()).map((change) => ({
+      label: change.label || change.field,
+      old: this.valueOf(change.old),
+      new: this.valueOf(change.new),
     })),
+  );
+  protected readonly dataRows = computed(() => {
+    const labels = this.detail().data_labels ?? {};
+    return shownData(this.detail()).map(([key, value]) => ({
+      key,
+      label: labels[key] || key,
+      value: this.valueOf(value),
+    }));
+  });
+  protected readonly reasons = computed(() =>
+    (this.detail().reasons ?? []).map((reason) => {
+      const count = reason.count;
+      // `more` closes a list cut short by the backend: its count is not of linked records
+      if (reason.code === 'more') {
+        return {
+          name: '',
+          message: '',
+          count: this.texts.reasonMore.replace('{count}', String(count ?? '')),
+          code: '',
+        };
+      }
+      return {
+        name: reason.label || reason.field || '',
+        message: reason.message ?? '',
+        count: count === undefined ? '' : this.texts.reasonLinked.replace('{count}', String(count)),
+        code: reason.code ?? '',
+      };
+    }),
   );
 
   // Vuoto e null diventano un trattino: una cella vuota sembrerebbe un dato mancante per errore
-  protected format(value: unknown): string {
-    if (value === null || value === undefined || value === '') return '—';
-    return typeof value === 'object' ? JSON.stringify(value) : String(value);
+  private valueOf(value: unknown): Value {
+    if (value === null || value === undefined || value === '') return { text: '—' };
+    if (typeof value === 'boolean') return { text: value ? this.texts.yes : this.texts.no };
+    if (typeof value !== 'object') return { text: String(value) };
+    if (Array.isArray(value)) {
+      const items = value.map((item) => this.valueOf(item));
+      if (items.every((item) => item.text !== undefined)) {
+        return { text: items.map((item) => item.text).join(', ') || '—' };
+      }
+      return { items };
+    }
+    const entries = Object.entries(value).map(([key, item]) => ({
+      key,
+      value: this.valueOf(item),
+    }));
+    return entries.length ? { entries } : { text: '—' };
   }
 }

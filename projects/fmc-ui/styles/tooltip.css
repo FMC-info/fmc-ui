@@ -1,0 +1,118 @@
+/*
+ * Floating panel and tooltip of @fmc/ui/tooltip (U41). The project imports it in its global sheet,
+ * after the tokens:  @import '@fmc/ui/styles/tooltip.css';
+ *
+ * - Everything in @layer components with zero specificity through :where(): a utility of the
+ *   project corrects it without !important.
+ * - Colours only from the tokens of the site (S03). Panel: --brand-field-bg, -text, -border,
+ *   -radius; tooltip: --brand-field-tip-bg and -tip-text, the same as the «?» of the fields. Where
+ *   the tokens of the fields are missing: --brand-dark, --brand-bg, --brand-text, --brand-border,
+ *   and at last the system colours.
+ */
+
+@layer components {
+  /* In the top layer. The browser's own style of [popover] is undone: inset, margin, border,
+     padding, size, overflow and colours */
+  :where(.fmc-floating-panel) {
+    position: fixed;
+    inset: auto;
+    box-sizing: border-box;
+    width: max-content;
+    height: auto;
+    max-width: var(--fmc-floating-max-width, calc(100vw - 16px));
+    max-height: var(--fmc-floating-max-height, none);
+    margin: 0;
+    padding: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    /* Also inside something that lets the pointer through */
+    pointer-events: auto;
+  }
+
+  /* Without the Popover API: under the anchor, inside its position: relative parent */
+  :where(.fmc-floating-fallback) {
+    position: absolute;
+    top: calc(100% + var(--fmc-floating-gap, 4px));
+    left: 0;
+    z-index: 30;
+    max-height: min(18rem, 50vh);
+  }
+
+  /* The look of the box of a panel. The text does not inherit from a header or a cell around it */
+  :where(.fmc-floating) {
+    font-weight: 400;
+    text-align: start;
+    text-transform: none;
+    letter-spacing: normal;
+    white-space: normal;
+    color: var(--brand-field-text, var(--brand-text, CanvasText));
+    background: var(--brand-field-bg, var(--brand-bg, Canvas));
+    border: 1px solid var(--brand-field-border, var(--brand-border, GrayText));
+    border-radius: var(--brand-field-radius, 0.5rem);
+    box-shadow: 0 6px 16px color-mix(in srgb, var(--brand-dark, CanvasText) 18%, transparent);
+  }
+
+  /* Tooltip bubble: dark, at most 280 px, with an arrow towards its button */
+  :where(.fmc-tip) {
+    z-index: 1000;
+    max-width: min(280px, var(--fmc-floating-max-width, calc(100vw - 16px)));
+    max-height: none;
+    padding: 0.5rem 0.75rem;
+    /* The arrow stands outside the box */
+    overflow: visible;
+    font-size: 0.85rem;
+    font-weight: 400;
+    font-style: normal;
+    line-height: 1.4;
+    text-align: start;
+    text-transform: none;
+    letter-spacing: normal;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+    color: var(--brand-field-tip-text, var(--brand-field-bg, var(--brand-bg, Canvas)));
+    background: var(--brand-field-tip-bg, var(--brand-dark, CanvasText));
+    border-radius: var(--brand-field-radius, 0.5rem);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--brand-dark, CanvasText) 20%, transparent);
+  }
+
+  /* Arrow: under a bubble that is above, over one that is below */
+  :where(.fmc-tip)::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: calc(clamp(14px, var(--fmc-floating-anchor-x, 50%), 100% - 14px) - 6px);
+    border: 6px solid transparent;
+    border-top-color: var(--brand-field-tip-bg, var(--brand-dark, CanvasText));
+  }
+
+  :where(.fmc-tip[data-fmc-side='below'])::after {
+    top: auto;
+    bottom: 100%;
+    border-top-color: transparent;
+    border-bottom-color: var(--brand-field-tip-bg, var(--brand-dark, CanvasText));
+  }
+
+  /* Invisible bridge over the gap: the pointer crosses it without closing the bubble */
+  :where(.fmc-tip)::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 100%;
+    height: 10px;
+  }
+
+  :where(.fmc-tip[data-fmc-side='below'])::before {
+    top: auto;
+    bottom: 100%;
+  }
+
+  /* Forced colours: the box is recognised by its outline */
+  @media (forced-colors: active) {
+    :where(.fmc-tip) {
+      border: 1px solid CanvasText;
+    }
+  }
+}

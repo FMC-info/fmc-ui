@@ -20,6 +20,7 @@ import {
   type ValidationErrors,
   type Validator,
 } from '@angular/forms';
+import { FmcTip } from '@fmc/ui/tooltip';
 import { FmcFieldBase, provideFieldAccessor, provideFieldValidator } from './field-base';
 import { FmcFieldFrame } from './field-frame';
 import { FMC_IMAGE_CROPPER, type FmcImageCropper, type FmcImageCropResult } from './image-cropper';
@@ -100,7 +101,7 @@ export function fileMatchesAccept(file: File, accept: string | null | undefined)
  */
 @Component({
   selector: 'fmc-file-field',
-  imports: [FmcFieldFrame],
+  imports: [FmcFieldFrame, FmcTip],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [provideFieldAccessor(() => FmcFileField), provideFieldValidator(() => FmcFileField)],
   template: `
@@ -135,7 +136,7 @@ export function fileMatchesAccept(file: File, accept: string | null | undefined)
           (change)="selectFile($any($event.target))"
           (blur)="onTouched()"
         />
-        <label class="fmc-file-button" [attr.for]="fieldId()">
+        <label class="fmc-file-button" [attr.for]="fieldId()" [fmcTip]="texts.chooseFileTip">
           <i
             class="bi"
             [class.bi-image]="isImage()"
@@ -151,6 +152,7 @@ export function fileMatchesAccept(file: File, accept: string | null | undefined)
             type="button"
             class="fmc-file-remove"
             [attr.aria-label]="removeAriaLabel()"
+            [fmcTip]="removed() ? texts.undoRemoveFileTip : texts.removeFileTip"
             (click)="toggleRemoval()"
           >
             <i

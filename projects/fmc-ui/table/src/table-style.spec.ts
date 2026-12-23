@@ -92,7 +92,9 @@ describe('table.css', () => {
     });
 
     it('gives every class a fmc- prefix, except the DaisyUI one it adds a state to', () => {
-      const classes = new Set([...css.matchAll(/\.([a-zA-Z][\w-]*)/g)].map((m) => m[1]));
+      // The file name of an @import is not a class
+      const own = css.replace(/@import [^;]+;/g, '');
+      const classes = new Set([...own.matchAll(/\.([a-zA-Z][\w-]*)/g)].map((m) => m[1]));
       expect([...classes].filter((name) => !name.startsWith('fmc-') && name !== 'tooltip')).toEqual(
         [],
       );
@@ -147,6 +149,18 @@ describe('table.css', () => {
     });
   });
 
+  describe('a table written inside a detail row', () => {
+    // A descendant `thead`, `tr` or `td` would restyle it: its head hidden in the cards, its cells
+    // turned into cards, its colours taken. Only rules on a row the table marks may go down freely.
+    it('is not reached by the rules of the outer table: only its own head, rows and cells', () => {
+      const loose = rules
+        .map((r) => r.selector)
+        .filter((s) => /\.fmc-table(-cards)? +(:is\()?(thead|tbody|tr|th|td)\b/.test(s))
+        .filter((s) => !/(tbody|tr)\.fmc-/.test(s));
+      expect(loose).toEqual([]);
+    });
+  });
+
   describe('cards on the phone', () => {
     it('shows the label of each cell from data-label, under the small-screen breakpoint only', () => {
       const media = css.slice(css.indexOf('@media (max-width: 639.98px)'));
@@ -157,10 +171,10 @@ describe('table.css', () => {
     });
 
     it('hides the header of the cards for good: out of the Tab and of the accessibility tree', () => {
-      const head = rule(':where(.fmc-table-cards thead)');
+      const head = rule(':where(.fmc-table-cards > thead)');
       expect(head?.body).toContain('visibility: hidden');
       // dentro la media query dei 640 px: sul desktop l'intestazione resta
-      expect(css.indexOf(':where(.fmc-table-cards thead)')).toBeGreaterThan(
+      expect(css.indexOf(':where(.fmc-table-cards > thead)')).toBeGreaterThan(
         css.indexOf('@media (max-width: 639.98px)'),
       );
     });

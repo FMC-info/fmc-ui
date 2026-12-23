@@ -26,19 +26,24 @@ import {
   FmcUnsavedChanges,
   FmcUnsavedChangesDialog,
 } from '@fmc/ui/dialog';
-import { FmcToastService, FmcToast } from '@fmc/ui/feedback';
+import { FmcMessage, FmcToastService, FmcToast } from '@fmc/ui/feedback';
 import { formatDuration, formatHours, parseDuration } from '@fmc/ui/format';
 import { FmcCrudApi } from '@fmc/ui/http';
 import { FmcFormSection, FmcMetaForm } from '@fmc/ui/meta-form';
 import { FmcPaginator } from '@fmc/ui/paginator';
+import { FmcRecordStamp } from '@fmc/ui/record';
 import { FmcTab, FmcTabGroup, FmcTabLink, FmcTabs, FmcTabsPanel } from '@fmc/ui/tabs';
 import { FmcCell, FmcDataTable, FmcLeadingCell, FmcRowDetail, type FmcColumn } from '@fmc/ui/table';
+import { FmcFloatingPanel, FmcTip } from '@fmc/ui/tooltip';
 import {
   FmcAddressField,
+  FmcAmountField,
   FmcAutocompleteField,
   FmcCheckboxField,
   FmcCheckboxGroupField,
   FmcDateField,
+  FmcDateRangeField,
+  type FmcDateRange,
   FmcFieldGroup,
   FmcFileField,
   FmcNumberField,
@@ -50,7 +55,7 @@ import {
   type FmcAddressSuggestion,
   type FmcOption,
 } from '@fmc/ui/form';
-import { FmcLogDetail } from '@fmc/ui/log';
+import { FmcLogDetail, FmcLogsPage } from '@fmc/ui/log';
 import { FmcOpeningHoursField, type FmcWeeklyHours } from '@fmc/ui/opening-hours';
 import { FmcUsersPage } from '@fmc/ui/users';
 import {
@@ -69,11 +74,18 @@ import {
   EMPTY_OPTIONS,
   FILE_COLUMNS,
   FmcCatalogCrudApi,
+  LOG_DELETION,
+  LOG_REFUSAL,
+  LOGS_CONFIG,
   META,
   META_CELLS,
   META_LOCKED,
   META_NOTES,
   META_RECORD,
+  ROWS_CELLS,
+  ROWS_META,
+  ROWS_PATH,
+  ROWS_RECORD,
   MULTIPLE_OPTIONS,
   PLAIN_OPTIONS,
   ROWS,
@@ -104,6 +116,7 @@ type FieldKind =
   | 'tel'
   | 'password'
   | 'number'
+  | 'amount'
   | 'textarea'
   | 'date'
   | 'datetime'
@@ -131,6 +144,7 @@ const VALUES: Record<FieldKind, unknown> = {
   tel: '+39 02 1234567',
   password: 'x'.repeat(12),
   number: 42,
+  amount: 1234.5,
   textarea: 'A text on several lines,\nto show the long field.',
   date: '2026-12-09',
   datetime: '2026-12-09T10:30',
@@ -169,20 +183,24 @@ function hoursWeek(days: Record<string, unknown>): FmcWeeklyHours {
     FmcChart,
     FmcStatCard,
     FmcFormDialog,
+    FmcMessage,
     FmcToast,
     FmcPaginator,
+    FmcRecordStamp,
     FmcTab,
     FmcTabGroup,
     FmcTabLink,
     FmcTabs,
     FmcTabsPanel,
     FmcLogDetail,
+    FmcLogsPage,
     FmcOpeningHoursField,
     FmcDataTable,
     FmcCell,
     FmcLeadingCell,
     FmcRowDetail,
     FmcAddressField,
+    FmcAmountField,
     FmcAutocompleteField,
     FmcConfirmDialog,
     FmcMetaForm,
@@ -195,6 +213,7 @@ function hoursWeek(days: Record<string, unknown>): FmcWeeklyHours {
     FmcCheckboxField,
     FmcCheckboxGroupField,
     FmcDateField,
+    FmcDateRangeField,
     FmcFieldGroup,
     FmcFileField,
     FmcNumberField,
@@ -203,6 +222,8 @@ function hoursWeek(days: Record<string, unknown>): FmcWeeklyHours {
     FmcTextField,
     FmcTextareaField,
     FmcTimeField,
+    FmcFloatingPanel,
+    FmcTip,
   ],
   // Accesso finto alle API: il form dai metadati e la pagina di gestione non fanno richieste vere
   // e il progetto che monta il catalogo non ha bisogno di `provideHttpClient`
@@ -232,6 +253,7 @@ export class FmcCatalog {
     toasts.add({ severity: 'warn', summary: 'Warning.', life: 0 });
     toasts.add({ severity: 'error', summary: 'Error.', life: 0 });
     this.cases.markAllAsTouched();
+    this.grid.markAllAsTouched();
     this.search.controls.requiredTouched.markAsTouched();
   }
 
@@ -241,6 +263,7 @@ export class FmcCatalog {
     { kind: 'tel', title: 'Phone' },
     { kind: 'password', title: 'Password' },
     { kind: 'number', title: 'Number' },
+    { kind: 'amount', title: 'Amount' },
     { kind: 'textarea', title: 'Long text' },
     { kind: 'date', title: 'Date' },
     { kind: 'datetime', title: 'Date and time' },
@@ -267,6 +290,17 @@ export class FmcCatalog {
     { value: 3, label: 'Third choice' },
   ];
 
+  /** An option far longer than its field: cut in the closed field, whole in the list (U39). */
+  protected readonly longOptions = [
+    ...this.options,
+    {
+      value: 4,
+      label:
+        'Ordinary and extraordinary maintenance of the heating, ventilation and air ' +
+        'conditioning plants, with the air handling units and the chillers on the roof',
+    },
+  ];
+
   protected readonly rows = [
     { name: 'Alpha S.r.l.', city: 'Milano', status: 'Active', hours: 12.5 },
     { name: 'Beta S.p.A.', city: 'Monza', status: 'Suspended', hours: 3 },
@@ -291,6 +325,11 @@ export class FmcCatalog {
     this.tabPage.set(id);
   }
 
+  protected readonly panelOpen = signal(false);
+
+  protected readonly logsConfig = LOGS_CONFIG;
+  protected readonly logDeletion = LOG_DELETION;
+  protected readonly logRefusal = LOG_REFUSAL;
   protected readonly logDetail = {
     action: 'update',
     info: 'Alpha S.r.l.',
@@ -312,6 +351,14 @@ export class FmcCatalog {
     short: new FormControl('Too short', Validators.minLength(20)),
     quantity: new FormControl<number | null>(12, Validators.max(9)),
     day: new FormControl<string | null>('2025-12-31'),
+    // Amounts: the decimal string of the API, zero, a unit, and the values that are not taken
+    amountApi: new FormControl<number | string | null>('1234567.50'),
+    amountZero: new FormControl<number | null>(0),
+    amountHours: new FormControl<number | null>(12.5),
+    amountWhole: new FormControl<number | null>(1500),
+    amountOver: new FormControl<number | null>(1234.5),
+    amountDecimals: new FormControl<number | null>(14.884),
+    amountText: new FormControl<string | null>('12,34,5'),
     kind: new FormControl<number | null>(null, Validators.required),
     terms: new FormControl(false, Validators.requiredTrue),
     document: new FormControl<File | null>(null, Validators.required),
@@ -326,6 +373,7 @@ export class FmcCatalog {
     noDefault: new FormControl<number | null>(null),
     optionalDefault: new FormControl<number | null>(2),
     requiredDefault: new FormControl<number | null>(2),
+    longLabel: new FormControl<number | null>(4),
     hoursEmpty: new FormControl<FmcWeeklyHours | null>(null),
     hoursFilled: new FormControl<FmcWeeklyHours | null>(
       hoursWeek({
@@ -373,7 +421,37 @@ export class FmcCatalog {
     year: new FormControl<number | null>(new Date().getFullYear()),
     yearMonth: new FormControl<string | null>('2026-03'),
     month: new FormControl<number | null>(12),
+    yearMonthSaved: new FormControl<string | null>('2019-05'),
+    yearMonthEmpty: new FormControl<string | null>(null, Validators.required),
+    at: new FormControl<string | null>('2026-12-09T10:30'),
+    atDayOnly: new FormControl<string | null>('2026-12-09'),
+    atEmpty: new FormControl<string | null>(null, Validators.required),
+    periodEmpty: new FormControl<FmcDateRange | null>(null),
+    period: new FormControl<FmcDateRange | null>({ from: '2026-12-01', to: '2026-12-31' }),
+    periodOpen: new FormControl<FmcDateRange | null>({ from: '2026-12-09T08:00', to: null }),
+    periodWrong: new FormControl<FmcDateRange | null>({ from: '2026-12-31', to: '2026-12-01' }),
+    periodRequired: new FormControl<FmcDateRange | null>({ from: '2026-12-01', to: null }),
+    periodHalf: new FormControl<FmcDateRange | null>({ from: '2026-12-09', to: null }),
+    periodDisabled: new FormControl<FmcDateRange | null>({
+      value: { from: '2026-12-01', to: '2026-12-31' },
+      disabled: true,
+    }),
   });
+
+  /** Grid and errors (U34, U37, U38): the required fields are touched, so they show their error. */
+  protected readonly grid = new FormGroup({
+    description: new FormControl('Yearly maintenance'),
+    start: new FormControl('2026-01-01'),
+    renews: new FormControl(true),
+    amount: new FormControl<number | null>(1234.5),
+    name: new FormControl('', Validators.required),
+    secret: new FormControl('', Validators.required),
+    terms: new FormControl(false, Validators.requiredTrue),
+    channels: new FormControl<number[]>([], Validators.required),
+    contract: new FormControl<File | null>(null, Validators.required),
+    fee: new FormControl<number | null>(null, Validators.required),
+  });
+  protected readonly gridRows = [1, 2];
 
   /**
    * Aiuti di esempio per i casi del testo d'aiuto: sotto il campo fino a FMC_FIELD_HELP_MAX_LENGTH
@@ -478,9 +556,15 @@ export class FmcCatalog {
   // ── Form dai metadati e pagina di gestione ───────────────────────────────────────────────
   protected readonly meta = META;
   protected readonly metaRecord = META_RECORD;
+  protected readonly stampedRecord = META_RECORD;
+  protected readonly stampedById = { created_by: 3, created_at: '2026-03-05T10:30:00' };
   protected readonly metaCells = META_CELLS;
   protected readonly metaNotes = META_NOTES;
   protected readonly metaLocked = META_LOCKED;
+  protected readonly rowsPath = ROWS_PATH;
+  protected readonly rowsMeta = ROWS_META;
+  protected readonly rowsRecord = ROWS_RECORD;
+  protected readonly rowsCells = ROWS_CELLS;
   /** Il corpo che il form avrebbe inviato: senza `path` non parte nessuna richiesta, `saved` lo emette. */
   protected readonly metaBody = signal('');
   protected readonly crudFiltered = CRUD_FILTERED;

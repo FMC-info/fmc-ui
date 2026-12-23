@@ -78,7 +78,7 @@ export abstract class FmcFieldBase<T> implements ControlValueAccessor, AfterView
   protected readonly shown = signal<T | null>(null);
   private readonly control = viewChild<ElementRef<HTMLElement>>('control');
   private readonly controlErrors = signal<ValidationErrors | null>(null);
-  private readonly controlTouched = signal(false);
+  protected readonly controlTouched = signal(false);
 
   /** Il controllo nativo (#control), per i campi che ne leggono la validità. */
   protected controlElement(): HTMLElement | undefined {
@@ -93,6 +93,11 @@ export abstract class FmcFieldBase<T> implements ControlValueAccessor, AfterView
   /** Testo del valore scritto a metà (numero, data, ora). */
   protected incompleteText(): string {
     return '';
+  }
+
+  /** A limit as the messages of this field write it. */
+  protected formatNumber(value: number): string {
+    return new Intl.NumberFormat(this.locale).format(value);
   }
 
   /**
@@ -113,7 +118,7 @@ export abstract class FmcFieldBase<T> implements ControlValueAccessor, AfterView
     return fmcErrorMessage(errors, this.texts, {
       required: this.requiredText(),
       incomplete: this.incompleteText(),
-      formatNumber: (n) => new Intl.NumberFormat(this.locale).format(n),
+      formatNumber: (n) => this.formatNumber(n),
       formatDate: (d) => formatIsoDate(d, this.locale),
     });
   });

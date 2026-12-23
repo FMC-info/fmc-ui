@@ -70,6 +70,33 @@ export interface FmcMfaTexts {
   genericError: string;
   saved: string;
   removed: string;
+  /** Accessible name of the «Remove» of a passkey, with `{name}`. */
+  removeNamed: string;
+  // Suggestions of the buttons (U41): what each one does, never its name again
+  verifySubmitTip: string;
+  usePasskeyTip: string;
+  useBackupCodeTip: string;
+  useAppCodeTip: string;
+  backToLoginTip: string;
+  chooseAppTip: string;
+  choosePasskeyTip: string;
+  confirmAppTip: string;
+  createPasskeyTip: string;
+  backTip: string;
+  backupCopyTip: string;
+  backupDownloadTip: string;
+  backupDoneTip: string;
+  setUpAppTip: string;
+  removeAppTip: string;
+  removePasskeyTip: string;
+  addPasskeyTip: string;
+  newBackupCodesTip: string;
+  /** Of the window that asks before a removal: its two buttons and its X. */
+  cancelTip: string;
+  removeConfirmTip: string;
+  closeTip: string;
+  /** Of the X of the message at the head. */
+  dismissTip: string;
 }
 
 export const FMC_MFA_TEXTS_EN: FmcMfaTexts = {
@@ -138,6 +165,29 @@ export const FMC_MFA_TEXTS_EN: FmcMfaTexts = {
   genericError: 'Something went wrong. Try again.',
   saved: 'Method turned on.',
   removed: 'Method removed.',
+  removeNamed: 'Remove {name}',
+  verifySubmitTip: 'Checks the code and, if it is right, signs you in.',
+  usePasskeyTip: 'Asks this device for your fingerprint, face or PIN to sign in.',
+  useBackupCodeTip: 'Signs in with one of the codes you saved, when the other way is not at hand.',
+  useAppCodeTip: 'Goes back to the code of your authenticator app.',
+  backToLoginTip: 'Leaves this step and returns to the sign-in page.',
+  chooseAppTip: 'Shows a QR code to link your authenticator app.',
+  choosePasskeyTip: 'Starts the setup that uses this device or a security key.',
+  confirmAppTip: 'Checks the code and turns the app on as your second step.',
+  createPasskeyTip: 'Opens the request of your browser to save the passkey.',
+  backTip: 'Returns to the step before, leaving this one.',
+  backupCopyTip: 'Puts all the codes on the clipboard, to paste them somewhere safe.',
+  backupDownloadTip: 'Saves the codes in a text file on your device.',
+  backupDoneTip: 'Hides the codes: they cannot be shown again.',
+  setUpAppTip: 'Starts linking an authenticator app to your account.',
+  removeAppTip: 'Stops using the app as a second step, after a confirmation.',
+  removePasskeyTip: 'Stops this passkey from signing you in, after a confirmation.',
+  addPasskeyTip: 'Saves a new passkey on this device or a security key.',
+  newBackupCodesTip: 'Makes new codes; the old ones stop working.',
+  cancelTip: 'Keeps the method and closes the window.',
+  removeConfirmTip: 'Takes the method off your account at once.',
+  closeTip: 'Closes this window and keeps the method.',
+  dismissTip: 'Hides this message.',
 };
 
 /** English default as an object, kept for importers; to translate, provide `FMC_MFA_TEXTS_TOKEN`. */

@@ -1,6 +1,7 @@
 import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { setDateField } from '@fmc/ui/testing';
 import { FmcCheckboxField } from './checkbox-field';
 import { FmcCheckboxGroupField } from './checkbox-group-field';
 import { FmcDateField } from './date-field';
@@ -50,9 +51,11 @@ describe('fmcErrorMessage', () => {
     expect(fmcErrorMessage(null, T, CTX)).toBeNull();
   });
 
-  it('writes an ISO date in the language of the page, keeping the time', () => {
-    expect(formatIsoDate('2026-12-09', 'it')).toBe('09/12/26');
-    expect(formatIsoDate('2026-12-09T10:30', 'en-US')).toBe('12/9/26 10:30');
+  // As the date field writes it, four digits of the year: it refuses two
+  it('writes an ISO date as the field of the page reads it, keeping the time', () => {
+    expect(formatIsoDate('2026-12-09', 'it')).toBe('09/12/2026');
+    expect(formatIsoDate('2026-12-09T10:30', 'en-US')).toBe('12/09/2026 10:30');
+    expect(formatIsoDate('2026-12', 'it')).toBe('12/2026');
     expect(formatIsoDate('nonsense', 'it')).toBe('nonsense');
   });
 });
@@ -209,8 +212,8 @@ describe('errors shown by the fields', () => {
 
   it('says when a date is half written, checked again on leaving the field', async () => {
     const input = el.querySelector<HTMLInputElement>('#day')!;
-    // jsdom non conosce badInput: lo si finge come lo darebbe il browser con «12/__/2026»
-    Object.defineProperty(input, 'validity', { value: { badInput: true } });
+    setDateField(input, '12/');
+    expect(error('day')).toBeNull();
     input.dispatchEvent(new Event('blur'));
     await fixture.whenStable();
     expect(host.form.controls.day.errors).toEqual({ incomplete: true });

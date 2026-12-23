@@ -15,6 +15,7 @@ import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { FmcTextField } from '@fmc/ui/form';
 import { FMC_MFA_TEXTS_TOKEN, type FmcMfaTexts } from '@fmc/ui/texts';
+import { FmcTip } from '@fmc/ui/tooltip';
 import { FmcMfaBackupCodes } from './backup-codes';
 import { fmcMfaTexts } from './merge-texts';
 import { FmcMfaApi, FmcMfaMethod, fmcApiDetail } from './mfa-api';
@@ -37,7 +38,7 @@ type Step = 'choose' | 'totp' | 'passkey' | 'codes';
 
 @Component({
   selector: 'fmc-mfa-setup',
-  imports: [FormsModule, FmcTextField, FmcMfaBackupCodes],
+  imports: [FormsModule, FmcTextField, FmcMfaBackupCodes, FmcTip],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [
     FMC_MFA_BASE_STYLES,
@@ -132,7 +133,12 @@ type Step = 'choose' | 'totp' | 'passkey' | 'codes';
             <ul class="fmc-mfa-choices">
               @if (canUse('totp')) {
                 <li>
-                  <button type="button" class="fmc-mfa-choice" (click)="startTotp()">
+                  <button
+                    type="button"
+                    class="fmc-mfa-choice"
+                    [fmcTip]="t().chooseAppTip"
+                    (click)="startTotp()"
+                  >
                     <i class="bi bi-phone" aria-hidden="true"></i>
                     <span>
                       <strong>{{ t().chooseApp }}</strong>
@@ -143,7 +149,12 @@ type Step = 'choose' | 'totp' | 'passkey' | 'codes';
               }
               @if (canUse('passkey')) {
                 <li>
-                  <button type="button" class="fmc-mfa-choice" (click)="goTo('passkey')">
+                  <button
+                    type="button"
+                    class="fmc-mfa-choice"
+                    [fmcTip]="t().choosePasskeyTip"
+                    (click)="goTo('passkey')"
+                  >
                     <i class="bi bi-fingerprint" aria-hidden="true"></i>
                     <span>
                       <strong>{{ t().choosePasskey }}</strong>
@@ -155,11 +166,21 @@ type Step = 'choose' | 'totp' | 'passkey' | 'codes';
             </ul>
             <div class="fmc-mfa-actions">
               @if (ticket()) {
-                <button type="button" class="btn btn-link btn-sm" (click)="backToLogin.emit()">
+                <button
+                  type="button"
+                  class="btn btn-outline btn-sm"
+                  [fmcTip]="t().backToLoginTip"
+                  (click)="backToLogin.emit()"
+                >
                   {{ t().backToLogin }}
                 </button>
               } @else {
-                <button type="button" class="btn btn-ghost btn-sm" (click)="cancelled.emit()">
+                <button
+                  type="button"
+                  class="btn btn-outline btn-sm"
+                  [fmcTip]="t().backTip"
+                  (click)="cancelled.emit()"
+                >
                   {{ t().back }}
                 </button>
               }
@@ -202,13 +223,19 @@ type Step = 'choose' | 'totp' | 'passkey' | 'codes';
                 (ngModelChange)="appCodeTyped($event)"
               />
               <div class="fmc-mfa-actions">
-                <button type="button" class="btn btn-ghost btn-sm" (click)="goBack()">
+                <button
+                  type="button"
+                  class="btn btn-outline btn-sm"
+                  [fmcTip]="backTip()"
+                  (click)="goBack()"
+                >
                   {{ backLabel() }}
                 </button>
                 <button
                   type="submit"
                   class="btn btn-primary btn-sm"
                   [disabled]="busy() || !secret()"
+                  [fmcTip]="t().confirmAppTip"
                 >
                   {{ t().confirmApp }}
                 </button>
@@ -226,10 +253,20 @@ type Step = 'choose' | 'totp' | 'passkey' | 'codes';
                 [(ngModel)]="passkeyName"
               />
               <div class="fmc-mfa-actions">
-                <button type="button" class="btn btn-ghost btn-sm" (click)="goBack()">
+                <button
+                  type="button"
+                  class="btn btn-outline btn-sm"
+                  [fmcTip]="backTip()"
+                  (click)="goBack()"
+                >
                   {{ backLabel() }}
                 </button>
-                <button type="submit" class="btn btn-primary btn-sm" [disabled]="busy()">
+                <button
+                  type="submit"
+                  class="btn btn-primary btn-sm"
+                  [disabled]="busy()"
+                  [fmcTip]="t().createPasskeyTip"
+                >
                   <i class="bi bi-fingerprint" aria-hidden="true"></i> {{ t().createPasskey }}
                 </button>
               </div>
@@ -304,6 +341,9 @@ export class FmcMfaSetup {
   /** Con più metodi si torna alla scelta; con uno solo si esce (al login o da chi l'ha aperto). */
   protected readonly backLabel = computed(() =>
     this.choices().length <= 1 && this.ticket() ? this.t().backToLogin : this.t().back,
+  );
+  protected readonly backTip = computed(() =>
+    this.choices().length <= 1 && this.ticket() ? this.t().backToLoginTip : this.t().backTip,
   );
 
   protected goBack(): void {

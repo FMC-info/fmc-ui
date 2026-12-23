@@ -1,5 +1,5 @@
 import type { Observable } from 'rxjs';
-import type { FmcAddressSuggestion } from '@fmc/ui/form';
+import type { FmcAddressSuggestion, FmcYearSpan } from '@fmc/ui/form';
 
 /*
  * Tipi del form generato dai metadati `OPTIONS` di DRF (U04). I campi dei metadati si chiamano
@@ -32,6 +32,9 @@ export interface FmcFieldMeta {
   min_length?: number;
   min_value?: number;
   max_value?: number;
+  /** Of a `decimal`: digits in all and after the point, as DRF gives them. */
+  max_digits?: number;
+  decimal_places?: number;
   /** Dallo `style` del serializer: tipo di input HTML (`time`, `tel`, `url`, `password`, `year`, `year-month`, `month`). */
   input_type?: string;
   placeholder?: string;
@@ -48,7 +51,14 @@ export interface FmcFieldMeta {
   aspect_ratio?: number;
   /** Il file salvato si può togliere. */
   clearable?: boolean;
+  /** Of a list: what each item is. With `children` (a nested serializer, `many=True`) the field is a list of rows. */
+  child?: FmcNestedMeta;
+  /** Of a nested object: its fields. */
+  children?: FmcFieldActions;
 }
+
+/** The `child` of a list in `OPTIONS`: DRF gives it no label. */
+export type FmcNestedMeta = Omit<FmcFieldMeta, 'label'> & { label?: string };
 
 /** I campi di un'azione: nome → descrizione, nell'ordine del serializer. */
 export type FmcFieldActions = Record<string, FmcFieldMeta>;
@@ -101,8 +111,47 @@ export interface FmcFormCell {
   placeholder?: string;
   /** Elenco chiuso di valori: il campo diventa una tendina (es. le porte SMTP). */
   options?: readonly FmcCellOption[];
+  /** `year-month` and `year`: the years around this one that can be chosen (`fmc-date-field`). */
+  years?: FmcYearSpan;
+  /** Text after an amount, inside its field (`€`, `h`): DRF does not say the unit. */
+  suffix?: string;
   /** Il campo non si disegna ma resta nel form e nel corpo inviato (un valore fisso, `prefill`). */
   hidden?: boolean;
+  /** Of a list of rows (a nested serializer, U33). */
+  rows?: FmcRowsConfig;
+}
+
+/** What the page says about the rows of a list; everything is optional. */
+export interface FmcRowsConfig {
+  /** Exceptions of the fields of a row, by name (`span`, `suffix`...). No `dependencies` here. */
+  cells?: Readonly<Record<string, FmcFormCell>>;
+  /** The values of a new row, shaped like a record. */
+  create?: () => Readonly<Record<string, unknown>>;
+  /**
+   * `false` = the row is not sent and its validators are off (an empty row). It gets the values of
+   * the controls, and only of rows still to be created: a saved row is always sent, and so is a
+   * new one with an error other than `required` (a text that is not a value is not an empty row).
+   */
+  include?: (row: Readonly<Record<string, unknown>>) => boolean;
+  /** Fewest and most rows; without, `min_length` and `max_length` of the metadata. */
+  min?: number;
+  max?: number;
+  /** Whether a row can be added (default yes). */
+  canAdd?: boolean | ((rows: readonly Readonly<Record<string, unknown>>[]) => boolean);
+  /** Whether this row can be removed (default yes). */
+  canRemove?: boolean | ((row: Readonly<Record<string, unknown>>, index: number) => boolean);
+  /** Text of the button that adds a row, instead of `addRow` of the texts. */
+  addLabel?: string;
+}
+
+/** One row as `fmcBuildBody` reads it: the value of a list field is an array of these. */
+export interface FmcRowData {
+  /** The fields of this row (a saved secret or file differs from row to row). */
+  fields: readonly FmcFormField[];
+  /** Values of the controls; for a list inside the row, again an array of rows. */
+  values: Readonly<Record<string, unknown>>;
+  /** Of a saved row: sent back, so the backend knows which one it is. */
+  id?: unknown;
 }
 
 /** Password of who acts (AU13), asked under the fields only while `when` says so or after the server asked it. */
@@ -159,7 +208,11 @@ export type FmcFieldKind =
   | 'password'
   | 'address'
   | 'file'
-  | 'hours';
+  | 'hours'
+  /** A list of nested objects: a `FormArray` of rows (U33). */
+  | 'rows'
+  /** One nested object: not drawn and not sent. */
+  | 'nested';
 
 /** Un campo pronto per il form: metadati più ciò che il form ha deciso. */
 export interface FmcFormField {
@@ -180,12 +233,21 @@ export interface FmcFormField {
   span: number;
   /** Scelte del campo (dai metadati, dal progetto o dalla cascata). */
   choices: FmcFieldChoice[];
+  /** Only for `rows`: what a row is made of. */
+  rows?: {
+    children: FmcFieldActions;
+    config: FmcRowsConfig;
+    min: number | null;
+    max: number | null;
+  };
 }
 
 /** Il corpo da inviare: JSON, o `FormData` se c'è un file da caricare (D13). */
 export interface FmcBuiltBody {
   body: Record<string, unknown> | FormData;
   multipart: boolean;
+  /** Lists of rows that this `FormData` cannot carry as they are: do not send it. */
+  unsent?: string[];
 }
 
 /** Errori del server divisi fra i campi disegnati e il messaggio generale. */

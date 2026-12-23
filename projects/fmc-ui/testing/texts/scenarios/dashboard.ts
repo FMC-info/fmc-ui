@@ -54,6 +54,10 @@ const statCard: Scenario = {
     fixture.componentRef.setInput('icon', null);
     fixture.componentRef.setInput('hint', null);
     await ctx.check('label and value only');
+    fixture.componentRef.setInput('path', '/hours');
+    fixture.componentRef.setInput('hint', '‹Last month›');
+    fixture.componentRef.setInput('tip', '‹Opens the hours of the month.›');
+    await ctx.check('a link, with a hint and a suggestion');
   },
 };
 

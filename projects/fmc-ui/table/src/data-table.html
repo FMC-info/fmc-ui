@@ -53,6 +53,7 @@
                   type="button"
                   class="fmc-table-sort"
                   [attr.aria-label]="sortLabel(c)"
+                  [fmcTip]="sortTip(c)"
                   (click)="sortBy(c)"
                 >
                   {{ c.label }}
@@ -118,6 +119,7 @@
                     [attr.aria-label]="rowText(texts.expand, row, i)"
                     [attr.aria-expanded]="isExpanded(row)"
                     [attr.aria-controls]="isExpanded(row) ? detailId(i) : null"
+                    [fmcTip]="texts.expandTip"
                     (click)="toggleExpand(row)"
                   >
                     <i
@@ -181,6 +183,8 @@
                             class="tooltip tooltip-left fmc-disabled-reason"
                             [attr.data-tip]="reason"
                             tabindex="0"
+                            role="group"
+                            [attr.aria-describedby]="reasonId(i, item)"
                           >
                             <ng-container
                               [ngTemplateOutlet]="actionButton"
@@ -271,6 +275,7 @@
     [disabled]="disabled"
     [attr.aria-label]="item.label"
     [attr.aria-describedby]="describedBy"
+    [fmcTip]="disabled ? null : item.tip(row)"
     (click)="activate(item, row)"
   >
     <i class="bi" [class]="iconClass(item.icon)" aria-hidden="true"></i>
@@ -326,6 +331,7 @@
         <button
           type="button"
           class="btn btn-ghost btn-xs fmc-cell-download"
+          [fmcTip]="texts.downloadTip"
           (click)="download.emit({ row: row, column: c, doc: valueOf(row, c) })"
         >
           <i class="bi" [class]="iconClass(c.linkIcon ?? 'download')" aria-hidden="true"></i>
@@ -341,6 +347,7 @@
             <button
               type="button"
               class="btn btn-ghost btn-xs fmc-cell-download"
+              [fmcTip]="texts.downloadTip"
               (click)="download.emit({ row: row, column: c, doc: doc })"
             >
               <i class="bi" [class]="iconClass(c.linkIcon ?? 'download')" aria-hidden="true"></i>

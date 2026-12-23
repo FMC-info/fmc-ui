@@ -27,6 +27,7 @@ import { FmcDialog } from './dialog';
       [header]="header()"
       [width]="width()"
       [closeLabel]="closeLabel()"
+      [closeTip]="closeTip()"
       [panelClass]="panelClass()"
       (closed)="closed.emit($event)"
       (hidden)="hidden.emit()"
@@ -43,6 +44,8 @@ export class FmcDrawer {
   readonly header = input('');
   readonly width = input('min(300px, 85vw)');
   readonly closeLabel = input(this.texts.close);
+  /** Suggestion of the X (U41). */
+  readonly closeTip = input(this.texts.closeTip);
   readonly panelClass = input('');
 
   readonly closed = output<CloseTrigger>();

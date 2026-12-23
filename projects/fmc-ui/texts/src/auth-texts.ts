@@ -38,6 +38,10 @@ export interface FmcAuthTexts {
   recoveryEmailSent: string;
   /** Never says whether the user exists or has an email. */
   recoveryUsernameSent: string;
+
+  // Suggestions of the buttons of the forced change (U41)
+  changeSubmitTip: string;
+  signOutTip: string;
 }
 
 export const FMC_AUTH_TEXTS_EN: FmcAuthTexts = {
@@ -76,6 +80,8 @@ export const FMC_AUTH_TEXTS_EN: FmcAuthTexts = {
   recoveryEmailSent: 'If the address is registered, you will receive an email shortly.',
   recoveryUsernameSent:
     'Request received. If you do not get an email, ask your administrator to reset your password.',
+  changeSubmitTip: 'Saves your new password; then you sign in again with it.',
+  signOutTip: 'Ends your session without changing the password.',
 };
 
 export const FMC_AUTH_TEXTS = new InjectionToken<FmcAuthTexts>('FMC_AUTH_TEXTS', {

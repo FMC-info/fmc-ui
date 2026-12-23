@@ -12,6 +12,7 @@ import {
   ElementRef,
   inject,
   input,
+  isDevMode,
   LOCALE_ID,
   output,
   signal,
@@ -20,6 +21,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { FMC_TABLE_TEXTS } from '@fmc/ui/texts';
+import { FmcTip } from '@fmc/ui/tooltip';
 import {
   FmcBadge,
   fmcBadgeOf,
@@ -122,10 +124,23 @@ const ACTION_CLASS: Record<FmcActionVariant, string> = {
 
 type BuiltinKind = 'view' | 'copy' | 'edit' | 'delete';
 
+// Once per action of the page, however many tables and rows show it
+const untippedActions = new Set<string>();
+
+/** U41: a button the project configured without a suggestion is told to who is developing. */
+function warnUntipped(action: { key: string; tip?: unknown }): void {
+  if (action.tip || !isDevMode() || untippedActions.has(action.key)) return;
+  untippedActions.add(action.key);
+  console.warn(
+    `fmc-data-table: the row action "${action.key}" has no \`tip\`, so its button has no suggestion.`,
+  );
+}
+
 /** Un pulsante della colonna delle azioni, di quelli propri della tabella o di `rowActions`. */
 interface ActionItem<T extends object> {
   key: string;
   label: string;
+  tip: (row: T) => string | null;
   icon: string;
   variant: FmcActionVariant;
   builtin: BuiltinKind | null;
@@ -139,7 +154,7 @@ let nextTableId = 0;
 
 @Component({
   selector: 'fmc-data-table',
-  imports: [NgTemplateOutlet],
+  imports: [NgTemplateOutlet, FmcTip],
   templateUrl: './data-table.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'fmc-data-table' },
@@ -195,24 +210,39 @@ export class FmcDataTable<T extends object = object> {
   protected readonly actionItems = computed<ActionItem<T>[]>(() => {
     const options = this.options();
     const texts = this.texts;
-    const items: ActionItem<T>[] = (options.rowActions ?? []).map((action) => ({
-      key: action.key,
-      label: action.label,
-      icon: action.icon,
-      variant: action.variant ?? 'default',
-      builtin: null,
-      action,
-      allowed: null,
-    }));
-    const own: [BuiltinKind, string, string, FmcActionVariant, FmcRowPredicate<T> | undefined][] = [
-      ['view', texts.view, 'eye', 'default', options.canView],
-      ['copy', texts.copy, 'files', 'default', options.canCopy],
-      ['edit', texts.edit, 'pencil', 'default', options.canEdit],
-      ['delete', texts.delete, 'trash', 'error', options.canDelete],
+    const items: ActionItem<T>[] = (options.rowActions ?? []).map((action) => {
+      warnUntipped(action);
+      const tip = action.tip;
+      return {
+        key: action.key,
+        label: action.label,
+        tip: typeof tip === 'function' ? tip : () => tip ?? null,
+        icon: action.icon,
+        variant: action.variant ?? 'default',
+        builtin: null,
+        action,
+        allowed: null,
+      };
+    });
+    type Own = [BuiltinKind, string, string, string, FmcActionVariant, FmcRowPredicate<T>?];
+    const own: Own[] = [
+      ['view', texts.view, texts.viewTip, 'eye', 'default', options.canView],
+      ['copy', texts.copy, texts.copyTip, 'files', 'default', options.canCopy],
+      ['edit', texts.edit, texts.editTip, 'pencil', 'default', options.canEdit],
+      ['delete', texts.delete, texts.deleteTip, 'trash', 'error', options.canDelete],
     ];
-    for (const [kind, label, icon, variant, allowed] of own) {
+    for (const [kind, label, tip, icon, variant, allowed] of own) {
       if (allowed === undefined || allowed === false) continue;
-      items.push({ key: kind, label, icon, variant, builtin: kind, action: null, allowed });
+      items.push({
+        key: kind,
+        label,
+        tip: () => tip,
+        icon,
+        variant,
+        builtin: kind,
+        action: null,
+        allowed,
+      });
     }
     return items;
   });
@@ -574,6 +604,10 @@ export class FmcDataTable<T extends object = object> {
 
   protected sortLabel(column: FmcColumn<T>): string {
     return fmcTableFormat(this.texts.sortBy, { label: column.label });
+  }
+
+  protected sortTip(column: FmcColumn<T>): string {
+    return fmcTableFormat(this.texts.sortTip, { label: column.label });
   }
 
   protected sortBy(column: FmcColumn<T>): void {

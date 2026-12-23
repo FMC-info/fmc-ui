@@ -9,6 +9,7 @@ import {
   type FmcPage,
   type FmcQueryParams,
 } from '@fmc/ui/http';
+import type { FmcLogChoices, FmcLogDetailData, FmcLogRow, FmcLogsConfig } from '@fmc/ui/log';
 import type { FmcFormCell, FmcFormMetadata } from '@fmc/ui/meta-form';
 import type { FmcColumn, FmcTableOptions } from '@fmc/ui/table';
 import type { FmcCurrentUser, FmcUserRow, FmcUsersConfig } from '@fmc/ui/users';
@@ -281,10 +282,17 @@ export const ACTION_OPTIONS: FmcTableOptions<CatalogRow> = {
   canEdit: true,
   canDelete: true,
   rowActions: [
-    { key: 'mail', label: 'Send a reminder', icon: 'envelope', variant: 'primary' },
+    {
+      key: 'mail',
+      label: 'Send a reminder',
+      tip: (row) => `Writes to ${row.name} that a payment is due.`,
+      icon: 'envelope',
+      variant: 'primary',
+    },
     {
       key: 'suspend',
       label: 'Suspend',
+      tip: 'Stops the supplies to this customer until you restart them.',
       icon: 'pause-circle',
       variant: 'warning',
       disabledReason: (row) => (row.status === 'suspended' ? 'Already suspended.' : null),
@@ -292,6 +300,7 @@ export const ACTION_OPTIONS: FmcTableOptions<CatalogRow> = {
     {
       key: 'invoice',
       label: 'Create the invoice',
+      tip: 'Makes an invoice with the amount of this row.',
       icon: 'receipt',
       reasonDisplay: 'text',
       disabledReason: (row) => (row.amount === 0 ? 'Nothing to invoice.' : null),
@@ -299,6 +308,7 @@ export const ACTION_OPTIONS: FmcTableOptions<CatalogRow> = {
     {
       key: 'archive',
       label: 'Archive',
+      tip: 'Moves the customer out of the list of those you work with.',
       icon: 'archive',
       visible: (row) => row.status !== 'active',
     },
@@ -492,7 +502,13 @@ export const META: FmcFormMetadata = {
         max_value: 52,
         initial: 12,
       },
-      price: { type: 'decimal', label: 'Price', min_value: 0 },
+      price: {
+        type: 'decimal',
+        label: 'Price',
+        min_value: 0,
+        max_digits: 10,
+        decimal_places: 2,
+      },
       notes: { type: 'string', label: 'Notes', help_text: 'Only the staff reads them.' },
       mail_password: { type: 'string', label: 'Mailbox password', max_length: 80 },
       internal_code: { type: 'string', label: 'Internal code', max_length: 20 },
@@ -503,6 +519,11 @@ export const META: FmcFormMetadata = {
 /** Il record da modificare: ha un segreto già salvato (`mail_password_set`) e un logo già caricato. */
 export const META_RECORD: Record<string, unknown> = {
   id: 7,
+  // U40: the automatic fields, at the end of the form
+  created_by: 'anna',
+  created_at: '2026-03-05T10:30:00',
+  updated_by: 'bruno',
+  updated_at: '2026-12-09T14:05:00',
   name: 'Alpha S.r.l.',
   code: 'AL-0001',
   kind: 'company',
@@ -543,7 +564,7 @@ export const META_CELLS: Readonly<Record<string, FmcFormCell>> = {
   next_visit: { span: 4 },
   visit_time: { span: 4 },
   visits_per_year: { span: 3 },
-  price: { span: 3 },
+  price: { span: 3, suffix: '€' },
   mail_password: { span: 6 },
   internal_code: { span: 6 },
 };
@@ -553,6 +574,84 @@ export const META_NOTES: Readonly<Record<string, string>> = {
 };
 
 export const META_LOCKED: readonly string[] = ['internal_code'];
+
+// ── Righe annidate (U33) ───────────────────────────────────────────────────────
+
+export const ROWS_PATH = 'catalog/contracts/';
+
+/** `OPTIONS` of a serializer with nested contacts (`many=True`): DRF gives `child.children`. */
+export const ROWS_META: FmcFormMetadata = {
+  actions: {
+    POST: {
+      title: { type: 'string', label: 'Contract', required: true, max_length: 80 },
+      starts: { type: 'date', label: 'Starts on' },
+      contacts: {
+        type: 'field',
+        label: 'Contacts',
+        help_text: 'Who receives the reports.',
+        child: {
+          type: 'nested object',
+          children: {
+            id: { type: 'integer', label: 'ID', read_only: true },
+            name: { type: 'string', label: 'Name', max_length: 80 },
+            email: { type: 'email', label: 'Email', required: true, max_length: 120 },
+            fee: {
+              type: 'decimal',
+              label: 'Monthly fee',
+              max_digits: 8,
+              decimal_places: 2,
+              allow_null: true,
+            },
+            since: { type: 'date', label: 'Since', allow_null: true },
+            primary: { type: 'boolean', label: 'Primary contact' },
+          },
+        },
+      },
+    },
+  },
+};
+
+export const ROWS_RECORD: Record<string, unknown> = {
+  id: 3,
+  title: 'Maintenance 2026',
+  starts: '2026-01-01',
+  contacts: [
+    {
+      id: 31,
+      name: 'Anna Rossi',
+      email: 'anna@example.com',
+      fee: '1250.00',
+      since: '2024-03-01',
+      primary: true,
+    },
+    { id: 32, name: 'Bruno Verdi', email: 'bruno@example.com', fee: '80.50', primary: false },
+    { id: 33, name: 'Carla Neri', email: 'anna@example.com', fee: null, primary: false },
+  ],
+};
+
+export const ROWS_CELLS: Readonly<Record<string, FmcFormCell>> = {
+  title: { span: 8 },
+  starts: { span: 4 },
+  contacts: {
+    rows: {
+      cells: {
+        name: { span: 5 },
+        email: { span: 7 },
+        fee: { span: 3, suffix: '€' },
+        since: { span: 5 },
+        primary: { span: 4 },
+      },
+      // A row left empty is not sent
+      include: (row) => !!(row['name'] || row['email']),
+      create: () => ({ primary: false }),
+    },
+  },
+};
+
+// The answer of the fake server: the third row is refused, as DRF writes it
+const ROWS_REFUSED = {
+  contacts: [{}, {}, { email: ['Another contact already has this email.'] }],
+};
 
 // ── Pagina di gestione ─────────────────────────────────────────────────────────
 
@@ -587,7 +686,7 @@ export const CRUD_FILTERED: FmcCrudConfig<CatalogRow> = {
     // U27: only the placeholder shows, and it also names the field
     { key: 'search', label: 'Search', type: 'search', placeholder: 'Search by name, city or code' },
     { key: 'status', label: 'Status', type: 'select', options: STATUS_CHOICES },
-    { key: 'date_from', label: 'Customer since', type: 'date' },
+    { key: 'date_from', keyTo: 'date_to', label: 'Customer since', type: 'date-range' },
   ],
   paginated: true,
   pageSize: 2,
@@ -691,9 +790,159 @@ export const CATALOG_AUTH_API: Pick<FmcAuthApi, 'config' | 'setPassword'> = {
   setPassword: () => of(undefined),
 };
 
+// ── Log page (@fmc/ui/log): a row of every kind, as the API of fmc-django 0.8.0 sends them ──
+
+const LOGS_PATH = 'catalog/logs/';
+
+export const LOGS_CONFIG: FmcLogsConfig = { path: LOGS_PATH };
+
+const LOG_CHOICES: FmcLogChoices = {
+  domains: [{ value: 'REG', label: 'Registry' }],
+  objects: [
+    { value: 'AU', label: 'Access' },
+    { value: 'CL', label: 'Customers' },
+  ],
+  severities: [
+    { value: 'E', label: 'Error' },
+    { value: 'I', label: 'Information' },
+    { value: 'W', label: 'Warning' },
+  ],
+  entities: [{ value: 'registry.Customer', label: 'Customer' }],
+  users: [{ value: 3, label: 'm.rossi' }],
+};
+
+const logRow = (
+  id: number,
+  over: Partial<FmcLogRow> & Pick<FmcLogRow, 'code' | 'action' | 'message' | 'detail'>,
+): FmcLogRow => ({
+  id,
+  domain: 'REG',
+  domain_display: 'Registry',
+  object_code: 'CL',
+  object_display: 'Customers',
+  severity: 'I',
+  severity_display: 'Information',
+  entity: 'registry.Customer',
+  entity_display: 'Customer',
+  object_id: '12',
+  record_name: 'Alpha S.r.l.',
+  summary: over.message ?? '',
+  author_kind: 'user',
+  author_display: 'm.rossi',
+  created_by: 3,
+  created_by_name: 'm.rossi',
+  created_at: `2026-12-09T${10 + id}:30:00`,
+  ...over,
+});
+
+export const LOG_DELETION: FmcLogDetailData = {
+  action: 'delete',
+  info: 'Delta & Figli',
+  data: { id: 14, name: 'Delta & Figli', city: 'Varese', active: false, tags: ['north', 'b2b'] },
+  data_labels: { id: 'ID', name: 'Name', city: 'City', active: 'Active', tags: 'Tags' },
+};
+
+export const LOG_REFUSAL: FmcLogDetailData = {
+  action: 'rejected',
+  info: 'PATCH /api/customers/12/',
+  reasons: [
+    {
+      field: 'vat',
+      label: 'VAT number',
+      code: 'required',
+      message: 'This field is required.',
+    },
+    { field: 'contacts.0.email', label: 'Contacts › #1 › Email', code: 'invalid' },
+    { label: 'Invoices', code: 'protected', count: 3 },
+  ],
+};
+
+const LOG_ROWS: FmcLogRow[] = [
+  logRow(1, {
+    code: 'REGCL01I',
+    action: 'create',
+    message: 'Customer Alpha S.r.l. created',
+    detail: { action: 'create' },
+  }),
+  logRow(2, {
+    code: 'REGCL02I',
+    action: 'update',
+    message: 'Customer Alpha S.r.l. changed: City',
+    detail: {
+      action: 'update',
+      changes: [{ field: 'city', label: 'City', old: 'Como', new: 'Milano' }],
+    },
+  }),
+  logRow(3, {
+    code: 'REGCL03I',
+    action: 'delete',
+    object_id: '14',
+    record_name: 'Delta & Figli',
+    message: 'Customer Delta & Figli (#14) deleted',
+    detail: LOG_DELETION,
+  }),
+  logRow(4, {
+    code: 'REGCL90W',
+    action: 'rejected',
+    severity: 'W',
+    severity_display: 'Warning',
+    message: 'Change of customer Alpha S.r.l. refused',
+    detail: LOG_REFUSAL,
+  }),
+  logRow(5, {
+    code: 'REGAU04W',
+    action: 'login_failed',
+    severity: 'W',
+    severity_display: 'Warning',
+    object_code: 'AU',
+    object_display: 'Access',
+    entity: '',
+    entity_display: '',
+    object_id: '',
+    record_name: null,
+    author_kind: 'anonymous',
+    author_display: 'Anonymous',
+    created_by: null,
+    created_by_name: '',
+    message: 'Sign-in failed',
+    detail: { action: 'login_failed' },
+  }),
+  logRow(6, {
+    code: 'REGCL04E',
+    action: 'bulk',
+    severity: 'E',
+    severity_display: 'Error',
+    object_id: '',
+    record_name: null,
+    author_kind: 'command',
+    author_display: 'Command: import',
+    created_by: null,
+    created_by_name: 'import',
+    message: 'Import of customers stopped: 2 rows out of 40 not read',
+    detail: { action: 'bulk', info: 'customers.csv' },
+  }),
+  // A row written before 0.8.0, from a backend that still sends the old names
+  {
+    id: 7,
+    code: 'REGDB01I',
+    service: 'REG',
+    subsystem: 'DB',
+    type: 'I',
+    type_display: 'Information',
+    entity: 'registry.Customer',
+    object_id: '3',
+    action: 'create',
+    summary: 'CREATE | Customer #3',
+    created_by: null,
+    created_by_name: '',
+    created_at: '2025-03-02T09:00:00',
+    detail: { action: 'create' },
+  },
+];
+
 /**
  * `FmcCrudApi` finto del catalogo: risponde subito (niente rete) con le righe di `ROWS`, filtrate per
- * `search`, `status` e `date_from`, ordinate per `ordering` e divise in pagine. Il catalogo lo
+ * `search`, `status`, `date_from` e `date_to`, ordinate per `ordering` e divise in pagine. Il catalogo lo
  * fornisce al posto di quello su `HttpClient`, così non serve `provideHttpClient`.
  */
 @Injectable()
@@ -702,16 +951,21 @@ export class FmcCatalogCrudApi extends FmcCrudApi {
     if (path === USERS_PATH) {
       return of({ count: USERS.length, results: [...USERS] as unknown as T[] });
     }
+    if (path === LOGS_PATH) {
+      return of({ count: LOG_ROWS.length, results: [...LOG_ROWS] as unknown as T[] });
+    }
     if (path !== 'catalog/customers/') return of({ count: 0, results: [] });
     const text = (key: string) => String(params[key] ?? '').toLowerCase();
     const search = text('search');
     const status = text('status');
     const from = text('date_from');
+    const to = text('date_to');
     let rows = ROWS.filter(
       (row) =>
         (!search || `${row.name} ${row.city} ${row.code}`.toLowerCase().includes(search)) &&
         (!status || row.status === status) &&
-        (!from || row.start >= from),
+        (!from || row.start >= from) &&
+        (!to || row.start <= to),
     );
     const ordering = String(params['ordering'] ?? '');
     if (ordering) {
@@ -733,6 +987,7 @@ export class FmcCatalogCrudApi extends FmcCrudApi {
   }
 
   override get<T>(path: string, id: FmcId): Observable<T> {
+    if (path === LOGS_PATH) return of(LOG_CHOICES as unknown as T);
     return of((ROWS.find((row) => row.id === Number(id)) ?? ROWS[0]) as unknown as T);
   }
 
@@ -742,6 +997,9 @@ export class FmcCatalogCrudApi extends FmcCrudApi {
   }
 
   override update<T>(path: string, id: FmcId, body: unknown): Observable<T> {
+    if (path === ROWS_PATH) {
+      return throwError(() => ({ status: 400, error: ROWS_REFUSED }));
+    }
     return of({ id, ...(body as object) } as T);
   }
 

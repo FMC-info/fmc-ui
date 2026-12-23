@@ -1,11 +1,15 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { DeferBlockState } from '@angular/core/testing';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   FmcAddressField,
+  FmcAmountField,
   FmcAutocompleteField,
   FmcCheckboxField,
   FmcCheckboxGroupField,
   FmcDateField,
+  FmcDateRangeField,
+  type FmcDateRange,
   FmcFieldGroup,
   FmcFileField,
   FmcNumberField,
@@ -20,7 +24,7 @@ import {
 } from '@fmc/ui/form';
 import { NEVER, of, throwError, type Observable } from 'rxjs';
 import type { Scenario } from '../scenario';
-import { choose, chooseFiles, halfWritten, must, typeInto } from './helpers';
+import { chooseFiles, halfWritten, must, typeInto } from './helpers';
 
 // Field texts (errors, «Select…», buttons) are not passed: they come from FMC_FORM_TEXTS (G03).
 
@@ -125,6 +129,35 @@ class NumberHost {
 }
 
 @Component({
+  imports: [ReactiveFormsModule, FmcAmountField],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  template: `
+    <form [formGroup]="form">
+      <fmc-amount-field
+        fieldId="a-req"
+        label="‹Price›"
+        placeholder="‹0.00›"
+        help="‹Short help›"
+        suffix="‹€›"
+        required
+        formControlName="req"
+      />
+      <fmc-amount-field fieldId="a-min" label="‹Minimum›" [min]="1" formControlName="min" />
+      <fmc-amount-field fieldId="a-max" label="‹Maximum›" [max]="9" formControlName="max" />
+      <fmc-amount-field fieldId="a-bad" label="‹Amount›" formControlName="bad" />
+    </form>
+  `,
+})
+class AmountHost {
+  readonly form = new FormGroup({
+    req: new FormControl<number | null>(null, Validators.required),
+    min: new FormControl<number | null>(0),
+    max: new FormControl<number | null>(12),
+    bad: new FormControl<number | null>(null),
+  });
+}
+
+@Component({
   imports: [ReactiveFormsModule, FmcDateField],
   changeDetection: ChangeDetectionStrategy.Eager,
   template: `
@@ -163,6 +196,12 @@ class NumberHost {
         required
         formControlName="ymreq"
       />
+      <fmc-date-field
+        fieldId="d-ymval"
+        label="‹Chosen period›"
+        mode="year-month"
+        formControlName="ymval"
+      />
     </form>
   `,
 })
@@ -177,6 +216,31 @@ class DateHost {
     month: new FormControl<number | null>(null),
     ym: new FormControl<string | null>(null),
     ymreq: new FormControl<string | null>(null, Validators.required),
+    ymval: new FormControl<string | null>('2026-03'),
+  });
+}
+
+@Component({
+  imports: [ReactiveFormsModule, FmcDateRangeField],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  template: `
+    <form [formGroup]="form">
+      <fmc-date-range-field
+        fieldId="r-req"
+        label="‹Stay›"
+        help="‹Short help›"
+        tooltip="‹A longer explanation›"
+        required
+        formControlName="req"
+      />
+      <fmc-date-range-field fieldId="r-wrong" label="‹Backwards›" formControlName="wrong" />
+    </form>
+  `,
+})
+class DateRangeHost {
+  readonly form = new FormGroup({
+    req: new FormControl<FmcDateRange | null>(null),
+    wrong: new FormControl<FmcDateRange | null>({ from: '2026-03-20', to: '2026-03-05' }),
   });
 }
 
@@ -509,16 +573,78 @@ const numberField: Scenario = {
   },
 };
 
+const amountField: Scenario = {
+  component: 'FmcAmountField',
+  async run(ctx) {
+    const fixture = await ctx.mount(AmountHost);
+    await ctx.check('untouched: placeholder, help, suffix');
+    fixture.componentInstance.form.markAllAsTouched();
+    await ctx.check('touched: required, minimum, maximum');
+    const bad = must<HTMLInputElement>(fixture.nativeElement, '#a-bad');
+    typeInto(bad, '12a');
+    await ctx.check('a text that is not a number');
+    // The locale of the scenarios is Italian: three digits after the comma
+    typeInto(bad, '1,234');
+    await ctx.check('too many decimals');
+    typeInto(bad, '1234567890123456');
+    await ctx.check('too many digits');
+  },
+};
+
 const dateField: Scenario = {
   component: 'FmcDateField',
+  manualDeferBlocks: true,
   async run(ctx) {
     const fixture = await ctx.mount(DateHost);
     const root = fixture.nativeElement as HTMLElement;
     await ctx.check('untouched: date, date and time, year, month, year and month');
-    choose(must<HTMLSelectElement>(root, '#d-ym-year'), String(new Date().getFullYear()));
-    halfWritten(must<HTMLInputElement>(root, '#d-half'));
+    const half = must<HTMLInputElement>(root, '#d-half');
+    const time = must<HTMLInputElement>(root, '#d-time');
+    typeInto(half, '12/');
+    // No locale in the tests: the American order
+    typeInto(time, '3/5/2026');
     fixture.componentInstance.form.markAllAsTouched();
-    await ctx.check('touched: required, before the minimum, after the maximum, incomplete');
+    await ctx.check(
+      'touched: required, before the minimum, after the maximum, incomplete, no time yet',
+    );
+    typeInto(half, '1/2/26');
+    typeInto(time, '3/5/2026 25:00');
+    await ctx.check('a year with two digits, a time that does not exist');
+    typeInto(half, '31/02/2026');
+    await ctx.check('a date that does not exist');
+
+    // The panels are loaded the first time they open
+    const open = async (id: string) => {
+      must<HTMLButtonElement>(root, `#${id} + .fmc-date-button`).click();
+      await ctx.settle();
+      const [panel] = await fixture.getDeferBlocks();
+      await panel.render(DeferBlockState.Complete);
+      return panel;
+    };
+    const calendar = await open('d-min');
+    await ctx.check('the open calendar: title, buttons, names of the days');
+    await calendar.render(DeferBlockState.Error);
+    await ctx.check('the calendar could not be loaded');
+    must<HTMLButtonElement>(root, '#d-min + .fmc-date-button').click();
+    await ctx.settle();
+
+    await open('d-ymval');
+    await ctx.check('the months: year, names of the months, buttons');
+    must<HTMLButtonElement>(root, '#d-ymval + .fmc-date-button').click();
+    await ctx.settle();
+
+    await open('d-time');
+    await ctx.check('the calendar with hours, minutes and «Done»');
+  },
+};
+
+const dateRangeField: Scenario = {
+  component: 'FmcDateRangeField',
+  async run(ctx) {
+    const fixture = await ctx.mount(DateRangeHost);
+    await ctx.check('untouched: names of the group and of the two ends, help and tooltip');
+    fixture.componentInstance.form.markAllAsTouched();
+    await ctx.check('touched: both ends required; the start after the end');
   },
 };
 
@@ -538,6 +664,11 @@ const selectField: Scenario = {
   async run(ctx) {
     const fixture = await ctx.mount(SelectHost);
     await ctx.check('untouched: placeholder, default, clear option, own empty label, read only');
+    const root = fixture.nativeElement as HTMLElement;
+    must<HTMLButtonElement>(root, '#s-chosen').click();
+    await ctx.check('open list: chosen default, with the clear option');
+    must<HTMLButtonElement>(root, '#s-label').click();
+    await ctx.check('open list: own empty label');
     fixture.componentInstance.form.markAllAsTouched();
     await ctx.check('touched: required');
   },
@@ -664,7 +795,9 @@ export const formScenarios: readonly Scenario[] = [
   textField,
   textareaField,
   numberField,
+  amountField,
   dateField,
+  dateRangeField,
   timeField,
   selectField,
   checkboxField,
@@ -680,5 +813,8 @@ export const formScenarios: readonly Scenario[] = [
 export const formCoveredBy: Readonly<Record<string, string>> = {
   FmcFieldFrame: 'FmcTextField',
   FmcFieldTip: 'FmcTextField',
+  FmcCalendar: 'FmcDateField',
+  FmcMonthGrid: 'FmcDateField',
+  FmcTimeSpinners: 'FmcDateField',
   FmcComboboxPopup: 'FmcAutocompleteField',
 };

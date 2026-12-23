@@ -9,6 +9,7 @@ import {
   output,
 } from '@angular/core';
 import { FMC_DIALOG_TEXTS } from '@fmc/ui/texts';
+import { FmcTip } from '@fmc/ui/tooltip';
 import { FmcDialog } from './dialog';
 
 /**
@@ -33,7 +34,7 @@ import { FmcDialog } from './dialog';
  */
 @Component({
   selector: 'fmc-confirm-dialog',
-  imports: [FmcDialog],
+  imports: [FmcDialog, FmcTip],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     .fmc-confirm-dialog-message {
@@ -51,6 +52,7 @@ import { FmcDialog } from './dialog';
       [width]="width()"
       [closable]="!busy()"
       [closeLabel]="closeLabel()"
+      [closeTip]="closeTip()"
       [inline]="inline()"
       (closed)="cancelled.emit()"
       (hidden)="hidden.emit()"
@@ -71,6 +73,8 @@ import { FmcDialog } from './dialog';
           class="fmc-confirm-dialog-cancel btn btn-sm btn-outline"
           [attr.fmcDialogInitialFocus]="danger() ? '' : null"
           [disabled]="busy()"
+          [fmcTip]="cancelTip()"
+          fmcTipPlacement="below"
           (click)="cancelled.emit()"
         >
           {{ cancelLabel() }}
@@ -82,6 +86,8 @@ import { FmcDialog } from './dialog';
           [class.btn-primary]="!danger()"
           [attr.fmcDialogInitialFocus]="danger() ? null : ''"
           [disabled]="busy()"
+          [fmcTip]="confirmTip()"
+          fmcTipPlacement="below"
           (click)="confirmed.emit()"
         >
           @if (busy()) {
@@ -104,6 +110,10 @@ export class FmcConfirmDialog {
   readonly confirmLabel = input(this.texts.confirm);
   readonly cancelLabel = input(this.texts.cancel);
   readonly closeLabel = input(this.texts.close);
+  /** Suggestions of the buttons (U41); say what confirming does, when the label does not. */
+  readonly confirmTip = input(this.texts.confirmTip);
+  readonly cancelTip = input(this.texts.cancelTip);
+  readonly closeTip = input(this.texts.closeTip);
   /** Azione distruttiva: pulsante `btn-error` e focus iniziale su «Annulla». */
   readonly danger = input(false, { transform: booleanAttribute });
   /** Richiesta in corso: pulsanti spenti e niente chiusura con Esc, X o clic fuori. */

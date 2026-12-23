@@ -49,6 +49,14 @@ if (!/\bnew InjectionToken\(\s*['"]FMC_\w*_TEXTS/.test(read(TEXTS_FILE))) {
   errors.push(`${TEXTS_FILE} defines no token of texts: is it the right file?`);
 }
 
+// U42: @angular/router is an optional peer: an import, also a dynamic one, would break an app
+// without it, so no entry point has one (the app hands its Router to the linked cards)
+for (const name of readdirSync(FESM)) {
+  if (name.endsWith('.mjs') && importsOf(read(name)).includes('@angular/router')) {
+    errors.push(`${name} imports @angular/router`);
+  }
+}
+
 // Another entry point that defines `new InjectionToken('..._TEXTS...')` duplicates a token
 for (const name of readdirSync(FESM)) {
   if (!name.endsWith('.mjs') || name === TEXTS_FILE) continue;
@@ -63,5 +71,5 @@ if (errors.length) {
   process.exit(1);
 }
 console.log(
-  `OK ${Object.keys(LIGHT).join(', ')}: no component, light imports, tokens defined once`,
+  `OK ${Object.keys(LIGHT).join(', ')}: no component, light imports, tokens defined once; no import of @angular/router`,
 );

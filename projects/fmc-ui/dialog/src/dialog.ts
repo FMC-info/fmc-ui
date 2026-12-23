@@ -12,6 +12,7 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import { FMC_DIALOG_TEXTS } from '@fmc/ui/texts';
+import { FmcTip } from '@fmc/ui/tooltip';
 import { CloseTrigger, decideClose } from './close-guard';
 
 let nextId = 0;
@@ -44,6 +45,7 @@ const FOCUSABLE =
  */
 @Component({
   selector: 'fmc-dialog',
+  imports: [FmcTip],
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   styles: `
@@ -114,6 +116,7 @@ const FOCUSABLE =
               type="button"
               class="fmc-dialog-close btn btn-ghost btn-sm btn-circle"
               [attr.aria-label]="closeLabel()"
+              [fmcTip]="closeTip()"
               (click)="requestClose('close-button')"
             >
               <i class="bi bi-x-lg" aria-hidden="true"></i>
@@ -147,6 +150,8 @@ export class FmcDialog {
   readonly closable = input(true, { transform: booleanAttribute });
   readonly closeOnBackdrop = input(true, { transform: booleanAttribute });
   readonly closeLabel = input(this.texts.close);
+  /** Suggestion of the X (U41). */
+  readonly closeTip = input(this.texts.closeTip);
   readonly inline = input(false, { transform: booleanAttribute });
   /** `start`: pannello sul lato sinistro, alto come lo schermo (fmc-drawer). */
   readonly placement = input<'center' | 'start'>('center');

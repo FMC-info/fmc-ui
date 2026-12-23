@@ -1,7 +1,19 @@
 import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
+import { chooseOption, optionLabels } from '@fmc/ui/testing';
 import { FmcSelectField } from './select-field';
+
+/** The position of the chosen row in the open list, -1 = none; the list is closed again. */
+function selectedIndex(field: HTMLElement): number {
+  field.click();
+  TestBed.tick();
+  const rows = [...field.parentElement!.querySelectorAll('[role="option"]')];
+  const index = rows.findIndex((o) => o.getAttribute('aria-selected') === 'true');
+  field.click();
+  TestBed.tick();
+  return index;
+}
 
 @Component({
   imports: [FormsModule, FmcSelectField],
@@ -24,20 +36,17 @@ class Host {
   year = 2025;
 }
 
-// Select con un valore sempre presente: niente voce vuota, l'indice del DOM è quello dell'opzione.
+// Select con un valore sempre presente: niente voce vuota, la posizione è quella dell'opzione.
 describe('FmcSelectField allowEmpty', () => {
   it('drops the empty entry and keeps the value in step with the DOM', async () => {
     const fixture = TestBed.createComponent(Host);
     fixture.detectChanges();
     await fixture.whenStable();
-    const select = (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>(
-      '#year',
-    )!;
-    expect([...select.options].map((o) => o.textContent?.trim())).toEqual(['2026', '2025']);
-    expect(select.selectedIndex).toBe(1);
+    const select = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('#year')!;
+    expect(optionLabels(select)).toEqual(['2026', '2025']);
+    expect(selectedIndex(select)).toBe(1);
 
-    select.value = '0';
-    select.dispatchEvent(new Event('change'));
+    chooseOption(select, '2026');
     expect(fixture.componentInstance.year).toBe(2026);
   });
 
@@ -46,10 +55,9 @@ describe('FmcSelectField allowEmpty', () => {
     fixture.componentInstance.year = 1999;
     fixture.detectChanges();
     await fixture.whenStable();
-    const select = (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>(
-      '#year',
-    )!;
-    expect(select.selectedIndex).toBe(-1);
+    const select = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('#year')!;
+    expect(select.textContent!.trim()).toBe('');
+    expect(selectedIndex(select)).toBe(-1);
   });
 });
 
@@ -75,17 +83,14 @@ class DefaultHost {
 }
 
 describe('FmcSelectField default empty entry', () => {
-  it('keeps the empty entry first and shifts the DOM index by one', async () => {
+  it('keeps the empty entry first and shifts the position by one', async () => {
     const fixture = TestBed.createComponent(DefaultHost);
     fixture.detectChanges();
     await fixture.whenStable();
-    const select = (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>(
-      '#kind',
-    )!;
-    expect([...select.options].map((o) => o.textContent?.trim())).toEqual(['Tutti', 'A', 'B']);
-    expect(select.selectedIndex).toBe(2);
-    select.value = '';
-    select.dispatchEvent(new Event('change'));
+    const select = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('#kind')!;
+    expect(optionLabels(select)).toEqual(['Tutti', 'A', 'B']);
+    expect(selectedIndex(select)).toBe(2);
+    chooseOption(select, 'Tutti');
     expect(fixture.componentInstance.kind).toBeNull();
   });
 });

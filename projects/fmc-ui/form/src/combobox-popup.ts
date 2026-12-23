@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, booleanAttribute, input, output } from '@angular/core';
+import { FmcFloatingPanel } from '@fmc/ui/tooltip';
 
 /** Una riga dell'elenco di un campo con ricerca. */
 export interface FmcComboRow {
@@ -20,11 +21,21 @@ export function fmcOptionId(fieldId: string, index: number): string {
  */
 @Component({
   selector: 'fmc-combobox-popup',
+  imports: [FmcFloatingPanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <span class="fmc-combobox-status" role="status">{{ status() }}</span>
     @if (visible()) {
-      <div class="fmc-combobox-popup" (mousedown)="$event.preventDefault()">
+      <!-- A floating panel: never cut by a window or a container that scrolls (U39). tabindex -1:
+           Chrome would make a box that scrolls a stop of the Tab key -->
+      <div
+        fmcFloatingPanel
+        tabindex="-1"
+        class="fmc-floating fmc-combobox-popup"
+        matchWidth="exact"
+        [anchor]="anchor()"
+        (mousedown)="$event.preventDefault()"
+      >
         @if (rows().length) {
           <ul class="fmc-combobox-list" role="listbox" [id]="listId()" [attr.aria-label]="label()">
             @for (row of rows(); track $index) {
@@ -57,6 +68,8 @@ export class FmcComboboxPopup {
   readonly fieldId = input.required<string>();
   readonly listId = input.required<string>();
   readonly label = input.required<string>();
+  /** The input the list stands beside. */
+  readonly anchor = input.required<HTMLElement>();
   readonly visible = input(false, { transform: booleanAttribute });
   readonly rows = input<readonly FmcComboRow[]>([]);
   readonly active = input(-1);

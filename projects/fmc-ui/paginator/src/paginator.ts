@@ -8,6 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { FMC_PAGINATOR_TEXTS } from '@fmc/ui/texts';
+import { FmcTip } from '@fmc/ui/tooltip';
 
 /**
  * Paginatore delle liste, senza PrimeNG, con l'aspetto del `p-paginator` di prima: resoconto
@@ -47,6 +48,7 @@ let nextId = 0;
 
 @Component({
   selector: 'fmc-paginator',
+  imports: [FmcTip],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     .fmc-paginator {
@@ -173,6 +175,7 @@ let nextId = 0;
         type="button"
         class="fmc-paginator-page fmc-paginator-first"
         [attr.aria-label]="firstLabel()"
+        [fmcTip]="firstTip()"
         [attr.aria-disabled]="page() <= 1 ? 'true' : null"
         (click)="goTo(1)"
       >
@@ -182,6 +185,7 @@ let nextId = 0;
         type="button"
         class="fmc-paginator-page fmc-paginator-prev"
         [attr.aria-label]="prevLabel()"
+        [fmcTip]="prevTip()"
         [attr.aria-disabled]="page() <= 1 ? 'true' : null"
         (click)="goTo(page() - 1)"
       >
@@ -192,6 +196,7 @@ let nextId = 0;
           type="button"
           class="fmc-paginator-page"
           [attr.aria-label]="label(pageLabel(), p)"
+          [fmcTip]="label(pageTip(), p)"
           [attr.aria-current]="p === page() ? 'page' : null"
           (click)="goTo(p)"
         >
@@ -202,6 +207,7 @@ let nextId = 0;
         type="button"
         class="fmc-paginator-page fmc-paginator-next"
         [attr.aria-label]="nextLabel()"
+        [fmcTip]="nextTip()"
         [attr.aria-disabled]="page() >= last() ? 'true' : null"
         (click)="goTo(page() + 1)"
       >
@@ -211,6 +217,7 @@ let nextId = 0;
         type="button"
         class="fmc-paginator-page fmc-paginator-last"
         [attr.aria-label]="lastLabel()"
+        [fmcTip]="lastTip()"
         [attr.aria-disabled]="page() >= last() ? 'true' : null"
         (click)="goTo(last())"
       >
@@ -240,6 +247,7 @@ let nextId = 0;
             type="button"
             class="fmc-paginator-goto-button"
             [attr.aria-label]="gotoLabel()"
+            [fmcTip]="gotoTip()"
             (click)="jump(gotoInput)"
           >
             {{ gotoButton() }}
@@ -290,6 +298,13 @@ export class FmcPaginator {
   readonly gotoButton = input(this.texts.gotoButton);
   /** Numero fuori da 1…ultima; `{pages}` è l'ultima pagina. */
   readonly gotoError = input(this.texts.gotoError);
+  /** Suggestions of the buttons (U41); `{page}` in `pageTip` is the number of the page. */
+  readonly firstTip = input(this.texts.firstTip);
+  readonly prevTip = input(this.texts.prevTip);
+  readonly nextTip = input(this.texts.nextTip);
+  readonly lastTip = input(this.texts.lastTip);
+  readonly pageTip = input(this.texts.pageTip);
+  readonly gotoTip = input(this.texts.gotoTip);
 
   readonly pageChange = output<FmcPageChange>();
 

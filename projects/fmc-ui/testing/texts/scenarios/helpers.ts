@@ -17,11 +17,6 @@ export function typeInto(input: HTMLInputElement | HTMLTextAreaElement, value: s
   input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-export function choose(select: HTMLSelectElement, value: string): void {
-  select.value = value;
-  select.dispatchEvent(new Event('change', { bubbles: true }));
-}
-
 /** jsdom does not know `badInput`, so fake a half-written value. */
 export function halfWritten(input: HTMLInputElement): void {
   Object.defineProperty(input, 'validity', { value: { badInput: true }, configurable: true });

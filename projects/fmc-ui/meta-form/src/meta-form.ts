@@ -13,9 +13,12 @@ import {
   DestroyRef,
   effect,
   ElementRef,
+  EnvironmentInjector,
   inject,
   Injector,
   input,
+  isDevMode,
+  linkedSignal,
   LOCALE_ID,
   output,
   signal,
@@ -24,17 +27,22 @@ import {
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, type AbstractControl } from '@angular/forms';
 import { FmcConfirmDialog } from '@fmc/ui/dialog';
+import { FmcMessage, FmcToastService } from '@fmc/ui/feedback';
 import {
+  FMC_FIELD_HELP_MAX_LENGTH,
   FmcAddressField,
+  FmcAmountField,
   FmcAutocompleteField,
   FmcCheckboxField,
   FmcCheckboxGroupField,
   FmcDateField,
   FmcFieldGroup,
+  FmcFieldTip,
   FmcFileField,
   FmcNumberField,
   FmcPasswordField,
   FmcSelectField,
+  FmcServerErrors,
   FmcTextareaField,
   FmcTextField,
   FmcTimeField,
@@ -46,9 +54,12 @@ import {
 } from '@fmc/ui/form';
 import { FmcCrudApi, type FmcId } from '@fmc/ui/http';
 import type { FmcHoursServerErrors } from '@fmc/ui/opening-hours';
-import { FMC_META_FORM_TEXTS } from '@fmc/ui/texts';
+import { FmcRecordStamp, fmcStampFields } from '@fmc/ui/record';
+import { FMC_APP_SETTINGS_TEXTS_TOKEN, FMC_FORM_TEXTS, FMC_META_FORM_TEXTS } from '@fmc/ui/texts';
+import { FmcTip } from '@fmc/ui/tooltip';
 import {
   catchError,
+  defaultIfEmpty,
   distinctUntilChanged,
   map,
   merge,
@@ -61,23 +72,46 @@ import {
 } from 'rxjs';
 import {
   fmcAddressFill,
+  fmcAmountDecimals,
   fmcBuildBody,
   fmcBuildFields,
   fmcDateMode,
   fmcDedupeChoices,
-  fmcEmptyValue,
-  fmcEnabledFields,
   fmcFieldHelp,
   fmcInputType,
   fmcSameValue,
   fmcSections,
   fmcServerErrorBody,
   fmcSplitServerErrors,
-  fmcValidators,
   type FmcSection,
 } from './meta-logic';
 import { FmcMetaHoursField } from './meta-hours-field';
-import { FmcConflicts, FmcFormSection } from './meta-templates';
+import {
+  addRow,
+  adoptIds,
+  buildScope,
+  canAdd,
+  canRemove,
+  errorShape,
+  forgetRowSecrets,
+  invalidScope,
+  markSaved,
+  removeRow,
+  rowPath,
+  scopeValues,
+  touchScope,
+  type Row,
+  type RowsHooks,
+  type RowsList,
+  type Scope,
+  type SentRows,
+} from './meta-rows';
+import {
+  FmcConflicts,
+  FmcFormRows,
+  FmcFormSection,
+  type FmcFormRowsContext,
+} from './meta-templates';
 import type {
   FmcAddressSearch,
   FmcFieldChoice,
@@ -94,14 +128,21 @@ let nextId = 0;
 const DEPENDENCY_PAGE_SIZE = 100;
 /** Attesa, in millisecondi, dall'ultimo cambio del campo che pilota una cascata. */
 export const FMC_META_DEPENDENCY_DEBOUNCE_MS = 150;
+const TOAST_LIFE = 4000;
+// A request that ended with nothing: an interceptor that returns EMPTY
+const NO_ANSWER = Symbol('no answer');
 
 /** `empty` = risposta valida senza scelte; `error` = la richiesta è fallita (non si sa cosa c'è). */
 type DependencyState = 'waiting' | 'loading' | 'ready' | 'empty' | 'error';
 
-/** Il form pronto: i campi dei metadati e il `FormGroup` costruito su di loro, sempre insieme. */
-interface FormState {
-  fields: FmcFormField[];
-  form: FormGroup;
+/** The first field of a box, or its first button. */
+function firstControl(box: Element): HTMLElement | null {
+  const free = ':not([disabled])';
+  return (
+    box.querySelector<HTMLElement>(
+      `input${free}, select${free}, textarea${free}, [role="combobox"]${free}`,
+    ) ?? box.querySelector<HTMLElement>(`button${free}`)
+  );
 }
 
 /** Il `409` in attesa di conferma. */
@@ -129,11 +170,18 @@ interface Conflict {
  * - **Errori** (U04): il `400` mette il testo sul campo che l'ha causato e porta il focus sul primo;
  *   `detail`, `non_field_errors` e i campi non disegnati vanno nel messaggio generale (`role="alert"`).
  *   Rete (stato 0) e 5xx dicono sempre «non si è potuto salvare»: il loro corpo non si mostra.
+ * - **Rows** (U33): a nested serializer with `many=True` is a `FormArray` of rows (meta-rows.ts),
+ *   drawn on the same grid, sent with the record in one request; the messages of the server go on
+ *   the field of the row and move with it. `cells.<list>.rows` and `ng-template fmcFormRows`.
  * - **`409` `confirm_required`**: `fmc-confirm-dialog` (focus su «Cancel») con il `detail` e il
  *   modello `fmcConflicts` (`conflicts` del corpo, facoltativo); alla conferma rimanda lo stesso
  *   corpo con `confirm: true`. La convenzione di `confirm` la deve seguire il backend del progetto.
  * - **Invio**: un solo invio alla volta, JSON o `FormData` se c'è un file (D13). Con `hideActions`
  *   i pulsanti non ci sono e il contenitore chiama `submit()`.
+ * - **Outcome** (U10): a save is told by `fmc-message` at the head and by a toast; a refusal by the
+ *   general message and by a toast. The toast is only visual where the message announces the same,
+ *   and is left out when the host or its interceptor has already sent one. `savedMessage` and
+ *   `toast` turn them off: the management page says the save itself.
  * - `dirtyChange` dice se ci sono modifiche dell'utente non salvate: per `fmc-form-dialog` (U05).
  *
  * La configurazione (`cells`, `dependencies`, `lockedFields`) deve essere stabile (una costante o un
@@ -145,20 +193,25 @@ interface Conflict {
     ReactiveFormsModule,
     NgTemplateOutlet,
     FmcAddressField,
+    FmcAmountField,
     FmcAutocompleteField,
     FmcCheckboxField,
     FmcCheckboxGroupField,
     FmcConfirmDialog,
     FmcDateField,
     FmcFieldGroup,
+    FmcFieldTip,
     FmcFileField,
+    FmcMessage,
     FmcMetaHoursField,
     FmcNumberField,
     FmcPasswordField,
+    FmcRecordStamp,
     FmcSelectField,
     FmcTextareaField,
     FmcTextField,
     FmcTimeField,
+    FmcTip,
   ],
   templateUrl: './meta-form.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -190,8 +243,14 @@ export class FmcMetaForm {
   readonly hideActions = input(false, { transform: booleanAttribute });
   /** Testo del pulsante di invio, al posto di `save` di `FMC_META_FORM_TEXTS`. */
   readonly submitLabel = input<string | null>(null);
+  /** Suggestion of the submit button (U41): what sending does; without, a generic one. */
+  readonly submitTip = input<string | null>(null);
   /** Contesto delle richieste, per chi mostra da sé gli errori (lo legge l'interceptor del progetto). */
   readonly context = input<HttpContext | null>(null);
+  /** The message of a save at the head of the form; off where the page around says it. */
+  readonly savedMessage = input(true, { transform: booleanAttribute });
+  /** The toast of a save and of a refusal; off for who sends their own later. */
+  readonly toast = input(true, { transform: booleanAttribute });
 
   /** Salvato: la risposta del server (o il corpo, senza `path`). */
   readonly saved = output<unknown>();
@@ -202,20 +261,44 @@ export class FmcMetaForm {
   private readonly api = inject(FmcCrudApi);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
+  // For what runs also after a host has destroyed the form
+  private readonly appInjector = inject(EnvironmentInjector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly toasts = inject(FmcToastService);
   private readonly locale = inject(LOCALE_ID);
   protected readonly texts = inject(FMC_META_FORM_TEXTS);
+  private readonly formTexts = inject(FMC_FORM_TEXTS);
+  // The one «Saving…» of the package: the meta form has no key of its own for it
+  protected readonly savingText = inject(FMC_APP_SETTINGS_TEXTS_TOKEN).saving;
   private readonly uid = nextId++;
 
   private readonly sectionTemplates = contentChildren(FmcFormSection);
+  private readonly rowTemplates = contentChildren(FmcFormRows);
   protected readonly conflictsTemplate = contentChild(FmcConflicts);
 
   private readonly meta = signal<FmcFormMetadata | null>(null);
-  private readonly state = signal<FormState | null>(null);
+  private readonly state = signal<Scope | null>(null);
+  /** Messages of the `400` inside the lists of rows, by path. */
+  private readonly rowErrors = signal<FmcServerErrors | null>(null);
   protected readonly loadFailed = signal(false);
   private readonly savingState = signal(false);
   private readonly dirtyState = signal(false);
-  protected readonly error = signal('');
+  private readonly error = signal('');
+  // The general message only says «check the fields»: it goes when they have all been changed
+  private readonly onlyFields = signal(false);
+  private readonly uncorrected = signal<ReadonlySet<string>>(new Set());
+  protected readonly shownError = computed(() =>
+    this.onlyFields() && !this.uncorrected().size && !this.rowErrors()?.size ? '' : this.error(),
+  );
+  // The ids of the record that was saved, before and after: the message is about it
+  private readonly savedIds = signal<readonly (FmcId | null)[]>([]);
+  protected readonly savedText = computed(() =>
+    this.savedIds().includes(this.editId()) ? this.texts.saved : null,
+  );
+  // The last toast there was when the request left: what comes later may have told its outcome
+  private toastsBefore = -1;
+  // What had the focus when a save left: the inert fields lose it
+  private held: HTMLElement | null = null;
   protected readonly conflict = signal<Conflict | null>(null);
   /** Errore del `400` sul campo che l'ha causato; sparisce quando quel campo cambia (U04). */
   private readonly serverErrors = signal<Record<string, string>>({});
@@ -226,6 +309,24 @@ export class FmcMetaForm {
   /** Segreti dopo un salvataggio: `true` se ora c'è un valore salvato. */
   private readonly secretOverride = signal<Record<string, boolean>>({});
   private wiring = new Subscription();
+  private readonly optionCache = new WeakMap<readonly FmcFieldChoice[], FmcOption<string>[]>();
+  private readonly contexts = new WeakMap<RowsList, FmcFormRowsContext>();
+  private readonly rowHooks: RowsHooks = {
+    changed: (paths) =>
+      this.rowErrors.update(
+        (errors) => errors && paths.reduce((all, path) => all.without(path), errors),
+      ),
+    removed: (list, index) =>
+      this.rowErrors.update((errors) => errors && errors.removeRow(list, index)),
+    // After the render: a live region still inert would not announce it
+    stale: (list) =>
+      afterNextRender(() => list.announcement.set(this.staleText(list)), {
+        injector: this.injector,
+      }),
+    warn: (message) => {
+      if (isDevMode()) console.warn(message);
+    },
+  };
 
   // AU13: apart from the form group, so it is never in its values; emptied when hidden, saved, rebuilt or destroyed
   protected readonly ownPasswordControl = new FormControl('', { nonNullable: true });
@@ -248,10 +349,19 @@ export class FmcMetaForm {
     return typeof id === 'number' || typeof id === 'string' ? id : null;
   });
   protected readonly editing = computed(() => this.editId() !== null);
+  // Who and when as a save has answered them, until the host gives another record
+  private readonly answered = linkedSignal<unknown, object | null>({
+    source: () => [this.record(), this.editId()],
+    computation: () => null,
+  });
+  /** U40: who and when, only of a record being edited. */
+  protected readonly stamped = computed(() =>
+    this.editing() ? { ...this.record(), ...this.answered() } : null,
+  );
   private readonly cascadeFields = computed(() => new Set(this.dependencies().map((d) => d.field)));
 
   /** Il form costruito dai metadati; `null` finché i metadati non sono arrivati. */
-  protected readonly form = computed(() => this.state()?.form ?? null);
+  protected readonly form = computed(() => this.state()?.group ?? null);
 
   /** I campi, con le scelte della cascata e lo stato dei segreti dopo un salvataggio. */
   protected readonly fields = computed<FmcFormField[]>(() => {
@@ -278,17 +388,14 @@ export class FmcMetaForm {
   );
 
   /** Scelte di select, FK scrivibili e selezioni multiple, con i valori in stringa come quelli del form. */
-  protected readonly options = computed<Record<string, FmcOption<string>[]>>(() => {
-    const out: Record<string, FmcOption<string>[]> = {};
-    for (const f of this.fields()) {
-      if (f.kind !== 'select' && f.kind !== 'autocomplete' && f.kind !== 'multiselect') continue;
-      out[f.name] = f.choices.map((c) => ({
-        value: String(c.value),
-        label: String(c.display_name),
-      }));
+  protected options(f: FmcFormField): FmcOption<string>[] {
+    let options = this.optionCache.get(f.choices);
+    if (!options) {
+      options = f.choices.map((c) => ({ value: String(c.value), label: String(c.display_name) }));
+      this.optionCache.set(f.choices, options);
     }
-    return out;
-  });
+    return options;
+  }
 
   constructor() {
     // Metadati: dati dal progetto o richiesta OPTIONS. Una richiesta nuova annulla la precedente
@@ -326,15 +433,18 @@ export class FmcMetaForm {
         cells: this.cells(),
         locked: this.lockedFields(),
         cascade: this.cascadeFields(),
+        warn: this.rowHooks.warn,
       });
     });
     effect(() => {
       const fields = base();
       untracked(() => this.rebuild(fields));
     });
-    this.ownPasswordControl.valueChanges
-      .pipe(takeUntilDestroyed())
-      .subscribe(() => this.ownPasswordError.set(''));
+    this.ownPasswordControl.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.ownPasswordError.set('');
+      const own = this.ownPassword();
+      if (own) this.corrected(own.name);
+    });
     this.destroyRef.onDestroy(() => {
       this.wiring.unsubscribe();
       this.forgetOwnPassword();
@@ -348,6 +458,7 @@ export class FmcMetaForm {
     this.wiring = new Subscription();
     this.serverErrors.set({});
     this.hoursErrors.set({});
+    this.rowErrors.set(null);
     this.choicesByField.set({});
     this.dependencyState.set({});
     this.secretOverride.set({});
@@ -359,16 +470,16 @@ export class FmcMetaForm {
       this.state.set(null);
       return;
     }
-    const controls: Record<string, FormControl<unknown>> = {};
-    for (const f of fields) {
-      controls[f.name] = new FormControl<unknown>(
-        { value: f.initial, disabled: f.locked },
-        { validators: fmcValidators(f) },
-      );
-    }
-    const form = new FormGroup(controls);
-    this.state.set({ fields, form });
-    this.wireRules(form, fields);
+    const scope = buildScope(
+      fields,
+      this.cells(),
+      null,
+      this.record() !== null,
+      this.rowHooks,
+      this.wiring,
+    );
+    const form = scope.group;
+    this.state.set(scope);
     this.wireErrors(form, fields);
     this.wireDependencies(form);
     this.wireOwnPassword(form);
@@ -407,6 +518,8 @@ export class FmcMetaForm {
     // emette `valueChanges` senza che l'utente abbia scritto niente. Gli errori per giorno degli
     // orari li toglie il campo stesso, giorno per giorno
     for (const { name, kind } of fields) {
+      // The lists of rows look after their own messages
+      if (kind === 'rows') continue;
       const control = form.get(name)!;
       let last = control.value;
       this.wiring.add(
@@ -425,7 +538,13 @@ export class FmcMetaForm {
     this.dirtyChange.emit(value);
   }
 
+  private corrected(name: string): void {
+    const rest = new Set(this.uncorrected());
+    if (rest.delete(name)) this.uncorrected.set(rest);
+  }
+
   private clearServerError(name: string, nested: boolean): void {
+    this.corrected(name);
     if (name in this.serverErrors()) {
       const { [name]: _removed, ...rest } = this.serverErrors();
       this.serverErrors.set(rest);
@@ -433,40 +552,6 @@ export class FmcMetaForm {
     if (nested && name in this.hoursErrors()) {
       const { [name]: _removed, ...rest } = this.hoursErrors();
       this.hoursErrors.set(rest);
-    }
-  }
-
-  // ── enableWhen ──────────────────────────────────────────────────────────────────
-
-  /**
-   * Un campo con `enableWhen` si attiva con l'altro e, spento, si disabilita e si svuota: niente
-   * «spuntato ma nascosto». Il valore svuotato parte nel corpo (un booleano torna `false`).
-   */
-  private wireRules(form: FormGroup, fields: readonly FmcFormField[]): void {
-    const cells = this.cells();
-    const byName = new Map(fields.map((f) => [f.name, f]));
-    const gates = new Set<string>();
-    for (const [name, cell] of Object.entries(cells)) {
-      if (!cell.enableWhen || !byName.has(name)) continue;
-      gates.add(typeof cell.enableWhen === 'string' ? cell.enableWhen : cell.enableWhen.field);
-    }
-    if (!gates.size) return;
-    const apply = (emit: boolean) => {
-      for (const [name, on] of Object.entries(fmcEnabledFields(cells, form.getRawValue()))) {
-        const field = byName.get(name);
-        const control = form.get(name);
-        if (!field || !control || field.locked) continue;
-        if (on && control.disabled) control.enable({ emitEvent: emit });
-        else if (!on && control.enabled) {
-          control.setValue(fmcEmptyValue(field.kind), { emitEvent: emit });
-          control.disable({ emitEvent: emit });
-        }
-      }
-    };
-    apply(false);
-    for (const gate of gates) {
-      const control = form.get(gate);
-      if (control) this.wiring.add(control.valueChanges.subscribe(() => apply(true)));
     }
   }
 
@@ -557,8 +642,8 @@ export class FmcMetaForm {
   }
 
   /** Voce vuota di una select a cascata, secondo lo stato del caricamento; `null` = quella del pacchetto. */
-  protected emptyLabel(f: FmcFormField): string | null {
-    const dep = this.dependencies().find((d) => d.field === f.name);
+  protected emptyLabel(f: FmcFormField, row: Row | null): string | null {
+    const dep = row ? undefined : this.dependencies().find((d) => d.field === f.name);
     if (!dep) return null;
     switch (this.dependencyState()[f.name]) {
       case 'loading':
@@ -574,12 +659,17 @@ export class FmcMetaForm {
 
   // ── Aiuti per il template ───────────────────────────────────────────────────────
 
-  protected fieldId(f: FmcFormField): string {
-    return `fmc-meta-${this.uid}-${f.name}`;
+  protected fieldId(f: FmcFormField, row: Row | null = null): string {
+    return `fmc-meta-${this.uid}-${row ? `row${row.key}-` : ''}${f.name}`;
+  }
+
+  protected controlOf(f: FmcFormField, row: Row | null): FormControl {
+    return (row ? row.group : this.form()!).get(f.name) as FormControl;
   }
 
   /** L'errore del server sul campo; se no, quello delle scelte di una cascata che non si sono caricate. */
-  protected fieldError(f: FmcFormField): string | null {
+  protected fieldError(f: FmcFormField, row: Row | null): string | null {
+    if (row) return this.rowErrors()?.at(`${rowPath(row)}.${f.name}`) ?? null;
     if (f.name in this.serverErrors()) return this.serverErrors()[f.name];
     return this.dependencyState()[f.name] === 'error' ? this.texts.optionsLoadError : null;
   }
@@ -592,8 +682,12 @@ export class FmcMetaForm {
     return fmcFieldHelp(f, this.texts.secretSaved).tooltip;
   }
 
-  protected placeholder(f: FmcFormField): string | null {
-    return this.cells()[f.name]?.placeholder ?? f.meta.placeholder ?? null;
+  protected cellOf(f: FmcFormField, row: Row | null): FmcFormCell | undefined {
+    return (row ? row.cells : this.cells())[f.name];
+  }
+
+  protected placeholder(f: FmcFormField, row: Row | null): string | null {
+    return this.cellOf(f, row)?.placeholder ?? f.meta.placeholder ?? null;
   }
 
   /** Default della select dai metadati (in cima, senza voce vuota), solo se è fra le scelte. */
@@ -602,6 +696,10 @@ export class FmcMetaForm {
     if (initial == null || initial === '') return null;
     const value = String(initial);
     return f.choices.some((c) => String(c.value) === value) ? value : null;
+  }
+
+  protected amountDecimals(f: FmcFormField): number | null {
+    return fmcAmountDecimals(f.meta);
   }
 
   protected dateMode(f: FmcFormField): FmcDateMode {
@@ -635,16 +733,13 @@ export class FmcMetaForm {
     return f.meta.type === 'image upload';
   }
 
-  protected addressSearch(f: FmcFormField): FmcAddressSearch | null {
-    return this.cells()[f.name]?.addressSearch ?? null;
+  protected addressSearch(f: FmcFormField, row: Row | null): FmcAddressSearch | null {
+    return this.cellOf(f, row)?.addressSearch ?? null;
   }
 
-  protected hoursControl(f: FmcFormField): FormControl {
-    return this.form()!.get(f.name) as FormControl;
-  }
-
-  protected hoursError(f: FmcFormField): FmcHoursServerErrors | null {
-    return this.hoursErrors()[f.name] ?? null;
+  // Inside a row the messages of a day are one text under the field
+  protected hoursError(f: FmcFormField, row: Row | null): FmcHoursServerErrors | null {
+    return row ? null : (this.hoursErrors()[f.name] ?? null);
   }
 
   protected sectionTemplate(key: string) {
@@ -655,16 +750,13 @@ export class FmcMetaForm {
    * Il suggerimento scelto riempie gli altri campi (`fill`, o i campi con lo stesso nome). Se il
    * civico resta vuoto (la mappa non lo conosce) il focus va a lui: è quello che c'è ancora da scrivere.
    */
-  protected pickAddress(f: FmcFormField, suggestion: FmcAddressSuggestion): void {
-    const form = this.form();
+  protected pickAddress(f: FmcFormField, row: Row | null, suggestion: FmcAddressSuggestion): void {
+    const form = row ? row.group : this.form();
     if (!form) return;
-    const search = this.addressSearch(f);
-    const off = new Set(
-      this.fields()
-        .filter((x) => form.get(x.name)?.disabled)
-        .map((x) => x.name),
-    );
-    const patch = fmcAddressFill(suggestion, this.fields(), search?.fill, off);
+    const fields = row ? row.fields : this.fields();
+    const search = this.addressSearch(f, row);
+    const off = new Set(fields.filter((x) => form.get(x.name)?.disabled).map((x) => x.name));
+    const patch = fmcAddressFill(suggestion, fields, search?.fill, off);
     for (const [name, value] of Object.entries(patch)) {
       const control = form.get(name);
       // Prima «modificato», poi il valore: `dirtyChange` lo legge a `valueChanges`
@@ -673,18 +765,204 @@ export class FmcMetaForm {
     }
     const target = search?.fill?.['street_number'] ?? 'street_number';
     if (!suggestion.street_number && form.get(target) && !off.has(target)) {
-      const field = this.fields().find((x) => x.name === target);
+      const field = fields.find((x) => x.name === target);
       if (field) {
         afterNextRender(
           () =>
-            this.host.nativeElement.querySelector<HTMLElement>(`#${this.fieldId(field)}`)?.focus(),
+            this.host.nativeElement
+              .querySelector<HTMLElement>(`#${this.fieldId(field, row)}`)
+              ?.focus(),
           { injector: this.injector },
         );
       }
     }
   }
 
+  // ── Rows (U33) ──────────────────────────────────────────────────────────────────
+
+  protected listOf(f: FmcFormField, row: Row | null): RowsList {
+    return (row ?? this.state()!).lists.get(f.name)!;
+  }
+
+  protected listId(list: RowsList): string {
+    return `${this.fieldId(list.field, list.owner)}-rows`;
+  }
+
+  protected rowTitleId(row: Row): string {
+    return `${this.listId(row.list)}-title-${row.key}`;
+  }
+
+  protected rowTitle(list: RowsList, index: number): string {
+    return this.texts.rowTitle
+      .replace('{label}', list.field.meta.label)
+      .replace('{n}', String(index + 1));
+  }
+
+  protected removeRowLabel(list: RowsList, index: number): string {
+    return this.texts.removeRowLabel.replace('{row}', this.rowTitle(list, index));
+  }
+
+  protected addRowLabel(list: RowsList): string | null {
+    return list.config.addLabel
+      ? null
+      : this.texts.addRowLabel.replace('{label}', list.field.meta.label);
+  }
+
+  protected removeRowTip(list: RowsList, index: number): string {
+    return this.texts.removeRowTip.replace('{row}', this.rowTitle(list, index));
+  }
+
+  protected addRowTip(list: RowsList): string {
+    return this.texts.addRowTip.replace('{label}', list.field.meta.label);
+  }
+
+  protected staleText(list: RowsList): string {
+    return this.texts.rowsStale.replace('{label}', list.field.meta.label);
+  }
+
+  protected listError(list: RowsList): string | null {
+    return this.rowErrors()?.at(list.path()) ?? null;
+  }
+
+  protected rowError(row: Row): string | null {
+    return this.rowErrors()?.at(rowPath(row)) ?? null;
+  }
+
+  /** Help under the legend or in the «?», as for the fields (S16). */
+  protected listHelp(f: FmcFormField): { below: string | null; tip: string | null } {
+    const { help, tooltip } = fmcFieldHelp(f, '');
+    const short = help && [...help].length <= FMC_FIELD_HELP_MAX_LENGTH ? help : null;
+    return { below: short, tip: [tooltip, short ? null : help].filter(Boolean).join('\n') || null };
+  }
+
+  protected tipLabel(f: FmcFormField): string {
+    return this.formTexts.moreInfo.replace('{label}', f.meta.label);
+  }
+
+  protected describeList(list: RowsList): string | null {
+    const id = this.listId(list);
+    const { below, tip } = this.listHelp(list.field);
+    const ids = [
+      below ? `${id}-help` : '',
+      tip ? `${id}-tip` : '',
+      list.stale() ? `${id}-stale` : '',
+      this.listError(list) ? `${id}-error` : '',
+    ];
+    return ids.filter(Boolean).join(' ') || null;
+  }
+
+  protected canAddRow(list: RowsList): boolean {
+    return canAdd(list);
+  }
+
+  protected canRemoveRow(list: RowsList, index: number): boolean {
+    return canRemove(list, index);
+  }
+
+  protected addRow(list: RowsList): void {
+    if (this.savingState() || !canAdd(list)) return;
+    addRow(list, this.rowHooks);
+    const index = list.rows().length - 1;
+    this.announce(list, this.texts.rowAdded, index);
+    this.focusRow(list, index);
+  }
+
+  protected removeRow(list: RowsList, index: number): void {
+    if (this.savingState() || !canRemove(list, index)) return;
+    this.announce(list, this.texts.rowRemoved, index);
+    removeRow(list, index, this.rowHooks);
+    this.focusRow(list, Math.min(index, list.rows().length - 1));
+  }
+
+  private announce(list: RowsList, template: string, index: number): void {
+    const text = template.replace('{row}', this.rowTitle(list, index));
+    // The same words twice in a row would not be read again
+    list.announcement.update((old) => (old === text ? `${text}\u00a0` : text));
+  }
+
+  /** The row at `index`, or the button that adds one when there is none. */
+  private focusRow(list: RowsList, index: number): void {
+    afterNextRender(
+      () => {
+        const box = this.host.nativeElement.querySelector(`#${this.listId(list)}`);
+        if (!box) return;
+        // Not those of a list inside a row
+        const own = (selector: string) =>
+          [...box.querySelectorAll<HTMLElement>(selector)].filter(
+            (el) => el.parentElement?.closest('.fmc-meta-rows') === box,
+          );
+        const row = own('[data-fmc-row]')[index];
+        if (row) firstControl(row)?.focus();
+        else (own('.fmc-meta-row-add')[0] ?? firstControl(box))?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  protected rowsTemplate(list: RowsList) {
+    return this.rowTemplates().find((t) => t.key() === list.key)?.template ?? null;
+  }
+
+  /** One object for each list; its getters read the signal of the rows, so the page follows them. */
+  protected rowsContext(list: RowsList): FmcFormRowsContext {
+    let context = this.contexts.get(list);
+    if (!context) {
+      const array = () => (list.rows(), list.array);
+      context = {
+        get $implicit() {
+          return array();
+        },
+        get rows() {
+          return array();
+        },
+        error: (path) => this.rowErrors()?.at(`${list.path()}${path}`) ?? null,
+        add: () => this.addRow(list),
+        remove: (index) => this.removeRow(list, index),
+        get canAdd() {
+          return canAdd(list);
+        },
+        canRemove: (index) => canRemove(list, index),
+      };
+      this.contexts.set(list, context);
+    }
+    return context;
+  }
+
   // ── Focus ───────────────────────────────────────────────────────────────────────
+
+  private focused(): HTMLElement | null {
+    const host = this.host.nativeElement;
+    const active = host.ownerDocument.activeElement as HTMLElement | null;
+    return active && host.contains(active) ? active : null;
+  }
+
+  /**
+   * Back to where it was before the save, unless the focus has gone somewhere else. If that is gone
+   * or off (a list rebuilt or locked): the message that asks to reload, else the first control.
+   */
+  private giveFocusBack(): void {
+    const held = this.held;
+    if (!held) return;
+    afterNextRender(
+      () => {
+        const { activeElement, body } = held.ownerDocument;
+        const lost =
+          !activeElement ||
+          activeElement === body ||
+          activeElement === held ||
+          !!activeElement.closest('dialog:not([open])');
+        if (!lost) return;
+        if (held.isConnected && !held.matches(':disabled')) {
+          held.focus();
+          return;
+        }
+        const form = this.host.nativeElement.querySelector('form');
+        const stale = form?.querySelector<HTMLElement>('.fmc-meta-rows-stale');
+        (stale ?? (form && firstControl(form)))?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
 
   /** Il focus va sul primo campo appena il form è disegnato (la finestra non lo sposta da sé). */
   private focusFirstField(): void {
@@ -692,8 +970,10 @@ export class FmcMetaForm {
       () => {
         const host = this.host.nativeElement;
         const free = ':not([disabled])';
+        // The select of the package is a button with the role combobox
+        const fields = `input${free}, select${free}, textarea${free}, [role="combobox"]${free}`;
         (
-          host.querySelector<HTMLElement>(`input${free}, select${free}, textarea${free}`) ??
+          host.querySelector<HTMLElement>(fields) ??
           host.querySelector<HTMLElement>(`button${free}`)
         )?.focus();
       },
@@ -701,19 +981,34 @@ export class FmcMetaForm {
     );
   }
 
-  /** Il focus va sul primo campo con errore, nell'ordine della pagina (anche dentro i gruppi). */
-  private focusFirstError(): void {
+  /**
+   * Il focus va sul primo campo con errore, nell'ordine della pagina (anche dentro i gruppi).
+   * `unseen`: nothing on screen shows why, as with an error of a field that is not drawn.
+   */
+  private focusFirstError(unseen?: () => void): void {
     afterNextRender(
       () => {
         const host = this.host.nativeElement;
-        const invalid = host.querySelector<HTMLElement>('[aria-invalid="true"]');
+        // Not in a row that is not sent: its errors do not stop the save
+        const shown = (selector: string) =>
+          [...host.querySelectorAll<HTMLElement>(selector)].find(
+            (el) => !el.closest('[data-fmc-skipped]'),
+          );
+        const invalid = shown('[aria-invalid="true"]');
         if (invalid) {
           invalid.focus();
           return;
         }
         // Errore su un giorno intero (orari): nessun campo è «invalido», il focus va al primo
         // controllo vicino al primo errore visibile
-        const message = host.querySelector('.fmc-field-error');
+        const message = shown('.fmc-field-error');
+        if (!message) unseen?.();
+        // The message of a row or of a list of rows: its first field, not the button above it
+        const rows = message?.closest('[data-fmc-row], fieldset');
+        if (rows?.matches('[data-fmc-row], .fmc-meta-rows')) {
+          firstControl(rows)?.focus();
+          return;
+        }
         const scope = message?.closest('fieldset') ?? message?.closest('.fmc-meta-cell');
         scope
           ?.querySelector<HTMLElement>(
@@ -738,33 +1033,51 @@ export class FmcMetaForm {
 
   protected cancelConflict(): void {
     this.conflict.set(null);
+    this.giveFocusBack();
   }
 
   private send(confirm: boolean): void {
     const state = this.state();
     if (!state || this.savingState()) return;
-    const { form, fields } = state;
+    // A new action: what was said of the one before goes
+    this.savedIds.set([]);
+    this.toastsBefore = this.lastToast();
+    const { group: form, fields } = state;
     const own = this.askedPassword();
     const ownPassword = this.ownPasswordControl.value;
     const missing = own !== null && !ownPassword;
     this.ownPasswordError.set(missing ? own.requiredText : '');
-    if (form.invalid || missing) {
-      form.markAllAsTouched();
+    if (invalidScope(state) || missing) {
+      touchScope(state);
       this.conflict.set(null);
-      this.focusFirstError();
+      this.focusFirstError(() => {
+        this.error.set(this.texts.checkFields);
+        this.onlyFields.set(false);
+      });
       return;
     }
+    // Not on a confirmation: the focus is then on a button of the window, about to close
+    if (!confirm) this.held = this.focused();
     this.savingState.set(true);
     this.error.set('');
+    this.onlyFields.set(false);
     this.serverErrors.set({});
     this.hoursErrors.set({});
+    this.rowErrors.set(null);
 
     const values = form.getRawValue() as Record<string, unknown>;
     const extra = own ? { [own.name]: ownPassword } : undefined;
-    const { body } = fmcBuildBody(fields, values, { confirm, extra });
+    // For each list, the rows sent: the indexes of the errors and of the answer are theirs
+    const sent: SentRows = new Map();
+    const rowValues = scopeValues(state, sent, !this.editing());
+    const { body, unsent } = fmcBuildBody(fields, rowValues, { confirm, extra });
+    if (unsent) {
+      this.refuseRows(unsent, fields);
+      return;
+    }
     const path = this.path();
     if (!path) {
-      this.finish(body, values, fields);
+      this.finish(body, values, state, sent, false);
       return;
     }
     const context = this.context() ?? undefined;
@@ -773,28 +1086,128 @@ export class FmcMetaForm {
       id !== null
         ? this.api.update<unknown>(path, id, body, context)
         : this.api.create<unknown>(path, body, context);
-    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (response) => this.finish(response, values, fields),
+    // Before `takeUntilDestroyed`: the end of a destroyed form is not an answer
+    request.pipe(defaultIfEmpty(NO_ANSWER), takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (response) => {
+        if (response === NO_ANSWER) this.release();
+        else this.finish(response, values, state, sent, true);
+      },
       error: (err: unknown) => {
         this.savingState.set(false);
-        this.fail(err, fields);
+        this.fail(err, fields, sent);
       },
     });
   }
 
+  /** Nothing to say: who ended the request has told why. The form is usable again. */
+  private release(): void {
+    this.savingState.set(false);
+    this.conflict.set(null);
+    this.giveFocusBack();
+  }
+
+  /** A list that `FormData` cannot carry: nothing is saved, rather than a part of it. */
+  private refuseRows(names: readonly string[], fields: readonly FmcFormField[]): void {
+    const messages = Object.fromEntries(
+      fields
+        .filter((f) => names.includes(f.name))
+        .map((f) => [f.name, this.texts.rowsWithFile.replace('{label}', f.meta.label)]),
+    );
+    this.rowHooks.warn!(
+      `fmc-meta-form: FormData cannot say that ${names.join(', ')} is emptied, nor send more ` +
+        'than one value of a multiple choice in a row. Send the file with its own request.',
+    );
+    this.savingState.set(false);
+    this.conflict.set(null);
+    this.rowErrors.set(new FmcServerErrors(messages, errorShape(fields.filter((f) => !f.hidden))));
+    this.error.set(this.texts.saveError);
+    this.toastError();
+    this.focusFirstError();
+  }
+
   private finish(
     response: unknown,
-    sent: Record<string, unknown>,
-    fields: readonly FmcFormField[],
+    values: Record<string, unknown>,
+    state: Scope,
+    sent: SentRows,
+    stored: boolean,
   ): void {
     const form = this.form();
     this.savingState.set(false);
     this.conflict.set(null);
-    this.refreshSecrets(response, sent, fields);
+    this.refreshSecrets(response, values, state.fields);
+    const answer = response as Record<string, unknown> | null;
+    if (stored) markSaved(sent);
+    for (const list of state.lists.values()) {
+      if (stored) adoptIds(list, answer?.[list.field.name], sent, this.rowHooks);
+      forgetRowSecrets(list);
+    }
     this.forgetOwnPassword();
     form?.markAsPristine();
     this.setDirty(false);
+    if (stored) this.answered.set(fmcStampFields(response));
+    // Before `saved`: a host may destroy the form there
+    this.giveFocusBack();
+    // Without a `path` nothing has been stored: who receives the body says the outcome
+    if (stored && this.savedMessage()) {
+      const id = (response as { id?: FmcId } | null)?.id;
+      this.savedIds.set([this.editId(), id ?? this.editId()]);
+    }
+    const before = this.lastToast();
     this.saved.emit(response);
+    // Not a second toast when the host has already sent its own in `(saved)`
+    if (stored && this.toast() && this.lastToast() <= before) this.toastSaved();
+  }
+
+  // ── Outcome (U10) ───────────────────────────────────────────────────────────────
+
+  private lastToast(): number {
+    return this.toasts.messages().at(-1)?.id ?? -1;
+  }
+
+  private toastSaved(): void {
+    const host = this.host.nativeElement;
+    // After the render: a host that closed the form in `(saved)` has taken the message away
+    afterNextRender(
+      () => {
+        const read = this.savedMessage() && host.isConnected && !host.closest('dialog:not([open])');
+        this.toasts.add({
+          severity: 'success',
+          summary: this.texts.saved,
+          life: TOAST_LIFE,
+          announce: !read,
+        });
+      },
+      { injector: this.appInjector },
+    );
+  }
+
+  /** The general message announces the refusal: the toast with its words is only visual. */
+  private toastError(): void {
+    if (!this.toast()) return;
+    // An interceptor of the project may have told the failure of this request already
+    const told = this.toasts
+      .messages()
+      .some((m) => m.severity === 'error' && m.id > this.toastsBefore);
+    if (told) return;
+    this.toasts.add({
+      severity: 'error',
+      summary: this.error(),
+      life: TOAST_LIFE,
+      announce: false,
+    });
+  }
+
+  protected closeSaved(): void {
+    this.savedIds.set([]);
+    // The X is gone with the message: to the button of the form, or its first field, not to the body
+    afterNextRender(
+      () => {
+        const host = this.host.nativeElement;
+        (host.querySelector<HTMLElement>('.fmc-meta-submit') ?? firstControl(host))?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   /** Dopo il salvataggio i segreti si svuotano e lo stato si rilegge dalla risposta (`<campo>_set`), o da ciò che si è mandato. */
@@ -824,7 +1237,7 @@ export class FmcMetaForm {
    * il `detail`. Rete (stato 0) e 5xx: sempre il testo generico, mai il corpo (un `ProgressEvent`,
    * una pagina HTML del proxy).
    */
-  private fail(err: unknown, fields: readonly FmcFormField[]): void {
+  private fail(err: unknown, fields: readonly FmcFormField[], sent: SentRows): void {
     const { status, error: data } = (err ?? {}) as { status?: number; error?: unknown };
     if (status === 409) {
       const body =
@@ -837,12 +1250,46 @@ export class FmcMetaForm {
       return;
     }
     this.conflict.set(null);
+    // First: the first field with an error takes the focus after it
+    this.giveFocusBack();
     const own = this.ownPassword();
     const drawn = new Set(fields.filter((f) => !f.hidden).map((f) => f.name));
     if (own) drawn.add(own.name);
-    const labels = Object.fromEntries(fields.map((f) => [f.name, f.meta.label]));
+    // Also of the fields that are not drawn (read only, nested): the general message names them
+    const actions = this.meta()?.actions;
+    const described = (this.editing() ? actions?.PUT : null) ?? actions?.POST ?? {};
+    const labels = Object.fromEntries([
+      ...Object.entries(described).map(([name, meta]) => [name, meta.label]),
+      ...fields.map((f) => [f.name, f.meta.label]),
+    ]);
     const hours = new Set(fields.filter((f) => f.kind === 'hours').map((f) => f.name));
-    const split = fmcSplitServerErrors(fmcServerErrorBody(status, data), drawn, labels, hours);
+    const lists = new Set(fields.filter((f) => f.rows && !f.hidden).map((f) => f.name));
+    // The lists of rows keep their paths; the rest is split by field
+    const body = fmcServerErrorBody(status, data);
+    const entries =
+      body && typeof body === 'object' && !Array.isArray(body) ? Object.entries(body) : null;
+    const split = fmcSplitServerErrors(
+      entries ? Object.fromEntries(entries.filter(([key]) => !lists.has(key))) : body,
+      drawn,
+      labels,
+      hours,
+    );
+    let rows = new FmcServerErrors(
+      Object.fromEntries(entries?.filter(([key]) => lists.has(key)) ?? []),
+      {
+        ...errorShape(fields.filter((f) => !f.hidden)),
+        rowLabel: (label, n) =>
+          this.texts.rowTitle.replace('{label}', label).replace('{n}', String(n)),
+      },
+    );
+    // Outer lists first: the path of an inner one has the index of the form
+    for (const [list, taken] of sent) {
+      rows = rows.mapRows(
+        list.path(),
+        taken.map((t) => t.index),
+      );
+    }
+    this.rowErrors.set(rows);
     this.serverErrors.set(split.byField);
     const refused = own ? split.byField[own.name] : undefined;
     if (refused) {
@@ -852,10 +1299,13 @@ export class FmcMetaForm {
       this.ownPasswordError.set(refused);
     }
     this.hoursErrors.set(split.nested as Record<string, FmcHoursServerErrors>);
-    const onFields = Object.keys(split.byField).length + Object.keys(split.nested).length;
-    this.error.set(
-      split.general.join(' ') || (onFields ? this.texts.checkFields : this.texts.saveError),
-    );
+    const onFields =
+      Object.keys(split.byField).length + Object.keys(split.nested).length + rows.size;
+    const general = [...split.general, ...rows.general].join(' ');
+    this.uncorrected.set(new Set([...Object.keys(split.byField), ...Object.keys(split.nested)]));
+    this.onlyFields.set(!general && onFields > 0);
+    this.error.set(general || (onFields ? this.texts.checkFields : this.texts.saveError));
+    this.toastError();
     if (onFields) this.focusFirstError();
   }
 }

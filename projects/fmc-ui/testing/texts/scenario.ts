@@ -6,6 +6,7 @@ import localeIt from '@angular/common/locales/it';
 import { LOCALE_ID, type EnvironmentProviders, type Provider, type Type } from '@angular/core';
 import { DeferBlockBehavior, TestBed, type ComponentFixture } from '@angular/core/testing';
 import { FmcToastService } from '@fmc/ui/feedback';
+import { buttonsWithoutTip, type UntippedButton } from './button-tips';
 import {
   fixedTextIn,
   keysIn,
@@ -57,6 +58,8 @@ export interface Violation {
 export interface ScenarioReport {
   component: string;
   violations: Violation[];
+  /** Buttons without a suggestion (U41), once each, with the first state that showed them. */
+  untipped: (UntippedButton & { component: string; state: string })[];
   problems: string[];
   states: string[];
   /** Classes of the components found in the DOM in at least one state. */
@@ -85,6 +88,7 @@ export async function runScenario(
   const report: ScenarioReport = {
     component: scenario.component,
     violations: [],
+    untipped: [],
     problems: [],
     states: [],
     mounted: new Set(),
@@ -159,6 +163,14 @@ export async function runScenario(
       report.states.push(state);
       for (const { where, text } of shownTextsIn(document.body)) {
         examine(state, where, text);
+      }
+      for (const found of buttonsWithoutTip(document.body)) {
+        const same = (other: UntippedButton) =>
+          other.button.replace(/\d+/g, 'N') === found.button.replace(/\d+/g, 'N') &&
+          other.problem === found.problem;
+        if (!report.untipped.some(same)) {
+          report.untipped.push({ component: scenario.component, state, ...found });
+        }
       }
       for (const message of TestBed.inject(FmcToastService).messages()) {
         examine(state, 'toast summary', message.summary);

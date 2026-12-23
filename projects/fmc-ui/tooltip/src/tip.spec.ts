@@ -1,0 +1,283 @@
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { FmcDialog } from '@fmc/ui/dialog';
+import { stubPopover } from '@fmc/ui/testing';
+import { FMC_TIP_CLOSE_MS, FMC_TIP_OPEN_MS, FmcTip } from './tip';
+
+@Component({
+  imports: [FmcTip],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <button id="save" type="button" [fmcTip]="text()">Save</button>
+    <button id="other" type="button" fmcTip="Discards the changes">Cancel</button>
+    <button id="icon" type="button" aria-label="Delete" fmcTip="Delete">
+      <i aria-hidden="true"></i>
+    </button>
+    <button id="soft" type="button" aria-disabled="true" fmcTip="Sends the quote">Send</button>
+    <button id="under" type="button" fmcTip="Keeps the message free" fmcTipPlacement="below">
+      Keep
+    </button>
+    @if (extra()) {
+      <button id="extra" type="button" fmcTip="Extra action">Extra</button>
+    }
+  `,
+})
+class Host {
+  readonly text = signal<string | null | undefined>('Saves the changes and closes the card');
+  readonly extra = signal(true);
+}
+
+@Component({
+  imports: [FmcDialog, FmcTip],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <fmc-dialog [visible]="true" header="Edit" (closed)="closed($event)">
+      <button id="inner" type="button" fmcTip="Saves the card">Save</button>
+    </fmc-dialog>
+  `,
+})
+class DialogHost {
+  closed: (trigger: string) => void = () => undefined;
+}
+
+describe('[fmcTip]', () => {
+  let fixture: ComponentFixture<Host>;
+  let root: HTMLElement;
+  const button = (id = 'save') => root.querySelector<HTMLButtonElement>(`#${id}`)!;
+  const bubbles = () => [...document.querySelectorAll<HTMLElement>('.fmc-tip')];
+  const bubble = () => bubbles()[0] ?? null;
+  const pointer = (target: Element, type: string, pointerType = 'mouse') => {
+    const event = new Event(type);
+    Object.defineProperty(event, 'pointerType', { value: pointerType });
+    target.dispatchEvent(event);
+  };
+  // jsdom has no notion of a focus that is «visible»: each test says which it is
+  const focus = (target: Element, visible = true) => {
+    const matches = target.matches.bind(target);
+    vi.spyOn(target, 'matches').mockImplementation((selector: string) =>
+      selector === ':focus-visible' ? visible : matches(selector),
+    );
+    target.dispatchEvent(new Event('focusin', { bubbles: true }));
+  };
+  const blur = (target: Element) => target.dispatchEvent(new Event('focusout', { bubbles: true }));
+  const escape = () =>
+    new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    fixture = TestBed.createComponent(Host);
+    root = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    stubPopover();
+  });
+
+  it('creates no bubble until it is needed', () => {
+    expect(bubbles()).toHaveLength(0);
+  });
+
+  it('opens after a short wait with the mouse, in a popover', () => {
+    const show = vi.spyOn(HTMLElement.prototype, 'showPopover');
+    pointer(button(), 'pointerenter');
+    vi.advanceTimersByTime(FMC_TIP_OPEN_MS - 1);
+    expect(bubble()).toBeNull();
+    vi.advanceTimersByTime(1);
+    expect(bubble().textContent).toBe('Saves the changes and closes the card');
+    expect(bubble().getAttribute('role')).toBe('tooltip');
+    expect(bubble().getAttribute('aria-hidden')).toBe('true');
+    expect(bubble().getAttribute('popover')).toBe('manual');
+    expect(bubble().parentElement).toBe(document.body);
+    expect(bubble().getAttribute('data-fmc-side')).not.toBeNull();
+    expect(show).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not open if the pointer leaves before the wait is over', () => {
+    pointer(button(), 'pointerenter');
+    vi.advanceTimersByTime(FMC_TIP_OPEN_MS / 2);
+    pointer(button(), 'pointerleave');
+    vi.advanceTimersByTime(FMC_TIP_OPEN_MS);
+    expect(bubble()).toBeNull();
+  });
+
+  it('opens at once with the focus of the keyboard and closes when it leaves', () => {
+    focus(button());
+    expect(bubble()).not.toBeNull();
+    blur(button());
+    expect(bubble()).toBeNull();
+  });
+
+  it('does not open with a focus that is not visible (mouse)', () => {
+    focus(button(), false);
+    vi.advanceTimersByTime(FMC_TIP_OPEN_MS);
+    expect(bubble()).toBeNull();
+  });
+
+  it('opens with the focus where :focus-visible is not supported', () => {
+    vi.spyOn(button(), 'matches').mockImplementation(() => {
+      throw new DOMException('unknown selector', 'SyntaxError');
+    });
+    button().dispatchEvent(new Event('focusin', { bubbles: true }));
+    expect(bubble()).not.toBeNull();
+  });
+
+  it('never opens with a touch', () => {
+    pointer(button(), 'pointerenter', 'touch');
+    pointer(button(), 'pointerdown', 'touch');
+    focus(button());
+    button().click();
+    vi.advanceTimersByTime(FMC_TIP_OPEN_MS * 2);
+    expect(bubble()).toBeNull();
+    // The keyboard opens it again on the same button
+    blur(button());
+    focus(button());
+    expect(bubble()).not.toBeNull();
+  });
+
+  it('closes with a click, also before it has opened', () => {
+    pointer(button(), 'pointerenter');
+    pointer(button(), 'pointerdown');
+    button().click();
+    vi.advanceTimersByTime(FMC_TIP_OPEN_MS);
+    expect(bubble()).toBeNull();
+    focus(button());
+    button().click();
+    expect(bubble()).toBeNull();
+  });
+
+  it('stays open while the pointer is on the bubble and closes 150 ms after it leaves', () => {
+    pointer(button(), 'pointerenter');
+    vi.advanceTimersByTime(FMC_TIP_OPEN_MS);
+    pointer(button(), 'pointerleave');
+    vi.advanceTimersByTime(FMC_TIP_CLOSE_MS - 1);
+    pointer(bubble(), 'pointerenter');
+    vi.advanceTimersByTime(FMC_TIP_CLOSE_MS * 3);
+    expect(bubble()).not.toBeNull();
+    pointer(bubble(), 'pointerleave');
+    vi.advanceTimersByTime(FMC_TIP_CLOSE_MS - 1);
+    expect(bubble()).not.toBeNull();
+    vi.advanceTimersByTime(1);
+    expect(bubble()).toBeNull();
+    expect(FMC_TIP_CLOSE_MS).toBe(150);
+    expect(FMC_TIP_OPEN_MS).toBe(400);
+  });
+
+  it('closes with Esc without stopping it nor preventing it', () => {
+    focus(button());
+    const seen = vi.fn();
+    button().addEventListener('keydown', seen);
+    const event = escape();
+    button().dispatchEvent(event);
+    expect(bubble()).toBeNull();
+    expect(event.defaultPrevented).toBe(false);
+    expect(seen).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves Esc to the dialog around it: one press closes both', () => {
+    fixture.destroy();
+    const dialog = TestBed.createComponent(DialogHost);
+    const closed = vi.fn();
+    dialog.componentInstance.closed = closed;
+    dialog.detectChanges();
+    const inner = (dialog.nativeElement as HTMLElement).querySelector<HTMLElement>('#inner')!;
+    focus(inner);
+    expect(bubble().parentElement!.tagName).toBe('DIALOG');
+    inner.dispatchEvent(escape());
+    expect(bubble()).toBeNull();
+    expect(closed).toHaveBeenCalledExactlyOnceWith('escape');
+    dialog.destroy();
+  });
+
+  it('keeps only one bubble open', () => {
+    focus(button());
+    focus(button('other'));
+    expect(bubbles().map((b) => b.textContent)).toEqual(['Discards the changes']);
+  });
+
+  it('describes the button for screen readers, also with the bubble closed', () => {
+    expect(button().getAttribute('aria-description')).toBe('Saves the changes and closes the card');
+    // The same words as the name are not read twice, but are still shown
+    expect(button('icon').getAttribute('aria-description')).toBeNull();
+    focus(button('icon'));
+    expect(bubble().textContent).toBe('Delete');
+  });
+
+  it('works on a button with aria-disabled', () => {
+    focus(button('soft'));
+    expect(bubble().textContent).toBe('Sends the quote');
+  });
+
+  it('does nothing without a text', () => {
+    for (const empty of [null, undefined, '', '  ']) {
+      fixture.componentInstance.text.set(empty);
+      fixture.detectChanges();
+      expect(button().hasAttribute('aria-description'), String(empty)).toBe(false);
+      pointer(button(), 'pointerenter');
+      vi.advanceTimersByTime(FMC_TIP_OPEN_MS);
+      focus(button());
+      expect(bubble(), String(empty)).toBeNull();
+    }
+  });
+
+  it('follows a text that changes while the bubble is open', () => {
+    focus(button());
+    fixture.componentInstance.text.set('Saves without closing');
+    fixture.detectChanges();
+    expect(bubble().textContent).toBe('Saves without closing');
+    expect(button().getAttribute('aria-description')).toBe('Saves without closing');
+    fixture.componentInstance.text.set(null);
+    fixture.detectChanges();
+    expect(bubble()).toBeNull();
+  });
+
+  it('leaves no node and no listener when the button goes away', () => {
+    const live = new Set<EventListenerOrEventListenerObject>();
+    const add = document.addEventListener.bind(document);
+    const remove = document.removeEventListener.bind(document);
+    vi.spyOn(document, 'addEventListener').mockImplementation((type, listener, options) => {
+      live.add(listener);
+      add(type, listener, options);
+    });
+    vi.spyOn(document, 'removeEventListener').mockImplementation((type, listener, options) => {
+      live.delete(listener);
+      remove(type, listener, options);
+    });
+    focus(button('extra'));
+    expect(live.size).toBeGreaterThan(0);
+    fixture.componentInstance.extra.set(false);
+    fixture.detectChanges();
+    expect(bubbles()).toHaveLength(0);
+    expect(live.size).toBe(0);
+    // A wait in progress is dropped too
+    pointer(button(), 'pointerenter');
+    fixture.destroy();
+    vi.advanceTimersByTime(FMC_TIP_OPEN_MS);
+    expect(bubbles()).toHaveLength(0);
+  });
+
+  it('opens above its button, and below where the button asks for it', () => {
+    // jsdom measures nothing: a button in the middle of the screen has room on both sides
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 300, 80, 40),
+    );
+    focus(button());
+    expect(bubble().getAttribute('data-fmc-side')).toBe('above');
+    focus(button('other'));
+    expect(bubble().getAttribute('data-fmc-side')).toBe('above');
+    focus(button('under'));
+    expect(bubble().getAttribute('data-fmc-side')).toBe('below');
+  });
+
+  it('is a fixed bubble where the Popover API is missing', () => {
+    stubPopover()();
+    focus(button());
+    expect(bubble().hasAttribute('popover')).toBe(false);
+    expect(bubble().style.top).not.toBe('');
+    blur(button());
+    expect(bubble()).toBeNull();
+  });
+});
