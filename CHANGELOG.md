@@ -22,7 +22,7 @@ Dalle prove a mano di website_bartolomeo (regole U10, U31, U33-U42, L24, L25, L3
 - **`@fmc/ui/testing`**: `stubPopover`, `setDateField`, `chooseOption`, `optionLabels`.
 - Corretto: le regole di `table.css` entravano in una tabella scritta dentro una riga espansa.
 
-**Peso** (file `.mjs` non minificati): `form` da 143,8 a 208,8 kB al primo caricamento (`fmc-ui-form` 197,0 e un pezzo comune di 11,8), più 36,0 kB di calendario, mesi e ore caricati alla prima apertura.
+**Peso** (file `.mjs` non minificati): `form` da 143,8 a 209,5 kB al primo caricamento (`fmc-ui-form` 197,7 e un pezzo comune di 11,8), più 36,0 kB di calendario, mesi e ore caricati alla prima apertura.
 
 ### Cosa cambia un sito che adotta la 0.8.0
 
