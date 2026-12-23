@@ -182,7 +182,8 @@
         }
 
         @if (list.stale()) {
-          <p class="fmc-field-help fmc-meta-rows-stale" [id]="id + '-stale'">
+          <!-- Focusable from the code: where the focus goes when its field is locked by this -->
+          <p class="fmc-field-help fmc-meta-rows-stale" [id]="id + '-stale'" tabindex="-1">
             {{ staleText(list) }}
           </p>
         }
@@ -459,6 +460,9 @@
         </button>
       </div>
     }
+
+    <!-- Outside what is inert, or it would not be announced -->
+    <p class="sr-only fmc-meta-saving" role="status">{{ saving() ? savingText : '' }}</p>
 
     <!-- U40: who and when, at the end of an edit -->
     @if (stamped(); as record) {

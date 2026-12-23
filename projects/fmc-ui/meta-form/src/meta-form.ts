@@ -55,10 +55,11 @@ import {
 import { FmcCrudApi, type FmcId } from '@fmc/ui/http';
 import type { FmcHoursServerErrors } from '@fmc/ui/opening-hours';
 import { FmcRecordStamp, fmcStampFields } from '@fmc/ui/record';
-import { FMC_FORM_TEXTS, FMC_META_FORM_TEXTS } from '@fmc/ui/texts';
+import { FMC_APP_SETTINGS_TEXTS_TOKEN, FMC_FORM_TEXTS, FMC_META_FORM_TEXTS } from '@fmc/ui/texts';
 import { FmcTip } from '@fmc/ui/tooltip';
 import {
   catchError,
+  defaultIfEmpty,
   distinctUntilChanged,
   map,
   merge,
@@ -128,6 +129,8 @@ const DEPENDENCY_PAGE_SIZE = 100;
 /** Attesa, in millisecondi, dall'ultimo cambio del campo che pilota una cascata. */
 export const FMC_META_DEPENDENCY_DEBOUNCE_MS = 150;
 const TOAST_LIFE = 4000;
+// A request that ended with nothing: an interceptor that returns EMPTY
+const NO_ANSWER = Symbol('no answer');
 
 /** `empty` = risposta valida senza scelte; `error` = la richiesta è fallita (non si sa cosa c'è). */
 type DependencyState = 'waiting' | 'loading' | 'ready' | 'empty' | 'error';
@@ -265,6 +268,8 @@ export class FmcMetaForm {
   private readonly locale = inject(LOCALE_ID);
   protected readonly texts = inject(FMC_META_FORM_TEXTS);
   private readonly formTexts = inject(FMC_FORM_TEXTS);
+  // The one «Saving…» of the package: the meta form has no key of its own for it
+  protected readonly savingText = inject(FMC_APP_SETTINGS_TEXTS_TOKEN).saving;
   private readonly uid = nextId++;
 
   private readonly sectionTemplates = contentChildren(FmcFormSection);
@@ -931,7 +936,10 @@ export class FmcMetaForm {
     return active && host.contains(active) ? active : null;
   }
 
-  /** Back to where it was before the save, unless the focus has gone somewhere else. */
+  /**
+   * Back to where it was before the save, unless the focus has gone somewhere else. If that is gone
+   * or off (a list rebuilt or locked): the message that asks to reload, else the first control.
+   */
   private giveFocusBack(): void {
     const held = this.held;
     if (!held) return;
@@ -939,8 +947,18 @@ export class FmcMetaForm {
       () => {
         const { activeElement, body } = held.ownerDocument;
         const lost =
-          !activeElement || activeElement === body || !!activeElement.closest('dialog:not([open])');
-        if (held.isConnected && lost) held.focus();
+          !activeElement ||
+          activeElement === body ||
+          activeElement === held ||
+          !!activeElement.closest('dialog:not([open])');
+        if (!lost) return;
+        if (held.isConnected && !held.matches(':disabled')) {
+          held.focus();
+          return;
+        }
+        const form = this.host.nativeElement.querySelector('form');
+        const stale = form?.querySelector<HTMLElement>('.fmc-meta-rows-stale');
+        (stale ?? (form && firstControl(form)))?.focus();
       },
       { injector: this.injector },
     );
@@ -963,22 +981,28 @@ export class FmcMetaForm {
     );
   }
 
-  /** Il focus va sul primo campo con errore, nell'ordine della pagina (anche dentro i gruppi). */
-  private focusFirstError(): void {
+  /**
+   * Il focus va sul primo campo con errore, nell'ordine della pagina (anche dentro i gruppi).
+   * `unseen`: nothing on screen shows why, as with an error of a field that is not drawn.
+   */
+  private focusFirstError(unseen?: () => void): void {
     afterNextRender(
       () => {
         const host = this.host.nativeElement;
         // Not in a row that is not sent: its errors do not stop the save
-        const invalid = [...host.querySelectorAll<HTMLElement>('[aria-invalid="true"]')].find(
-          (el) => !el.closest('[data-fmc-skipped]'),
-        );
+        const shown = (selector: string) =>
+          [...host.querySelectorAll<HTMLElement>(selector)].find(
+            (el) => !el.closest('[data-fmc-skipped]'),
+          );
+        const invalid = shown('[aria-invalid="true"]');
         if (invalid) {
           invalid.focus();
           return;
         }
         // Errore su un giorno intero (orari): nessun campo è «invalido», il focus va al primo
         // controllo vicino al primo errore visibile
-        const message = host.querySelector('.fmc-field-error');
+        const message = shown('.fmc-field-error');
+        if (!message) unseen?.();
         // The message of a row or of a list of rows: its first field, not the button above it
         const rows = message?.closest('[data-fmc-row], fieldset');
         if (rows?.matches('[data-fmc-row], .fmc-meta-rows')) {
@@ -1026,7 +1050,10 @@ export class FmcMetaForm {
     if (invalidScope(state) || missing) {
       touchScope(state);
       this.conflict.set(null);
-      this.focusFirstError();
+      this.focusFirstError(() => {
+        this.error.set(this.texts.checkFields);
+        this.onlyFields.set(false);
+      });
       return;
     }
     // Not on a confirmation: the focus is then on a button of the window, about to close
@@ -1059,13 +1086,24 @@ export class FmcMetaForm {
       id !== null
         ? this.api.update<unknown>(path, id, body, context)
         : this.api.create<unknown>(path, body, context);
-    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (response) => this.finish(response, values, state, sent, true),
+    // Before `takeUntilDestroyed`: the end of a destroyed form is not an answer
+    request.pipe(defaultIfEmpty(NO_ANSWER), takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (response) => {
+        if (response === NO_ANSWER) this.release();
+        else this.finish(response, values, state, sent, true);
+      },
       error: (err: unknown) => {
         this.savingState.set(false);
         this.fail(err, fields, sent);
       },
     });
+  }
+
+  /** Nothing to say: who ended the request has told why. The form is usable again. */
+  private release(): void {
+    this.savingState.set(false);
+    this.conflict.set(null);
+    this.giveFocusBack();
   }
 
   /** A list that `FormData` cannot carry: nothing is saved, rather than a part of it. */

@@ -4,6 +4,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Component, signal, viewChild } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { ReactiveFormsModule } from '@angular/forms';
+import { FmcCrudApi } from '@fmc/ui/http';
+import { EMPTY, Subject } from 'rxjs';
 import { FmcMetaForm } from './meta-form';
 import { FmcFormRows } from './meta-templates';
 import type { FmcFormCell, FmcFormMetadata } from './meta-types';
@@ -1070,6 +1072,163 @@ describe('FmcMetaForm, nested rows (U33)', () => {
     await settle();
     expect(notes()).toEqual(['a', 'b']);
     expect(el.querySelector('.fmc-meta-rows-stale')).not.toBeNull();
+    await submit();
+    const again = request();
+    expect(again.request.body).not.toHaveProperty('visits');
+    again.flush({ id: 5 });
+  });
+
+  it('keeps a saved inner row emptied, whatever `include` of its list says', async () => {
+    const jobs = {
+      id: { type: 'integer', label: 'ID', read_only: true },
+      note: { type: 'string', label: 'Note', max_length: 50 },
+    };
+    const noted = (row: Readonly<Record<string, unknown>>) => !!row['note'];
+    await create((h) => {
+      h.cells.set({
+        visits: { rows: { cells: { jobs: { rows: { include: noted } } } } },
+      } as Record<string, FmcFormCell>);
+      h.metadata.set({
+        actions: { POST: { visits: list('Visits', { jobs: list('Jobs', jobs) }) } },
+      } as unknown as FmcFormMetadata);
+      h.record.set({ id: 5, visits: [{ id: 1, jobs: [{ id: 2, note: 'a' }] }] });
+    });
+    await type(el.querySelector<HTMLInputElement>('input[id$="-note"]')!, '');
+    await submit();
+    const sent = request();
+    expect(sent.request.body.visits[0].jobs).toEqual([{ id: 2, note: '' }]);
+    sent.flush({ id: 5 });
+  });
+
+  // A save that stops says so, also when there is nothing to show it on
+
+  const general = () => el.querySelector('.fmc-meta-error[role="alert"]')?.textContent?.trim();
+
+  it('says why the save stops when the wrong value is in a field not drawn', async () => {
+    await create((h) =>
+      h.cells.set({
+        contacts: {
+          rows: {
+            include: filled,
+            cells: { email: { hidden: true } },
+            create: () => ({ email: 'nope' }),
+          },
+        },
+      } as Record<string, FmcFormCell>),
+    );
+    await click(addButton());
+    await submit();
+    noRequest();
+    expect(general()).toBe('Check the highlighted fields.');
+    await click(removeButton(3));
+    await submit();
+    request().flush({ id: 5 });
+    await settle();
+    expect(general()).toBeUndefined();
+  });
+
+  it('says it too when the only errors on screen are those of a row that is not sent', async () => {
+    await create((h) => {
+      h.cells.set({ ...CELLS, title: { hidden: true } });
+      h.record.set({ ...RECORD, title: 'x'.repeat(60) });
+    });
+    await click(addButton());
+    // Left empty and touched: it asks its email, and is not sent
+    field(3, 'email').dispatchEvent(new Event('blur'));
+    await settle();
+    await submit();
+    noRequest();
+    expect(general()).toBe('Check the highlighted fields.');
+    expect(document.activeElement).not.toBe(field(3, 'email'));
+  });
+
+  // A request that ends with no answer and no error (an interceptor that returns EMPTY)
+
+  it('is usable again after a request that ends with nothing', async () => {
+    await create();
+    const api = vi.spyOn(TestBed.inject(FmcCrudApi), 'update').mockReturnValue(EMPTY);
+    await submit();
+    expect(host.form().saving()).toBe(false);
+    expect(el.querySelector('[inert]')).toBeNull();
+    await submit();
+    expect(api).toHaveBeenCalledTimes(2);
+    expect(host.saved).toEqual([]);
+  });
+
+  it('gives the focus back and closes the confirmation when it ends with nothing', async () => {
+    await create();
+    const answer = new Subject<never>();
+    const api = vi.spyOn(TestBed.inject(FmcCrudApi), 'update').mockReturnValue(answer);
+    const email = field(1, 'email');
+    email.focus();
+    host.form().submit();
+    await settle();
+    email.blur();
+    answer.complete();
+    await settle();
+    expect(host.form().saving()).toBe(false);
+    expect(document.activeElement).toBe(email);
+    api.mockRestore();
+    await submit();
+    request().flush({ detail: 'Sure?' }, { status: 409, statusText: 'Conflict' });
+    await settle();
+    vi.spyOn(TestBed.inject(FmcCrudApi), 'update').mockReturnValue(EMPTY);
+    await click('.fmc-confirm-dialog-confirm');
+    expect(host.form().saving()).toBe(false);
+    expect(el.querySelector('dialog[open]')).toBeNull();
+  });
+
+  // The field that had the focus may be gone or off after the save: never to the body
+
+  const saveFrom = async (held: HTMLElement, answer: object) => {
+    held.focus();
+    host.form().submit();
+    await settle();
+    held.blur();
+    request().flush(answer);
+    await settle();
+  };
+
+  it('takes the focus to the message of a list that asks to reload', async () => {
+    await create();
+    await addContact('new@x.it');
+    await saveFrom(field(3, 'email'), { id: 5 });
+    expect(document.activeElement).toBe(el.querySelector('.fmc-meta-rows-stale'));
+  });
+
+  it('takes the focus to the first field when the one that had it has been rebuilt', async () => {
+    await create();
+    await addContact('twin@x.it');
+    await addContact('twin@x.it');
+    await saveFrom(field(3, 'email'), {
+      id: 5,
+      contacts: [stored(14, 'twin@x.it'), ann, stored(15, 'twin@x.it'), bob, cleo],
+    });
+    expect(document.activeElement).toBe(el.querySelector('input[id$="-title"]'));
+  });
+
+  it('says that it is saving, in a live region outside what is inert', async () => {
+    await create();
+    const status = () => el.querySelector('.fmc-meta-saving[role="status"]')!;
+    expect(status().textContent!.trim()).toBe('');
+    await submit();
+    expect(status().textContent!.trim()).toBe('Saving…');
+    expect(status().closest('[inert]')).toBeNull();
+    request().flush({ id: 5 });
+    await settle();
+    expect(status().textContent!.trim()).toBe('');
+  });
+
+  it('counts a default that only the field refuses from the next change of the list', async () => {
+    await create((h) =>
+      h.cells.set({
+        contacts: { rows: { include: filled, create: () => ({ fee: '1.234' }) } },
+      } as Record<string, FmcFormCell>),
+    );
+    await click(addButton());
+    expect(rows()[3].hasAttribute('data-fmc-skipped')).toBe(true);
+    await type(field(0, 'name'), 'Anna');
+    expect(rows()[3].hasAttribute('data-fmc-skipped')).toBe(false);
   });
 
   // A new row with something written that is not a value is not an empty row
