@@ -180,6 +180,11 @@
           }
         }
 
+        @if (list.stale()) {
+          <p class="fmc-field-help fmc-meta-rows-stale" [id]="id + '-stale'">
+            {{ staleText(list) }}
+          </p>
+        }
         @if (listError(list); as message) {
           <p class="fmc-field-error fmc-meta-rows-error" role="alert" [id]="id + '-error'">
             <i class="bi bi-exclamation-circle" aria-hidden="true"></i>

@@ -453,6 +453,14 @@ export class FmcCrudPage<T extends object = object> {
       untracked(() => this.loadFilterOptions(filters));
     });
 
+    // A held date emptied gets no new value: what it says now is asked when nothing holds it
+    let half = 0;
+    effect(() => {
+      const now = this.dateFields().filter((field) => field.halfWritten()).length;
+      if (now < half) untracked(() => this.applyFilters());
+      half = now;
+    });
+
     // U42: new filters from the address replace also a date left half written
     effect(() => {
       this.initial();
@@ -561,10 +569,18 @@ export class FmcCrudPage<T extends object = object> {
   }
 
   private applyFilters(): void {
-    const wrong = this.filters().filter(
-      (filter) => fmcIsRangeFilter(filter) && this.wrongRange(filter),
+    const wrong = this.filters().filter((filter) =>
+      fmcIsRangeFilter(filter) ? this.wrongRange(filter) : this.halfDate(filter),
     );
     this.appliedFilters.set(fmcKeepApplied(this.filterValues(), this.appliedFilters(), wrong));
+  }
+
+  /** A date filter alone (also a range with no `keyTo`) half written: not to be asked. */
+  private halfDate(filter: FmcCrudFilter): boolean {
+    const id = this.fieldId(filter.key);
+    return !!this.dateFields()
+      .find((field) => field.fieldId() === id)
+      ?.halfWritten();
   }
 
   /** The start after the end, or an end half written: not to be asked. */

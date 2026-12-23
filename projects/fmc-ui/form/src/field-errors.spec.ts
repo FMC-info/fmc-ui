@@ -51,9 +51,11 @@ describe('fmcErrorMessage', () => {
     expect(fmcErrorMessage(null, T, CTX)).toBeNull();
   });
 
-  it('writes an ISO date in the language of the page, keeping the time', () => {
-    expect(formatIsoDate('2026-12-09', 'it')).toBe('09/12/26');
-    expect(formatIsoDate('2026-12-09T10:30', 'en-US')).toBe('12/9/26 10:30');
+  // As the date field writes it, four digits of the year: it refuses two
+  it('writes an ISO date as the field of the page reads it, keeping the time', () => {
+    expect(formatIsoDate('2026-12-09', 'it')).toBe('09/12/2026');
+    expect(formatIsoDate('2026-12-09T10:30', 'en-US')).toBe('12/09/2026 10:30');
+    expect(formatIsoDate('2026-12', 'it')).toBe('12/2026');
     expect(formatIsoDate('nonsense', 'it')).toBe('nonsense');
   });
 });

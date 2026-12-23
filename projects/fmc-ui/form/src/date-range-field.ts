@@ -7,6 +7,8 @@ import {
   input,
   untracked,
   viewChild,
+  type OnChanges,
+  type SimpleChanges,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
@@ -123,7 +125,7 @@ function rangeOf(value: Partial<FmcDateRange> | null | undefined): FmcDateRange 
     }
   `,
 })
-export class FmcDateRangeField extends FmcFieldBase<FmcDateRange> implements Validator {
+export class FmcDateRangeField extends FmcFieldBase<FmcDateRange> implements Validator, OnChanges {
   readonly withTime = input(false, { transform: booleanAttribute });
   /** Limits of both ends, as those of `fmc-date-field`. */
   readonly min = input<string | null | undefined>(null);
@@ -160,6 +162,11 @@ export class FmcDateRangeField extends FmcFieldBase<FmcDateRange> implements Val
         .pipe(takeUntilDestroyed())
         .subscribe(() => this.endChecked(side));
     }
+  }
+
+  // The limits are of the range too, not only of its ends
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['min'] || changes['max']) this.revalidate();
   }
 
   override writeValue(value: FmcDateRange | null): void {

@@ -602,6 +602,32 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       expect(await sent()).toEqual({ date_from: '2026-03-05' });
     });
 
+    for (const type of ['date', 'date-range', 'datetime-range'] as const) {
+      it(`keeps the last day of a «${type}» filter alone while it is corrected`, async () => {
+        const value = type === 'datetime-range' ? '2026-03-05T10:00' : '2026-03-05';
+        const written = type === 'datetime-range' ? '3/5/2026 10:00' : '3/5/2026';
+        await openWith({
+          ...CONFIG,
+          filters: [
+            { key: 'day', label: 'Day', type },
+            { key: 'search', label: 'Search' },
+          ],
+        });
+        const day = () => q<HTMLInputElement>('.fmc-crud-filters input.fmc-date-input');
+        await write(day(), written);
+        expect(await sent()).toEqual({ day: value });
+        await write(day(), '3/5/202');
+        nothingSent();
+        await typeInto(q<HTMLInputElement>('input.fmc-input:not(.fmc-date-input)'), 'ros');
+        await wait(450);
+        await settle();
+        expect(await sent()).toEqual({ day: value, search: 'ros' });
+        // Emptied for real: no day
+        await write(day(), '');
+        expect(await sent()).toEqual({ search: 'ros' });
+      });
+    }
+
     it('turns Reset on for a half written date of an empty filter, and empties it', async () => {
       await openWith({ ...CONFIG, filters: [{ key: 'day', label: 'Day', type: 'date' }] });
       const day = () => q<HTMLInputElement>('.fmc-crud-filters input.fmc-date-input');

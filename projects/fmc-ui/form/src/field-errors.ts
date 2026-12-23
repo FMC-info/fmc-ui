@@ -1,5 +1,6 @@
 import type { ValidationErrors } from '@angular/forms';
 import type { FmcFormTexts } from '@fmc/ui/texts';
+import { fmcDatePattern, fmcWriteDateTime, fmcWriteMonth } from './date-text';
 
 /** Come scrive il campo i valori nei messaggi: numeri e date nella lingua della pagina. */
 export interface FmcErrorContext {
@@ -75,19 +76,10 @@ export function fmcErrorMessage(
 }
 
 /**
- * «2026-12-09» o «2026-12-09T10:30» come data (e ora) nella lingua della pagina; «2026-12» come
- * mese e anno.
+ * «2026-12-09» o «2026-12-09T10:30» come data (e ora), «2026-12» come mese e anno: scritti come li
+ * scrive il campo, con l'anno di quattro cifre che il campo pretende.
  */
 export function formatIsoDate(value: string, locale: string): string {
-  const [date, time] = value.split('T');
-  const [y, m, d] = date.split('-').map(Number);
-  if (y && m && /^\d{4}-\d{2}$/.test(value)) {
-    const month = new Date(y, m - 1, 1, 12);
-    return new Intl.DateTimeFormat(locale, { month: '2-digit', year: 'numeric' }).format(month);
-  }
-  if (!y || !m || !d) return value;
-  // mezzogiorno: nessun fuso orario sposta la data al giorno prima
-  const day = new Date(y, m - 1, d, 12);
-  const text = new Intl.DateTimeFormat(locale, { dateStyle: 'short' }).format(day);
-  return time ? `${text} ${time}` : text;
+  const pattern = fmcDatePattern(locale);
+  return fmcWriteDateTime(value, pattern) || fmcWriteMonth(value, pattern) || value;
 }

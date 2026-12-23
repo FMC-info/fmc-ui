@@ -298,6 +298,56 @@ describe('fmc-date-field with the time (U31)', () => {
     expect(host.at.errors).toEqual({ maxDate: { max: '2026-03-20T12:00' } });
   });
 
+  it('checks again when min or max change', async () => {
+    await create('2026-03-05T10:00');
+    expect(host.at.errors).toBeNull();
+    host.min.set('2026-03-10');
+    await settle();
+    expect(host.at.errors).toEqual({ minDate: { min: '2026-03-10' } });
+    host.min.set(null);
+    host.max.set('2026-03-01');
+    await settle();
+    expect(host.at.errors).toEqual({ maxDate: { max: '2026-03-01' } });
+    host.max.set(null);
+    await settle();
+    expect(host.at.errors).toBeNull();
+  });
+
+  it('stays empty for a value with a time zone: the hour of another zone is never shown', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    for (const value of ['2026-03-05T09:30:00Z', '2026-03-05T09:30:00.123456+02:00']) {
+      await create(value, (h) => h.min.set('2026-03-05T12:00'));
+      expect(input().value, value).toBe('');
+      await leave();
+      // Kept as the form wrote it, and no limit is compared with another zone
+      expect(host.at.value, value).toBe(value);
+      expect(host.at.errors, value).toBeNull();
+      expect(warn, value).toHaveBeenCalledWith(expect.stringContaining(value));
+      fixture.destroy();
+    }
+    warn.mockRestore();
+  });
+
+  // Safari does not focus a clicked button and leaves the focus on the body: jsdom clicks the same way
+  it('gives the focus to a clicked button of the panel when it was left nowhere', async () => {
+    await create('2026-03-05T09:30');
+    await open();
+    (document.activeElement as HTMLElement).blur();
+    byLabel('Next month').click();
+    await settle();
+    expect(document.activeElement).toBe(byLabel('Next month'));
+    // Where the focus is somewhere, a click does not move it
+    hours().focus();
+    byLabel('Next month').click();
+    await settle();
+    expect(document.activeElement).toBe(hours());
+    // A button that closes the panel leaves the focus on what opened it
+    (document.activeElement as HTMLElement).blur();
+    done().click();
+    await settle();
+    expect(document.activeElement).toBe(button());
+  });
+
   it('is cleared by reset and by Clear, pending time included', async () => {
     await create();
     await type('5/3/2026');

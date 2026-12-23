@@ -541,6 +541,249 @@ describe('FmcMetaForm, nested rows (U33)', () => {
     again.flush({ id: 5 });
   });
 
+  // A saved row or a new one as the server writes it back: decimals as text, empty as null
+  const stored = (id: number, email: string, extra: object = {}) => ({
+    id,
+    name: '',
+    email,
+    fee: null,
+    since: null,
+    primary: false,
+    ...extra,
+  });
+  const ann = stored(11, 'ann@x.it', {
+    name: 'Ann',
+    fee: '10.50',
+    since: '2024-01-15',
+    primary: true,
+  });
+  const bob = stored(12, 'bob@x.it', { name: 'Bob' });
+  const cleo = stored(13, 'cleo@x.it', { name: 'Cleo', fee: '7.00' });
+
+  const addContact = async (email: string, name = '') => {
+    await click(addButton());
+    const row = rows().length - 1;
+    await type(field(row, 'email'), email);
+    if (name) await type(field(row, 'name'), name);
+  };
+  /** Saves, answers `body`, saves again and gives the rows of the second body. */
+  const saveTwice = async (body: object) => {
+    await submit();
+    request().flush(body);
+    await settle();
+    await submit();
+    const again = request();
+    again.flush({ id: 5 });
+    await settle();
+    return again.request.body.contacts as { id?: number; email: string }[] | undefined;
+  };
+  const idsByEmail = (contacts: { id?: number; email: string }[]) =>
+    contacts.map((c) => [c.email, c.id]);
+
+  it('gives each new row its own id when the answer comes in another order', async () => {
+    await create();
+    await addContact('zed@x.it', 'Zed');
+    await addContact('alan@x.it', 'Alan');
+    const second = await saveTwice({
+      id: 5,
+      contacts: [
+        ann,
+        bob,
+        cleo,
+        stored(15, 'alan@x.it', { name: 'Alan' }),
+        stored(14, 'zed@x.it', { name: 'Zed' }),
+      ],
+    });
+    expect(idsByEmail(second!)).toEqual([
+      ['ann@x.it', 11],
+      ['bob@x.it', 12],
+      ['cleo@x.it', 13],
+      ['zed@x.it', 14],
+      ['alan@x.it', 15],
+    ]);
+  });
+
+  it('finds a new row that the answer puts before the saved ones', async () => {
+    await create();
+    await addContact('aaa@x.it');
+    const second = await saveTwice({
+      id: 5,
+      contacts: [stored(14, 'aaa@x.it'), ann, bob, cleo],
+    });
+    expect(idsByEmail(second!)).toEqual([
+      ['ann@x.it', 11],
+      ['bob@x.it', 12],
+      ['cleo@x.it', 13],
+      ['aaa@x.it', 14],
+    ]);
+  });
+
+  it('rebuilds the list from the answer when two new rows cannot be told apart', async () => {
+    await create();
+    await addContact('twin@x.it');
+    await addContact('twin@x.it');
+    const second = await saveTwice({
+      id: 5,
+      contacts: [stored(14, 'twin@x.it'), ann, stored(15, 'twin@x.it'), bob, cleo],
+    });
+    expect(idsByEmail(second!)).toEqual([
+      ['twin@x.it', 14],
+      ['ann@x.it', 11],
+      ['twin@x.it', 15],
+      ['bob@x.it', 12],
+      ['cleo@x.it', 13],
+    ]);
+    expect(rows()).toHaveLength(5);
+    expect(field(0, 'email').value).toBe('twin@x.it');
+    expect(host.form().dirty()).toBe(false);
+  });
+
+  it('shows what the server stored when it wrote a new row differently', async () => {
+    await create();
+    await addContact('New@X.it');
+    const second = await saveTwice({ id: 5, contacts: [ann, bob, cleo, stored(14, 'new@x.it')] });
+    expect(field(3, 'email').value).toBe('new@x.it');
+    expect(second![3]).toMatchObject({ id: 14, email: 'new@x.it' });
+  });
+
+  it('does not send again a list whose new rows the answer does not give back, and says so', async () => {
+    await create();
+    await addContact('new@x.it');
+    const second = await saveTwice({ id: 5 });
+    expect(second).toBeUndefined();
+    const said = el.querySelector('.fmc-meta-rows-stale')!.textContent;
+    expect(said).toContain('Contacts');
+    expect(said).toContain('Reload');
+    expect(el.querySelector('.fmc-meta-rows [role="status"]')!.textContent).toContain('Reload');
+    expect(rows()).toHaveLength(4);
+    expect(field(3, 'email').disabled).toBe(true);
+    expect(el.querySelector('.fmc-meta-row-add, .fmc-meta-row-remove')).toBeNull();
+  });
+
+  it('keeps sending the saved rows when the answer has no list', async () => {
+    await create();
+    const second = await saveTwice({ id: 5 });
+    expect(second!.map((c) => c.id)).toEqual([11, 12, 13]);
+    expect(el.querySelector('.fmc-meta-rows-stale')).toBeNull();
+  });
+
+  it('does not guess the id of two new rows from an answer with the ids alone', async () => {
+    await create();
+    await addContact('zed@x.it');
+    await addContact('alan@x.it');
+    const second = await saveTwice({
+      id: 5,
+      contacts: [{ id: 11 }, { id: 12 }, { id: 13 }, { id: 14 }, { id: 15 }],
+    });
+    expect(second).toBeUndefined();
+    expect(el.querySelector('.fmc-meta-rows-stale')).not.toBeNull();
+  });
+
+  it('gives the ids of the rows inside a row by their values too', async () => {
+    const jobs = {
+      id: { type: 'integer', label: 'ID', read_only: true },
+      note: { type: 'string', label: 'Note', max_length: 50 },
+    };
+    await create((h) => {
+      h.cells.set({});
+      h.metadata.set({
+        actions: { POST: { visits: list('Visits', { jobs: list('Jobs', jobs) }) } },
+      } as unknown as FmcFormMetadata);
+      h.record.set({ id: 5, visits: [{ id: 1, jobs: [] }] });
+    });
+    const inner = () => el.querySelector<HTMLButtonElement>('.fmc-meta-row .fmc-meta-row-add')!;
+    const notes = () => [...el.querySelectorAll<HTMLInputElement>('input[id$="-note"]')];
+    await click(inner());
+    await type(notes()[0], 'b');
+    await click(inner());
+    await type(notes()[1], 'a');
+    await submit();
+    request().flush({
+      id: 5,
+      visits: [
+        {
+          id: 1,
+          jobs: [
+            { id: 8, note: 'a' },
+            { id: 9, note: 'b' },
+          ],
+        },
+      ],
+    });
+    await settle();
+    await submit();
+    const again = request();
+    expect(again.request.body.visits[0].jobs).toEqual([
+      { id: 9, note: 'b' },
+      { id: 8, note: 'a' },
+    ]);
+    again.flush({ id: 5 });
+  });
+
+  const KEYED = {
+    id: { type: 'integer', label: 'ID', read_only: true },
+    name: { type: 'string', label: 'Name', max_length: 40 },
+    key: { type: 'string', label: 'Key', input_type: 'password', required: true, max_length: 40 },
+  };
+
+  for (const [what, extra] of [
+    ['a password', {}],
+    ['a secret that the answer says is saved', { key_set: true }],
+  ] as const) {
+    it(`does not ask again in a saved row for ${what}`, async () => {
+      await create((h) => {
+        h.cells.set({});
+        h.metadata.set({
+          actions: { POST: { contacts: list('Contacts', KEYED) } },
+        } as unknown as FmcFormMetadata);
+        h.record.set({ id: 5, contacts: [] });
+      });
+      await click(addButton());
+      await type(field(0, 'name'), 'a');
+      await type(field(0, 'key'), 's3cret');
+      await submit();
+      request().flush({ id: 5, contacts: [{ id: 1, name: 'a', ...extra }] });
+      await settle();
+      expect(field(0, 'key').value).toBe('');
+      expect(field(0, 'key').getAttribute('aria-required')).toBeNull();
+      await submit();
+      const again = request();
+      expect(again.request.body.contacts).toEqual([{ id: 1, name: 'a' }]);
+      again.flush({ id: 5 });
+    });
+  }
+
+  it('compares a list emptied with a file with the rows of the last save', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await create((h) => {
+      h.metadata.set({
+        actions: {
+          POST: {
+            logo: { type: 'file upload', label: 'Logo' },
+            contacts: list('Contacts', CONTACT),
+          },
+        },
+      } as unknown as FmcFormMetadata);
+      h.record.set({ id: 5, contacts: [] });
+    });
+    await addContact('a@x.it');
+    await submit();
+    request().flush({ id: 5, contacts: [stored(21, 'a@x.it')] });
+    await settle();
+    await click(removeButton(0));
+    const input = el.querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(input, 'files', {
+      value: [new File(['x'], 'a.txt')],
+      configurable: true,
+    });
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle();
+    await submit();
+    http.expectNone({ method: 'PATCH', url: 'api/clients/5/' });
+    expect(listError()).toContain('Contacts cannot be saved together with a file.');
+    warn.mockRestore();
+  });
+
   it('blocks the save for a row that is sent and not valid, not for the one left empty', async () => {
     await create();
     await click(addButton());
@@ -576,20 +819,59 @@ describe('FmcMetaForm, nested rows (U33)', () => {
     expect(field(0, 'email').value).toBe('a@x.it');
   });
 
-  it('empties and switches off a list whose `enableWhen` goes off', async () => {
-    await create((h) =>
-      h.cells.set({ contacts: { enableWhen: 'title' } } as Record<string, FmcFormCell>),
-    );
-    await type(el.querySelector<HTMLInputElement>('input[id$="-title"]')!, '');
-    expect(rows()).toHaveLength(0);
-    expect(el.querySelector('.fmc-meta-row-add')).toBeNull();
+  const GATED = {
+    contacts: {
+      enableWhen: 'title',
+      rows: { cells: { fee: { enableWhen: 'primary' } } },
+    },
+  } as Record<string, FmcFormCell>;
+  const title = () => el.querySelector<HTMLInputElement>('input[id$="-title"]')!;
+
+  it('switches off a list whose `enableWhen` goes off: the rows stay, their key is not sent', async () => {
+    await create((h) => h.cells.set(GATED));
+    await type(title(), '');
+    expect(rows()).toHaveLength(3);
+    expect(field(0, 'email').disabled).toBe(true);
+    expect(el.querySelector('.fmc-meta-row-add, .fmc-meta-row-remove')).toBeNull();
     await submit();
     const sent = request();
-    expect(sent.request.body).toEqual({ title: '', contacts: [] });
+    expect(sent.request.body).toEqual({ title: '' });
     sent.flush({ id: 5 });
     await settle();
-    await type(el.querySelector<HTMLInputElement>('input[id$="-title"]')!, 'Beta');
+    await type(title(), 'Beta');
     expect(addButton()).not.toBeNull();
+    expect(field(0, 'email').disabled).toBe(false);
+    // The rules inside each row hold again
+    expect(field(0, 'fee').disabled).toBe(false);
+    expect(field(1, 'fee').disabled).toBe(true);
+    await submit();
+    const again = request();
+    expect(again.request.body.contacts.map((c: { id: number }) => c.id)).toEqual([11, 12, 13]);
+    again.flush({ id: 5 });
+  });
+
+  it('keeps the rows of a record opened with the list switched off', async () => {
+    await create((h) => {
+      h.cells.set(GATED);
+      h.record.set({ ...RECORD, title: '' });
+    });
+    expect(rows()).toHaveLength(3);
+    expect(field(0, 'email').disabled).toBe(true);
+    await submit();
+    const sent = request();
+    expect(sent.request.body).toEqual({ title: '' });
+    sent.flush({ id: 5 });
+  });
+
+  it('sends an empty list for a switched off list of a new record: there is nothing to keep', async () => {
+    await create((h) => {
+      h.cells.set(GATED);
+      h.record.set(null);
+    });
+    await submit();
+    const sent = request('POST', 'api/clients/');
+    expect(sent.request.body).toEqual({ title: '', contacts: [] });
+    sent.flush({ id: 6 });
   });
 
   it('applies `enableWhen` inside each row, and shows the columns of `cells`', async () => {

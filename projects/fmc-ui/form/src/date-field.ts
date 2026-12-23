@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -5,7 +6,10 @@ import {
   computed,
   inject,
   input,
+  isDevMode,
   signal,
+  type OnChanges,
+  type SimpleChanges,
 } from '@angular/core';
 import {
   FormControl,
@@ -56,6 +60,9 @@ const MONTH_YEARS: FmcYearSpan = { before: 2, after: 2 };
 const NO_TIME: FmcClockTime = { hour: null, minute: null };
 
 const pad = (n: number) => String(n).padStart(2, '0');
+
+// A date and time that says its zone: `…Z`, `…+02:00`
+const ZONED = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?\s*(Z|[+-]\d{2}(:?\d{2})?)$/i;
 
 /**
  * Data in quattro modi (FmcDateMode). `year` e `month` sono la select del pacchetto, con i mesi
@@ -170,6 +177,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
               matchWidth="none"
               [anchor]="box"
               (mousedown)="keepFocus($event)"
+              (click)="takeFocus($event)"
             >
               @defer (on immediate) {
                 @if (format() === 'month') {
@@ -224,7 +232,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
     }
   `,
 })
-export class FmcDateField extends FmcFieldBase<string | number> implements Validator {
+export class FmcDateField extends FmcFieldBase<string | number> implements Validator, OnChanges {
   readonly mode = input<FmcDateMode>('date');
   readonly withTime = input(false, { transform: booleanAttribute });
   /** Data minima, o anno minimo nei modi a select ("2020", "2020-01-01" o 2020). */
@@ -243,6 +251,7 @@ export class FmcDateField extends FmcFieldBase<string | number> implements Valid
   );
   protected readonly asRequired = computed(() => this.required() || this.markRequired());
   private readonly todayOf = inject(FMC_TODAY);
+  private readonly document = inject(DOCUMENT);
   /** Read when the panel opens. */
   protected readonly today = signal('');
 
@@ -343,8 +352,19 @@ export class FmcDateField extends FmcFieldBase<string | number> implements Valid
     this.texts.calendarLabel.replace('{label}', this.label()),
   );
 
+  // New limits, same value: the form has to check again
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['min'] || changes['max'] || changes['years']) this.revalidate();
+  }
+
   override writeValue(value: string | number | null): void {
     super.writeValue(value);
+    if (isDevMode() && this.zoned(value)) {
+      console.warn(
+        `fmc-date-field: "${value}" has a time zone, the field stays empty. Write it as ` +
+          'YYYY-MM-DDTHH:mm in the local time.',
+      );
+    }
     this.saved.set(value);
     this.pending.set(NO_TIME);
     if (this.selectMode()) {
@@ -446,6 +466,14 @@ export class FmcDateField extends FmcFieldBase<string | number> implements Valid
     }
   }
 
+  // Safari does not focus a clicked button and leaves the focus on the body, out of reach of Esc.
+  // After the handler of the button: one that closes the panel has already moved the focus
+  protected takeFocus(event: Event): void {
+    const active = this.document.activeElement;
+    if (active && active !== this.document.body) return;
+    (event.target as Element).closest<HTMLElement>('button')?.focus({ preventScroll: true });
+  }
+
   // With a time the panel stays: the day is half of the value, and the hours are next
   protected pickDay(day: string, box: HTMLElement): void {
     if (this.format() === 'datetime') {
@@ -494,10 +522,15 @@ export class FmcDateField extends FmcFieldBase<string | number> implements Valid
       case 'month':
         return fmcWriteMonth(text, this.pattern);
       case 'datetime':
-        return fmcWriteDateTime(text, this.pattern);
+        // The hour of another zone read as local would be wrong: empty, as the native field
+        return this.zoned(text) ? '' : fmcWriteDateTime(text, this.pattern);
       default:
         return fmcWriteDate(text, this.pattern);
     }
+  }
+
+  private zoned(value: unknown): boolean {
+    return this.format() === 'datetime' && typeof value === 'string' && ZONED.test(value);
   }
 
   private dayAndTime(day: string, time: FmcClockTime): string {
@@ -536,7 +569,7 @@ export class FmcDateField extends FmcFieldBase<string | number> implements Valid
   }
 
   private limitError(value: unknown): ValidationErrors | null {
-    const text = typeof value === 'string' && value ? value : null;
+    const text = typeof value === 'string' && value && !this.zoned(value) ? value : null;
     if (this.format() !== 'month') {
       const min = this.min() == null ? null : String(this.min());
       const max = this.max() == null ? null : String(this.max());

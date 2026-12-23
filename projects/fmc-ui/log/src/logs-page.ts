@@ -1,9 +1,17 @@
 import type { HttpContext, HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  LOCALE_ID,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FmcCrudPage, type FmcCrudConfig } from '@fmc/ui/crud';
 import { FmcCrudApi } from '@fmc/ui/http';
-import { FmcCell, FmcRowDetail } from '@fmc/ui/table';
+import { FMC_TABLE_FORMATS, FmcCell, fmcFormatCell, FmcRowDetail } from '@fmc/ui/table';
 import { FMC_LOG_TEXTS } from '@fmc/ui/texts';
 import { catchError, map, of, switchMap, tap } from 'rxjs';
 import { FmcLogDetail, hasFmcLogDetail, logBadgeClass } from './log-detail';
@@ -84,6 +92,8 @@ export class FmcLogsPage {
 
   private readonly api = inject(FmcCrudApi);
   protected readonly texts = inject(FMC_LOG_TEXTS);
+  private readonly locale = inject(LOCALE_ID);
+  private readonly formats = inject(FMC_TABLE_FORMATS);
 
   private readonly path = computed(() => this.config().path);
   private readonly choices = signal<LogChoices | null>(null);
@@ -119,7 +129,8 @@ export class FmcLogsPage {
         mobile: 'cards',
         expandable: true,
         expandableWhen: (row) => hasFmcLogDetail(row.detail),
-        rowName: (row) => row.code,
+        // Many rows have the same code, some in the same minute: the id tells them apart
+        rowName: (row) => `${row.code}, ${this.when(row)} (#${row.id})`,
         emptyText: texts.empty,
       },
     };
@@ -145,6 +156,11 @@ export class FmcLogsPage {
         takeUntilDestroyed(),
       )
       .subscribe((choices) => this.choices.set(choices));
+  }
+
+  private when(row: FmcLogRow): string {
+    const column = { key: 'created_at', label: '', type: 'datetime' } as const;
+    return fmcFormatCell(column, row, { locale: this.locale, formats: this.formats });
   }
 
   protected author(row: FmcLogRow): string {

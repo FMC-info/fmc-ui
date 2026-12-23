@@ -28,7 +28,7 @@ Dalle prove a mano di website_bartolomeo (regole U10, U31, U33-U42, L24, L25, L3
 
 1. **Testi**: finché mancano la compilazione si ferma, se il sito dà gli oggetti interi (G03). In italiano vanno tradotti tutti.
    - `FMC_FORM_TEXTS`: **tolti `month` e `year`**. Nuovi: `tooManyDecimals`, `tooManyDigits`, `dayPlaceholder`, `monthPlaceholder`, `yearPlaceholder`, `chooseDate`, `changeDate`, `calendarLabel`, `previousMonth`, `nextMonth`, `previousYear`, `nextYear`, `today`, `clearDate`, `calendarLoadError`, `shortYearDate`, `noSuchDate`, `chooseMonth`, `changeMonth`, `thisMonth`, `timePlaceholder`, `missingTime`, `noSuchTime`, `hours`, `minutes`, `increaseHours`, `decreaseHours`, `increaseMinutes`, `decreaseMinutes`, `done`, `rangeFrom`, `rangeTo`, `dateRange`, `requiredRange`; suggerimenti `showPasswordTip`, `hidePasswordTip`, `selectAllTip`, `deselectAllTip`, `chooseFileTip`, `removeFileTip`, `undoRemoveFileTip`, `calendarTip`, `monthPanelTip`, `previousMonthTip`, `nextMonthTip`, `previousYearTip`, `nextYearTip`, `todayTip`, `thisMonthTip`, `clearDateTip`, `doneTip`, `increaseHoursTip`, `decreaseHoursTip`, `increaseMinutesTip`, `decreaseMinutesTip`.
-   - `FMC_META_FORM_TEXTS`: `saved`, `rowTitle`, `addRow`, `addRowLabel`, `removeRow`, `removeRowLabel`, `rowAdded`, `rowRemoved`, `rowsWithFile`, `saveTip`, `submitTip`, `cancelTip`, `addRowTip`, `removeRowTip`, `confirmButtonTip`, `confirmCancelTip`, `closeTip`, `dismissTip`.
+   - `FMC_META_FORM_TEXTS`: `saved`, `rowTitle`, `addRow`, `addRowLabel`, `removeRow`, `removeRowLabel`, `rowAdded`, `rowRemoved`, `rowsWithFile`, `rowsStale`, `saveTip`, `submitTip`, `cancelTip`, `addRowTip`, `removeRowTip`, `confirmButtonTip`, `confirmCancelTip`, `closeTip`, `dismissTip`.
    - `FMC_LOG_TEXTS`: `data`, `reasons`, `reasonLinked`, `reasonMore`, `yes`, `no`, `title`, `empty`, `loading`, `choicesError`, `dateColumn`, `areaColumn`, `messageColumn`, `recordColumn`, `authorColumn`, `searchPlaceholder`, `period`, `domain`, `object`, `severity`, `entity`, `user`, `noUser`, `code`, `codePlaceholder`, `action`, `objectId`, `authorUser`, `authorAnonymous`, `authorCommand`, `authorSystem`, `authorUnknown`.
    - `FMC_RECORD_TEXTS` (token nuovo: finché manca resta in inglese senza errori): `createdByOn`, `createdBy`, `createdOn`, `updatedByOn`, `updatedBy`, `updatedOn`.
    - `FMC_CRUD_TEXTS`: `newTip`, `resetTip`, `retryTip`, `deleteConfirmTip`, `confirmTip`, `cancelTip`, `closeTip`, `discardTip`, `keepTip`, `dismissTip`, e in `paginator` le sei chiavi del paginatore.
@@ -44,6 +44,14 @@ Dalle prove a mano di website_bartolomeo (regole U10, U31, U33-U42, L24, L25, L3
 7. **Dashboard**: `provideFmcStatLinks(Router)` in `app.config.ts` per le schede con `path`. `@angular/router` è una peer **facoltativa**.
 8. **Azioni di riga** senza `tip`: un avviso in console, solo in sviluppo.
 9. **Da togliere dal sito**: la deroga sui campi data nativi (U31), i campi importo e la pagina dei log propri, il «creato da» scritto a mano, i salvataggi in più richieste di una scheda con righe collegate.
+10. **Righe annidate, risposta del salvataggio**: il serializer annidato deve restituire l'elenco con tutti i campi scrivibili; se no, dopo aver aggiunto righe, l'elenco resta disabilitato con `rowsStale` e non si invia più (vedi README, «Righe annidate»).
+11. **Filtri del crud**: gli id dei due campi di un intervallo sono `…-date_from-from` e `…-date_from-to` (prima `…-date_from` e `…-date_to`); un CSS o un test che li cerca va cambiato. Una data sola lasciata a metà non parte: resta l'ultima chiesta.
+12. **Campi con `name`**: il modo `year-month` ha **un solo** campo nascosto con il nome (prima `<name>-month` e `<name>-year`).
+13. **Dettaglio del crud**: `created_*` e `updated_*` mostrati da `fmc-record-stamp` non si ripetono fra le righe.
+14. **Un elenco che non si carica** manda anche un toast, oltre al riquadro con «Try again».
+15. **`fmc-log-detail`** mostra gli elenchi come elenchi e i booleani come «Yes»/«No», non più come JSON.
+16. **Data e ora con il fuso** (`…Z`, `+02:00`) scritta in `fmc-date-field withTime`: il campo resta vuoto, come il campo nativo di prima, e in sviluppo avvisa. Va scritta `AAAA-MM-GGTHH:mm` in ora locale (il form dei metadati lo fa già).
+17. **Date e limiti**: i messaggi di `min` e `max` scrivono la data come il campo (anno di quattro cifre, prima due), e i campi data ricontrollano il valore quando cambiano `min`, `max` o `years`.
 
 ## 0.7.2 (2026-12-22)
 

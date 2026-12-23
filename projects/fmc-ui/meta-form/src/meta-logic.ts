@@ -513,6 +513,8 @@ function bodyObject(
     if (field.kind === 'file' && raw instanceof File) {
       out[field.name] = raw;
     } else if (field.kind === 'rows') {
+      // A list without a value is not sent: an empty one would delete the saved rows
+      if (raw === undefined) continue;
       out[field.name] = ((raw ?? []) as FmcRowData[]).map((row) => ({
         ...(row.id == null ? {} : { id: row.id }),
         ...bodyObject(row.fields, row.values),
@@ -571,7 +573,8 @@ function lossyRows(field: FmcFormField, rows: readonly FmcRowData[]): boolean {
     return row.fields.some((inner) => {
       const value = sent[inner.name];
       if (inner.kind === 'multiselect') return Array.isArray(value) && value.length > 1;
-      return inner.kind === 'rows' && lossyRows(inner, row.values[inner.name] as FmcRowData[]);
+      const rows = row.values[inner.name] as FmcRowData[] | undefined;
+      return inner.kind === 'rows' && rows !== undefined && lossyRows(inner, rows);
     });
   });
 }
@@ -615,6 +618,7 @@ export function fmcBuildBody(
   if (options.confirm) form.append(FMC_META_CONFIRM_FIELD, 'true');
   const unsent = fields
     .filter((f) => f.kind === 'rows' && !f.locked && !options.skip?.has(f.name))
+    .filter((f) => values[f.name] !== undefined)
     .filter((f) => lossyRows(f, (values[f.name] ?? []) as FmcRowData[]))
     .map((f) => f.name);
   return { body: form, multipart: true, ...(unsent.length ? { unsent } : {}) };

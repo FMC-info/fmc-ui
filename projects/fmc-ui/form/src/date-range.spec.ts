@@ -207,6 +207,21 @@ describe('fmc-date-range-field (U31)', () => {
     expect(control().value).toEqual({ from: '2026-03-15T10:00', to: '2026-03-20T23:00' });
   });
 
+  it('checks again when min or max change', async () => {
+    await create({ from: '2026-03-05', to: '2026-03-12' });
+    expect(control().errors).toBeNull();
+    host.min.set('2026-03-10');
+    await settle();
+    expect(control().errors).toEqual({ from: { minDate: { min: '2026-03-10' } } });
+    host.min.set(null);
+    host.max.set('2026-03-10');
+    await settle();
+    expect(control().errors).toEqual({ to: { maxDate: { max: '2026-03-10' } } });
+    host.max.set(null);
+    await settle();
+    expect(control().errors).toBeNull();
+  });
+
   it('checks a saved value out of the limits from the start', async () => {
     await create({ from: '2026-03-01', to: '2026-03-12' }, (h) => h.min.set('2026-03-10'));
     expect(control().errors).toEqual({ from: { minDate: { min: '2026-03-10' } } });

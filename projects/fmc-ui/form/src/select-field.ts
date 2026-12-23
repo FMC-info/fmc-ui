@@ -303,10 +303,13 @@ export class FmcSelectField<V = string | number> extends FmcFieldBase<V> {
     else this.close();
   }
 
-  /** The chosen row, or else the first one that can be chosen. */
+  /**
+   * The chosen row. None when the value is not among the options or its option is disabled: opening
+   * and leaving the list must not change it.
+   */
   private startIndex(): number {
     const index = this.selectedIndex();
-    return index >= 0 && !this.entries()[index].option?.disabled ? index : this.enabledFrom(0, 1);
+    return this.entries()[index]?.option?.disabled ? -1 : index;
   }
 
   /** First row that can be chosen from `index` on, in the direction of `step`; -1 = none. */
@@ -320,7 +323,9 @@ export class FmcSelectField<V = string | number> extends FmcFieldBase<V> {
 
   private move(step: 1 | -1, by = 1): void {
     const last = this.entries().length - 1;
-    const target = Math.min(Math.max(this.active() + step * by, 0), last);
+    // With no active row, down starts from the top and up from the bottom
+    const from = this.active() >= 0 ? this.active() : step === 1 ? -1 : last + 1;
+    const target = Math.min(Math.max(from + step * by, 0), last);
     let next = this.enabledFrom(target, step);
     if (next < 0) next = this.enabledFrom(target, step === 1 ? -1 : 1);
     if (next >= 0) this.activeIndex.set(next);
@@ -414,7 +419,9 @@ export class FmcSelectField<V = string | number> extends FmcFieldBase<V> {
     this.search = { text, at: Date.now() };
     // One letter, also repeated, goes to the next option; more letters stay on a good one
     const repeated = [...text].every((c) => c === text[0]);
-    const found = repeated ? this.match(text[0], current + 1) : this.match(text, current);
+    const found = repeated
+      ? this.match(text[0], current + 1)
+      : this.match(text, Math.max(current, 0));
     if (found >= 0) this.activeIndex.set(found);
   }
 

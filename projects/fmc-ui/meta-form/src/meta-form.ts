@@ -102,6 +102,7 @@ import {
   type RowsHooks,
   type RowsList,
   type Scope,
+  type SentRows,
 } from './meta-rows';
 import {
   FmcConflicts,
@@ -309,6 +310,7 @@ export class FmcMetaForm {
       ),
     removed: (list, index) =>
       this.rowErrors.update((errors) => errors && errors.removeRow(list, index)),
+    stale: (list) => list.announcement.set(this.staleText(list)),
     warn: (message) => {
       if (isDevMode()) console.warn(message);
     },
@@ -802,6 +804,10 @@ export class FmcMetaForm {
     return this.texts.addRowTip.replace('{label}', list.field.meta.label);
   }
 
+  protected staleText(list: RowsList): string {
+    return this.texts.rowsStale.replace('{label}', list.field.meta.label);
+  }
+
   protected listError(list: RowsList): string | null {
     return this.rowErrors()?.at(list.path()) ?? null;
   }
@@ -827,6 +833,7 @@ export class FmcMetaForm {
     const ids = [
       below ? `${id}-help` : '',
       tip ? `${id}-tip` : '',
+      list.stale() ? `${id}-stale` : '',
       this.listError(list) ? `${id}-error` : '',
     ];
     return ids.filter(Boolean).join(' ') || null;
@@ -1003,8 +1010,9 @@ export class FmcMetaForm {
     const values = form.getRawValue() as Record<string, unknown>;
     const extra = own ? { [own.name]: ownPassword } : undefined;
     // For each list, the rows sent: the indexes of the errors and of the answer are theirs
-    const sent = new Map<RowsList, number[]>();
-    const { body, unsent } = fmcBuildBody(fields, scopeValues(state, sent), { confirm, extra });
+    const sent: SentRows = new Map();
+    const rowValues = scopeValues(state, sent, !this.editing());
+    const { body, unsent } = fmcBuildBody(fields, rowValues, { confirm, extra });
     if (unsent) {
       this.refuseRows(unsent, fields);
       return;
@@ -1052,15 +1060,16 @@ export class FmcMetaForm {
     response: unknown,
     values: Record<string, unknown>,
     state: Scope,
-    sent: Map<RowsList, number[]>,
+    sent: SentRows,
     stored: boolean,
   ): void {
     const form = this.form();
     this.savingState.set(false);
     this.conflict.set(null);
     this.refreshSecrets(response, values, state.fields);
+    const answer = response as Record<string, unknown> | null;
     for (const list of state.lists.values()) {
-      adoptIds(list, (response as Record<string, unknown> | null)?.[list.field.name], sent);
+      if (stored) adoptIds(list, answer?.[list.field.name], sent, this.rowHooks);
       forgetRowSecrets(list);
     }
     this.forgetOwnPassword();
@@ -1156,7 +1165,7 @@ export class FmcMetaForm {
    * il `detail`. Rete (stato 0) e 5xx: sempre il testo generico, mai il corpo (un `ProgressEvent`,
    * una pagina HTML del proxy).
    */
-  private fail(err: unknown, fields: readonly FmcFormField[], sent: Map<RowsList, number[]>): void {
+  private fail(err: unknown, fields: readonly FmcFormField[], sent: SentRows): void {
     const { status, error: data } = (err ?? {}) as { status?: number; error?: unknown };
     if (status === 409) {
       const body =
@@ -1200,7 +1209,12 @@ export class FmcMetaForm {
       },
     );
     // Outer lists first: the path of an inner one has the index of the form
-    for (const [list, indexes] of sent) rows = rows.mapRows(list.path(), indexes);
+    for (const [list, taken] of sent) {
+      rows = rows.mapRows(
+        list.path(),
+        taken.map((t) => t.index),
+      );
+    }
     this.rowErrors.set(rows);
     this.serverErrors.set(split.byField);
     const refused = own ? split.byField[own.name] : undefined;

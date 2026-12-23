@@ -296,6 +296,48 @@ describe('@fmc/ui/log, FmcLogsPage', () => {
     expect(await sent()).toEqual({ date_from: '2026-12-01' });
   });
 
+  it('adds to the choices a value of the address that is not among them', async () => {
+    const address = { severity: 'E', domain: 'CRM', created_by: '99' };
+    expect(await open([], undefined, address)).toEqual(address);
+    expect(optionLabels(select('Severity'))).toEqual(['All', 'Warning', 'E']);
+    expect(optionLabels(select('App'))).toEqual(['All', 'Registry', 'CRM']);
+    expect(optionLabels(select('User'))).toEqual(['All', 'No user', 'anna', '99']);
+  });
+
+  it('neither shows nor sends to a 0.7.x backend the filters it does not have', async () => {
+    await create(undefined, {
+      domain: 'REG',
+      object_code: 'CL',
+      severity: 'W',
+      created_by: 'none',
+      entity: 'registry.Customer',
+    });
+    choicesRequest().flush({}, { status: 404, statusText: 'Not found' });
+    expect(await sent()).toEqual({ entity: 'registry.Customer' });
+    for (const label of ['App', 'Object', 'Severity', 'User']) {
+      expect(filter(label), label).toBeUndefined();
+    }
+  });
+
+  it('keeps for a 0.7.x backend the user of the address, which it reads', async () => {
+    await create(undefined, { created_by: '7' });
+    choicesRequest().flush({}, { status: 404, statusText: 'Not found' });
+    expect(await sent()).toEqual({ created_by: '7' });
+  });
+
+  it('names each expander by the code and when it was written', async () => {
+    await open([row(1), row(2, { created_at: '2026-12-09T11:45:00' })]);
+    const names = qa('.fmc-expander').map((button) => button.getAttribute('aria-label'));
+    expect(new Set(names).size).toBe(2);
+    expect(names[0]).toContain('REGCL02I');
+    expect(names[0]).toContain('10:30');
+  });
+
+  it('takes a day of the address for the period, from its start to its end', async () => {
+    const opened = await open([], undefined, { date_from: '2026-12-01', date_to: '2026-12-01' });
+    expect(opened).toEqual({ date_from: '2026-12-01T00:00', date_to: '2026-12-01T23:59' });
+  });
+
   it('opens on the filters of the address, action and record id only then', async () => {
     const opened = await open([], undefined, {
       action: 'delete',

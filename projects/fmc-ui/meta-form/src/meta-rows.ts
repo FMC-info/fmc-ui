@@ -1,13 +1,21 @@
 // The controls of the metadata form and of its nested rows (U33): no DOM and no HTTP, only forms
 // and signals. A row is a small form of its own, built like the form that holds it.
 import { signal } from '@angular/core';
-import { FormArray, FormControl, FormGroup, type AbstractControl } from '@angular/forms';
+import {
+  FormArray,
+  FormControl,
+  FormGroup,
+  Validators,
+  type AbstractControl,
+} from '@angular/forms';
 import type { FmcId } from '@fmc/ui/http';
 import { Subscription } from 'rxjs';
 import {
+  fmcBuildBody,
   fmcBuildFields,
   fmcEmptyValue,
   fmcEnabledFields,
+  fmcIsoToLocal,
   fmcSameValue,
   fmcValidators,
 } from './meta-logic';
@@ -27,6 +35,8 @@ export interface Scope {
   fields: FmcFormField[];
   group: FormGroup;
   lists: ReadonlyMap<string, RowsList>;
+  /** Applies the `enableWhen` of these fields again, after what enables them all. */
+  rules: () => void;
 }
 
 export interface Row extends Scope {
@@ -48,8 +58,13 @@ export interface RowsHooks {
   changed: (paths: readonly string[]) => void;
   /** A row has gone: the messages of the rows after it move up. */
   removed: (list: string, index: number) => void;
+  /** A save has left a list that cannot be sent any more. */
+  stale: (list: RowsList) => void;
   warn?: (message: string) => void;
 }
+
+/** The rows sent of each list, outer lists first: their index in the form and what was sent. */
+export type SentRows = Map<RowsList, { index: number; row: Row; data: FmcRowData }[]>;
 
 let nextKey = 0;
 
@@ -60,6 +75,10 @@ export class RowsList {
   readonly announcement = signal('');
   /** Of the list and of its rows. */
   readonly wiring = new Subscription();
+  /** Switched off by `enableWhen`: the rows stay, they are not sent. */
+  off = false;
+  /** Saved, but the new rows have no known `id`: sending them again would create them twice. */
+  readonly stale = signal(false);
 
   constructor(
     readonly field: FmcFormField,
@@ -138,16 +157,22 @@ export function buildScope(
       { validators: fmcValidators(field) },
     );
   }
-  const scope: Scope = { fields, group: new FormGroup(controls), lists };
-  wireRules(scope, cells, wiring);
+  const scope: Scope = { fields, group: new FormGroup(controls), lists, rules: () => undefined };
+  wireRules(scope, cells, owner, wiring);
   return scope;
 }
+
+/** The row is in a list that is off or stale: nothing inside it comes on again. */
+const held = (row: Row | null): boolean =>
+  !!row && (row.list.off || row.list.stale() || held(row.list.owner));
 
 /**
  * Un campo con `enableWhen` si attiva con l'altro e, spento, si disabilita e si svuota: niente
  * «spuntato ma nascosto». Il valore svuotato parte nel corpo (un booleano torna `false`).
+ * A list of rows is only disabled: emptying it would delete the saved rows.
  */
-function wireRules({ fields, group, lists }: Scope, cells: Cells, wiring: Subscription): void {
+function wireRules(scope: Scope, cells: Cells, owner: Row | null, wiring: Subscription): void {
+  const { fields, group, lists } = scope;
   const byName = new Map(fields.map((f) => [f.name, f]));
   const gates = new Set<string>();
   for (const [name, cell] of Object.entries(cells)) {
@@ -156,19 +181,22 @@ function wireRules({ fields, group, lists }: Scope, cells: Cells, wiring: Subscr
   }
   if (!gates.size) return;
   const apply = (emit: boolean) => {
+    // Disabling a list emits the values of its rows: their rules must not enable them again
+    if (held(owner)) return;
     for (const [name, on] of Object.entries(fmcEnabledFields(cells, group.getRawValue()))) {
       const field = byName.get(name);
       const control = group.get(name);
       if (!field || !control || field.locked) continue;
-      if (on && control.disabled) control.enable({ emitEvent: emit });
+      const list = lists.get(name);
+      if (list) switchList(list, !on, emit);
+      else if (on && control.disabled) control.enable({ emitEvent: emit });
       else if (!on && control.enabled) {
-        const list = lists.get(name);
-        if (list) clearList(list, emit);
-        else control.setValue(fmcEmptyValue(field.kind), { emitEvent: emit });
+        control.setValue(fmcEmptyValue(field.kind), { emitEvent: emit });
         control.disable({ emitEvent: emit });
       }
     }
   };
+  scope.rules = () => apply(false);
   apply(false);
   for (const gate of gates) {
     const control = group.get(gate);
@@ -176,10 +204,25 @@ function wireRules({ fields, group, lists }: Scope, cells: Cells, wiring: Subscr
   }
 }
 
-function clearList(list: RowsList, emitEvent: boolean): void {
-  for (const row of list.rows()) row.wiring.unsubscribe();
-  list.rows.set([]);
-  list.array.clear({ emitEvent });
+function switchList(list: RowsList, off: boolean, emitEvent: boolean): void {
+  if (list.off === off) return;
+  list.off = off;
+  if (off) list.array.disable({ emitEvent });
+  else if (!list.stale()) {
+    list.array.enable({ emitEvent });
+    restoreRows(list);
+  }
+}
+
+/** `enable()` of a list enables everything inside it: what was off in its rows goes off again. */
+function restoreRows(list: RowsList): void {
+  for (const row of list.rows()) {
+    row.rules();
+    for (const inner of row.lists.values()) {
+      if (inner.off || inner.stale()) inner.array.disable({ emitEvent: false });
+      else restoreRows(inner);
+    }
+  }
 }
 
 function buildList(
@@ -200,10 +243,10 @@ function buildList(
   return list;
 }
 
-function append(list: RowsList, row: Row): void {
+function append(list: RowsList, row: Row, emitEvent = true): void {
   list.wiring.add(row.wiring);
   list.rows.update((rows) => [...rows, row]);
-  list.array.push(row.group);
+  list.array.push(row.group, { emitEvent });
 }
 
 function buildRow(list: RowsList, data: Rec, saved: boolean, hooks: RowsHooks): Row {
@@ -295,38 +338,173 @@ export function removeRow(list: RowsList, index: number, hooks: RowsHooks): void
 }
 
 /**
- * The values to send: each list as the rows that count, in order. `sent` notes for each list the
- * index in the form of every row sent, outer lists first.
+ * The values to send: each list as the rows that count, in order. A list without a value is not
+ * sent and the server keeps its rows; on create a switched off list is empty, DRF may require it.
  */
-export function scopeValues(scope: Scope, sent: Map<RowsList, number[]>): Rec {
+export function scopeValues(scope: Scope, sent: SentRows, creating: boolean): Rec {
   const values = scope.group.getRawValue() as Rec;
   for (const [name, list] of scope.lists) {
-    const rows = list.rows();
-    const indexes = rows.flatMap((row, index) => (row.included ? [index] : []));
-    sent.set(list, indexes);
-    values[name] = indexes.map((index): FmcRowData => {
-      const row = rows[index];
-      return { fields: row.fields, values: scopeValues(row, sent), id: row.id };
-    });
+    if (list.field.locked || list.stale() || (list.off && !creating)) {
+      delete values[name];
+    } else if (list.off) {
+      values[name] = [];
+    } else {
+      const taken: NonNullable<ReturnType<SentRows['get']>> = [];
+      // Set before the rows: outer lists first
+      sent.set(list, taken);
+      list.rows().forEach((row, index) => {
+        if (!row.included) return;
+        const inner = scopeValues(row, sent, creating);
+        taken.push({ index, row, data: { fields: row.fields, values: inner, id: row.id } });
+      });
+      values[name] = taken.map((t) => t.data);
+    }
   }
   return values;
 }
 
 /**
- * After a save the new rows take the id of the answer, so a second save does not create them again.
- * Only when the answer has the rows sent, with the saved ones where they were.
+ * After a stored save the rows sent take the `id` of their row in the answer: a saved one by `id`,
+ * a new one by the values sent. When that is not certain the list is rebuilt from the answer; an
+ * answer that cannot rebuild it leaves the rows shown and no longer sent. Never an `id` by position.
  */
-export function adoptIds(list: RowsList, answer: unknown, sent: Map<RowsList, number[]>): void {
-  const indexes = sent.get(list) ?? [];
-  if (!Array.isArray(answer) || answer.length !== indexes.length) return;
-  const items = answer as (Rec | null)[];
-  const rows = indexes.map((index) => list.rows()[index]);
-  if (rows.some((row, i) => row?.id != null && items[i]?.['id'] !== row.id)) return;
-  rows.forEach((row, i) => {
-    const item = items[i];
-    if (!row || !item) return;
-    row.id = (item['id'] as FmcId | undefined) ?? row.id;
-    for (const inner of row.lists.values()) adoptIds(inner, item[inner.field.name], sent);
+export function adoptIds(list: RowsList, answer: unknown, sent: SentRows, hooks: RowsHooks): void {
+  const rows = sent.get(list);
+  if (!rows) return;
+  // The rows the server has now: what a `FormData` compares an emptied list with
+  list.field.initial = rows.map((r) => r.data.values);
+  // Rows with no `id`, neither in the metadata nor in the record, have no identity to take
+  if (!('id' in list.field.rows!.children) && rows.every(({ row }) => row.id == null)) return;
+  const found = Array.isArray(answer)
+    ? matchRows(rows, answer)
+    : rows.every(({ row }) => row.id != null)
+      ? rows.map((): Rec => ({}))
+      : null;
+  if (found) {
+    rows.forEach(({ row, data }, i) => {
+      const item = found[i];
+      row.id = (item['id'] as FmcId | undefined) ?? row.id;
+      storedSecrets(row, item, data.values);
+      for (const inner of row.lists.values()) {
+        adoptIds(inner, item[inner.field.name], sent, hooks);
+      }
+    });
+    return;
+  }
+  const fresh = Array.isArray(answer) ? rowsFrom(list, answer, hooks) : null;
+  if (fresh) {
+    for (const row of list.rows()) row.wiring.unsubscribe();
+    list.rows.set([]);
+    list.array.clear({ emitEvent: false });
+    for (const row of fresh) append(list, row, false);
+    list.field.initial = answer;
+  } else {
+    list.stale.set(true);
+    list.array.disable({ emitEvent: false });
+    hooks.stale(list);
+  }
+}
+
+const isRec = (value: unknown): value is Rec =>
+  !!value && typeof value === 'object' && !Array.isArray(value);
+
+/** A field the answer gives back as it was written: not a file, a secret or a list. */
+const readable = (field: FmcFormField): boolean =>
+  !field.locked && !['file', 'password', 'rows'].includes(field.kind) && field.secretSet === null;
+
+/** The value of a field in an item of the answer (`team_id` also as `team`), else `undefined`. */
+function readBack(item: Rec, name: string): unknown {
+  if (name in item) return item[name];
+  return name.endsWith('_id') ? item[name.slice(0, -3)] : undefined;
+}
+
+/** What was sent and what the server writes back: `10` and `"10.00"`, `10:30` and `10:30:00`. */
+function sameAnswer(sent: unknown, got: unknown): boolean {
+  if (sent == null || sent === '') return got == null || got === '';
+  if (got == null) return false;
+  if (Array.isArray(sent)) {
+    return (
+      Array.isArray(got) &&
+      got.length === sent.length &&
+      sent.every((value) => got.some((other) => sameAnswer(value, other)))
+    );
+  }
+  if (isRec(got)) {
+    if (!isRec(sent)) return sameAnswer(sent, got['id']);
+    const keys = Object.keys(sent);
+    return (
+      keys.length === Object.keys(got).length && keys.every((k) => sameAnswer(sent[k], got[k]))
+    );
+  }
+  if (typeof sent === 'number' || typeof got === 'number') return Number(sent) === Number(got);
+  const written = String(sent).trim();
+  const read = String(got);
+  return read === written || (/^\d{2}:\d{2}$/.test(written) && read === `${written}:00`);
+}
+
+/** Whether an item of the answer can be the row that was sent. */
+function wrote(data: FmcRowData, item: Rec): boolean {
+  const fields = data.fields.filter(readable);
+  // Without files and lists the body is a plain object
+  const body = fmcBuildBody(fields, data.values).body as Rec;
+  return fields.every(({ name, meta }) => {
+    const got = readBack(item, name);
+    if (!(name in body) || got === undefined) return true;
+    return meta.type === 'datetime' && typeof got === 'string'
+      ? sameAnswer(fmcIsoToLocal(String(body[name])), fmcIsoToLocal(got))
+      : sameAnswer(body[name], got);
+  });
+}
+
+/** The item of the answer of each row sent, in their order; `null` when that is not certain. */
+function matchRows(
+  rows: NonNullable<ReturnType<SentRows['get']>>,
+  answer: unknown[],
+): Rec[] | null {
+  const items = answer.filter(isRec);
+  if (items.length !== rows.length || answer.length !== rows.length) return null;
+  const found = rows.map(({ row }) =>
+    row.id == null ? undefined : items.find((item) => String(item['id']) === String(row.id)),
+  );
+  if (rows.some(({ row }, i) => row.id != null && !found[i])) return null;
+  const free = items.filter((item) => !found.includes(item));
+  for (const [i, { row, data }] of rows.entries()) {
+    if (row.id != null) continue;
+    const likely = free.filter((item) => wrote(data, item));
+    if (likely.length !== 1 || likely[0]['id'] == null || found.includes(likely[0])) return null;
+    found[i] = likely[0];
+  }
+  return found as Rec[];
+}
+
+/** Rows made of the answer; `null` when it lacks an `id` or a value that would be saved blank. */
+function rowsFrom(list: RowsList, answer: unknown[], hooks: RowsHooks): Row[] | null {
+  if (!answer.every((item) => isRec(item) && item['id'] != null)) return null;
+  const items = answer as Rec[];
+  const rows = items.map((item) => buildRow(list, item, true, hooks));
+  const whole = rows.every((row, i) =>
+    row.fields.filter(readable).every(({ name }) => readBack(items[i], name) !== undefined),
+  );
+  if (whole) return rows;
+  for (const row of rows) row.wiring.unsubscribe();
+  return null;
+}
+
+/** A stored row does not ask its secrets again, as `refreshSecrets` does for the form. */
+function storedSecrets(row: Row, item: Rec, sent: Readonly<Rec>): void {
+  row.fields = row.fields.map((field) => {
+    const secret = field.secretSet !== null;
+    if (!secret && field.kind !== 'password') return field;
+    const flag = item[`${field.name}_set`];
+    const wasSent = sent[field.name] !== '' && sent[field.name] != null;
+    const secretSet = typeof flag === 'boolean' ? flag : secret ? wasSent || field.secretSet : null;
+    // A saved password with no `_set`: unknown, and an empty one is never sent
+    const required =
+      field.required && secretSet !== true && !(secretSet === null && field.kind === 'password');
+    if (field.required && !required) {
+      row.group.get(field.name)?.removeValidators(Validators.required);
+    }
+    return { ...field, secretSet, required };
   });
 }
 

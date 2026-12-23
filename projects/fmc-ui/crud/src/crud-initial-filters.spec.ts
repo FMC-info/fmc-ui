@@ -189,7 +189,7 @@ describe('@fmc/ui/crud, FmcCrudPage opened with initialFilters (U42)', () => {
       day: '2026-02-30',
       date_from: '03/01/2026',
       date_to: '2026-03-31',
-      at_from: '2026-03-01',
+      at_from: '2026-03-01 08:30',
       at_to: '2026-03-01T25:00',
       search: { toString: 'no' },
     });
@@ -242,6 +242,13 @@ describe('@fmc/ui/crud, FmcCrudPage opened with initialFilters (U42)', () => {
     await new Promise((resolve) => setTimeout(resolve, 450));
     await settle();
     nothingSent();
+  });
+
+  it('takes a day alone or with seconds for a filter with the time', async () => {
+    await open({ at_from: '2026-03-05', at_to: '2026-03-05' });
+    expect(await sent()).toEqual({ at_from: '2026-03-05T00:00', at_to: '2026-03-05T23:59' });
+    await change({ at_from: '2026-03-05T10:15:30', at_to: '2026-03-06T11:00:00.123' });
+    expect(await sent()).toEqual({ at_from: '2026-03-05T10:15', at_to: '2026-03-06T11:00' });
   });
 
   it('empties a half written date when the filters change', async () => {

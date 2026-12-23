@@ -166,6 +166,25 @@ describe('fmc-date-field in year-month: one field (U35)', () => {
     expect(host.ym.errors).toEqual({ minDate: { min: '2026-01' } });
   });
 
+  it('checks again when min, max or the years change', async () => {
+    await create();
+    await type('6/2025');
+    expect(host.ym.errors).toBeNull();
+    host.years.set({ before: 0, after: 1 });
+    await settle();
+    expect(host.ym.errors).toEqual({ minDate: { min: '2026-01' } });
+    host.years.set(null);
+    await settle();
+    expect(host.ym.errors).toBeNull();
+    host.max.set('2025-05-31');
+    await settle();
+    expect(host.ym.errors).toEqual({ maxDate: { max: '2025-05' } });
+    host.max.set(null);
+    host.min.set('2025-07-01');
+    await settle();
+    expect(host.ym.errors).toEqual({ minDate: { min: '2025-07' } });
+  });
+
   it('lets min and max win over the years', async () => {
     await create(null, (h) => {
       h.min.set('2015-06-10');

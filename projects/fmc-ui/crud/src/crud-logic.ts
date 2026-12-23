@@ -117,8 +117,8 @@ export function fmcRangeValues(
 }
 
 /**
- * The filters to ask the list with: `values`, but a range in `wrong` keeps what was last asked, so
- * that a wrong range never reaches the server, also when another filter changes.
+ * The filters to ask the list with: `values`, but a range or a date in `wrong` keeps what was last
+ * asked, so that a wrong one never reaches the server, also when another filter changes.
  */
 export function fmcKeepApplied(
   values: Readonly<Record<string, string>>,
@@ -127,7 +127,7 @@ export function fmcKeepApplied(
 ): Record<string, string> {
   const next = { ...values };
   for (const { key, keyTo } of wrong) {
-    for (const name of [key, keyTo!]) {
+    for (const name of keyTo ? [key, keyTo] : [key]) {
       if (name in applied) next[name] = applied[name];
       else delete next[name];
     }

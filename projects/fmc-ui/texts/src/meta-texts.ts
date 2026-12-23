@@ -50,6 +50,8 @@ export interface FmcMetaFormTexts {
   rowRemoved: string;
   /** Under a list that cannot be sent with a new file as it is: nothing is saved. */
   rowsWithFile: string;
+  /** Under a list saved without knowing its new rows: it is not sent again. */
+  rowsStale: string;
   // Suggestions of the buttons (U41): what each one does, never its name again
   saveTip: string;
   /** Of the submit button with a `submitLabel` of the host and no `submitTip`. */
@@ -93,6 +95,7 @@ export const FMC_META_FORM_TEXTS_EN: FmcMetaFormTexts = {
   rowAdded: '{row} added.',
   rowRemoved: '{row} removed.',
   rowsWithFile: '{label} cannot be saved together with a file.',
+  rowsStale: '{label}: saved. Reload the page to change these rows.',
   saveTip: 'Stores what you have written in the form.',
   submitTip: 'Sends what you have written in the form.',
   cancelTip: 'Leaves the form without storing what you have changed.',

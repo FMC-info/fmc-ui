@@ -258,6 +258,19 @@ async function rows(ctx: ScenarioContext): Promise<void> {
   await ctx.settle();
   must<HTMLButtonElement>(root, '.fmc-meta-submit').click();
   await ctx.check('a list emptied together with a file: nothing is sent');
+  fixture.destroy();
+
+  const stale = await ctx.mount(RowsHost);
+  const page = stale.nativeElement as HTMLElement;
+  // The saved row goes (its marked address is not a valid email), an empty one is sent
+  must<HTMLButtonElement>(page, '.fmc-meta-row-add').click();
+  await ctx.settle();
+  must<HTMLButtonElement>(page, '.fmc-meta-row-remove').click();
+  await ctx.settle();
+  must<HTMLButtonElement>(page, '.fmc-meta-submit').click();
+  await ctx.settle();
+  ctx.http.expectOne({ method: 'PATCH', url: 'api/contracts/3/' }).flush({ id: 3 });
+  await ctx.check('saved without the new rows in the answer: the list asks for a reload');
 }
 
 const ROWS_METADATA: FmcFormMetadata = {

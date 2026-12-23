@@ -189,6 +189,58 @@ describe('fmc-select-field as a listbox (U39)', () => {
     });
   });
 
+  describe('a value that is not among the options', () => {
+    beforeEach(async () => {
+      host.form.controls.kind.setValue(99);
+      await settle();
+    });
+
+    for (const key of ['Tab', 'Enter', ' ']) {
+      it(`is not changed by opening the list and pressing ${JSON.stringify(key)}`, async () => {
+        await click(combo());
+        expect(active()).toBeNull();
+        await press(key);
+        expect(value()).toBe(99);
+        expect(list()).toBeNull();
+      });
+    }
+
+    it('nor is the one of an option now disabled', async () => {
+      host.form.controls.kind.setValue(20);
+      await settle();
+      await click(combo());
+      expect(active()).toBeNull();
+      expect(selected()).toEqual(['Bravo']);
+      await press('Tab');
+      expect(value()).toBe(20);
+      expect(list()).toBeNull();
+    });
+
+    it('is left by the arrows for the first option going down, the last going up', async () => {
+      await press('ArrowDown');
+      expect(active()).toBeNull();
+      await press('ArrowDown');
+      expect(active()).toBe('Select…');
+      await press('Escape');
+      await press('ArrowDown');
+      await press('ArrowUp');
+      expect(active()).toBe(LONG);
+      expect(value()).toBe(99);
+    });
+
+    it('takes a search of more letters, also one with no option, from the top', async () => {
+      await press('z');
+      await press('x');
+      expect(active()).toBeNull();
+      await press('Escape');
+      vi.useFakeTimers();
+      vi.advanceTimersByTime(1000);
+      await press('c');
+      await press('i');
+      expect(active()).toBe('Città alta');
+    });
+  });
+
   describe('the list', () => {
     it('opens with a click, with every option whole and the chosen one marked', async () => {
       host.form.controls.kind.setValue(30);

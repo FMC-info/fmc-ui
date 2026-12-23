@@ -54,25 +54,33 @@ function realDay(text: string): boolean {
   return year > 0 && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
-function realMoment(text: string): boolean {
-  const match = /^(.*)T([01]\d|2[0-3]):[0-5]\d$/.exec(text);
-  return !!match && realDay(match[1]);
+/**
+ * The minute of a value, as the date field gives it: seconds are dropped, and a day alone is the
+ * start of the day, or its end for the end of a range. Null when it is not one.
+ */
+function moment(text: string, end: boolean): string | null {
+  const match = /^([^T]*)(?:T((?:[01]\d|2[0-3]):[0-5]\d)(?::[0-5]\d(?:\.\d+)?)?)?$/.exec(text);
+  if (!match || !realDay(match[1])) return null;
+  return `${match[1]}T${match[2] ?? (end ? '23:59' : '00:00')}`;
 }
 
-function accepts(filter: FmcCrudFilter, value: string): boolean {
+/** The value as the filter takes it, or null. */
+function accepted(filter: FmcCrudFilter, key: string, value: string): string | null {
   switch (filter.type) {
     case 'date':
     case 'date-range':
-      return realDay(value);
+      return realDay(value) ? value : null;
     case 'datetime-range':
-      return realMoment(value);
-    case 'select':
+      return moment(value, key === filter.keyTo);
+    case 'select': {
       // Choices of an endpoint are not known yet: the server has the last word
-      return filter.options
+      const known = filter.options
         ? filter.options.some((option) => String(option.value) === value)
         : !!filter.optionsPath;
+      return known ? value : null;
+    }
     default:
-      return true;
+      return value;
   }
 }
 
@@ -88,8 +96,9 @@ export function fmcCleanFilters(
     const value = single(raw);
     if (!present(value)) continue;
     const filter = declared.get(key);
-    if (filter && isText(value) && accepts(filter, String(value))) values[key] = String(value);
-    else rejected.push(key);
+    const taken = filter && isText(value) ? accepted(filter, key, String(value)) : null;
+    if (taken === null) rejected.push(key);
+    else values[key] = taken;
   }
   // A range the wrong way round is never asked, as one written by hand
   for (const { key, keyTo } of filters.filter(fmcIsRangeFilter)) {

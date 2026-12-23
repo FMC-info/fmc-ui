@@ -92,8 +92,11 @@ export function logFilters(
   extra?: readonly FmcCrudFilter[],
 ): FmcCrudFilter[] {
   const loaded = choices.state === 'loaded' ? choices.value : null;
+  // A 0.7.x backend ignores or refuses domain, object_code, severity and created_by=none
+  const old = choices.state === 'missing';
 
-  // Without the choices a select stays only for a value of the address, which is then its choice
+  // Without the choices a select stays only for a value of the address, which is then its choice.
+  // A value that is not among the choices is added to them: dropped, the list would widen
   const select = (
     key: string,
     label: string,
@@ -104,9 +107,14 @@ export function logFilters(
     if (!loaded && !value) return [];
     const list = loaded
       ? [...first, ...(options ?? []).filter((o) => !first.some((f) => f.value === o.value))]
-      : [first.find((f) => f.value === value) ?? { value, label: value }];
+      : first.filter((f) => f.value === value);
+    if (value && !list.some((o) => String(o.value) === value)) list.push({ value, label: value });
     return [{ key, label, type: 'select', options: list }];
   };
+  const ofUser = () =>
+    old && single(initial['created_by']) === 'none'
+      ? []
+      : select('created_by', texts.user, loaded?.users, [{ value: 'none', label: texts.noUser }]);
 
   // Shown only when the address sets them: a link to the history of a record
   const fromAddress = (key: string, label: string): FmcCrudFilter[] =>
@@ -125,13 +133,17 @@ export function logFilters(
         keyTo: 'date_to',
         label: texts.period,
         // A 0.7.x backend takes days only
-        type: choices.state === 'missing' ? 'date-range' : 'datetime-range',
+        type: old ? 'date-range' : 'datetime-range',
       },
-      ...select('domain', texts.domain, loaded?.domains),
-      ...select('object_code', texts.object, loaded?.objects),
-      ...select('severity', texts.severity, loaded?.severities),
+      ...(old
+        ? []
+        : [
+            ...select('domain', texts.domain, loaded?.domains),
+            ...select('object_code', texts.object, loaded?.objects),
+            ...select('severity', texts.severity, loaded?.severities),
+          ]),
       ...select('entity', texts.entity, loaded?.entities),
-      ...select('created_by', texts.user, loaded?.users, [{ value: 'none', label: texts.noUser }]),
+      ...ofUser(),
       { key: 'code', label: texts.code, type: 'text', placeholder: texts.codePlaceholder },
       ...fromAddress('action', texts.action),
       ...fromAddress('object_id', texts.objectId),
