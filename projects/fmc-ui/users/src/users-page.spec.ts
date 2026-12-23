@@ -1747,8 +1747,11 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
         q('.fmc-users-own-password-error', confirmDialog()!),
       );
       expect(document.activeElement).toBe(field);
+      // U34: the hook of the thick border and of the coloured label
+      expect(field.closest('.fmc-field')!.classList).toContain('fmc-field-invalid');
       await typeInto(field, OWN);
       expect(q('.fmc-users-own-password-error', confirmDialog()!)).toBeNull();
+      expect(field.closest('.fmc-field')!.classList).not.toContain('fmc-field-invalid');
       await click(confirmButton());
       http.expectOne(DELETE).flush(null, NO_CONTENT);
       await settle();

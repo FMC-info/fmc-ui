@@ -20,7 +20,7 @@ export interface FmcGroupOption<V = string | number> extends FmcOption<V> {
   selector: 'fmc-checkbox-group-field',
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [provideFieldAccessor(() => FmcCheckboxGroupField)],
-  host: { class: 'fmc-field' },
+  host: { class: 'fmc-field', '[class.fmc-field-invalid]': '!!fieldError()' },
   template: `
     <fieldset
       class="fmc-check-fieldset"

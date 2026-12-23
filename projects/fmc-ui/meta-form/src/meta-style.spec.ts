@@ -12,21 +12,32 @@ const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({
 }));
 const rule = (selector: string) => rules.find((r) => r.selector.includes(selector));
 
+// The grid of the metadata form shares the rules of the public one, in form.css (U37)
+const gridCss = readFileSync('projects/fmc-ui/styles/form.css', 'utf8').replace(
+  /\/\*[\s\S]*?\*\//g,
+  '',
+);
+const gridRule = (selector: string) =>
+  [...gridCss.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .find((m) => m[1].includes(selector))?.[2]
+    .replace(/\s+/g, ' ')
+    .trim();
+
 describe('meta-form.css', () => {
   it('has a grid of twelve columns where a cell takes --fmc-span columns', () => {
-    expect(rule('.fmc-meta-grid')?.body).toContain(
+    expect(gridRule('.fmc-meta-grid')).toContain(
       'grid-template-columns: repeat(12, minmax(0, 1fr))',
     );
-    expect(rule('.fmc-meta-cell')?.body).toContain('grid-column: span var(--fmc-span, 6)');
+    expect(gridRule('.fmc-meta-cell')).toContain('grid-column: span var(--fmc-span, 6)');
   });
 
   it('puts every cell on one column on the phone, and lets it shrink (no horizontal scroll at 390 px)', () => {
-    expect(css).toMatch(
-      /@media \(max-width: 40rem\)\s*\{\s*:where\(\.fmc-meta-cell\)\s*\{\s*grid-column: 1 \/ -1;/,
+    expect(gridCss).toMatch(
+      /@container fmc-grid \(max-width: 40rem\)\s*\{\s*:where\(\.fmc-col, \.fmc-meta-cell\)\s*\{\s*grid-column: 1 \/ -1;/,
     );
     // min-width: 0 sulla cella e sulla griglia: un campo largo non allarga la pagina
-    expect(rule('.fmc-meta-cell')?.body).toContain('min-width: 0');
-    expect(rule('.fmc-meta-grid')?.body).toContain('min-width: 0');
+    expect(gridRule('.fmc-meta-cell')).toContain('min-width: 0');
+    expect(gridRule('.fmc-meta-grid')).toContain('min-width: 0');
     expect(rule('.fmc-meta-sections')?.body).toContain('min-width: 0');
   });
 

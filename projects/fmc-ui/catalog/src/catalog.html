@@ -393,6 +393,86 @@
     </div>
   </section>
 
+  <section aria-labelledby="fmc-catalog-grid" [formGroup]="grid">
+    <h2 id="fmc-catalog-grid">Grid and errors (&#64;fmc/ui/styles/form.css)</h2>
+    <p>
+      Twelve columns: <code>fmc-grid</code>, <code>fmc-col</code> with <code>--fmc-span</code>,
+      <code>fmc-col-amount</code> and <code>fmc-col-check</code>. Narrower than 40rem, one column.
+    </p>
+
+    <h3>Fields with a checkbox, then repeated rows</h3>
+    <div class="fmc-grid">
+      <fmc-text-field
+        class="fmc-col"
+        style="--fmc-span: 5"
+        label="Description"
+        formControlName="description"
+      />
+      <fmc-date-field class="fmc-col" style="--fmc-span: 3" label="Start" formControlName="start" />
+      <div class="fmc-col fmc-col-check" style="--fmc-span: 4">
+        <fmc-checkbox-field
+          label="Renews by itself"
+          help="Help under the checkbox"
+          formControlName="renews"
+        />
+      </div>
+    </div>
+    @for (row of gridRows; track row) {
+      <div class="fmc-grid fmc-catalog-spaced">
+        <fmc-text-field
+          class="fmc-col"
+          style="--fmc-span: 5"
+          label="Item"
+          formControlName="description"
+        />
+        <fmc-date-field class="fmc-col" style="--fmc-span: 3" label="Due" formControlName="start" />
+        <!-- Two columns asked, three taken: 0.000,00 is shown in full -->
+        <div class="fmc-col fmc-col-amount" style="--fmc-span: 2">
+          <fmc-number-field label="Amount" formControlName="amount" />
+        </div>
+      </div>
+    }
+
+    <h3>Fields in error</h3>
+    <div class="fmc-grid">
+      <fmc-text-field
+        class="fmc-col"
+        style="--fmc-span: 4"
+        label="Name"
+        required
+        formControlName="name"
+      />
+      <fmc-password-field
+        class="fmc-col"
+        style="--fmc-span: 4"
+        label="Password"
+        required
+        formControlName="secret"
+      />
+      <div class="fmc-col fmc-col-check" style="--fmc-span: 4">
+        <fmc-checkbox-field label="I accept the terms" required formControlName="terms" />
+      </div>
+      <fmc-checkbox-group-field
+        class="fmc-col"
+        style="--fmc-span: 4"
+        label="Channels"
+        required
+        [options]="options"
+        formControlName="channels"
+      />
+      <fmc-file-field
+        class="fmc-col"
+        style="--fmc-span: 4"
+        label="Contract"
+        required
+        formControlName="contract"
+      />
+      <div class="fmc-col fmc-col-amount" style="--fmc-span: 4">
+        <fmc-number-field label="Fee" required formControlName="fee" />
+      </div>
+    </div>
+  </section>
+
   <section aria-labelledby="fmc-catalog-help" [formGroup]="cases">
     <h2 id="fmc-catalog-help">Help text (&#64;fmc/ui/form)</h2>
     <p class="fmc-catalog-state">

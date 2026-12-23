@@ -38,7 +38,13 @@
       @if (section.fields.length) {
         <div class="fmc-meta-grid">
           @for (f of section.fields; track f.name) {
-            <div class="fmc-meta-cell" [style.--fmc-span]="f.span">
+            <!-- U37: a decimal is an amount. U38: a narrow checkbox lines up with the controls -->
+            <div
+              class="fmc-meta-cell"
+              [class.fmc-col-amount]="f.kind === 'number' && f.meta.type === 'decimal'"
+              [class.fmc-col-check]="f.kind === 'checkbox' && f.span < 12"
+              [style.--fmc-span]="f.span"
+            >
               <ng-container
                 [ngTemplateOutlet]="fieldTpl"
                 [ngTemplateOutletContext]="{ $implicit: f }"

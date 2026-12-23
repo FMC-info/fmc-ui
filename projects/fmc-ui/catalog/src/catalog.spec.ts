@@ -297,6 +297,20 @@ describe('@fmc/ui/catalog', () => {
     });
   });
 
+  it('shows the grid with a checkbox and repeated amounts, and the fields in error', async () => {
+    const page = await render();
+    const host = page.querySelector('[aria-labelledby="fmc-catalog-grid"]')!;
+    const grids = [...host.querySelectorAll('.fmc-grid')];
+    // Fields with a checkbox, two repeated rows aligned to them, and the fields in error
+    expect(grids).toHaveLength(4);
+    expect(grids[0].querySelector('.fmc-col-check fmc-checkbox-field')).not.toBeNull();
+    for (const row of [grids[1], grids[2]]) {
+      expect(row.querySelector('.fmc-col-amount fmc-number-field')).not.toBeNull();
+    }
+    const frames = grids[3].querySelectorAll('.fmc-field-invalid');
+    expect(frames).toHaveLength(6);
+  });
+
   it('shows the autocomplete and address fields in their states', async () => {
     const page = await render();
     const host = page.querySelector('[aria-labelledby="fmc-catalog-search"]')!;

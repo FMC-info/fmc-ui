@@ -413,6 +413,35 @@ describe('FmcMetaForm', () => {
     });
   });
 
+  describe('grid (U37, U38)', () => {
+    const fields = actions({
+      active: { type: 'boolean', label: 'Active' },
+      urgent: { type: 'boolean', label: 'Urgent' },
+      price: { type: 'decimal', label: 'Price' },
+      quantity: { type: 'integer', label: 'Quantity' },
+    });
+    const cell = (name: string) => control(name).closest<HTMLElement>('.fmc-meta-cell')!;
+
+    it('marks the cell of a checkbox that is narrower than the row, not of a full one', async () => {
+      await create((h) => h.cells.set({ active: { span: 4 } }));
+      await answerOptions(fields);
+      expect(cell('active').classList).toContain('fmc-col-check');
+      expect(cell('urgent').style.getPropertyValue('--fmc-span')).toBe('12');
+      expect(cell('urgent').classList).not.toContain('fmc-col-check');
+      // Only checkboxes: a narrow number field is not one
+      expect(cell('price').classList).not.toContain('fmc-col-check');
+    });
+
+    it('gives a decimal the cell of an amount, whatever its span, and not an integer', async () => {
+      await create((h) => h.cells.set({ price: { span: 2 } }));
+      await answerOptions(fields);
+      expect(cell('price').classList).toContain('fmc-col-amount');
+      expect(cell('price').style.getPropertyValue('--fmc-span')).toBe('2');
+      expect(cell('quantity').classList).not.toContain('fmc-col-amount');
+      expect(cell('active').classList).not.toContain('fmc-col-amount');
+    });
+  });
+
   describe('saving', () => {
     it('creates with POST, sends JSON and emits saved with the answer', async () => {
       await create();

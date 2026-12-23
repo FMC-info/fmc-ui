@@ -96,7 +96,7 @@ interface DayView {
     provideFieldAccessor(() => FmcOpeningHoursField),
     provideFieldValidator(() => FmcOpeningHoursField),
   ],
-  host: { class: 'fmc-field fmc-hours-host' },
+  host: { class: 'fmc-field fmc-hours-host', '[class.fmc-field-invalid]': 'inError()' },
   template: `
     <fieldset
       class="fmc-hours"
@@ -463,6 +463,14 @@ export class FmcOpeningHoursField extends FmcFieldBase<FmcWeeklyHours> implement
       };
     });
   });
+
+  /** The field shows an error: its own, or one of a day (not shown in read-only mode). */
+  protected readonly inError = computed(
+    () =>
+      !!this.fieldError() ||
+      (!this.readonly() &&
+        this.view().some((day) => !!day.errorId || day.intervals.some((i) => !!i.errorId))),
+  );
 
   constructor() {
     super();

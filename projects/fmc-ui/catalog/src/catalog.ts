@@ -235,6 +235,7 @@ export class FmcCatalog {
     toasts.add({ severity: 'warn', summary: 'Warning.', life: 0 });
     toasts.add({ severity: 'error', summary: 'Error.', life: 0 });
     this.cases.markAllAsTouched();
+    this.grid.markAllAsTouched();
     this.search.controls.requiredTouched.markAsTouched();
   }
 
@@ -379,6 +380,21 @@ export class FmcCatalog {
     yearMonth: new FormControl<string | null>('2026-03'),
     month: new FormControl<number | null>(12),
   });
+
+  /** Grid and errors (U34, U37, U38): the required fields are touched, so they show their error. */
+  protected readonly grid = new FormGroup({
+    description: new FormControl('Yearly maintenance'),
+    start: new FormControl('2026-01-01'),
+    renews: new FormControl(true),
+    amount: new FormControl<number | null>(1234.5),
+    name: new FormControl('', Validators.required),
+    secret: new FormControl('', Validators.required),
+    terms: new FormControl(false, Validators.requiredTrue),
+    channels: new FormControl<number[]>([], Validators.required),
+    contract: new FormControl<File | null>(null, Validators.required),
+    fee: new FormControl<number | null>(null, Validators.required),
+  });
+  protected readonly gridRows = [1, 2];
 
   /**
    * Aiuti di esempio per i casi del testo d'aiuto: sotto il campo fino a FMC_FIELD_HELP_MAX_LENGTH

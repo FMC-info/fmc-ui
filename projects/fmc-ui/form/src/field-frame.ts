@@ -12,12 +12,13 @@ import { FmcFieldTip } from './field-tip';
  * Cornice comune dei campi: etichetta sopra (o accanto, per la casella), asterisco, aiuto ed
  * errore. Il controllo arriva con ng-content e porta da sé aria-required e aria-describedby:
  * l'asterisco è nascosto ai lettori di schermo, che leggono aria-required.
+ * In errore la cornice ha `fmc-field-invalid` (etichetta nel colore dell'errore, form.css).
  */
 @Component({
   selector: 'fmc-field-frame',
   imports: [NgTemplateOutlet, FmcFieldTip],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'fmc-field' },
+  host: { class: 'fmc-field', '[class.fmc-field-invalid]': '!!error()' },
   template: `
     <ng-template #labelTpl>
       <label

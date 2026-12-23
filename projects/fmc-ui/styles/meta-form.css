@@ -3,12 +3,12 @@
  * form.css:
  *   @import '@fmc/ui/styles/meta-form.css';
  *
- * - I campi sono quelli di @fmc/ui/form (form.css) e le sezioni sono `fmc-field-group`: qui solo la
- *   griglia a 12 colonne, la nota di sezione, il contenuto proprio di una sezione, il messaggio
- *   generale, l'attesa e le azioni.
- * - Ogni campo sta in una cella che occupa `--fmc-span` colonne (da `span` di `FmcFormCell`, o la
- *   misura di default del campo). Sotto i 40rem di schermo (telefono) una colonna sola, così
- *   a 390 px non c'è mai scorrimento orizzontale: le celle hanno `min-width: 0`.
+ * - I campi sono quelli di @fmc/ui/form (form.css) e le sezioni sono `fmc-field-group`: qui solo
+ *   la nota di sezione, il contenuto proprio di una sezione, il messaggio generale, l'attesa e le
+ *   azioni.
+ * - The grid of twelve columns (`fmc-meta-grid`, `fmc-meta-cell`) is in form.css, with the rules
+ *   of the public `fmc-grid` and `fmc-col`: each field takes `--fmc-span` columns (`span` of
+ *   `FmcFormCell`, or the default of the field), and a grid narrower than 40rem has one column.
  * - Classi `fmc-` nuove in @layer components, a specificità zero con :where(); i pulsanti sono `btn`
  *   di DaisyUI e il messaggio è un `alert`: il progetto non mette `btn`, `alert` e `loading`
  *   nell'exclude di DaisyUI, e fa leggere a Tailwind il codice del pacchetto (@source di
@@ -32,26 +32,6 @@
     flex-direction: column;
     gap: 1.25rem;
     min-width: 0;
-  }
-
-  :where(.fmc-meta-grid) {
-    display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    align-items: start;
-    gap: 1rem 1.125rem;
-    min-width: 0;
-  }
-
-  :where(.fmc-meta-cell) {
-    grid-column: span var(--fmc-span, 6);
-    min-width: 0;
-  }
-
-  /* Telefono: una colonna, qualunque sia lo `span` */
-  @media (max-width: 40rem) {
-    :where(.fmc-meta-cell) {
-      grid-column: 1 / -1;
-    }
   }
 
   /* Avvertenza che vale per tutta la sezione, sotto il titolo */

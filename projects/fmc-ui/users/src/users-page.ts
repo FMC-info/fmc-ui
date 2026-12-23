@@ -130,7 +130,10 @@ const OWN_PASSWORD_KINDS = new Set<Kind>(['delete', 'reset']);
       (hidden)="restoreFocus()"
     >
       @if (asksOwnPassword()) {
-        <div class="fmc-users-own-password fmc-field">
+        <div
+          class="fmc-users-own-password fmc-field"
+          [class.fmc-field-invalid]="!!ownPasswordError()"
+        >
           <label class="fmc-field-label" [for]="ownPasswordId">{{ texts.ownPasswordLabel }}</label>
           <input
             [id]="ownPasswordId"

@@ -12,6 +12,8 @@
  *   (autocompletamento e indirizzo) usano solo questi token, più --brand-dark per l'ombra.
  * - Bordo e sfondo sempre visibili, segnaposto di colore diverso dal testo, focus con anello,
  *   errore con bordo e testo (mai solo il colore: c'è anche l'icona), sola lettura riconoscibile.
+ * - Grid of twelve columns for the fields of a card: fmc-grid, fmc-col, fmc-col-amount and
+ *   fmc-col-check (at the end of the sheet).
  */
 
 @layer components {
@@ -203,10 +205,6 @@
     box-shadow: 0 0 0 3px var(--brand-field-ring);
   }
 
-  :where(.fmc-input[aria-invalid='true'], .fmc-checkbox[aria-invalid='true']) {
-    border-color: var(--brand-field-error);
-  }
-
   :where(.fmc-input:disabled) {
     background: var(--brand-field-disabled-bg);
     cursor: not-allowed;
@@ -390,10 +388,6 @@
     outline-offset: 2px;
     border-color: var(--brand-field-focus);
     box-shadow: 0 0 0 3px var(--brand-field-ring);
-  }
-
-  :where(.fmc-file-input[aria-invalid='true'] + .fmc-file-button) {
-    border-color: var(--brand-field-error);
   }
 
   :where(.fmc-file-input:disabled + .fmc-file-button) {
@@ -613,5 +607,107 @@
     background: none;
     border: 0;
     cursor: pointer;
+  }
+
+  /* Field in error (U34): 2 px border and label in the error colour. These rules stay last, so they
+     win over focus, read-only and the attached button; the focus ring is a shadow and stays. The
+     extra pixel comes out of the padding, so nothing moves; a real border (not an inset shadow)
+     also survives forced colours */
+  :where(.fmc-field-invalid .fmc-field-label) {
+    color: var(--brand-field-error);
+  }
+
+  :where(.fmc-input[aria-invalid='true']) {
+    padding: calc(0.5rem - 1px) calc(0.75rem - 1px);
+    border-width: 2px;
+    border-color: var(--brand-field-error);
+  }
+
+  /* Password: the outline goes around the button too; the shared side is the input's border */
+  :where(.fmc-input-group .fmc-input[aria-invalid='true'] + .fmc-input-addon) {
+    padding-inline-end: calc(0.75rem - 1px);
+    border-width: 2px;
+    border-inline-start-width: 0;
+    border-color: var(--brand-field-error);
+  }
+
+  :where(.fmc-file-input[aria-invalid='true'] + .fmc-file-button) {
+    padding: calc(0.5rem - 1px) calc(1rem - 1px);
+    border-width: 2px;
+    border-color: var(--brand-field-error);
+  }
+
+  /* A native checkbox draws no border: an outline, which takes no room */
+  :where(.fmc-checkbox[aria-invalid='true']) {
+    outline: 2px solid var(--brand-field-error);
+    outline-offset: 1px;
+  }
+
+  /* Outside the 3 px focus ring, not over it */
+  :where(.fmc-checkbox[aria-invalid='true']:focus-visible) {
+    outline-offset: 3px;
+  }
+
+  @media (forced-colors: active) {
+    :where(.fmc-checkbox[aria-invalid='true']:focus-visible) {
+      outline-color: Highlight;
+    }
+  }
+
+  /* Public grid of twelve columns (U37), shared with the metadata form (.fmc-meta-*):
+       <div class="fmc-grid"><fmc-text-field class="fmc-col" style="--fmc-span: 4" /></div>
+     The columns follow the width of the grid, not of the screen (container query) */
+  :where(.fmc-grid, .fmc-meta-grid) {
+    /* A column with no --fmc-span takes the default, even inside a column that has one */
+    --fmc-span: initial;
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    align-items: start;
+    gap: 1rem 1.125rem;
+    /* A container has no width of its own: it takes the one around it */
+    container: fmc-grid / inline-size;
+    width: 100%;
+    min-width: 0;
+  }
+
+  :where(.fmc-col, .fmc-meta-cell) {
+    grid-column: span var(--fmc-span, 6);
+    min-width: 0;
+  }
+
+  /* An amount shows 0.000,00 in full: three columns are at least 9rem down to the one column
+     threshold, and a row without room sends it to the next one. min-width makes it wrap in a
+     flex row too */
+  :where(.fmc-col-amount) {
+    grid-column: span max(3, var(--fmc-span, 6));
+    min-width: min(100%, 9rem);
+  }
+
+  @container fmc-grid (max-width: 40rem) {
+    :where(.fmc-col, .fmc-meta-cell) {
+      grid-column: 1 / -1;
+    }
+  }
+
+  /* A checkbox beside fields (U38) lines up with the controls, not with the labels: an empty line
+     as tall as a label, then the box centred on the height of a control. Help and error come
+     after, so they move nothing. On one column there is nothing to line up with */
+  @container fmc-grid (width > 40rem) {
+    :where(.fmc-col-check)::before {
+      content: '\a0';
+      display: block;
+      margin-bottom: 0.25rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    :where(.fmc-col-check .fmc-field-check) {
+      align-items: center;
+      min-height: 2.75rem;
+    }
+
+    :where(.fmc-col-check .fmc-checkbox) {
+      margin-top: 0;
+    }
   }
 }

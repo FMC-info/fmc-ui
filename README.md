@@ -183,6 +183,35 @@ Token che il progetto deve definire: `--brand-field-text`, `--brand-field-bg`, `
 
 I campi non usano i componenti di DaisyUI: il loro aspetto viene tutto da `form.css`. Un progetto può quindi spegnere `checkbox`, `select` e `textarea` di DaisyUI (fmcinfo lo fa: i nomi dei tipi di campo nel template del form generato facevano generare a Tailwind il CSS di quei componenti). **Finché un progetto li tiene spenti, i campi di `@fmc/ui/form` non devono usare le classi `checkbox`, `select` e `textarea` di DaisyUI**: resterebbero senza stile.
 
+### Campo in errore
+
+Un campo che mostra un errore ha la classe `fmc-field-invalid` sulla sua cornice (`fmc-field-frame`; l'host per gruppo di caselle e orari di apertura, che contano anche gli errori dei giorni). `form.css` ne fa un bordo di 2 px senza spostare il layout (pulsante della password e del file compresi; la casella ha un contorno) e l'etichetta nel colore `--brand-field-error`; l'asterisco resta del suo colore e l'anello del focus resta visibile. Le pagine non lo ridisegnano; un controllo scritto a mano prende il bordo con `class="fmc-input"` e `aria-invalid="true"`.
+
+### Griglia a 12 colonne
+
+Con `form.css`, anche senza il form dei metadati:
+
+| Classe           | Cosa fa                                                                                                |
+| ---------------- | ------------------------------------------------------------------------------------------------------ |
+| `fmc-grid`       | 12 colonne; sotto i 40rem di larghezza della griglia (non dello schermo) una colonna sola              |
+| `fmc-col`        | occupa `--fmc-span` colonne (1-12, default 6); figlia di `fmc-grid`                                    |
+| `fmc-col-amount` | con `fmc-col`, per un importo: almeno 3 colonne, così `0.000,00` si vede per intero                    |
+| `fmc-col-check`  | con `fmc-col`, per una casella accanto a dei campi: allineata ai controlli. Solo se non è a riga piena |
+
+```html
+<div class="fmc-grid">
+  <fmc-text-field class="fmc-col" style="--fmc-span: 5" label="Voce" formControlName="item" />
+  <div class="fmc-col fmc-col-amount" style="--fmc-span: 3">
+    <fmc-number-field label="Importo" formControlName="amount" />
+  </div>
+  <div class="fmc-col fmc-col-check" style="--fmc-span: 4">
+    <fmc-checkbox-field label="Rinnovo automatico" formControlName="renews" />
+  </div>
+</div>
+```
+
+Le righe ripetute di una scheda (voci, contatti, avvisi) usano una `fmc-grid` per riga con le stesse colonne: restano allineate ai campi sopra. La griglia è un container: in una riga flex o in un contenitore che si stringe sul contenuto le serve una larghezza propria (prende il 100 % di quella che trova).
+
 ## Form dai metadati (`@fmc/ui/meta-form`)
 
 Il form generato dai metadati `OPTIONS` di DRF (U04): segue il modello Django e non si riscrive nel frontend. Etichette, obbligatorietà, scelte, limiti, segnaposto e tooltip vengono dal backend (metadati di fmc-django); ogni campo è un componente di `@fmc/ui/form`. Nessuna peer nuova.
@@ -210,7 +239,8 @@ Il form generato dai metadati `OPTIONS` di DRF (U04): segue il modello Django e 
 - **Conferma `409`**: `fmc-confirm-dialog` (focus su «Cancel») con il `detail` e il modello `fmcConflicts`; alla conferma si rimanda lo stesso corpo con `confirm: true` (`'true'` in `FormData`). fmc-django dà solo il `409` `confirm_required` con `detail`: leggere `confirm`, saltare il controllo e mettere `conflicts` nella risposta lo fa il backend del progetto.
 - **Segreti** in sola scrittura (`<campo>_set` nel record) e campi password: mai precompilati, vuoti non partono. **File e immagini**: limiti e formati dai metadati, ritaglio con `aspect_ratio`, `clearable`; JSON, o `FormData` solo se c'è un file (D13). In `FormData` una selezione multipla svuotata non scrive nessuna chiave e DRF su un PATCH la lascia invariata: per svuotarla insieme a un file serve un secondo PATCH in JSON. **Orari** con `@defer`. Select a cascata con caricamento fallito: il valore resta, con un avviso sotto il campo.
 - **Invio** protetto dal doppio clic; `hideActions` e `submit()` per chi tiene i pulsanti fuori; `dirtyChange` per `fmc-form-dialog` (U05). `cells`, `dependencies` e `lockedFields` costanti o signal: se cambiano a form aperto il form si ricostruisce.
-- **Funzioni pure** (provate senza DOM): `fmcBuildFields`, `fmcSections`, `fmcEnabledFields`, `fmcBuildBody`, `fmcSplitServerErrors`, `fmcAddressFill`. Testi: `FMC_META_FORM_TEXTS`. Foglio: `@fmc/ui/styles/meta-form.css`, con `@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-meta-form.mjs';`.
+- **Griglia**: la stessa di `fmc-grid` (vedi «Griglia a 12 colonne»; le classi `fmc-meta-grid` e `fmc-meta-cell` restano), quindi una colonna sola quando la griglia, non lo schermo, è più stretta di 40rem (anche in una finestra stretta). Un campo `decimal` è una cella `fmc-col-amount` (almeno 3 colonne); una casella con `span` minore di 12 è una cella `fmc-col-check`.
+- **Funzioni pure** (provate senza DOM): `fmcBuildFields`, `fmcSections`, `fmcEnabledFields`, `fmcBuildBody`, `fmcSplitServerErrors`, `fmcAddressFill`. Testi: `FMC_META_FORM_TEXTS`. Foglio: `@fmc/ui/styles/meta-form.css`, dopo `form.css` (che ha la griglia), con `@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-meta-form.mjs';`.
 
 Eccezioni per nome di campo (`cells`) e select a cascata (`dependencies`):
 
