@@ -374,6 +374,10 @@
           formControlName="requiredDefault"
         />
       </div>
+      <div>
+        <p class="fmc-catalog-state">Very long option (whole in the list)</p>
+        <fmc-select-field label="Service" [options]="longOptions" formControlName="longLabel" />
+      </div>
     </div>
 
     <h3>Date modes</h3>
@@ -887,6 +891,7 @@
         (cancelled)="ignore()"
       >
         <fmc-text-field label="Company name" [ngModel]="'Alpha S.r.l.'" required />
+        <fmc-select-field label="Service" [options]="longOptions" [ngModel]="1" />
         <div fmcDialogActions>
           <button type="button" class="btn btn-outline btn-sm">Cancel</button>
           <button type="button" class="btn btn-primary btn-sm">

@@ -1,7 +1,8 @@
 import { FmcCrudPage, type FmcCrudConfig } from '@fmc/ui/crud';
 import type { FmcFormMetadata } from '@fmc/ui/meta-form';
+import { chooseOption, optionLabels } from '@fmc/ui/testing';
 import type { Scenario, ScenarioContext } from '../scenario';
-import { captureDownloads, choose, must, mustAll, typeInto } from './helpers';
+import { captureDownloads, must, mustAll, typeInto } from './helpers';
 
 interface Row {
   id: number;
@@ -114,7 +115,11 @@ const crudPage: Scenario = {
     await api.list(ROWS, 600);
     await ctx.check('the list: filters with «Reset» off, rows, actions, paginator');
 
-    choose(must<HTMLSelectElement>(root, '.fmc-crud-filters select'), '0');
+    const filter = must(root, '.fmc-crud-filters [role="combobox"]');
+    filter.click();
+    await ctx.check('the list of a filter is open');
+    // The first choice after the empty entry
+    chooseOption(filter, optionLabels(filter)[1]);
     await ctx.settle();
     await api.list(ROWS, 600);
     await ctx.check('a filter is set: «Reset» is on');

@@ -9,6 +9,7 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { FmcToastService } from '@fmc/ui/feedback';
 import { FmcConflicts, FmcFormSection, type FmcFormMetadata } from '@fmc/ui/meta-form';
 import { FmcCell, FmcRowDetail, type FmcRowActionEvent } from '@fmc/ui/table';
+import { chooseOption, optionLabels } from '@fmc/ui/testing';
 import { FmcCrudPage } from './crud-page';
 import type { FmcCrudConfig } from './crud-types';
 
@@ -182,7 +183,12 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
     element.click();
     await settle();
   };
-  const choose = async (select: HTMLSelectElement, value: string) => {
+  const choose = async (select: HTMLElement, label: string) => {
+    chooseOption(select, label);
+    await settle();
+  };
+  // The paginator keeps the native select
+  const chooseSize = async (select: HTMLSelectElement, value: string) => {
     select.value = value;
     select.dispatchEvent(new Event('change', { bubbles: true }));
     await settle();
@@ -192,7 +198,7 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
     input.dispatchEvent(new Event('input', { bubbles: true }));
     await settle();
   };
-  const statusSelect = () => q<HTMLSelectElement>('.fmc-crud-filters select');
+  const statusSelect = () => q<HTMLButtonElement>('.fmc-crud-filters [role="combobox"]');
   const searchInput = () => q<HTMLInputElement>('.fmc-crud-filters input');
   const toasts = () =>
     TestBed.inject(FmcToastService)
@@ -245,7 +251,7 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       await settle();
       expect(bodyRows()).toHaveLength(2);
       // il filtro parte già scelto
-      expect(statusSelect().selectedOptions[0].textContent?.trim()).toBe('Active');
+      expect(statusSelect().textContent?.trim()).toBe('Active');
     });
 
     it('has a heading, the subtitle and the new button, and names the table after the title', async () => {
@@ -317,11 +323,11 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
 
     it('drops the answer of a request that was overtaken (A18)', async () => {
       await open();
-      await choose(statusSelect(), '1');
+      await choose(statusSelect(), 'Closed');
       // La richiesta nuova sostituisce la vecchia: nel frattempo non ce n'è una sola in volo
       const slow = listRequest();
       expect(param(slow, 'status')).toBe('C');
-      await choose(statusSelect(), '0');
+      await choose(statusSelect(), 'Active');
       expect(slow.cancelled).toBe(true);
       const fast = listRequest();
       expect(param(fast, 'status')).toBe('A');
@@ -333,7 +339,7 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
 
     it('reloads on demand with the same filters', async () => {
       await open();
-      await choose(statusSelect(), '1');
+      await choose(statusSelect(), 'Closed');
       await answer([row(2, 'Bianchi', 'C')]);
       const page = fixture.debugElement.children[0].componentInstance as FmcCrudPage<Row>;
       page.reload();
@@ -368,7 +374,7 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       expect(param(third, 'page')).toBe('3');
       third.flush({ count: 60, results: ROWS });
       await settle();
-      await choose(statusSelect(), '1');
+      await choose(statusSelect(), 'Closed');
       const request = listRequest();
       expect(param(request, 'page')).toBe('1');
       expect(param(request, 'status')).toBe('C');
@@ -380,7 +386,7 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       await open(ROWS, 60);
       await click(button('Page 2'));
       await answer(ROWS, 60);
-      await choose(q<HTMLSelectElement>('fmc-paginator select'), '50');
+      await chooseSize(q<HTMLSelectElement>('fmc-paginator select'), '50');
       const request = listRequest();
       expect(param(request, 'page')).toBe('1');
       expect(param(request, 'page_size')).toBe('50');
@@ -460,17 +466,13 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       await answer();
       expect(searchInput().getAttribute('placeholder')).toBe('e.g. Ros*');
       const select = statusSelect();
-      expect([...select.options].map((o) => o.textContent?.trim())).toEqual([
-        'Anyone',
-        'Alfa',
-        'Beta',
-      ]);
+      expect(optionLabels(select)).toEqual(['Anyone', 'Alfa', 'Beta']);
       expect(qa('.fmc-crud-filters input[type="date"]')).toHaveLength(1);
       expect(qa('.fmc-crud-filters input[type="datetime-local"]')).toHaveLength(2);
       const labels = qa('.fmc-crud-filters .fmc-field-label').map((l) => l.textContent?.trim());
       expect(labels).toContain('When (from)');
       expect(labels).toContain('When (to)');
-      await choose(select, '1');
+      await choose(select, 'Beta');
       const request = listRequest();
       expect(param(request, 'admin')).toBe('6');
       request.flush({ count: 0, results: [] });
@@ -553,7 +555,7 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       await answer();
       // I filtri di partenza non sono «filtri da togliere»
       expect(resetButton().disabled).toBe(true);
-      await choose(statusSelect(), '1');
+      await choose(statusSelect(), 'Closed');
       await answer();
       expect(resetButton().disabled).toBe(false);
       expect(q('.fmc-crud-reset').hasAttribute('data-tip')).toBe(false);
@@ -565,7 +567,7 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       expect(param(request, 'page')).toBe('1');
       request.flush({ count: 2, results: ROWS });
       await settle();
-      expect(statusSelect().selectedOptions[0].textContent?.trim()).toBe('Active');
+      expect(statusSelect().textContent?.trim()).toBe('Active');
       expect(resetButton().disabled).toBe(true);
     });
 

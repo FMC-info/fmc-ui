@@ -11,6 +11,7 @@ import { FMC_LOGIN_FIELD } from '@fmc/ui/auth';
 import { FmcCrudPage } from '@fmc/ui/crud';
 import { FmcToastService } from '@fmc/ui/feedback';
 import { FmcMetaForm, type FmcFormMetadata } from '@fmc/ui/meta-form';
+import { chooseOption, optionLabels } from '@fmc/ui/testing';
 import { FMC_USERS_TEXTS } from '@fmc/ui/texts';
 import { FmcTemporaryPassword } from './temporary-password';
 import { browserTraces, holdsSecret, MARKED_USERS_TEXTS } from './test-texts';
@@ -209,23 +210,18 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
     element.click();
     await settle();
   };
-  const choose = async (select: HTMLSelectElement, value: string) => {
-    select.value = value;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
-    await settle();
-  };
   const typeInto = async (input: HTMLInputElement, value: string) => {
     input.value = value;
     input.dispatchEvent(new Event('input', { bubbles: true }));
     await settle();
   };
-  /** Picks a select option by its text: the option value is its position. */
-  const pick = async (select: HTMLSelectElement, label: string) => {
-    const option = qa<HTMLOptionElement>('option', select).find((o) => text(o) === label)!;
-    await choose(select, option.value);
+  /** Picks a select option by its text. */
+  const pick = async (select: HTMLElement, label: string) => {
+    chooseOption(select, label);
+    await settle();
   };
-  const statusSelect = () => qa<HTMLSelectElement>('.fmc-crud-filters select')[0];
-  const emailSelect = () => qa<HTMLSelectElement>('.fmc-crud-filters select')[1];
+  const statusSelect = () => qa('.fmc-crud-filters [role="combobox"]')[0];
+  const emailSelect = () => qa('.fmc-crud-filters [role="combobox"]')[1];
   const newButton = () => q<HTMLButtonElement>('.fmc-crud-new');
 
   const openDialogs = () => qa<HTMLDialogElement>('dialog[open]');
@@ -526,23 +522,15 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       await open();
       const search = q<HTMLInputElement>('.fmc-crud-filters input[type="search"]');
       expect(search.getAttribute('placeholder')).toBe('«searchPlaceholder»');
-      const selects = qa<HTMLSelectElement>('.fmc-crud-filters select');
+      const selects = qa('.fmc-crud-filters [role="combobox"]');
       expect(selects).toHaveLength(2);
-      expect(qa('option', selects[0]).map((o) => text(o))).toEqual([
-        '«statusAny»',
-        '«active»',
-        '«disabled»',
-      ]);
-      expect(qa('option', selects[1]).map((o) => text(o))).toEqual([
-        '«emailAny»',
-        '«emailWithout»',
-        '«emailWith»',
-      ]);
+      expect(optionLabels(selects[0])).toEqual(['«statusAny»', '«active»', '«disabled»']);
+      expect(optionLabels(selects[1])).toEqual(['«emailAny»', '«emailWithout»', '«emailWith»']);
     });
 
     it('has no filter for the email when the email is the access field', async () => {
       await open({ login: 'email' });
-      expect(qa('.fmc-crud-filters select')).toHaveLength(1);
+      expect(qa('.fmc-crud-filters [role="combobox"]')).toHaveLength(1);
     });
 
     it('asks only the active ones with 1 and only the disabled with 0', async () => {
@@ -585,14 +573,14 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
 
     it('takes a filter away with false', async () => {
       await open({ config: { searchKey: false, activeKey: false, withoutEmailKey: false } });
-      expect(qa('.fmc-crud-filters input, .fmc-crud-filters select')).toHaveLength(0);
+      expect(qa('.fmc-crud-filters input, .fmc-crud-filters [role="combobox"]')).toHaveLength(0);
     });
 
     it('puts the filters of the project after the standard ones', async () => {
       await open({
         config: { filters: [{ key: 'company', label: 'Company', type: 'text' }] },
       });
-      expect(qa('.fmc-crud-filters input, .fmc-crud-filters select')).toHaveLength(4);
+      expect(qa('.fmc-crud-filters input, .fmc-crud-filters [role="combobox"]')).toHaveLength(4);
       const labels = qa('.fmc-crud-filters .fmc-field-label').map((label) => text(label));
       expect(labels.at(-1)).toContain('Company');
       expect(labels.slice(0, -1).join(' ')).not.toContain('Company');
@@ -1699,7 +1687,10 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       await settle();
       await drainLists();
       // While the dialog is open the list changes (a filter) and the row is gone
+      const inDialog = document.activeElement as HTMLElement;
       await pick(statusSelect(), '«disabled»');
+      // The choice took the focus: jsdom does not make the page behind a modal dialog inert
+      inDialog.focus();
       await answerList([BIANCHI]);
       expect(trigger.isConnected).toBe(false);
       await click(passwordButton('«close»'));

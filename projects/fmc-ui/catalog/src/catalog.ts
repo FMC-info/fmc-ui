@@ -271,6 +271,17 @@ export class FmcCatalog {
     { value: 3, label: 'Third choice' },
   ];
 
+  /** An option far longer than its field: cut in the closed field, whole in the list (U39). */
+  protected readonly longOptions = [
+    ...this.options,
+    {
+      value: 4,
+      label:
+        'Ordinary and extraordinary maintenance of the heating, ventilation and air ' +
+        'conditioning plants, with the air handling units and the chillers on the roof',
+    },
+  ];
+
   protected readonly rows = [
     { name: 'Alpha S.r.l.', city: 'Milano', status: 'Active', hours: 12.5 },
     { name: 'Beta S.p.A.', city: 'Monza', status: 'Suspended', hours: 3 },
@@ -332,6 +343,7 @@ export class FmcCatalog {
     noDefault: new FormControl<number | null>(null),
     optionalDefault: new FormControl<number | null>(2),
     requiredDefault: new FormControl<number | null>(2),
+    longLabel: new FormControl<number | null>(4),
     hoursEmpty: new FormControl<FmcWeeklyHours | null>(null),
     hoursFilled: new FormControl<FmcWeeklyHours | null>(
       hoursWeek({

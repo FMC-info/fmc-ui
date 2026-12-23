@@ -14,7 +14,11 @@
  *   errore con bordo e testo (mai solo il colore: c'è anche l'icona), sola lettura riconoscibile.
  * - Grid of twelve columns for the fields of a card: fmc-grid, fmc-col, fmc-col-amount and
  *   fmc-col-check (at the end of the sheet).
+ * - The list of the select and of the search fields is a floating panel (@fmc/ui/tooltip): its
+ *   sheet comes with this one.
  */
+
+@import './tooltip.css';
 
 @layer components {
   :where(.fmc-field, .fmc-field-stack) {
@@ -211,7 +215,8 @@
     opacity: 0.75;
   }
 
-  :where(.fmc-input:read-only:not(:disabled, select)) {
+  /* Not for the select: a button is always :read-only */
+  :where(.fmc-input:read-only:not(:disabled, select, button)) {
     border-style: dashed;
     border-color: var(--brand-field-readonly-border);
   }
@@ -412,34 +417,121 @@
     overflow-wrap: anywhere;
   }
 
-  /* Campi con ricerca (fmc-autocomplete-field, fmc-address-field): il campo è un .fmc-input e
-     l'elenco un riquadro sotto di lui, sopra il resto della pagina. Larghezza = quella del campo,
-     mai oltre: a 390 px niente scorrimento orizzontale, le righe lunghe vanno a capo. L'elenco
-     scorre da sé oltre i 18rem (o metà schermo), così non allunga la pagina né una finestra. */
-  :where(fmc-combobox-popup) {
-    display: contents;
-  }
-
-  :where(.fmc-combobox) {
+  /* Select (U39): a button that looks like a field. The arrow has its own room, so the value never
+     goes under it; a long value is cut here only, the list shows it whole */
+  :where(.fmc-select, .fmc-combobox) {
     position: relative;
     min-width: 0;
   }
 
-  :where(.fmc-combobox-popup) {
-    position: absolute;
-    inset-inline: 0;
-    top: calc(100% + 4px);
-    z-index: 30;
-    box-sizing: border-box;
-    max-height: min(18rem, 50vh);
-    overflow-x: hidden;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    color: var(--brand-field-text);
-    background: var(--brand-field-bg);
-    border: 1px solid var(--brand-field-border);
-    border-radius: var(--brand-field-radius);
-    box-shadow: 0 6px 16px color-mix(in srgb, var(--brand-dark) 18%, transparent);
+  :where(.fmc-select-button) {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    text-align: start;
+  }
+
+  :where(.fmc-select-button:not(:disabled)) {
+    cursor: pointer;
+  }
+
+  :where(.fmc-select-button[aria-expanded='true']) {
+    border-color: var(--brand-field-focus);
+  }
+
+  :where(.fmc-select-value) {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :where(.fmc-select-placeholder) {
+    color: var(--brand-field-placeholder);
+  }
+
+  :where(.fmc-select-arrow) {
+    flex: none;
+    font-size: 0.85em;
+    color: var(--brand-field-placeholder);
+  }
+
+  /* The panels of the select and of the search fields: as long as 18rem or the room there is, then
+     they scroll. The class of the floating panel is in the selector so that the sheet of the panel,
+     imported a second time by the project, does not undo these two rules */
+  :where(.fmc-select-panel, .fmc-combobox-popup).fmc-floating-panel {
+    max-height: min(18rem, var(--fmc-floating-max-height, 50vh));
+    overflow: hidden auto;
+  }
+
+  /* A long option wraps at 40rem; a wider field still wins (its width is the panel's min-width) */
+  :where(.fmc-select-panel).fmc-floating-panel {
+    max-width: min(40rem, var(--fmc-floating-max-width, calc(100vw - 16px)));
+  }
+
+  /* Without the Popover API the panel is as wide as the field */
+  :where(.fmc-select-panel).fmc-floating-fallback {
+    width: 100%;
+  }
+
+  :where(.fmc-select-list) {
+    margin: 0;
+    padding: 0.25rem 0;
+    list-style: none;
+  }
+
+  /* Active row (keyboard): background and bar. Chosen row: tick and weight. Never colour alone */
+  :where(.fmc-select-option) {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.75rem;
+    line-height: 1.4;
+    cursor: pointer;
+    border-inline-start: 3px solid transparent;
+  }
+
+  :where(.fmc-select-label) {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  :where(.fmc-select-check) {
+    flex: none;
+    color: var(--brand-field-focus);
+    visibility: hidden;
+  }
+
+  :where(.fmc-select-option[aria-selected='true']:not(.fmc-select-placeholder)) {
+    font-weight: 600;
+  }
+
+  :where(.fmc-select-option[aria-selected='true'] .fmc-select-check) {
+    visibility: visible;
+  }
+
+  :where(.fmc-select-option:not([aria-disabled='true']):hover) {
+    background: color-mix(in srgb, var(--brand-field-focus) 6%, var(--brand-field-bg));
+  }
+
+  :where(.fmc-select-option.fmc-select-active) {
+    background: color-mix(in srgb, var(--brand-field-focus) 12%, var(--brand-field-bg));
+    border-inline-start-color: var(--brand-field-focus);
+  }
+
+  :where(.fmc-select-option[aria-disabled='true']) {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  /* Campi con ricerca (fmc-autocomplete-field, fmc-address-field): il campo è un .fmc-input e
+     l'elenco un pannello flottante accanto a lui, mai tagliato da finestre o contenitori che
+     scorrono. Larghezza = quella del campo: le righe lunghe vanno a capo. */
+  :where(fmc-combobox-popup) {
+    display: contents;
   }
 
   :where(.fmc-combobox-list) {
@@ -453,7 +545,7 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    min-height: 2.25rem;
+    min-height: 2.75rem;
     padding: 0.4rem 0.75rem;
     overflow-wrap: anywhere;
     cursor: pointer;
@@ -499,18 +591,20 @@
     white-space: nowrap;
   }
 
-  /* Telefono e touch: righe alte 44 px (WCAG 2.5.5) */
-  @media (pointer: coarse), (max-width: 640px) {
-    :where(.fmc-combobox-option) {
-      min-height: 2.75rem;
-    }
-  }
-
   /* Colori forzati: la riga attiva si riconosce dal contorno */
   @media (forced-colors: active) {
-    :where(.fmc-combobox-option[aria-selected='true']) {
+    :where(.fmc-combobox-option[aria-selected='true'], .fmc-select-option.fmc-select-active) {
       outline: 2px solid Highlight;
       outline-offset: -2px;
+    }
+
+    /* A transparent border is painted here: the unused bar would show on every row */
+    :where(.fmc-select-option, .fmc-combobox-option) {
+      border-inline-start-color: Canvas;
+    }
+
+    :where(.fmc-select-check) {
+      color: CanvasText;
     }
   }
 

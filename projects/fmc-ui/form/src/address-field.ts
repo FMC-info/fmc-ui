@@ -111,6 +111,7 @@ const NONE: Result = { items: [], unavailable: false, searched: false };
         />
         <fmc-combobox-popup
           icon
+          [anchor]="control"
           [fieldId]="fieldId()"
           [listId]="listId()"
           [label]="label()"

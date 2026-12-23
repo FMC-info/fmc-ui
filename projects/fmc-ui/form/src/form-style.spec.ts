@@ -57,7 +57,7 @@ describe('form.css', () => {
 
     it('wins over the rules of focus, read-only and of the attached button', () => {
       expect(position(INPUT)).toBeGreaterThan(
-        position(':where(.fmc-input:read-only:not(:disabled, select))'),
+        position(':where(.fmc-input:read-only:not(:disabled, select, button))'),
       );
       expect(position(INPUT)).toBeGreaterThan(
         position(':where(.fmc-input:focus-visible, .fmc-checkbox:focus-visible)'),

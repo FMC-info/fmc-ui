@@ -8,6 +8,7 @@ import { ChangeDetectionStrategy, Component, signal, viewChild } from '@angular/
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { FmcAddressField, FmcFileField, type FmcAddressSuggestion } from '@fmc/ui/form';
+import { chooseOption, optionLabels } from '@fmc/ui/testing';
 import { of } from 'rxjs';
 import { FmcMetaForm } from './meta-form';
 import { FmcConflicts, FmcFormSection } from './meta-templates';
@@ -297,6 +298,7 @@ describe('FmcMetaForm', () => {
       expect(control('day').type).toBe('date');
       expect(control('at').type).toBe('datetime-local');
       expect(control('opens').type).toBe('time');
+      // The year mode of the date field is still a native select
       expect((control('year') as unknown as HTMLSelectElement).tagName).toBe('SELECT');
       expect(control('active').type).toBe('checkbox');
       expect(control('active').checked).toBe(true);
@@ -361,6 +363,17 @@ describe('FmcMetaForm', () => {
       await create((h) => h.focusFirst.set(true));
       await answerOptions(META);
       expect(document.activeElement).toBe(control('name'));
+    });
+
+    it('puts the focus on a first field that is a select, not on the next input', async () => {
+      await create((h) => h.focusFirst.set(true));
+      await answerOptions(
+        actions({
+          kind: { type: 'choice', label: 'Kind', choices: [{ value: 1, display_name: 'One' }] },
+          name: { type: 'string', label: 'Name', max_length: 50 },
+        }),
+      );
+      expect(document.activeElement).toBe(control('kind'));
     });
   });
 
@@ -1118,11 +1131,7 @@ describe('FmcMetaForm', () => {
       await create((h) => h.cells.set({ vat: { enableWhen: { field: 'kind', equals: 2 } } }));
       await answerOptions(kind);
       expect(control('vat').disabled).toBe(true);
-      const select = control('kind') as unknown as HTMLSelectElement;
-      select.selectedIndex = [...select.options].findIndex(
-        (o) => o.textContent!.trim() === 'Company',
-      );
-      select.dispatchEvent(new Event('change'));
+      chooseOption(control('kind'), 'Company');
       await settle();
       expect(control('vat').disabled).toBe(false);
     });
@@ -1156,9 +1165,10 @@ describe('FmcMetaForm', () => {
         h.record.set({ id: 1, team: { id: 8 }, tags: [2] });
       });
       await answerOptions(fk, 'api/clients/1/');
-      const select = control('team_id') as unknown as HTMLSelectElement;
-      expect(select.tagName).toBe('SELECT');
-      expect(select.options[select.selectedIndex].textContent!.trim()).toBe('Red');
+      const select = control('team_id');
+      expect(select.tagName).toBe('BUTTON');
+      expect(select.getAttribute('aria-haspopup')).toBe('listbox');
+      expect(select.textContent!.trim()).toBe('Red');
       await submit();
       const req = http.expectOne({ method: 'PATCH', url: 'api/clients/1/' });
       expect(req.request.body).toEqual({ team_id: 8, tags: [2] });
@@ -1192,10 +1202,8 @@ describe('FmcMetaForm', () => {
         }),
       );
       await answerOptions(actions({ port: { type: 'integer', label: 'Port' } }));
-      const select = control('port') as unknown as HTMLSelectElement;
-      expect(select.tagName).toBe('SELECT');
-      select.selectedIndex = [...select.options].findIndex((o) => o.textContent!.includes('587'));
-      select.dispatchEvent(new Event('change'));
+      expect(control('port').getAttribute('aria-haspopup')).toBe('listbox');
+      chooseOption(control('port'), /587/);
       await settle();
       await submit();
       const req = http.expectOne({ method: 'POST', url: 'api/clients/' });
@@ -1311,15 +1319,10 @@ describe('FmcMetaForm', () => {
     };
 
     const choose = async (name: string, label: string) => {
-      const select = control(name) as unknown as HTMLSelectElement;
-      select.selectedIndex = [...select.options].findIndex((o) => o.textContent!.trim() === label);
-      select.dispatchEvent(new Event('change'));
+      chooseOption(control(name), label);
       await settle();
     };
-    const texts = (name: string) =>
-      [...(control(name) as unknown as HTMLSelectElement).options].map((o) =>
-        o.textContent!.trim(),
-      );
+    const texts = (name: string) => optionLabels(control(name));
 
     it('waits for the driver, loads the choices when it changes and drops the cancelled request (A18)', async () => {
       await create((h) => h.dependencies.set([dependency]));
@@ -1362,7 +1365,7 @@ describe('FmcMetaForm', () => {
         .expectOne((r) => r.url === 'api/contracts/' && r.params.get('company') === '1')
         .flush({ count: 1, results: [{ id: 9, name: 'Contract A1' }] });
       await settle();
-      expect((control('contract_id') as unknown as HTMLSelectElement).value).not.toBe('');
+      expect(control('contract_id').textContent!.trim()).toBe('Contract A1');
       await choose('company_id', 'Beta');
       await wait(200);
       http.expectOne((r) => r.params.get('company') === '2').flush({ count: 0, results: [] });

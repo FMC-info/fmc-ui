@@ -692,8 +692,10 @@ export class FmcMetaForm {
       () => {
         const host = this.host.nativeElement;
         const free = ':not([disabled])';
+        // The select of the package is a button with the role combobox
+        const fields = `input${free}, select${free}, textarea${free}, [role="combobox"]${free}`;
         (
-          host.querySelector<HTMLElement>(`input${free}, select${free}, textarea${free}`) ??
+          host.querySelector<HTMLElement>(fields) ??
           host.querySelector<HTMLElement>(`button${free}`)
         )?.focus();
       },

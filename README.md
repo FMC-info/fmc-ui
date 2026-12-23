@@ -137,11 +137,11 @@ Da sapere:
 - `fmc-file-field limitText`: limiti di peso e formati («Massimo 5 MB»), sempre sotto il pulsante e in `aria-describedby`, qualunque lunghezza. Non vanno uniti all'aiuto: unito a un testo lungo finirebbe nel fumetto.
 - `required` mette asterisco e `aria-required`; la validazione resta del form. Una casella da spuntare per forza (consenso) vuole `Validators.requiredTrue`; se il suo testo ha un link, lo si passa come `ng-template` in `labelTemplate` (`label` resta, in testo semplice).
 - `labelHidden` nasconde l'etichetta alla vista e la lascia ai lettori di schermo: per i campi nelle righe di una tabella, dove il titolo sta in colonna. `label` resta obbligatoria. Vale per i campi con l'etichetta sopra; casella e gruppo di caselle non lo hanno.
-- La select ha una voce vuota che emette `null`. Senza `defaultValue` è «Select…» in cima (`selectPlaceholder`, o l'input `emptyLabel`). Con `defaultValue` l'opzione di default va in cima e la voce in cima sparisce; se il campo non è `required`, in fondo c'è «—» (`clearOption`) per svuotarlo. Il valore iniziale lo dà il form (di solito il default). `allowEmpty="false"` toglie ogni voce vuota quando un valore c'è sempre.
+- `fmc-select-field`: la select del pacchetto, con voci a capo e mai tagliate. Vedi «Select» qui sotto.
 - Disabilitato solo dal form (`control.disable()`), non con un attributo.
 - `fmc-date-field withTime` accetta e restituisce `YYYY-MM-DDTHH:mm` (senza secondi né fuso): un valore con il fuso va convertito prima.
 - `fmc-date-field mode`: `date` (default, controllo nativo), `year` (una select, valore numero), `year-month` (due select, mese e anno, valore `YYYY-MM`; non `input type=month`, che Firefox e Safari mostrano come testo libero) e `month` (una select, valore da 1 a 12). Mesi nella lingua della pagina (`LOCALE_ID`) con `Intl` e l'iniziale maiuscola; anni da `min` e `max` (anche `"2020"` o una data intera), altrimenti quest'anno −10…+10, dal più recente. In `year-month` con una sola parte scelta il form riceve `null` e il campo ha l'errore `incomplete`. Testi `month`, `year` e `selectPlaceholder` di `FMC_FORM_TEXTS`; funzioni `monthNames` e `yearRange`.
-- La select in sola lettura si mostra disabilitata (il controllo nativo non ha una sola lettura).
+- La select in sola lettura si mostra disabilitata, con `aria-readonly`.
 - `fmc-file-field` si vede come un pulsante tenue («Choose image», «Change file»… da `FMC_FORM_TEXTS`), che è una seconda etichetta del campo nativo: il campo resta nella pagina, fuori dalla vista ma raggiungibile da tastiera (Spazio o Invio aprono la scelta). Non accetta più un file trascinato sopra. Sotto il pulsante: nome e peso del file scelto (in `aria-describedby`) e, per ogni immagine scelta, l'anteprima, o il testo `previewUnavailable` se il browser non sa disegnarla (es. HEIC). Con `image`, prima della scelta, l'anteprima di `currentUrl`.
 - `fmc-file-field` ha come valore il `File` scelto (o `null`): un file di un tipo che non rispetta `accept` (estensioni, tipi MIME, famiglie come `image/*`; funzione `fileMatchesAccept`) o oltre `maxSize` (byte) non entra nel form, mostra subito il suo errore (`fileWrongType` con `{types}`, `fileTooLarge` con `{max}`, o gli input `wrongTypeMessage` e `tooLargeMessage`) e lascia il controllo non valido (`fileType`, `fileTooLarge`) finché non se ne sceglie un altro. La finestra del browser filtra già con `accept`, ma «Tutti i file» la salta. Con `currentUrl` mostra il file già salvato e `required` non vale più. Limiti e formati li legge il progetto dai metadati del backend. Con `aspectRatio` (e `cropMaxSize`, default 1024) l'immagine scelta passa dalla finestra di ritaglio di `@fmc/ui/crop`, se il progetto la registra: vedi la sezione «Ritaglio delle immagini».
 - `fmc-file-field clearable`: con un file salvato (`currentUrl`) compare «Remove»; premuto, il valore del controllo diventa `''` (= da togliere al salvataggio), l'anteprima sparisce, un testo lo dice e il pulsante diventa «Cancel», che rimette `null` (= invariato). Un file scelto dopo «Remove» vince; senza file salvato, con un file appena scelto, disabilitato o in sola lettura non c'è pulsante. Se `currentUrl` si svuota con la rimozione pendente, il valore torna `null` senza segnare il form come modificato. Il valore è quindi `File | '' | null`. Testi: `removeFile`, `undoRemoveFile`, `removeFileLabel`, `undoRemoveFileLabel` (`{label}`), `fileWillBeRemoved`, `fileRemovalCancelled`.
@@ -152,7 +152,28 @@ Da sapere:
 providers: [{ provide: FMC_FORM_TEXTS, useValue: FORM_TEXTS_IT }],
 ```
 
-Campi con ricerca (combobox ARIA: frecce per scorrere, **Invio sceglie senza inviare il form**, **Esc chiude l'elenco** e dentro una finestra non la chiude; il secondo Esc è della finestra):
+### Select
+
+`fmc-select-field` non è la `<select>` del browser, che non manda a capo le voci, ma il modello ARIA «select-only combobox», uguale su telefono e computer.
+
+```html
+<fmc-select-field
+  label="Servizio"
+  formControlName="service"
+  [options]="services"
+  [defaultValue]="1"
+/>
+```
+
+- **Valore**: quello dell'opzione (`FmcOption`: `value`, `label`, `disabled`), col suo tipo. La voce vuota emette `null`. Senza `defaultValue` è «Select…» in cima (`selectPlaceholder`, o l'input `emptyLabel`). Con `defaultValue` l'opzione di default va in cima e la voce in cima sparisce; se il campo non è `required`, in fondo c'è «—» (`clearOption`) per svuotarlo. Il valore iniziale lo dà il form (di solito il default). `allowEmpty="false"` toglie ogni voce vuota quando un valore c'è sempre. Un valore che non è fra le opzioni lascia il campo vuoto; si aggiorna quando le opzioni arrivano.
+- **Elenco**: pannello flottante, mai tagliato da finestre o contenitori che scorrono, largo almeno quanto il campo e fino a 40rem (mai oltre i bordi della finestra), voci a capo e alte almeno 44 px, spunta sulla voce scelta. Nel campo chiuso un valore lungo finisce con i puntini (solo lì). Si chiude con un clic fuori, uscendo col focus, se il campo si disabilita, va in sola lettura o si scorre fuori vista.
+- **Tastiera** (ARIA APG): a elenco chiuso giù, su, Invio e Spazio lo aprono, Home e Fine lo aprono sulla prima e sull'ultima voce. A elenco aperto frecce, Home, Fine, PagSu e PagGiù (di 10); Invio, Spazio e Alt+su scelgono; Tab sceglie e passa oltre; Esc chiude senza cambiare e **non chiude la finestra** intorno. Le lettere cercano la voce (più lettere entro 500 ms, la stessa lettera ripetuta passa alla successiva, senza accenti né maiuscole), anche a elenco chiuso. Le voci disabilitate si saltano.
+- **Nel DOM** non c'è più `<select>`: un `button role="combobox"` con classi `fmc-input fmc-select-button` (l'id è `fieldId`, il nome è l'etichetta, il valore letto è il suo testo) e, solo ad elenco aperto, un `ul role="listbox"` di `li role="option"` (`aria-selected` = voce scelta). Con `name` c'è un `input type="hidden"` con il valore. Un CSS o un test del progetto che cerca `select` va cambiato: nei test `chooseOption` di `@fmc/ui/testing`.
+- **CSS**: classi `fmc-select*` in `form.css`, che importa da sé `tooltip.css`.
+
+### Campi con ricerca
+
+Combobox ARIA: frecce per scorrere, **Invio sceglie senza inviare il form**, **Esc chiude l'elenco** e dentro una finestra non la chiude; il secondo Esc è della finestra.
 
 - `fmc-autocomplete-field`: chiave esterna con ricerca al posto della tendina (UI63). `[options]` come la select (`FmcOption`), `[maxRows]` (default 10). Filtra in locale senza accenti né maiuscole; il valore è quello dell'opzione, col suo tipo. Scrivere non cambia il valore: si sceglie con clic o Invio, o uscendo con un testo identico a un'opzione. Un altro testo all'uscita dà l'errore `autocompleteNoMatch` e il valore non cambia; svuotare il testo mette il valore a `null`.
 - `fmc-address-field`: campo «via» con suggerimenti di indirizzo (UI62, I07). Non dipende da `HttpClient`: `[suggest]` è una funzione del progetto, `(q) => Observable<FmcAddressSuggestion[]>`, che chiama l'endpoint dove gira `suggest()` di fmc-django. `(picked)` emette il suggerimento scelto (`label`, `street`, `street_number`, `city`, `postal_code`, `province_name`); il valore del controllo resta il testo scritto e lo cambia chi ospita il campo, riempiendo gli altri campi. Si cerca da 3 caratteri, 250 ms dopo l'ultimo tasto, annullando la richiesta precedente. Se il servizio non risponde, sotto il campo compare un avviso e il campo resta scrivibile.
@@ -171,7 +192,7 @@ Campi con ricerca (combobox ARIA: frecce per scorrere, **Invio sceglie senza inv
 />
 ```
 
-I testi dei due campi stanno in un token a parte, `FMC_SEARCH_FIELD_TEXTS` (`noResults`, `loading`, `unavailable`, `noMatch`, `resultsAvailable`, `moreResults`). Stile: classi `fmc-combobox*` in `form.css`, righe da 44 px sul telefono.
+I testi dei due campi stanno in un token a parte, `FMC_SEARCH_FIELD_TEXTS` (`noResults`, `loading`, `unavailable`, `noMatch`, `resultsAvailable`, `moreResults`). Stile: classi `fmc-combobox*` in `form.css`, righe da 44 px. L'elenco è un pannello flottante largo quanto il campo, mai tagliato da finestre o contenitori che scorrono.
 
 L'aspetto sta in un foglio da importare nel CSS globale del progetto, dopo i token:
 
@@ -499,6 +520,20 @@ Nei test jsdom non ha tutto quello che serve. Gli stub di `@fmc/ui/testing` si c
 | `stubPopover()`      | `showPopover()`, `hidePopover()`, `togglePopover()`, l'attributo `data-popover-open` e l'evento `toggle` | suggerimenti e pannelli flottanti |
 
 `stubPopover()` restituisce la funzione che lo toglie, per provare il ripiego senza Popover.
+
+Per scegliere in `fmc-select-field` (e in un `fmc-autocomplete-field`), nei test:
+
+```ts
+chooseOption('.fmc-crud-filters [role="combobox"]', 'Attivi');
+chooseOption(el.querySelector('#kind')!, /azienda/i);
+expect(optionLabels(el.querySelector('fmc-select-field')!)).toEqual(['Select…', 'Uno', 'Due']);
+```
+
+- Il campo si dà come elemento (`fmc-select-field`, il suo `combobox` o un contenitore con un solo campo) o come selettore CSS cercato nel documento.
+- `chooseOption` apre l'elenco, clicca la voce con quel testo (intero, o `RegExp`) e lo lascia chiuso; `optionLabels` dà i testi delle voci nell'ordine in cui si vedono. In un autocompletamento, una voce oltre le `maxRows` righe viene cercata scrivendone il testo.
+- Sono **sincrone**, anche in un test zoneless: disegnano con `TestBed.tick()` prima e dopo, senza `detectChanges()`. Ciò che la scelta avvia (richieste, timer) resta al test.
+- Lanciano un errore se la voce manca o è disabilitata, se il campo è disabilitato o in sola lettura, o se il selettore trova più campi.
+- La scelta porta il focus sul campo, come un clic.
 
 ## Esito delle operazioni (`@fmc/ui/feedback`)
 

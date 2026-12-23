@@ -538,6 +538,11 @@ const selectField: Scenario = {
   async run(ctx) {
     const fixture = await ctx.mount(SelectHost);
     await ctx.check('untouched: placeholder, default, clear option, own empty label, read only');
+    const root = fixture.nativeElement as HTMLElement;
+    must<HTMLButtonElement>(root, '#s-chosen').click();
+    await ctx.check('open list: chosen default, with the clear option');
+    must<HTMLButtonElement>(root, '#s-label').click();
+    await ctx.check('open list: own empty label');
     fixture.componentInstance.form.markAllAsTouched();
     await ctx.check('touched: required');
   },

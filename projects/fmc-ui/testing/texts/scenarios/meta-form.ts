@@ -8,8 +8,9 @@ import {
   type FmcFormCell,
   type FmcFormMetadata,
 } from '@fmc/ui/meta-form';
+import { chooseOption, optionLabels } from '@fmc/ui/testing';
 import type { Scenario } from '../scenario';
-import { choose, must, typeInto } from './helpers';
+import { must, typeInto } from './helpers';
 
 // Metadata texts are marked data; the form's own texts come from the tokens.
 
@@ -158,7 +159,8 @@ const metaForm: Scenario = {
     await blocks[0].render(DeferBlockState.Complete);
 
     // Cascading selects wait for the driving field, then load, then come back empty or fail
-    choose(must<HTMLSelectElement>(root, '[id$="-kind"]'), '0');
+    const kind = must(root, '[id$="-kind"]');
+    chooseOption(kind, optionLabels(kind)[1]);
     await ctx.wait(250);
     await ctx.check('cascading selects: loading the choices');
     ctx.http

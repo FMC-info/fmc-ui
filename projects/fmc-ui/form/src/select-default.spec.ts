@@ -1,6 +1,7 @@
 import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { chooseOption, optionLabels } from '@fmc/ui/testing';
 import { FmcSelectField, type FmcOption } from './select-field';
 
 const OPTIONS: FmcOption<number>[] = [
@@ -43,13 +44,19 @@ class Host {
 describe('fmc-select-field with and without a default', () => {
   let fixture: ComponentFixture<Host>;
   let el: HTMLElement;
-  const select = (id: string) => el.querySelector<HTMLSelectElement>(`#${id}`)!;
-  const labels = (id: string) => [...select(id).options].map((o) => o.textContent!.trim());
-  const pick = (id: string, label: string) => {
-    const s = select(id);
-    s.value = [...s.options].find((o) => o.textContent!.trim() === label)!.value;
-    s.dispatchEvent(new Event('change'));
+  const select = (id: string) => el.querySelector<HTMLElement>(`#${id}`)!;
+  const labels = (id: string) => optionLabels(select(id));
+  // The chosen row, by its position in the list
+  const selectedIndex = (id: string) => {
+    select(id).click();
+    TestBed.tick();
+    const rows = [...select(id).parentElement!.querySelectorAll('[role="option"]')];
+    const index = rows.findIndex((o) => o.getAttribute('aria-selected') === 'true');
+    select(id).click();
+    TestBed.tick();
+    return index;
   };
+  const pick = (id: string, label: string) => chooseOption(select(id), label);
 
   beforeEach(async () => {
     fixture = TestBed.createComponent(Host);
@@ -59,12 +66,12 @@ describe('fmc-select-field with and without a default', () => {
 
   it('starts with «Select…» on top when there is no default', () => {
     expect(labels('none')).toEqual(['Select…', 'Alpha', 'Beta', 'Gamma']);
-    expect(select('none').selectedIndex).toBe(0);
+    expect(selectedIndex('none')).toBe(0);
   });
 
   it('puts the default on top and «—» at the bottom of an optional field, which empties it', () => {
     expect(labels('optional')).toEqual(['Beta', 'Alpha', 'Gamma', '—']);
-    expect(select('optional').selectedIndex).toBe(0);
+    expect(selectedIndex('optional')).toBe(0);
     pick('optional', '—');
     expect(fixture.componentInstance.optional.value).toBeNull();
     pick('optional', 'Gamma');
@@ -75,14 +82,14 @@ describe('fmc-select-field with and without a default', () => {
     expect(labels('required')).toEqual(['Gamma', 'Alpha', 'Beta']);
     fixture.componentInstance.mandatory.setValue(1);
     await fixture.whenStable();
-    expect(select('required').selectedIndex).toBe(1);
+    expect(selectedIndex('required')).toBe(1);
   });
 
   it('shows «Select…» on top when the form has no value yet, even with a default', async () => {
     fixture.componentInstance.mandatory.setValue(null);
     await fixture.whenStable();
     expect(labels('required')).toEqual(['Select…', 'Gamma', 'Alpha', 'Beta']);
-    expect(select('required').selectedIndex).toBe(0);
+    expect(selectedIndex('required')).toBe(0);
     pick('required', 'Gamma');
     await fixture.whenStable();
     expect(fixture.componentInstance.mandatory.value).toBe(3);

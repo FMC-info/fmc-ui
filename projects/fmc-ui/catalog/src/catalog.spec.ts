@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { FMC_CHART_LOADER } from '@fmc/ui/dashboard';
 import { FMC_ADDRESS_DEBOUNCE_MS } from '@fmc/ui/form';
 import { FmcCrudApi } from '@fmc/ui/http';
+import { optionLabels } from '@fmc/ui/testing';
 import { FmcCatalog } from './catalog';
 import { FmcCatalogCrudApi } from './catalog-data';
 
@@ -108,13 +109,16 @@ describe('@fmc/ui/catalog', () => {
     ]) {
       expect(text, message).toContain(message);
     }
-    const selects = [...host.querySelectorAll('fmc-select-field select')].map((s) =>
-      [...(s as HTMLSelectElement).options].map((o) => o.textContent!.trim()),
-    );
-    expect(selects.at(-3)![0]).toBe('Select…');
-    expect(selects.at(-2)).toEqual(['Second choice', 'First choice', 'Third choice', '—']);
-    expect(selects.at(-1)).toEqual(['Second choice', 'First choice', 'Third choice']);
+    const selects = [...host.querySelectorAll('fmc-select-field')];
+    // The last one is the long option, checked on its own
+    const [noDefault, optional, required] = selects.slice(-4, -1).map(optionLabels);
+    expect(noDefault[0]).toBe('Select…');
+    expect(optional).toEqual(['Second choice', 'First choice', 'Third choice', '—']);
+    expect(required).toEqual(['Second choice', 'First choice', 'Third choice']);
+    expect(optionLabels(selects.at(-1)!).at(-1)).toContain('with the air handling units');
     expect(host.querySelectorAll('.fmc-date-parts select').length).toBe(2);
+    // A select inside a window
+    expect(page.querySelector('fmc-form-dialog fmc-select-field')).not.toBeNull();
     expect(page.querySelector('.fmc-paginator-goto-input')).not.toBeNull();
   });
 
@@ -459,9 +463,9 @@ describe('@fmc/ui/catalog', () => {
     expect(pages[0].querySelector('.fmc-crud-reset')!.getAttribute('data-tip')).toBeTruthy();
     // Filtro di partenza: solo i clienti attivi, e il filtro lo mostra
     expect(names(1)).toEqual(['Alpha S.r.l.', 'Delta & Figli']);
-    expect(pages[1].querySelector('.fmc-crud-filters select')).not.toBeNull();
-    const status = pages[1].querySelector<HTMLSelectElement>('.fmc-crud-filters select')!;
-    expect(status.selectedOptions[0].textContent!.trim()).toBe('Active');
+    const status = pages[1].querySelector('.fmc-crud-filters [role="combobox"]');
+    expect(status).not.toBeNull();
+    expect(status!.textContent!.trim()).toBe('Active');
     // Vuota
     expect(pages[2].querySelector('.fmc-table-empty')!.textContent).toContain(
       'There are no archived customers.',

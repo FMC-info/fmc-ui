@@ -93,6 +93,12 @@ const usersPage: Scenario = {
     await ctx.check(
       'the list: access field, email, status, roles, last sign-in, filters, the actions off on oneself with the reason',
     );
+    for (const filter of mustAll(root, '.fmc-crud-filters [role="combobox"]')) {
+      filter.click();
+      await ctx.check('the list of a filter is open');
+    }
+    must(root, '.fmc-crud-filters [aria-expanded="true"]').click();
+    await ctx.settle();
 
     const rowAt = (index: number) => mustAll(root, 'tbody tr.fmc-table-row')[index];
     const action = (index: number, label: string) =>

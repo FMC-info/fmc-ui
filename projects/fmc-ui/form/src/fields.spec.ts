@@ -1,6 +1,7 @@
 import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { chooseOption, optionLabels } from '@fmc/ui/testing';
 import { FmcCheckboxField } from './checkbox-field';
 import { FmcDateField } from './date-field';
 import { FmcNumberField } from './number-field';
@@ -158,18 +159,16 @@ describe('@fmc/ui/form fields', () => {
 
   it('keeps the option type in the select and null for the empty entry', () => {
     const { fixture, host, q } = setup();
-    const select = q<HTMLSelectElement>('#kind');
-    expect(select.options[0].textContent?.trim()).toBe('Seleziona');
-    expect(select.selectedIndex).toBe(2);
-    select.value = '0';
-    select.dispatchEvent(new Event('change'));
+    const select = q<HTMLButtonElement>('#kind');
+    expect(optionLabels(select)[0]).toBe('Seleziona');
+    expect(select.textContent!.trim()).toBe('Due');
+    chooseOption(select, 'Uno');
     expect(host.form.value.kind).toBe(1);
-    select.value = '';
-    select.dispatchEvent(new Event('change'));
+    chooseOption(select, 'Seleziona');
     expect(host.form.value.kind).toBeNull();
     host.form.controls.kind.setValue(1);
     fixture.detectChanges();
-    expect(select.selectedIndex).toBe(1);
+    expect(select.textContent!.trim()).toBe('Uno');
   });
 
   it('puts the checkbox label after the box and reads checked', () => {
@@ -199,13 +198,12 @@ describe('@fmc/ui/form fields', () => {
 
   it('rewrites select and checkbox on reset after a user change', () => {
     const { fixture, host, q } = setup();
-    const select = q<HTMLSelectElement>('#kind');
-    select.value = '0';
-    select.dispatchEvent(new Event('change'));
+    const select = q<HTMLButtonElement>('#kind');
+    chooseOption(select, 'Uno');
     q<HTMLInputElement>('#ok').click();
     host.form.reset({ kind: 2, ok: false });
     fixture.detectChanges();
-    expect(select.selectedIndex).toBe(2);
+    expect(select.textContent!.trim()).toBe('Due');
     expect(q<HTMLInputElement>('#ok').checked).toBe(false);
   });
 
@@ -247,8 +245,8 @@ describe('@fmc/ui/form fields', () => {
     fixture.detectChanges();
     q<HTMLInputElement>('#ok').click();
     expect(host.form.value.ok).toBe(false);
-    expect(q<HTMLSelectElement>('#kind').disabled).toBe(true);
-    expect(q<HTMLSelectElement>('#kind').getAttribute('aria-readonly')).toBe('true');
+    expect(q<HTMLButtonElement>('#kind').disabled).toBe(true);
+    expect(q<HTMLButtonElement>('#kind').getAttribute('aria-readonly')).toBe('true');
   });
 
   it('follows the form disabled state on select and checkbox', () => {
@@ -256,7 +254,7 @@ describe('@fmc/ui/form fields', () => {
     host.form.controls.kind.disable();
     host.form.controls.ok.disable();
     fixture.detectChanges();
-    expect(q<HTMLSelectElement>('#kind').disabled).toBe(true);
+    expect(q<HTMLButtonElement>('#kind').disabled).toBe(true);
     expect(q<HTMLInputElement>('#ok').disabled).toBe(true);
   });
 
@@ -280,7 +278,7 @@ describe('@fmc/ui/form fields', () => {
       { value: 'b', label: 'B' },
     ]);
     fixture.detectChanges();
-    expect(q<HTMLSelectElement>('#late').selectedIndex).toBe(2);
+    expect(q<HTMLButtonElement>('#late').textContent!.trim()).toBe('B');
   });
 });
 
