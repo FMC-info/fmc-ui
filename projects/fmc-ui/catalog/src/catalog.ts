@@ -55,7 +55,7 @@ import {
   type FmcAddressSuggestion,
   type FmcOption,
 } from '@fmc/ui/form';
-import { FmcLogDetail } from '@fmc/ui/log';
+import { FmcLogDetail, FmcLogsPage } from '@fmc/ui/log';
 import { FmcOpeningHoursField, type FmcWeeklyHours } from '@fmc/ui/opening-hours';
 import { FmcUsersPage } from '@fmc/ui/users';
 import {
@@ -74,6 +74,9 @@ import {
   EMPTY_OPTIONS,
   FILE_COLUMNS,
   FmcCatalogCrudApi,
+  LOG_DELETION,
+  LOG_REFUSAL,
+  LOGS_CONFIG,
   META,
   META_CELLS,
   META_LOCKED,
@@ -190,6 +193,7 @@ function hoursWeek(days: Record<string, unknown>): FmcWeeklyHours {
     FmcTabs,
     FmcTabsPanel,
     FmcLogDetail,
+    FmcLogsPage,
     FmcOpeningHoursField,
     FmcDataTable,
     FmcCell,
@@ -323,6 +327,9 @@ export class FmcCatalog {
 
   protected readonly panelOpen = signal(false);
 
+  protected readonly logsConfig = LOGS_CONFIG;
+  protected readonly logDeletion = LOG_DELETION;
+  protected readonly logRefusal = LOG_REFUSAL;
   protected readonly logDetail = {
     action: 'update',
     info: 'Alpha S.r.l.',

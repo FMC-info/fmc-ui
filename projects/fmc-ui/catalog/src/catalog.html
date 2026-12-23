@@ -1412,8 +1412,19 @@
   </section>
 
   <section aria-labelledby="fmc-catalog-log">
-    <h2 id="fmc-catalog-log">Log detail (&#64;fmc/ui/log)</h2>
-    <fmc-log-detail [detail]="logDetail" type="I" message="Contract updated: the price changed." />
+    <h2 id="fmc-catalog-log">Audit log (&#64;fmc/ui/log)</h2>
+    <h3>The page, with a row of every kind</h3>
+    <fmc-logs-page [config]="logsConfig" />
+    <h3>Detail of a change</h3>
+    <fmc-log-detail
+      [detail]="logDetail"
+      severity="I"
+      message="Contract updated: the price changed."
+    />
+    <h3>Detail of a deletion: the copy of the record</h3>
+    <fmc-log-detail [detail]="logDeletion" severity="I" />
+    <h3>Detail of a refused request: the reasons</h3>
+    <fmc-log-detail [detail]="logRefusal" severity="W" />
   </section>
 
   <!-- Sezione di @fmc/ui/reorder: la mette il progetto che lo usa, perché richiede il CDK -->

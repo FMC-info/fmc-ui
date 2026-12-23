@@ -321,15 +321,16 @@
   /* Celle e intestazione con i colori del sito. Il margine interno è quello di `table-sm`;
      DaisyUI dà anche il bordo sotto le righe (5% del testo) e il colore e la dimensione
      dell'intestazione: qui si leggono dai token */
-  :where(.fmc-table :is(th, td)) {
+  /* Child selectors, here and in the cards: a table written inside a detail row is not this one */
+  :where(.fmc-table > * > tr > :is(th, td)) {
     border-bottom-color: var(--brand-border);
   }
 
-  :where(.fmc-table tbody td) {
+  :where(.fmc-table > tbody > tr > td) {
     color: var(--brand-text);
   }
 
-  :where(.fmc-table thead) {
+  :where(.fmc-table > thead) {
     color: var(--brand-text-muted);
     font-size: 0.6875rem;
     font-weight: 700;
@@ -413,7 +414,7 @@
       min-width: 0;
     }
 
-    :where(.fmc-table-cards thead) {
+    :where(.fmc-table-cards > thead) {
       position: absolute;
       width: 1px;
       height: 1px;
@@ -423,17 +424,17 @@
       visibility: hidden;
     }
 
-    :where(.fmc-table-cards, .fmc-table-cards tbody, .fmc-table-cards tr) {
+    :where(.fmc-table-cards, .fmc-table-cards > tbody, .fmc-table-cards > tbody > tr) {
       display: block;
     }
 
-    :where(.fmc-table-cards tbody tr) {
+    :where(.fmc-table-cards > tbody > tr) {
       margin: 0.75rem;
       border: 1px solid var(--brand-border);
       border-radius: 0.75rem;
     }
 
-    :where(.fmc-table-cards tbody td) {
+    :where(.fmc-table-cards > tbody > tr > td) {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -444,11 +445,11 @@
       white-space: normal;
     }
 
-    :where(.fmc-table-cards tbody tr > td:not(:last-child)) {
+    :where(.fmc-table-cards > tbody > tr > td:not(:last-child)) {
       border-bottom: 1px solid var(--brand-border);
     }
 
-    :where(.fmc-table-cards tbody td[data-label])::before {
+    :where(.fmc-table-cards > tbody > tr > td[data-label])::before {
       content: attr(data-label);
       font-size: 0.6875rem;
       font-weight: 700;
@@ -458,7 +459,7 @@
       color: var(--brand-text-muted);
     }
 
-    :where(.fmc-table-cards tbody td:not([data-label])) {
+    :where(.fmc-table-cards > tbody > tr > td:not([data-label])) {
       justify-content: flex-end;
     }
   }

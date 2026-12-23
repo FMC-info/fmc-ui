@@ -657,6 +657,23 @@ describe('@fmc/ui/catalog', () => {
     expect(links.filter((href) => href?.includes('?')).length).toBe(2);
   });
 
+  it('shows the log page with a row of every kind, and the detail of a deletion and a refusal', async () => {
+    const host = (await render()).querySelector<HTMLElement>(
+      '[aria-labelledby="fmc-catalog-log"]',
+    )!;
+    const page = host.querySelector('fmc-logs-page')!;
+    const column = (label: string) =>
+      [...page.querySelectorAll(`tbody td[data-label="${label}"]`)].map((cell) =>
+        cell.textContent!.replace(/\s+/g, ' ').trim(),
+      );
+    expect(column('Record')).toContain('Delta & Figli (#14)');
+    expect(column('Author')).toEqual(expect.arrayContaining(['Anonymous', 'Command: import']));
+    // The last row is as fmc-django 0.7.x sends it
+    expect(column('Code')).toContain('REGDB01I');
+    expect(host.querySelector('.fmc-log-reason')).not.toBeNull();
+    expect(host.querySelector('.fmc-log-data')).not.toBeNull();
+  });
+
   it('shows buttons, tags, messages, table, dialog, stat cards, chart and log detail', async () => {
     const host = await render();
     for (const selector of [

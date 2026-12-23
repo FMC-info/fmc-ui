@@ -9,6 +9,7 @@ import {
   type FmcPage,
   type FmcQueryParams,
 } from '@fmc/ui/http';
+import type { FmcLogChoices, FmcLogDetailData, FmcLogRow, FmcLogsConfig } from '@fmc/ui/log';
 import type { FmcFormCell, FmcFormMetadata } from '@fmc/ui/meta-form';
 import type { FmcColumn, FmcTableOptions } from '@fmc/ui/table';
 import type { FmcCurrentUser, FmcUserRow, FmcUsersConfig } from '@fmc/ui/users';
@@ -789,6 +790,156 @@ export const CATALOG_AUTH_API: Pick<FmcAuthApi, 'config' | 'setPassword'> = {
   setPassword: () => of(undefined),
 };
 
+// ── Log page (@fmc/ui/log): a row of every kind, as the API of fmc-django 0.8.0 sends them ──
+
+const LOGS_PATH = 'catalog/logs/';
+
+export const LOGS_CONFIG: FmcLogsConfig = { path: LOGS_PATH };
+
+const LOG_CHOICES: FmcLogChoices = {
+  domains: [{ value: 'REG', label: 'Registry' }],
+  objects: [
+    { value: 'AU', label: 'Access' },
+    { value: 'CL', label: 'Customers' },
+  ],
+  severities: [
+    { value: 'E', label: 'Error' },
+    { value: 'I', label: 'Information' },
+    { value: 'W', label: 'Warning' },
+  ],
+  entities: [{ value: 'registry.Customer', label: 'Customer' }],
+  users: [{ value: 3, label: 'm.rossi' }],
+};
+
+const logRow = (
+  id: number,
+  over: Partial<FmcLogRow> & Pick<FmcLogRow, 'code' | 'action' | 'message' | 'detail'>,
+): FmcLogRow => ({
+  id,
+  domain: 'REG',
+  domain_display: 'Registry',
+  object_code: 'CL',
+  object_display: 'Customers',
+  severity: 'I',
+  severity_display: 'Information',
+  entity: 'registry.Customer',
+  entity_display: 'Customer',
+  object_id: '12',
+  record_name: 'Alpha S.r.l.',
+  summary: over.message ?? '',
+  author_kind: 'user',
+  author_display: 'm.rossi',
+  created_by: 3,
+  created_by_name: 'm.rossi',
+  created_at: `2026-12-09T${10 + id}:30:00`,
+  ...over,
+});
+
+export const LOG_DELETION: FmcLogDetailData = {
+  action: 'delete',
+  info: 'Delta & Figli',
+  data: { id: 14, name: 'Delta & Figli', city: 'Varese', active: false, tags: ['north', 'b2b'] },
+  data_labels: { id: 'ID', name: 'Name', city: 'City', active: 'Active', tags: 'Tags' },
+};
+
+export const LOG_REFUSAL: FmcLogDetailData = {
+  action: 'rejected',
+  info: 'PATCH /api/customers/12/',
+  reasons: [
+    {
+      field: 'vat',
+      label: 'VAT number',
+      code: 'required',
+      message: 'This field is required.',
+    },
+    { field: 'contacts.0.email', label: 'Contacts › #1 › Email', code: 'invalid' },
+    { label: 'Invoices', code: 'protected', count: 3 },
+  ],
+};
+
+const LOG_ROWS: FmcLogRow[] = [
+  logRow(1, {
+    code: 'REGCL01I',
+    action: 'create',
+    message: 'Customer Alpha S.r.l. created',
+    detail: { action: 'create' },
+  }),
+  logRow(2, {
+    code: 'REGCL02I',
+    action: 'update',
+    message: 'Customer Alpha S.r.l. changed: City',
+    detail: {
+      action: 'update',
+      changes: [{ field: 'city', label: 'City', old: 'Como', new: 'Milano' }],
+    },
+  }),
+  logRow(3, {
+    code: 'REGCL03I',
+    action: 'delete',
+    object_id: '14',
+    record_name: 'Delta & Figli',
+    message: 'Customer Delta & Figli (#14) deleted',
+    detail: LOG_DELETION,
+  }),
+  logRow(4, {
+    code: 'REGCL90W',
+    action: 'rejected',
+    severity: 'W',
+    severity_display: 'Warning',
+    message: 'Change of customer Alpha S.r.l. refused',
+    detail: LOG_REFUSAL,
+  }),
+  logRow(5, {
+    code: 'REGAU04W',
+    action: 'login_failed',
+    severity: 'W',
+    severity_display: 'Warning',
+    object_code: 'AU',
+    object_display: 'Access',
+    entity: '',
+    entity_display: '',
+    object_id: '',
+    record_name: null,
+    author_kind: 'anonymous',
+    author_display: 'Anonymous',
+    created_by: null,
+    created_by_name: '',
+    message: 'Sign-in failed',
+    detail: { action: 'login_failed' },
+  }),
+  logRow(6, {
+    code: 'REGCL04E',
+    action: 'bulk',
+    severity: 'E',
+    severity_display: 'Error',
+    object_id: '',
+    record_name: null,
+    author_kind: 'command',
+    author_display: 'Command: import',
+    created_by: null,
+    created_by_name: 'import',
+    message: 'Import of customers stopped: 2 rows out of 40 not read',
+    detail: { action: 'bulk', info: 'customers.csv' },
+  }),
+  // A row written before 0.8.0, from a backend that still sends the old names
+  {
+    id: 7,
+    code: 'REGDB01I',
+    service: 'REG',
+    subsystem: 'DB',
+    type: 'I',
+    type_display: 'Information',
+    entity: 'registry.Customer',
+    object_id: '3',
+    action: 'create',
+    summary: 'CREATE | Customer #3',
+    created_by: null,
+    created_by_name: '',
+    created_at: '2025-03-02T09:00:00',
+    detail: { action: 'create' },
+  },
+];
+
 /**
  * `FmcCrudApi` finto del catalogo: risponde subito (niente rete) con le righe di `ROWS`, filtrate per
  * `search`, `status`, `date_from` e `date_to`, ordinate per `ordering` e divise in pagine. Il catalogo lo
@@ -799,6 +950,9 @@ export class FmcCatalogCrudApi extends FmcCrudApi {
   override list<T>(path: string, params: FmcQueryParams = {}): Observable<FmcPage<T>> {
     if (path === USERS_PATH) {
       return of({ count: USERS.length, results: [...USERS] as unknown as T[] });
+    }
+    if (path === LOGS_PATH) {
+      return of({ count: LOG_ROWS.length, results: [...LOG_ROWS] as unknown as T[] });
     }
     if (path !== 'catalog/customers/') return of({ count: 0, results: [] });
     const text = (key: string) => String(params[key] ?? '').toLowerCase();
@@ -833,6 +987,7 @@ export class FmcCatalogCrudApi extends FmcCrudApi {
   }
 
   override get<T>(path: string, id: FmcId): Observable<T> {
+    if (path === LOGS_PATH) return of(LOG_CHOICES as unknown as T);
     return of((ROWS.find((row) => row.id === Number(id)) ?? ROWS[0]) as unknown as T);
   }
 

@@ -1,0 +1,342 @@
+import { provideHttpClient } from '@angular/common/http';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  type TestRequest,
+} from '@angular/common/http/testing';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { chooseOption, optionLabels, setDateField } from '@fmc/ui/testing';
+import { FmcLogsPage } from './logs-page';
+import type { FmcLogChoices, FmcLogRow, FmcLogsConfig } from './logs-types';
+
+const CHOICES: FmcLogChoices = {
+  domains: [{ value: 'REG', label: 'Registry' }],
+  objects: [{ value: 'CL', label: 'Customers' }],
+  severities: [{ value: 'W', label: 'Warning' }],
+  entities: [{ value: 'registry.Customer', label: 'Customer' }],
+  users: [{ value: 7, label: 'anna' }],
+};
+
+const row = (id: number, over: Partial<FmcLogRow> = {}): FmcLogRow => ({
+  id,
+  code: 'REGCL02I',
+  domain: 'REG',
+  domain_display: 'Registry',
+  object_code: 'CL',
+  object_display: 'Customers',
+  severity: 'I',
+  severity_display: 'Information',
+  entity: 'registry.Customer',
+  entity_display: 'Customer',
+  object_id: '12',
+  record_name: 'Alpha',
+  action: 'update',
+  summary: 'UPDATE | Alpha',
+  message: 'Customer Alpha changed',
+  author_kind: 'user',
+  author_display: 'anna',
+  created_by: 7,
+  created_by_name: 'anna',
+  created_at: '2026-12-09T10:30:00',
+  detail: { action: 'update', changes: [{ field: 'city', label: 'City', old: 'a', new: 'b' }] },
+  ...over,
+});
+
+/** A row as fmc-django 0.7.x sends it: the old names, none of the fields of 0.8.0. */
+const OLD_ROW: FmcLogRow = {
+  id: 3,
+  code: 'REGDB03I',
+  service: 'REG',
+  subsystem: 'DB',
+  type: 'W',
+  type_display: 'Warning',
+  entity: 'registry.Customer',
+  object_id: '4',
+  action: 'delete',
+  summary: 'DELETE | Customer #4',
+  message: 'Customer #4 deleted',
+  created_by: null,
+  created_by_name: '',
+  created_at: '2025-01-02T08:00:00',
+  detail: { action: 'delete', data: { id: 4, created_at: '2025-01-01' } },
+};
+
+describe('@fmc/ui/log, FmcLogsPage', () => {
+  let fixture: ComponentFixture<FmcLogsPage>;
+  let http: HttpTestingController;
+
+  const root = () => fixture.nativeElement as HTMLElement;
+  const q = <E extends Element = HTMLElement>(selector: string) =>
+    root().querySelector(selector) as E;
+  const qa = <E extends Element = HTMLElement>(selector: string) =>
+    Array.from(root().querySelectorAll(selector)) as E[];
+  const clean = (node: Element | null | undefined) =>
+    (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  async function settle(): Promise<void> {
+    for (let i = 0; i < 3; i++) {
+      fixture.detectChanges();
+      await fixture.whenStable();
+    }
+    fixture.detectChanges();
+  }
+
+  async function create(
+    config: FmcLogsConfig = { path: 'system/logs/' },
+    initialFilters: Record<string, string> | null = null,
+  ): Promise<void> {
+    fixture = TestBed.createComponent(FmcLogsPage);
+    fixture.componentRef.setInput('config', config);
+    fixture.componentRef.setInput('initialFilters', initialFilters);
+    document.body.appendChild(root());
+    await settle();
+  }
+
+  const isChoices = (url: string) => url === 'api/system/logs/choices/';
+  const choicesRequest = () => http.expectOne((r) => r.method === 'GET' && isChoices(r.url));
+  const listRequest = (): TestRequest =>
+    http.expectOne((r) => r.method === 'GET' && r.url === 'api/system/logs/');
+  const params = (request: TestRequest) =>
+    Object.fromEntries(
+      request.request.params.keys().map((k) => [k, request.request.params.get(k)]),
+    );
+  /** The parameters of the next list, without the pagination; answers it. */
+  async function sent(rows: FmcLogRow[] = []): Promise<Record<string, string | null>> {
+    await settle();
+    const request = listRequest();
+    const out = params(request);
+    delete out['page'];
+    delete out['page_size'];
+    request.flush({ count: rows.length, results: rows });
+    await settle();
+    return out;
+  }
+
+  async function open(
+    rows: FmcLogRow[] = [row(1)],
+    config?: FmcLogsConfig,
+    initialFilters: Record<string, string> | null = null,
+  ): Promise<Record<string, string | null>> {
+    await create(config, initialFilters);
+    choicesRequest().flush(CHOICES);
+    return sent(rows);
+  }
+
+  const filter = (label: string) =>
+    qa('.fmc-crud-filter').find((field) => clean(field.querySelector('label')) === label)!;
+  const select = (label: string) => filter(label).querySelector<HTMLElement>('[role="combobox"]')!;
+  const bodyRows = () => qa('tbody tr.fmc-table-row');
+  const cell = (index: number, label: string) =>
+    clean(bodyRows()[index].querySelector(`td[data-label="${label}"]`));
+  const typeInto = async (input: HTMLInputElement, value: string) => {
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await wait(450);
+  };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    http.verify();
+    root().remove();
+  });
+
+  it('asks choices/ once for all the filters, and only then the list, read only', async () => {
+    await create();
+    http.expectNone((r) => r.url === 'api/system/logs/');
+    choicesRequest().flush(CHOICES);
+    await settle();
+    listRequest().flush({ count: 1, results: [row(1)] });
+    await settle();
+    expect(optionLabels(select('App'))).toEqual(['All', 'Registry']);
+    expect(optionLabels(select('Object'))).toEqual(['All', 'Customers']);
+    expect(optionLabels(select('Severity'))).toEqual(['All', 'Warning']);
+    expect(optionLabels(select('Entity'))).toEqual(['All', 'Customer']);
+    expect(optionLabels(select('User'))).toEqual(['All', 'No user', 'anna']);
+    expect(q('.fmc-crud-new')).toBeNull();
+    expect(qa('.fmc-row-action')).toHaveLength(0);
+  });
+
+  it('filters by object with object_code', async () => {
+    await open();
+    chooseOption(select('Object'), 'Customers');
+    expect(await sent()).toEqual({ object_code: 'CL' });
+  });
+
+  it('asks for the rows without a user with created_by=none', async () => {
+    await open();
+    chooseOption(select('User'), 'No user');
+    expect(await sent()).toEqual({ created_by: 'none' });
+  });
+
+  it('sends a code with wildcards as it is written, and says the syntax', async () => {
+    await open();
+    const input = filter('Code').querySelector('input')!;
+    expect(input.placeholder).toContain('REGCL0*');
+    await typeInto(input, 'REGCL0*');
+    expect(await sent()).toEqual({ code: 'REGCL0*' });
+  });
+
+  it('sends the period with its time', async () => {
+    await open();
+    const range = q('fmc-date-range-field');
+    setDateField(range, '2026-12-01T08:00', 'from');
+    expect(await sent()).toEqual({ date_from: '2026-12-01T08:00' });
+    setDateField(range, '2026-12-02T18:30', 'to');
+    expect(await sent()).toEqual({
+      date_from: '2026-12-01T08:00',
+      date_to: '2026-12-02T18:30',
+    });
+  });
+
+  it('shows the columns of a row: severity with its text, code, app and object, record', async () => {
+    await open([row(1, { severity: 'W', severity_display: 'Warning' })]);
+    const badge = q('tbody td[data-label="Severity"] .badge');
+    expect(clean(badge)).toBe('Warning');
+    expect(badge.classList).toContain('badge-warning');
+    expect(cell(0, 'Code')).toBe('REGCL02I');
+    expect(cell(0, 'App and object')).toBe('Registry Customers');
+    expect(cell(0, 'Message')).toBe('Customer Alpha changed');
+    expect(cell(0, 'Record')).toBe('Alpha');
+    expect(cell(0, 'Author')).toBe('anna');
+    expect(q('tbody td[data-label="Code"] .fmc-cell-mono')).not.toBeNull();
+  });
+
+  it('names a record by its name, with the id in a deletion, or by table and id', async () => {
+    await open([
+      row(1, { action: 'delete' }),
+      row(2, { record_name: null }),
+      row(3, { record_name: null, entity: '', entity_display: '', object_id: '' }),
+    ]);
+    expect(cell(0, 'Record')).toBe('Alpha (#12)');
+    expect(cell(1, 'Record')).toBe('Customer #12');
+    expect(cell(2, 'Record')).toBe('—');
+  });
+
+  it('reads a row of fmc-django 0.7.x, with service, subsystem and type', async () => {
+    await open([OLD_ROW]);
+    const badge = q('tbody td[data-label="Severity"] .badge');
+    expect(clean(badge)).toBe('Warning');
+    expect(badge.classList).toContain('badge-warning');
+    expect(cell(0, 'App and object')).toBe('REG DB');
+    expect(cell(0, 'Record')).toBe('registry.Customer #4');
+    q<HTMLButtonElement>('.fmc-expander').click();
+    await settle();
+    expect(q('.fmc-log-action').classList).toContain('badge-warning');
+    expect(qa('.fmc-log-data-row > dt').map(clean)).toEqual(['id']);
+  });
+
+  it('never leaves the author empty', async () => {
+    const anonymous = { author_display: '', created_by: null, created_by_name: '' };
+    await open([
+      row(1, { author_display: 'Command: sync' }),
+      row(2, { author_display: '', created_by_name: 'bruno' }),
+      row(3, { ...anonymous, author_kind: 'anonymous' }),
+      row(4, { ...anonymous, author_kind: 'command' }),
+      row(5, { ...anonymous, author_kind: 'system' }),
+      row(6, { ...anonymous, author_kind: 'user', created_by: 9 }),
+      row(7, { ...anonymous, author_kind: undefined }),
+      { ...OLD_ROW, id: 8 },
+    ]);
+    expect(bodyRows().map((_, i) => cell(i, 'Author'))).toEqual([
+      'Command: sync',
+      'bruno',
+      'Anonymous',
+      'Command',
+      'System',
+      'User #9',
+      'Unknown author',
+      'Unknown author',
+    ]);
+  });
+
+  it('expands a refused row on its reasons, and only a row with something to show', async () => {
+    await open([
+      row(1, {
+        action: 'rejected',
+        detail: { action: 'rejected', reasons: [{ field: 'vat', code: 'required' }] },
+      }),
+      row(2, { action: 'login', detail: { action: 'login' } }),
+    ]);
+    expect(bodyRows()[1].querySelector('.fmc-expander')).toBeNull();
+    bodyRows()[0].querySelector<HTMLButtonElement>('.fmc-expander')!.click();
+    await settle();
+    expect(clean(q('.fmc-log-reason'))).toContain('vat');
+  });
+
+  it('stays usable when choices/ fails, and says so', async () => {
+    await create();
+    choicesRequest().flush({}, { status: 500, statusText: 'Error' });
+    await sent([row(1)]);
+    expect(clean(q('.fmc-logs-notice'))).toContain('could not be loaded');
+    expect(qa('.fmc-crud-filters [role="combobox"]')).toHaveLength(0);
+    expect(bodyRows()).toHaveLength(1);
+    await typeInto(filter('Code').querySelector('input')!, 'REG*');
+    expect(await sent()).toEqual({ code: 'REG*' });
+  });
+
+  it('keeps the filters of the address when choices/ fails', async () => {
+    await create(undefined, { created_by: 'none', domain: 'REG' });
+    choicesRequest().flush({}, { status: 500, statusText: 'Error' });
+    expect(await sent()).toEqual({ created_by: 'none', domain: 'REG' });
+    expect(clean(select('User'))).toContain('No user');
+  });
+
+  it('asks a period of days of a backend without choices/ (fmc-django 0.7.x)', async () => {
+    await create();
+    choicesRequest().flush({}, { status: 404, statusText: 'Not found' });
+    await sent();
+    setDateField(q('fmc-date-range-field'), '2026-12-01', 'from');
+    expect(await sent()).toEqual({ date_from: '2026-12-01' });
+  });
+
+  it('opens on the filters of the address, action and record id only then', async () => {
+    const opened = await open([], undefined, {
+      action: 'delete',
+      object_id: '12',
+      entity: 'registry.Customer',
+    });
+    expect(opened).toEqual({ action: 'delete', object_id: '12', entity: 'registry.Customer' });
+    expect(filter('Action')).toBeDefined();
+    expect(filter('Record id')).toBeDefined();
+  });
+
+  it('has no filter for action and record id without them in the address', async () => {
+    await open();
+    expect(filter('Action')).toBeUndefined();
+    expect(filter('Record id')).toBeUndefined();
+  });
+
+  it('takes title, rows per page, start filters, more columns and filters from the config', async () => {
+    await create({
+      path: 'system/logs/',
+      title: 'Register',
+      pageSize: 25,
+      initialFilters: { severity: 'W' },
+      columns: [{ key: 'summary', label: 'Summary' }],
+      filters: [{ key: 'summary', label: 'Summary text' }],
+    });
+    choicesRequest().flush(CHOICES);
+    await settle();
+    const request = listRequest();
+    expect(params(request)).toEqual({ severity: 'W', page: '1', page_size: '25' });
+    request.flush({ count: 1, results: [row(1)] });
+    await settle();
+    expect(clean(q('h1'))).toBe('Register');
+    expect(cell(0, 'Summary')).toBe('UPDATE | Alpha');
+    expect(filter('Summary text')).toBeDefined();
+  });
+
+  it('does not ask choices/ again when the filters of the address change', async () => {
+    await open();
+    fixture.componentRef.setInput('initialFilters', { code: 'REG*' });
+    expect(await sent()).toEqual({ code: 'REG*' });
+    http.expectNone((r) => isChoices(r.url));
+  });
+});

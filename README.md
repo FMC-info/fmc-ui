@@ -47,7 +47,7 @@ export const appConfig: ApplicationConfig = { providers: [...FMC_TEXT_PROVIDERS]
 | `FMC_PAGINATOR_TEXTS`                                            | `fmc-paginator` fuori dalla pagina di gestione (dalla 0.7.0)                                                    |
 | `FMC_TOAST_TEXTS`                                                | la X di `fmc-toast` (dalla 0.7.0) e di `fmc-message`                                                            |
 | `FMC_RECORD_TEXTS`                                               | `fmc-record-stamp`: «Created by … on …» e «Updated by … on …»                                                   |
-| `FMC_LOG_TEXTS`                                                  | `fmc-log-detail` (dalla 0.7.0)                                                                                  |
+| `FMC_LOG_TEXTS`                                                  | `fmc-log-detail` (dalla 0.7.0) e `fmc-logs-page` (dalla 0.8.0)                                                  |
 | `FMC_MFA_TEXTS_TOKEN`                                            | doppia chiave (dalla 0.7.0; `FMC_MFA_TEXTS` resta l'oggetto di default)                                         |
 | `FMC_APP_SETTINGS_TEXTS_TOKEN`                                   | impostazioni (dalla 0.7.0; `FMC_APP_SETTINGS_TEXTS` resta l'oggetto di default)                                 |
 | `FMC_USERS_TEXTS`, `FMC_AUTH_TEXTS`                              | utenti e password provvisoria, cambio obbligato e campo di accesso (dalla 0.7.0)                                |
@@ -640,32 +640,72 @@ Il progetto carica DaisyUI con `card` non escluso e fa leggere a Tailwind il cod
 
 ## Log di audit (`@fmc/ui/log`)
 
-Dettaglio di una riga del log di fmc-django (`Log.detail`): azione su `badge` di DaisyUI con il colore della gravità, descrizione, tabella delle modifiche e istantanea dei dati. La lista dei log resta del progetto (scheletro CRUD, filtri, domini del log), che usa il dettaglio nella riga espansa:
+La pagina dei log (`fmc-logs-page`, dalla 0.8.0) e il dettaglio di una riga (`fmc-log-detail`), sulle API del log di fmc-django 0.8.0.
+
+### Pagina dei log
 
 ```html
-<fmc-log-detail
-  [detail]="row.detail"
-  [type]="row.type"
-  [message]="row.message"
-  changesLabel="Changes"
-  fieldLabel="Field"
-  oldLabel="Before"
-  newLabel="After"
-/>
+<fmc-logs-page [config]="LOGS" [initialFilters]="initialFilters()" />
 ```
 
-- `message` (facoltativo, dalla 0.5.0): il testo della riga (`message` di fmc-django 0.4.0 e dopo), in cima come testo semplice; senza, o vuoto, non compare niente. Non conta per `hasFmcLogDetail`: la riga si apre solo se ci sono modifiche o istantanea.
-- `hasFmcLogDetail(detail)` dice se c'è qualcosa da aprire (modifiche o istantanea), per mostrare il pulsante di espansione solo lì.
+```ts
+protected readonly LOGS: FmcLogsConfig = { path: 'system/logs/' }; // il resto è facoltativo
+```
+
+**Solo staff**: lo garantiscono le API (`403` agli altri) e le rotte del progetto (guard, voce di menu nella sezione Sistema, U19). La pagina non controlla l'utente.
+
+- Sta su `fmc-crud-page`, in sola lettura: niente nuovo, modifica, elimina. Colonne: data e ora, severità (colore e testo), codice, app e oggetto, messaggio, record, autore. La riga si apre su `fmc-log-detail` quando c'è qualcosa da vedere. Sul telefono ogni riga è una scheda (`mobile: 'cards'`).
+- **Nessuna colonna si ordina**: l'ordine è quello del server (le righe più recenti prima), che non accetta `ordering`.
+- **Record**: `record_name`, nelle eliminazioni con l'id (`Alfa (#12)`); senza nome, `entity_display` (o `entity`) e `#object_id`.
+- **Autore**: `author_display`, poi `created_by_name`, poi un testo secondo `author_kind` (con `#id` se c'è l'utente): mai vuoto.
+- **Filtri**: ricerca libera (`search`), periodo con ora (`date_from`, `date_to`), app (`domain`), oggetto (`object_code`), severità, entità, utente (`created_by`, con «senza utente» = `none`), codice (`code`, con i jolly `*` e `%` scritti nel segnaposto). `action` e `object_id` compaiono solo se li dà `initialFilters` (un collegamento alla storia di un record).
+- **Scelte dei filtri**: una sola richiesta, `GET <path>choices/`, prima dell'elenco, che parte quando risponde. Se fallisce la pagina lo dice e resta usabile con ricerca, periodo e codice; un filtro dato dall'indirizzo resta, con il suo valore come unica scelta.
+- **`config`** (`FmcLogsConfig`): `path` (obbligatorio), `title`, `subtitle`, `pageSize`, `initialFilters` (l'input con lo stesso nome vince), `columns` e `filters` in più; una colonna o un filtro con la stessa `key` di uno del pacchetto ne prende il posto. L'input `context` passa un `HttpContext` a ogni richiesta.
+
+**Contratto** (`FmcLogRow`, `FmcLogChoices`):
+
+| Richiesta                                        | Risposta                                                                       |
+| ------------------------------------------------ | ------------------------------------------------------------------------------ |
+| `GET <path>?page&page_size` e i filtri qui sopra | `{ count, results: FmcLogRow[] }`                                              |
+| `GET <path>choices/`                             | `{ domains, objects, severities, entities, users }`, ognuno `{value, label}[]` |
+
+**fmc-django**: serve la 0.8.0. Con la 0.7.x le righe si leggono (`service`, `subsystem`, `type`, `type_display` al posto dei nomi nuovi, con le sigle al posto dei nomi di app e oggetto) e funzionano ricerca, codice con i jolly e periodo: `choices/` non c'è (`404`), quindi mancano i filtri a scelta, la pagina lo dice e chiede il periodo **per giorni**, l'unico che la 0.7.x accetta. `action`, `object_id` ed `entity` da `initialFilters` filtrano; `domain`, `object_code` e `severity` sono ignorati dal server, e `created_by=none` risponde `400`.
+
+### Dettaglio di una riga
+
+Azione su `badge` di DaisyUI con il colore della gravità, descrizione, motivi di un rifiuto, tabella delle modifiche e copia dei dati. Lo usa la pagina; chi ha una lista sua lo mette nella riga espansa:
+
+```html
+<fmc-log-detail [detail]="row.detail" [severity]="row.severity" [message]="row.message" />
+```
+
+- `severity` (dalla 0.8.0); `type` è il vecchio nome e vale se `severity` manca.
+- `message` (facoltativo, dalla 0.5.0): il testo della riga (`message` di fmc-django 0.4.0 e dopo), in cima come testo semplice; senza, o vuoto, non compare niente. Non conta per `hasFmcLogDetail`.
+- `detail.reasons` (fmc-django 0.8.0): per ogni motivo campo (con la sua etichetta), messaggio, codice e numero dei record collegati. `detail.data_labels` dà i nomi leggibili della copia; oggetti ed elenchi si mostrano a elenco, mai come JSON; i vero e falso come «Yes» e «No».
+- I **campi automatici** (`created_by`, `created_at`, `updated_by`, `updated_at` e i `…_id` e `…_by_name`) non si mostrano né fra le modifiche né nella copia, neanche nelle righe vecchie (L31). L'id del record resta nella copia.
+- `changesLabel`, `fieldLabel`, `oldLabel`, `newLabel`: come prima, vincono sul token. Sul telefono ogni modifica sta in verticale.
+- `hasFmcLogDetail(detail)` dice se c'è qualcosa da aprire (modifiche, copia o motivi).
 - `FMC_LOG_SEVERITY` dà il colore del `badge` (`info`, `warning`, `error`, `neutral`) per ogni gravità (`I`, `W`, `E`, `S`, `F`; `C` nelle righe vecchie).
-- I valori arrivano già oscurati dal backend: il componente non filtra niente.
+- I valori arrivano già oscurati dal backend: il componente non oscura niente.
+
+### Testi e stile
+
+Testi: `FMC_LOG_TEXTS` (dettaglio e pagina); la pagina usa anche quelli di `crud`, `table` e `form`.
 
 ```css
-@import '@fmc/ui/styles/log.css';
+/* Per la pagina, in quest'ordine dopo form.css: log.css corregge misure di crud.css e table.css */
+@import '@fmc/ui/styles/table.css';
+@import '@fmc/ui/styles/meta-form.css';
+@import '@fmc/ui/styles/crud.css';
+@import '@fmc/ui/styles/log.css'; /* da solo basta a chi usa solo fmc-log-detail */
+
+@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-log.mjs';
+/* La pagina: anche fmc-ui-crud.mjs, fmc-ui-table.mjs e gli altri della pagina di gestione */
 ```
 
-Token: `--brand-text`, `--brand-text-muted`, `--brand-border`, `--brand-surface`, `--brand-error-text`, `--brand-success-text`, `--brand-font-mono` (facoltativo).
+Token: `--brand-text`, `--brand-text-muted`, `--brand-border`, `--brand-surface`, `--brand-error-text`, `--brand-success-text`, `--brand-font-mono` e `--brand-font-body` (facoltativi). `badge`, `alert` e `loading` di DaisyUI non vanno nell'exclude; le classi `badge-info`, `badge-warning`, `badge-error`, `badge-neutral` sono scritte per intero nel codice del pacchetto. La pagina vuole `provideHttpClient`, `provideFmcCrudApi({ prefix })` e `<fmc-toast>`.
 
-Il badge dell'azione è `badge` di DaisyUI: il progetto non lo esclude e fa leggere a Tailwind il codice del pacchetto (`@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-log.mjs';`), dove le classi `badge-info`, `badge-warning`, `badge-error`, `badge-neutral` sono scritte per intero.
+**Peso per chi usa solo il dettaglio.** La pagina e il crud non finiscono nel pacchetto dell'app (`sideEffects`). Resta però qualche kB: i file caricati dopo dei campi (`import()` di `@fmc/ui/form`, che il crud porta con sé) fanno tenere a esbuild codice che condividono e producono file mai scaricati. In un'app di prova con il solo `fmc-log-detail`: 141,2 kB (41,8 compressi), contro 129,9 (38,8) senza la dipendenza dal crud. In un'app che usa già i campi dei form la differenza non c'è.
 
 ## Finestre e pannelli (`@fmc/ui/dialog`)
 
@@ -1202,9 +1242,9 @@ Il link resta nella pagina mentre si clicca (Firefox non scarica da un link stac
 
 ## Pagina-catalogo (`@fmc/ui/catalog`)
 
-`fmc-catalog` mostra ogni componente del pacchetto in ogni stato con i token del sito (S11): ogni tipo di campo in sei stati (normale, compilato, obbligatorio con aiuto, errore, disabilitato, sola lettura), campi con ricerca (`fmc-autocomplete-field`, `fmc-address-field`), pulsanti, suggerimento e pannello flottante (`tooltip`), etichette, messaggi, tabella nativa, tabella dei dati (`table`: ogni tipo di colonna, azioni con il motivo, righe espandibili e scelte, attesa, tabella vuota, celle proprie, ordinamento, 360 px e schede), finestra con un form, finestre di conferma (`fmc-confirm-dialog`), form dai metadati (`meta-form`), pagina di gestione (`crud`: con filtri, con un filtro di partenza, vuota, incorporata), utenti (`users`), cambio obbligato della password (`auth`), domanda delle modifiche non salvate, paginatore, schede (`tabs`, le due varianti), riordino delle righe (`reorder`, sezione da proiettare), ritaglio delle immagini (`crop`, sezione da proiettare), messaggi in testa (le quattro gravità) e toast, chi e quando (`record`), schede numeriche, grafici (anche a barre orizzontali), durate (`format`) e dettaglio del log. È una pagina per chi sviluppa: testi in inglese, mai servita ai visitatori.
+`fmc-catalog` mostra ogni componente del pacchetto in ogni stato con i token del sito (S11): ogni tipo di campo in sei stati (normale, compilato, obbligatorio con aiuto, errore, disabilitato, sola lettura), campi con ricerca (`fmc-autocomplete-field`, `fmc-address-field`), pulsanti, suggerimento e pannello flottante (`tooltip`), etichette, messaggi, tabella nativa, tabella dei dati (`table`: ogni tipo di colonna, azioni con il motivo, righe espandibili e scelte, attesa, tabella vuota, celle proprie, ordinamento, 360 px e schede), finestra con un form, finestre di conferma (`fmc-confirm-dialog`), form dai metadati (`meta-form`), pagina di gestione (`crud`: con filtri, con un filtro di partenza, vuota, incorporata), utenti (`users`), cambio obbligato della password (`auth`), domanda delle modifiche non salvate, paginatore, schede (`tabs`, le due varianti), riordino delle righe (`reorder`, sezione da proiettare), ritaglio delle immagini (`crop`, sezione da proiettare), messaggi in testa (le quattro gravità) e toast, chi e quando (`record`), schede numeriche, grafici (anche a barre orizzontali), durate (`format`) e log di audit (`log`: pagina e dettaglio). È una pagina per chi sviluppa: testi in inglese, mai servita ai visitatori.
 
-Il form dai metadati e la pagina di gestione leggono da un `FmcCrudApi` finto che il catalogo fornisce da sé (`providers` del componente): risponde subito con cinque righe inventate, quindi il progetto che monta il catalogo non ha bisogno di `provideHttpClient` e la pagina non fa nessuna richiesta vera. Nell'app filtri, ordinamento, pagine e il form di «New customer» si provano; nel file statico (senza JavaScript) le righe sono già nella pagina ma le liste dei campi con ricerca, le righe aperte e le finestre restano chiuse.
+Il form dai metadati, la pagina di gestione e la pagina dei log leggono da un `FmcCrudApi` finto che il catalogo fornisce da sé (`providers` del componente): risponde subito con cinque righe inventate, quindi il progetto che monta il catalogo non ha bisogno di `provideHttpClient` e la pagina non fa nessuna richiesta vera. Nell'app filtri, ordinamento, pagine e il form di «New customer» si provano; nel file statico (senza JavaScript) le righe sono già nella pagina ma le liste dei campi con ricerca, le righe aperte e le finestre restano chiuse.
 
 Il progetto la monta in un'app di sola build (in fmcinfo `angular/catalog/`) con i suoi stili e DaisyUI; `prestart` ne fa il prerender in `design/preview/`, da aprire dal PC come file. I componenti del sito pubblico (DaisyUI) li mette il progetto:
 
@@ -1232,7 +1272,7 @@ La libreria si costruisce con la versione principale di Angular più vecchia anc
 
 `@angular/cdk` (peer facoltativa, solo per `@fmc/ui/reorder`) ha lo stesso intervallo di Angular e la versione abbinata a quella dell'app; il job `compat` costruisce l'app prima senza il CDK e senza `ngx-image-cropper` (tutto il resto, catalogo, `table`, `meta-form`, `crud`, `users` e `auth` compresi, con i loro fogli di stile) e poi con il CDK e `reorder`. Prima ancora costruisce l'app con i soli testi di `@fmc/ui/texts` in `app.config.ts` e controlla che nel pacchetto non ci sia il codice dei componenti, poi con il guard di `@fmc/ui/unsaved-changes` nelle rotte e controlla che le finestre non entrino nel pacchetto iniziale.
 
-`@fmc/ui/auth` e `@fmc/ui/users` (dalla 0.7.0) vogliono fmc-django 0.7.0 o dopo; `@fmc/ui/users` 0.7.1 è fatta per fmc-django 0.7.2, che controlla la password di chi agisce; con la 0.7.0 e la 0.7.1 funziona, ma il server ignora `current_password`. `@fmc/ui/users` 0.7.2 è fatta per fmc-django 0.7.3, che la controlla anche nel cambio dell'email di un altro utente; con la 0.7.2 funziona, ma lì il server la ignora. Gli altri punti di ingresso non cambiano richieste.
+`@fmc/ui/auth` e `@fmc/ui/users` (dalla 0.7.0) vogliono fmc-django 0.7.0 o dopo; `@fmc/ui/users` 0.7.1 è fatta per fmc-django 0.7.2, che controlla la password di chi agisce; con la 0.7.0 e la 0.7.1 funziona, ma il server ignora `current_password`. `@fmc/ui/users` 0.7.2 è fatta per fmc-django 0.7.3, che la controlla anche nel cambio dell'email di un altro utente; con la 0.7.2 funziona, ma lì il server la ignora. Gli altri punti di ingresso non cambiano richieste, salvo `fmc-logs-page` di `@fmc/ui/log` (dalla 0.8.0): vuole fmc-django 0.8.0 per i filtri a scelta; con la 0.7.x elenco, ricerca, codice e periodo per giorni (vedi «Log di audit»).
 
 `@angular/router` (peer facoltativa dalla 0.8.0, per la scheda con il link di `@fmc/ui/dashboard`, U42) ha lo stesso intervallo di Angular. Nessun punto di ingresso lo importa: il progetto passa il suo `Router` a `provideFmcStatLinks`. Il job `compat` controlla che `Router` vada bene a quella funzione e alla fine toglie il pacchetto e costruisce un'app con la scheda con il link.
 
