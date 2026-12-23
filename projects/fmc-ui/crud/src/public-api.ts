@@ -17,4 +17,5 @@ export {
   type FmcCrudTexts,
 } from '@fmc/ui/texts';
 export * from './crud-logic';
+export { fmcFiltersFromParams } from './crud-initial';
 export * from './crud-page';

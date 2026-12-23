@@ -5,3 +5,10 @@
  */
 export * from './chart';
 export * from './stat-card';
+export {
+  FMC_STAT_ROUTER,
+  provideFmcStatLinks,
+  type FmcStatFilters,
+  type FmcStatPath,
+  type FmcStatRouter,
+} from './stat-link';

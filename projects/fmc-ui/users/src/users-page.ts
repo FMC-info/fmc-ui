@@ -103,6 +103,7 @@ const OWN_PASSWORD_KINDS = new Set<Kind>(['delete', 'reset']);
       <fmc-crud-page
         [config]="crudConfig"
         [context]="context()"
+        [initialFilters]="initialFilters()"
         (saved)="onSaved($event)"
         (removeRequested)="ask('delete', $event)"
         (rowAction)="onRowAction($event)"
@@ -178,6 +179,8 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
   readonly config = input<FmcUsersConfig<T>>({});
   /** Context of every request, for projects that show errors themselves. */
   readonly context = input<HttpContext | null>(null);
+  /** U42: the filters the list opens with, from the address (as in `fmc-crud-page`). */
+  readonly initialFilters = input<Readonly<Record<string, unknown>> | null | undefined>(null);
 
   /** After a form save: the row, never with `temporary_password`. */
   readonly saved = output<T>();

@@ -647,6 +647,16 @@ describe('@fmc/ui/catalog', () => {
     ).not.toBeNull();
   });
 
+  it('shows stat cards with a link beside those without (U42)', async () => {
+    const host = await render();
+    const cards = Array.from(
+      host.querySelectorAll('[aria-labelledby="fmc-catalog-dashboard"] fmc-stat-card'),
+    );
+    const links = cards.map((card) => card.querySelector('a')?.getAttribute('href') ?? null);
+    expect(links.filter((href) => href === null).length).toBeGreaterThan(0);
+    expect(links.filter((href) => href?.includes('?')).length).toBe(2);
+  });
+
   it('shows buttons, tags, messages, table, dialog, stat cards, chart and log detail', async () => {
     const host = await render();
     for (const selector of [

@@ -46,7 +46,8 @@ function untippedIn(template: string): number[] {
 }
 
 describe('a suggestion on every button (U41), static', () => {
-  it('is on every button of every template of the package', () => {
+  // It parses every template of the package: over the default 5 s on a loaded machine
+  it('is on every button of every template of the package', { timeout: 30_000 }, () => {
     const found: string[] = [];
     let analysed = 0;
     for (const component of discoverComponents()) {

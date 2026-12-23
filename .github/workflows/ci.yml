@@ -136,6 +136,8 @@ jobs:
           # The guard has no router in the package: the router of the app must accept its type, from
           # @fmc/ui/dialog too, where it was before 0.7.2
           sed -i "1i import type { CanDeactivateFn } from '@angular/router';\nimport { fmcUnsavedChangesGuard } from '@fmc/ui/dialog';\nexport const FMC_GUARD_CHECK: CanDeactivateFn<unknown> = fmcUnsavedChangesGuard;" "$app"
+          # U42: the linked cards take the Router of the app, which must fit the type they ask for
+          sed -i "1i import { Router as FmcRouter } from '@angular/router';\nimport { provideFmcStatLinks } from '@fmc/ui/dashboard';\nexport const FMC_STAT_LINKS_CHECK = provideFmcStatLinks(FmcRouter);" "$app"
           echo "@import '@fmc/ui/styles/dashboard.css';" >> src/styles.css
           echo "@import '@fmc/ui/styles/log.css';" >> src/styles.css
           echo "@import '@fmc/ui/styles/tabs.css';" >> src/styles.css
@@ -191,3 +193,21 @@ jobs:
             exit 1
           fi
           grep -l "ngx-ic-cropper" dist/compat/browser/chunk-*.js
+      - name: Build an app without @angular/router
+        working-directory: compat
+        # U42: @angular/router is an optional peer and no entry point imports it, so a linked card of
+        # @fmc/ui/dashboard builds without it too. The sources of the app that import the router are
+        # replaced by one small app
+        run: |
+          npm uninstall @angular/router
+          test ! -d node_modules/@angular/router
+          rm -r src/app
+          printf '%s\n' \
+            "import { Component, provideZonelessChangeDetection } from '@angular/core';" \
+            "import { bootstrapApplication } from '@angular/platform-browser';" \
+            "import { FmcStatCard } from '@fmc/ui/dashboard';" \
+            "@Component({ selector: 'app-root', imports: [FmcStatCard], template: '<fmc-stat-card label=\"Jobs\" [value]=\"1\" path=\"/jobs\" />' })" \
+            "class App {}" \
+            "bootstrapApplication(App, { providers: [provideZonelessChangeDetection()] });" > src/main.ts
+          npx ng build
+          grep -l "fmc-stat-link" dist/compat/browser/*.js

@@ -537,6 +537,7 @@ export const CLIENTS: FmcCrudConfig<Client> = {
 - **Elenco**: `FmcCrudApi.list` con `fmcListParams`; una richiesta nuova annulla la precedente (A18); cambiare filtri, ordinamento, righe per pagina o `externalFilters` riporta alla pagina 1. `fixedParams` vincono su `defaultFilters`, filtri propri ed `externalFilters`, non su `page`, `page_size` e `ordering` quando la pagina li imposta (elenco paginato, ordinamento attivo; altrimenti passa il valore fisso; `defaultOrdering` è l'ordinamento di partenza, non fisso); `defaultFilters` sono i valori di partenza, anche dopo «Reset» (spento, con il motivo, finché i filtri non cambiano: UI65). Filtri `text` (con attesa), `select` (`options` o `optionsPath` + `optionMap`), `date`, `date-range` e `datetime-range` (`key` e `keyTo`: un `fmc-date-range-field`, con le etichette `rangeFrom` e `rangeTo` di `FMC_CRUD_TEXTS`; senza `keyTo`, il solo inizio). Un intervallo sbagliato (il «dal» dopo l'«al», un estremo scritto a metà) non parte, nemmeno quando cambia un altro filtro: resta l'ultimo chiesto. Una data lasciata a metà accende «Reset», che la svuota. Ordinamento: colonne `sortable`, parametro `ordering`, `defaultOrdering`.
 - **Scrittura**: nuovo, modifica e copia in `fmc-form-dialog` con `fmc-meta-form` (`form`: `cells`, `dependencies`, `groupNotes`, `lockedFields`, `width`, `ownPassword` per chiedere la password di chi agisce solo in alcune modifiche); con modifiche non salvate la chiusura chiede conferma (U05); esito e ricarica. Con `externalForm` la pagina emette `createRequested`, `editRequested` e `copyRequested` e non apre niente. Eliminazione con `fmc-confirm-dialog` (`danger`); un `400` mostra il `detail` del server nella finestra. Azioni di riga (`FmcCrudRowAction`): con `action` il POST a `<path><id>/<action>/` (con `confirm` facoltativo); senza `action` solo `(rowAction)`. Download delle colonne `download` e `downloads` con il nome del backend (D50): `<path><id>/download/` o `downloadPath`. `canView` apre il dettaglio in sola lettura, con in fondo `fmc-record-stamp` (U40): le colonne che il timbro mostra già (`created_by`, `created_by_name`, `created_at`, `updated_*`) non si ripetono fra le righe.
 - **Esito di ogni azione** (U10): creazione, modifica, copia, eliminazione, azione di riga e download fallito danno un messaggio in testa alla pagina (con `embedded`, in testa al riquadro) **e** un toast, che è solo visivo perché l'annuncio lo fa il messaggio. Il messaggio resta fino all'azione dopo (nuovo, modifica, copia, elimina, azione di riga, download) o alla sua X; ordinamento, filtri e cambio pagina non lo tolgono. Ciò che fallisce dentro una finestra resta scritto nella finestra, con il toast sopra di lei. Un elenco che non si carica ha il suo riquadro con «Try again» (il messaggio non lo ripete) e il toast. Chi esegue da sé un'azione usa `showOutcome({ severity, summary, detail? })` e, quando ne comincia un'altra fuori dalla pagina, `clearOutcome()`.
+- **Filtri dall'indirizzo** (U42): l'input `initialFilters` apre l'elenco già filtrato, con una sola richiesta, al posto di `defaultFilters`; «Reset» torna ai `defaultFilters` ed è acceso finché i filtri sono diversi. Se quello che si passa non ha nessun valore, valgono i `defaultFilters`; se ne ha almeno uno, sostituisce i default di **tutti** i filtri dichiarati (una scheda dice per intero che cosa conta: un filtro non nominato resta vuoto). Se il contenuto cambia a pagina aperta si riapplica; lo stesso contenuto in un oggetto nuovo non tocca quello che l'utente ha cambiato. L'indirizzo lo può scrivere chiunque: passano solo le chiavi di `filters` (le due di un intervallo comprese), con valori che si potrebbero dare a mano (date `AAAA-MM-GG`, con ora `AAAA-MM-GGTHH:mm`, una scelta fra quelle di `options`, un intervallo non al contrario); il resto non parte e in sviluppo un avviso lo nomina. Le scelte di `optionsPath` non si conoscono all'apertura: il valore parte com'è e la tendina lo mostra quando arrivano. Di un parametro ripetuto vale l'ultimo. `fmcFiltersFromParams(queryParams, config.filters)` legge dai parametri solo le chiavi dei filtri, senza importare il router.
 - `embedded`: senza intestazione né filtri propri, filtri dalla pagina con `externalFilters` (UI66). `deleteName(row)` dà il nome nelle conferme. `context` passa un `HttpContext` alle richieste, per l'interceptor degli errori. `reload()` e `clearSelection()` sono pubblici; output `saved` e `removed`.
 - **Suggerimenti** (U41): `newTip`, `rowActions[].tip` e `confirm.confirmTip` nella configurazione; gli altri pulsanti li prendono da `FMC_CRUD_TEXTS` e da quelli delle parti che la pagina compone.
 - Testi in inglese da tradurre con `FMC_CRUD_TEXTS` (41 chiavi, con il paginatore in `paginator`). Funzioni pure: `fmcListParams`, `fmcFiltersChanged`, `fmcListErrorText`, `fmcErrorDetail`, `fmcDetailRows`.
@@ -572,7 +573,64 @@ Da sapere:
 - `horizontal`: barre orizzontali (solo `type="bar"`), categorie in verticale e valori in orizzontale. L'altezza si dà con `height`, per esempio in base al numero di barre: `<fmc-chart type="bar" horizontal [height]="rows * 34 + 'px'" … />`.
 - La legenda c'è con più serie e in torta e ciambella; `[legend]="true"` la mostra anche con una serie sola.
 
-Altri token del foglio: `--brand-primary`, `--brand-on-primary`, `--brand-text`, `--brand-text-muted`, `--brand-font-heading`, `--brand-bg` e `--brand-dark` (fondo e ombra della scheda).
+### Scheda con il link (U42)
+
+Con `path` la scheda è un link alla pagina dei record contati, con `filters` nella query: un vero `<a href>` (si apre in un'altra scheda, sta nell'HTML del prerender, segue `<base href>` e quindi il prefisso di lingua), grande quanto la scheda, con un solo Tab. Il nome accessibile è etichetta e valore, la nota e il suggerimento lo descrivono. Che è un link lo dicono la freccia e la sottolineatura sotto il puntatore o il focus, non solo il colore. Senza `path` la scheda è quella di sempre.
+
+| Input     | Tipo                                                               | Note                                                                                     |
+| --------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| `path`    | `string \| (string \| number)[]` (`FmcStatPath`)                   | Dalla radice dell'app (`/preventivi`, `['/clienti', id]`), senza query.                  |
+| `filters` | `Record<string, string \| number \| boolean \| null \| undefined>` | I valori vuoti (`''`, `null`, `undefined`) si tolgono; `0` e `false` restano.            |
+| `tip`     | `string`                                                           | Suggerimento facoltativo del link (`fmcTip`); vuole `tooltip.css`. Senza `path` non c'è. |
+
+Perché il clic passi dal router, senza ricaricare la pagina, l'app dà il suo `Router` una volta sola:
+
+```ts
+// app.config.ts
+import { provideRouter, Router } from '@angular/router';
+import { provideFmcStatLinks } from '@fmc/ui/dashboard';
+
+export const appConfig: ApplicationConfig = {
+  providers: [provideRouter(routes), provideFmcStatLinks(Router)],
+};
+```
+
+`@angular/router` è una peer **facoltativa**: nessun punto di ingresso lo importa, quindi chi usa `@fmc/ui/dashboard` senza il router non deve installarlo. Senza `provideFmcStatLinks` il link funziona lo stesso, ma lo segue il browser caricando la pagina da capo, e in sviluppo un avviso lo dice. Ctrl, Cmd, Maiusc, Alt e tasto centrale restano sempre al browser.
+
+Esempio completo, dalla dashboard all'elenco filtrato:
+
+```html
+<!-- dashboard: il conteggio e il link usano gli stessi filtri -->
+<fmc-stat-card
+  label="Preventivi in attesa"
+  [value]="counts().waiting"
+  icon="bi bi-file-earmark-text"
+  path="/admin/preventivi"
+  [filters]="{ status: 'sent' }"
+  tip="Apre l’elenco dei preventivi in attesa di risposta."
+/>
+```
+
+```ts
+// pagina dell'elenco, sulla rotta 'admin/preventivi'
+@Component({
+  imports: [FmcCrudPage],
+  template: `<fmc-crud-page [config]="config" [initialFilters]="initialFilters()" />`,
+})
+export class Quotes {
+  protected readonly config = QUOTES; // ha il filtro { key: 'status', type: 'select', … }
+  // queryParams risponde subito: l'elenco si apre con una sola richiesta, già filtrata, e si
+  // riapplica quando cambia l'indirizzo restando sulla stessa rotta
+  protected readonly initialFilters = toSignal(
+    inject(ActivatedRoute).queryParams.pipe(
+      map((params) => fmcFiltersFromParams(params, QUOTES.filters)),
+    ),
+    { requireSync: true },
+  );
+}
+```
+
+Con `withComponentInputBinding()` si può invece leggere ogni parametro da un `input()` con il suo nome: `computed(() => ({ status: this.status() }))`.
 
 Il progetto carica DaisyUI con `card` non escluso e fa leggere a Tailwind il codice del pacchetto, altrimenti `card-body` non viene generato: `@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-dashboard.mjs';`. Nei test `FMC_CHART_LOADER` sostituisce Chart.js con una classe finta (jsdom non disegna su canvas). Se Chart.js non si carica, il grafico scrive un errore in console senza dati e la tabella resta.
 
@@ -1119,6 +1177,7 @@ filter_map = {"search": ("username__icontains", "email__icontains"), "is_active"
 - **Azioni** con conferma: disattiva e riattiva, elimina (se l'API risponde `user_has_traces` la stessa finestra propone di disattivare), reimposta la password (una conferma sola: per chi ha l'email dice già che è l'ultima risorsa e manda subito `confirm: true`; il 409 si vede solo se l'email è stata aggiunta dopo la lettura dell'elenco, o se il serializer del progetto non la espone), sblocca la doppia chiave (`mfaReset: false` la toglie). Eliminazione e password provvisoria (dalla 0.7.1, con fmc-django 0.7.2) chiedono nella finestra la password di chi agisce e la mandano in `current_password`, con `confirm: true` nella stessa richiesta per l'ultima risorsa: vuota non parte niente, sbagliata il messaggio del server va sotto il campo, che si svuota; alla chiusura sparisce come la password provvisoria. La disattivazione proposta dopo `user_has_traces` non la chiede. Dalla 0.7.2 (con fmc-django 0.7.3) la chiede anche il form di modifica, in fondo e solo finché l'email è diversa da quella caricata. Quelle non permesse (un superuser per chi non lo è, sé stessi) si vedono spente con il motivo (UI65). Le regole vere restano quelle del server.
 - **Password provvisoria** (creazione e reset): una volta sola, in una finestra con «Copy» e l'avviso che non si vedrà più; chiusa, sparisce. Non passa da toast, console, URL, archivi del browser (`localStorage`, `sessionStorage`) né da `(saved)`. «Copy» la mette negli appunti del sistema, che la pagina non può svuotare: con la cronologia degli appunti accesa (Windows) resta lì. Il progetto non registra i corpi delle risposte nel suo interceptor e non mette la pagina in un `@if` che si spegne mentre rilegge la sessione: la finestra sparirebbe con la password, e servirebbe un altro reset.
 - `rowActions` del progetto: con `action` le esegue la pagina, senza arrivano in `(rowAction)`. `unsavedChanges` per il guard.
+- `initialFilters` apre il pannello già filtrato, come in `fmc-crud-page` (U42): `[initialFilters]="{ is_active: '0' }"`, o i `queryParams` della rotta.
 - Finestra da sola: `fmc-temporary-password` (`password`, `user`, `(closed)`).
 
 Servono `provideFmcCrudApi({ prefix })` e `<fmc-toast>`. Testi: `FMC_USERS_TEXTS`, più quelli di `crud`, `table`, `meta-form`, `form` e `dialog`. Stile: gli stessi fogli della pagina di gestione e `@source` di `fmc-ui-users.mjs`.
@@ -1174,6 +1233,8 @@ La libreria si costruisce con la versione principale di Angular più vecchia anc
 `@angular/cdk` (peer facoltativa, solo per `@fmc/ui/reorder`) ha lo stesso intervallo di Angular e la versione abbinata a quella dell'app; il job `compat` costruisce l'app prima senza il CDK e senza `ngx-image-cropper` (tutto il resto, catalogo, `table`, `meta-form`, `crud`, `users` e `auth` compresi, con i loro fogli di stile) e poi con il CDK e `reorder`. Prima ancora costruisce l'app con i soli testi di `@fmc/ui/texts` in `app.config.ts` e controlla che nel pacchetto non ci sia il codice dei componenti, poi con il guard di `@fmc/ui/unsaved-changes` nelle rotte e controlla che le finestre non entrino nel pacchetto iniziale.
 
 `@fmc/ui/auth` e `@fmc/ui/users` (dalla 0.7.0) vogliono fmc-django 0.7.0 o dopo; `@fmc/ui/users` 0.7.1 è fatta per fmc-django 0.7.2, che controlla la password di chi agisce; con la 0.7.0 e la 0.7.1 funziona, ma il server ignora `current_password`. `@fmc/ui/users` 0.7.2 è fatta per fmc-django 0.7.3, che la controlla anche nel cambio dell'email di un altro utente; con la 0.7.2 funziona, ma lì il server la ignora. Gli altri punti di ingresso non cambiano richieste.
+
+`@angular/router` (peer facoltativa dalla 0.8.0, per la scheda con il link di `@fmc/ui/dashboard`, U42) ha lo stesso intervallo di Angular. Nessun punto di ingresso lo importa: il progetto passa il suo `Router` a `provideFmcStatLinks`. Il job `compat` controlla che `Router` vada bene a quella funzione e alla fine toglie il pacchetto e costruisce un'app con la scheda con il link.
 
 `ngx-image-cropper` (peer facoltativa, solo per `@fmc/ui/crop`) ha un intervallo suo, `>=9.1.7 <10` (la versione con cui il ritaglio è stato scritto e provato fino alla prossima MAJOR: è una libreria di terzi, non segue Angular); il job `compat` prova l'app senza la libreria e poi con la libreria e `crop`.
 

@@ -13,6 +13,7 @@ import {
   inject,
   Injector,
   input,
+  isDevMode,
   linkedSignal,
   LOCALE_ID,
   output,
@@ -87,6 +88,7 @@ import {
   type FmcCrudParams,
   type FmcCrudParamValue,
 } from './crud-logic';
+import { fmcCleanFilters, fmcOpeningFilters } from './crud-initial';
 import type { FmcCrudConfig, FmcCrudFilter, FmcCrudRowAction } from './crud-types';
 
 /** Righe per richiesta quando si caricano le scelte di un filtro: si scorrono tutte le pagine. */
@@ -118,6 +120,9 @@ let nextId = 0;
  *   un segnale collegato alla loro chiave, non un `set` da ricordare. Un filtro di testo parte
  *   350 ms dopo l'ultimo tasto; i filtri a scelta e di data subito. «Reset» è spento, con il motivo
  *   (UI65), finché i filtri sono quelli di partenza.
+ * - **From the address** (U42): `initialFilters` opens the list already filtered, with one request;
+ *   it takes the place of `defaultFilters`, «Reset» goes back to them, and it is applied again when
+ *   its content changes.
  * - **Nuovo e modifica**: `fmc-meta-form` dentro `fmc-form-dialog` (U05): con modifiche non salvate
  *   Esc, la X e «Annulla» chiedono prima conferma. Dopo il salvataggio la finestra si chiude, l'esito
  *   si vede in testa e nel toast e l'elenco si ricarica. Con `externalForm` la finestra non c'è: la
@@ -171,6 +176,11 @@ let nextId = 0;
 })
 export class FmcCrudPage<T extends object = object> {
   readonly config = input.required<FmcCrudConfig<T>>();
+  /**
+   * U42: the values the filters open with, in place of `defaultFilters`, as read from the address
+   * (`fmcFiltersFromParams`, or the query params as they are). «Reset» goes back to the defaults.
+   */
+  readonly initialFilters = input<Readonly<Record<string, unknown>> | null | undefined>(null);
   /** I filtri della pagina che ospita un elenco incorporato: si sommano ai propri e riportano alla pagina 1. */
   readonly externalFilters = input<Readonly<Record<string, FmcCrudParamValue>>>({});
   /** Contesto delle richieste, per chi mostra da sé gli errori (lo legge l'interceptor del progetto). */
@@ -218,16 +228,27 @@ export class FmcCrudPage<T extends object = object> {
 
   // --- Elenco --------------------------------------------------------------------------------
 
+  private readonly cleaned = computed(() =>
+    fmcCleanFilters(this.initialFilters(), this.config().filters ?? []),
+  );
+  // Compared by content: the same values in a new object do not undo what the user changed
+  private readonly initial = computed(() => this.cleaned().values, { equal: fmcSameParams });
+  private readonly rejected = computed(() => this.cleaned().rejected.join(', '));
+  private readonly opening = computed(() => {
+    const { filters, defaultFilters } = this.config();
+    return fmcOpeningFilters(filters ?? [], defaultFilters, this.initial());
+  });
+
   /** Ciò che si vede nei campi dei filtri; quello che si chiede al server è `appliedFilters`. */
   protected readonly filterValues = linkedSignal<Record<string, string>>(() => ({
-    ...this.config().defaultFilters,
+    ...this.opening(),
   }));
   private readonly appliedFilters = linkedSignal<Record<string, string>>(() => ({
-    ...this.config().defaultFilters,
+    ...this.opening(),
   }));
   // What the range fields hold: the object each one gave, so that ngModel does not write it back
   protected readonly ranges = linkedSignal<Record<string, FmcDateRange | null>>(() =>
-    fmcRangeValues(this.config().filters ?? [], this.config().defaultFilters ?? {}),
+    fmcRangeValues(this.config().filters ?? [], this.opening()),
   );
   protected readonly ordering = linkedSignal(() => this.config().defaultOrdering ?? '');
   protected readonly pageSize = linkedSignal(() => this.config().pageSize ?? FMC_CRUD_PAGE_SIZE);
@@ -432,6 +453,20 @@ export class FmcCrudPage<T extends object = object> {
       untracked(() => this.loadFilterOptions(filters));
     });
 
+    // U42: new filters from the address replace also a date left half written
+    effect(() => {
+      this.initial();
+      untracked(() => this.discardHalfWrittenDates());
+    });
+    effect(() => {
+      const names = this.rejected();
+      if (names && isDevMode()) {
+        console.warn(
+          `fmc-crud-page: initialFilters ignored (not a filter of the page, or not a value it takes): ${names}`,
+        );
+      }
+    });
+
     this.destroyRef.onDestroy(() => {
       clearTimeout(this.filterTimer);
       this.optionsSub.unsubscribe();
@@ -542,11 +577,15 @@ export class FmcCrudPage<T extends object = object> {
       ?.halfWritten();
   }
 
-  protected resetFilters(): void {
-    clearTimeout(this.filterTimer);
-    // A half written date of a filter already empty would get no new value to replace it
+  // A half written date of a filter already empty would get no new value to replace it
+  private discardHalfWrittenDates(): void {
     this.dateFields().forEach((field) => field.discardHalfWritten());
     this.rangeFields().forEach((field) => field.discardHalfWritten());
+  }
+
+  protected resetFilters(): void {
+    clearTimeout(this.filterTimer);
+    this.discardHalfWrittenDates();
     const start = { ...this.config().defaultFilters };
     this.filterValues.set(start);
     this.appliedFilters.set({ ...start });

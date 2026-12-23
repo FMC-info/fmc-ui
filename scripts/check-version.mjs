@@ -14,15 +14,18 @@ if (!/^\d+\.\d+\.\d+$/.test(pkg.version))
 if (!new RegExp(`^## ${pkg.version.replaceAll('.', '\\.')}\\b`, 'm').test(read('CHANGELOG.md'))) {
   errors.push(`CHANGELOG.md has no "## ${pkg.version}" section`);
 }
-// @angular/cdk is the peer of @fmc/ui/reorder only: same range as Angular, and optional, so that
-// a project that does not use that entry point does not have to install it
-for (const name of ['@angular/core', '@angular/common', '@angular/cdk']) {
+// @angular/cdk is the peer of @fmc/ui/reorder only, @angular/router of the linked card of
+// @fmc/ui/dashboard only: same range as Angular, and optional, so that a project that does not use
+// them does not have to install them
+for (const name of ['@angular/core', '@angular/common', '@angular/cdk', '@angular/router']) {
   if (pkg.peerDependencies?.[name] !== PEER_RANGE) {
     errors.push(`${name} peer range is not "${PEER_RANGE}" (README table)`);
   }
 }
-if (pkg.peerDependenciesMeta?.['@angular/cdk']?.optional !== true) {
-  errors.push('@angular/cdk peer is not optional (peerDependenciesMeta)');
+for (const name of ['@angular/cdk', '@angular/router']) {
+  if (pkg.peerDependenciesMeta?.[name]?.optional !== true) {
+    errors.push(`${name} peer is not optional (peerDependenciesMeta)`);
+  }
 }
 
 // ngx-image-cropper is the peer of @fmc/ui/crop only: optional, from the version the entry point

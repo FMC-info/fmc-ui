@@ -87,6 +87,7 @@ const refusal = (status: number) => ({ status, statusText: 'Refused' });
         [currentUser]="current()"
         [config]="config()"
         [context]="context()"
+        [initialFilters]="initialFilters()"
         (saved)="saved.push($event)"
         (rowAction)="actions.push([$event.action.key, $event.row.id])"
       />
@@ -98,6 +99,7 @@ class Host {
   readonly current = signal<FmcCurrentUser | null>(ME_SUPER);
   readonly config = signal<FmcUsersConfig<User>>({});
   readonly context = signal<HttpContext | null>(null);
+  readonly initialFilters = signal<Record<string, string> | null>(null);
   readonly saved: unknown[] = [];
   readonly actions: [string, number | string][] = [];
   readonly page = viewChild.required(FmcUsersPage);
@@ -108,6 +110,7 @@ interface Options {
   current?: FmcCurrentUser | null;
   config?: FmcUsersConfig<User>;
   context?: HttpContext;
+  initialFilters?: Record<string, string>;
 }
 
 describe('@fmc/ui/users, FmcUsersPage', () => {
@@ -154,6 +157,7 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
     host.current.set(options.current === undefined ? ME_SUPER : options.current);
     host.config.set(options.config ?? {});
     host.context.set(options.context ?? null);
+    host.initialFilters.set(options.initialFilters ?? null);
     document.body.appendChild(root());
     await settle();
   }
@@ -569,6 +573,13 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
         expect(r.request.params.get('no_email')).toBe('1');
         expect(r.request.params.get('active')).toBe('1');
       });
+    });
+
+    it('opens filtered with initialFilters, with one request (U42)', async () => {
+      await create({ initialFilters: { is_active: '0' } });
+      await answerList([BIANCHI], (r) => expect(r.request.params.get('is_active')).toBe('0'));
+      http.expectNone(isList);
+      expect(q<HTMLButtonElement>('.fmc-crud-reset-button').disabled).toBe(false);
     });
 
     it('takes a filter away with false', async () => {
