@@ -26,11 +26,12 @@ import {
   FmcUnsavedChanges,
   FmcUnsavedChangesDialog,
 } from '@fmc/ui/dialog';
-import { FmcToastService, FmcToast } from '@fmc/ui/feedback';
+import { FmcMessage, FmcToastService, FmcToast } from '@fmc/ui/feedback';
 import { formatDuration, formatHours, parseDuration } from '@fmc/ui/format';
 import { FmcCrudApi } from '@fmc/ui/http';
 import { FmcFormSection, FmcMetaForm } from '@fmc/ui/meta-form';
 import { FmcPaginator } from '@fmc/ui/paginator';
+import { FmcRecordStamp } from '@fmc/ui/record';
 import { FmcTab, FmcTabGroup, FmcTabLink, FmcTabs, FmcTabsPanel } from '@fmc/ui/tabs';
 import { FmcCell, FmcDataTable, FmcLeadingCell, FmcRowDetail, type FmcColumn } from '@fmc/ui/table';
 import { FmcFloatingPanel, FmcTip } from '@fmc/ui/tooltip';
@@ -179,8 +180,10 @@ function hoursWeek(days: Record<string, unknown>): FmcWeeklyHours {
     FmcChart,
     FmcStatCard,
     FmcFormDialog,
+    FmcMessage,
     FmcToast,
     FmcPaginator,
+    FmcRecordStamp,
     FmcTab,
     FmcTabGroup,
     FmcTabLink,
@@ -546,6 +549,8 @@ export class FmcCatalog {
   // ── Form dai metadati e pagina di gestione ───────────────────────────────────────────────
   protected readonly meta = META;
   protected readonly metaRecord = META_RECORD;
+  protected readonly stampedRecord = META_RECORD;
+  protected readonly stampedById = { created_by: 3, created_at: '2026-03-05T10:30:00' };
   protected readonly metaCells = META_CELLS;
   protected readonly metaNotes = META_NOTES;
   protected readonly metaLocked = META_LOCKED;

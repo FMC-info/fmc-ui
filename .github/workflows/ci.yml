@@ -119,6 +119,7 @@ jobs:
           sed -i "1i import { FmcCatalog } from '@fmc/ui/catalog';\nexport const FMC_CATALOG_CHECK = FmcCatalog;" "$app"
           sed -i "1i import { FmcToast } from '@fmc/ui/feedback';\nexport const FMC_FEEDBACK_CHECK = FmcToast;" "$app"
           sed -i "1i import { FmcPaginator } from '@fmc/ui/paginator';\nexport const FMC_PAGINATOR_CHECK = FmcPaginator;" "$app"
+          sed -i "1i import { FmcRecordStamp } from '@fmc/ui/record';\nexport const FMC_RECORD_CHECK = FmcRecordStamp;" "$app"
           sed -i "1i import { FmcTabs } from '@fmc/ui/tabs';\nexport const FMC_TABS_CHECK = FmcTabs;" "$app"
           sed -i "1i import { FmcOpeningHoursField } from '@fmc/ui/opening-hours';\nexport const FMC_OPENING_HOURS_CHECK = FmcOpeningHoursField;" "$app"
           sed -i "1i import { stubNativeDialog } from '@fmc/ui/testing';\nexport const FMC_TESTING_CHECK = stubNativeDialog;" "$app"

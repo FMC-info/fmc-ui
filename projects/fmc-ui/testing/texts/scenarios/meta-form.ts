@@ -218,6 +218,10 @@ const metaForm: Scenario = {
       .expectOne({ method: 'PATCH', url: 'api/clients/5/' })
       .flush({}, { status: 409, statusText: 'Conflict' });
     await ctx.check('confirmation required (409) without a detail from the server');
+    must<HTMLButtonElement>(root, '.fmc-confirm-dialog-confirm').click();
+    await ctx.settle();
+    ctx.http.expectOne({ method: 'PATCH', url: 'api/clients/5/' }).flush({ id: 5 });
+    await ctx.check('saved: the message at the head and the toast (U10)');
     fixture.destroy();
 
     await rows(ctx);

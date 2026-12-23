@@ -45,7 +45,8 @@ export const appConfig: ApplicationConfig = { providers: [...FMC_TEXT_PROVIDERS]
 | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `FMC_DIALOG_TEXTS`                                               | `fmc-dialog`, `fmc-confirm-dialog`, `fmc-form-dialog`, `fmc-drawer`, `fmc-unsaved-changes-dialog` (dalla 0.7.0) |
 | `FMC_PAGINATOR_TEXTS`                                            | `fmc-paginator` fuori dalla pagina di gestione (dalla 0.7.0)                                                    |
-| `FMC_TOAST_TEXTS`                                                | la X di `fmc-toast` (dalla 0.7.0)                                                                               |
+| `FMC_TOAST_TEXTS`                                                | la X di `fmc-toast` (dalla 0.7.0) e di `fmc-message`                                                            |
+| `FMC_RECORD_TEXTS`                                               | `fmc-record-stamp`: «Created by … on …» e «Updated by … on …»                                                   |
 | `FMC_LOG_TEXTS`                                                  | `fmc-log-detail` (dalla 0.7.0)                                                                                  |
 | `FMC_MFA_TEXTS_TOKEN`                                            | doppia chiave (dalla 0.7.0; `FMC_MFA_TEXTS` resta l'oggetto di default)                                         |
 | `FMC_APP_SETTINGS_TEXTS_TOKEN`                                   | impostazioni (dalla 0.7.0; `FMC_APP_SETTINGS_TEXTS` resta l'oggetto di default)                                 |
@@ -344,6 +345,9 @@ Il form generato dai metadati `OPTIONS` di DRF (U04): segue il modello Django e 
 - **Conferma `409`**: `fmc-confirm-dialog` (focus su «Cancel») con il `detail` e il modello `fmcConflicts`; alla conferma si rimanda lo stesso corpo con `confirm: true` (`'true'` in `FormData`). fmc-django dà solo il `409` `confirm_required` con `detail`: leggere `confirm`, saltare il controllo e mettere `conflicts` nella risposta lo fa il backend del progetto.
 - **Segreti** in sola scrittura (`<campo>_set` nel record) e campi password: mai precompilati, vuoti non partono. **File e immagini**: limiti e formati dai metadati, ritaglio con `aspect_ratio`, `clearable`; JSON, o `FormData` solo se c'è un file (D13). In `FormData` una selezione multipla svuotata non scrive nessuna chiave e DRF su un PATCH la lascia invariata: per svuotarla insieme a un file serve un secondo PATCH in JSON. **Orari** con `@defer`. Select a cascata con caricamento fallito: il valore resta, con un avviso sotto il campo.
 - **Invio** protetto dal doppio clic; `hideActions` e `submit()` per chi tiene i pulsanti fuori; `dirtyChange` per `fmc-form-dialog` (U05). `cells`, `dependencies` e `lockedFields` costanti o signal: se cambiano a form aperto il form si ricostruisce.
+- **Esito** (U10): dopo un salvataggio riuscito c'è `fmc-message` in cima («Saved.», chiave `saved` di `FMC_META_FORM_TEXTS`) e il toast; resta fino all'invio dopo, alla X o a un altro record. Dopo un rifiuto c'è il messaggio generale in cima e il toast; «Check the highlighted fields.» sparisce quando tutti i campi segnalati sono stati cambiati, un messaggio del server resta fino all'invio dopo. Si annuncia una volta sola: il toast è solo visivo dove il messaggio dice la stessa cosa (è annunciato se `(saved)` chiude subito il form). Senza `path` non c'è esito del successo: non si è salvato niente.
+  - **Niente doppioni**: se il gestore di `(saved)` ha già mandato un suo toast, o l'interceptor del progetto ne ha mandato uno di errore per quella richiesta, il form non aggiunge il suo. Un gestore che manda il toast **più tardi** (dopo una seconda richiesta) mette `[toast]="false"`. `[savedMessage]="false"` toglie il messaggio del successo, come fa la pagina di gestione nella sua finestra: lì il successo lo dice lei.
+- **Chi e quando** (U40): in modifica, in fondo al form, `fmc-record-stamp` con i campi del record, aggiornati con la risposta del salvataggio (vedi «Chi e quando»). Mai in creazione né in copia.
 - **Griglia**: la stessa di `fmc-grid` (vedi «Griglia a 12 colonne»; le classi `fmc-meta-grid` e `fmc-meta-cell` restano), quindi una colonna sola quando la griglia, non lo schermo, è più stretta di 40rem (anche in una finestra stretta). Un campo `decimal` è una cella `fmc-col-amount` (almeno 3 colonne); una casella con `span` minore di 12 è una cella `fmc-col-check`.
 - **Righe collegate** (U33): un serializer annidato con `many=True` è un elenco di righe, vedi «Righe annidate».
 - **Funzioni pure** (provate senza DOM): `fmcAmountDecimals`, `fmcNumberLimits`, `fmcBuildFields`, `fmcSections`, `fmcEnabledFields`, `fmcBuildBody`, `fmcSplitServerErrors`, `fmcAddressFill`, più la classe `FmcServerErrors`. Testi: `FMC_META_FORM_TEXTS`. Foglio: `@fmc/ui/styles/meta-form.css`, dopo `form.css` (che ha la griglia), con `@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-meta-form.mjs';`.
@@ -500,7 +504,8 @@ export const CLIENTS: FmcCrudConfig<Client> = {
 - **Ricerca libera** (`type: 'search'`, U27): `{ key: 'search', label: 'Cerca', type: 'search', placeholder: 'Cerca per nome o codice' }` è un campo `type="search"` che mostra solo il segnaposto, usato anche come nome accessibile; `label` nomina il filtro solo in un errore del server. Il filtro `text` resta con la sua etichetta visibile.
 - **Azioni non permesse su una riga**: `table.editDisabledReason(row)` e `table.deleteDisabledReason(row)` tengono il pulsante, spento, con il motivo (UI65). `form.lockedFieldsFor(record)` blocca campi secondo il record aperto (`null` in creazione), in più a `lockedFields`. `externalDelete` lascia l'eliminazione a chi ospita la pagina (`removeRequested`). `unsavedChanges` (segnale) dice se il form aperto ha modifiche non salvate, per `fmcTrackUnsavedChanges`. Chi esegue da sé un'azione di riga ricarica con `reload({ restoreFocus: true })` e, chiusa una sua finestra, chiama `restoreFocus()`.
 - **Elenco**: `FmcCrudApi.list` con `fmcListParams`; una richiesta nuova annulla la precedente (A18); cambiare filtri, ordinamento, righe per pagina o `externalFilters` riporta alla pagina 1. `fixedParams` vincono su `defaultFilters`, filtri propri ed `externalFilters`, non su `page`, `page_size` e `ordering` quando la pagina li imposta (elenco paginato, ordinamento attivo; altrimenti passa il valore fisso; `defaultOrdering` è l'ordinamento di partenza, non fisso); `defaultFilters` sono i valori di partenza, anche dopo «Reset» (spento, con il motivo, finché i filtri non cambiano: UI65). Filtri `text` (con attesa), `select` (`options` o `optionsPath` + `optionMap`), `date`, `date-range` e `datetime-range` (`key` e `keyTo`: un `fmc-date-range-field`, con le etichette `rangeFrom` e `rangeTo` di `FMC_CRUD_TEXTS`; senza `keyTo`, il solo inizio). Un intervallo sbagliato (il «dal» dopo l'«al», un estremo scritto a metà) non parte, nemmeno quando cambia un altro filtro: resta l'ultimo chiesto. Una data lasciata a metà accende «Reset», che la svuota. Ordinamento: colonne `sortable`, parametro `ordering`, `defaultOrdering`.
-- **Scrittura**: nuovo, modifica e copia in `fmc-form-dialog` con `fmc-meta-form` (`form`: `cells`, `dependencies`, `groupNotes`, `lockedFields`, `width`, `ownPassword` per chiedere la password di chi agisce solo in alcune modifiche); con modifiche non salvate la chiusura chiede conferma (U05); esito con un toast e ricarica. Con `externalForm` la pagina emette `createRequested`, `editRequested` e `copyRequested` e non apre niente. Eliminazione con `fmc-confirm-dialog` (`danger`); un `400` mostra il `detail` del server nella finestra. Azioni di riga (`FmcCrudRowAction`): con `action` il POST a `<path><id>/<action>/` (con `confirm` facoltativo); senza `action` solo `(rowAction)`. Download delle colonne `download` e `downloads` con il nome del backend (D50): `<path><id>/download/` o `downloadPath`. `canView` apre il dettaglio in sola lettura.
+- **Scrittura**: nuovo, modifica e copia in `fmc-form-dialog` con `fmc-meta-form` (`form`: `cells`, `dependencies`, `groupNotes`, `lockedFields`, `width`, `ownPassword` per chiedere la password di chi agisce solo in alcune modifiche); con modifiche non salvate la chiusura chiede conferma (U05); esito e ricarica. Con `externalForm` la pagina emette `createRequested`, `editRequested` e `copyRequested` e non apre niente. Eliminazione con `fmc-confirm-dialog` (`danger`); un `400` mostra il `detail` del server nella finestra. Azioni di riga (`FmcCrudRowAction`): con `action` il POST a `<path><id>/<action>/` (con `confirm` facoltativo); senza `action` solo `(rowAction)`. Download delle colonne `download` e `downloads` con il nome del backend (D50): `<path><id>/download/` o `downloadPath`. `canView` apre il dettaglio in sola lettura, con in fondo `fmc-record-stamp` (U40): le colonne che il timbro mostra già (`created_by`, `created_by_name`, `created_at`, `updated_*`) non si ripetono fra le righe.
+- **Esito di ogni azione** (U10): creazione, modifica, copia, eliminazione, azione di riga e download fallito danno un messaggio in testa alla pagina (con `embedded`, in testa al riquadro) **e** un toast, che è solo visivo perché l'annuncio lo fa il messaggio. Il messaggio resta fino all'azione dopo (nuovo, modifica, copia, elimina, azione di riga, download) o alla sua X; ordinamento, filtri e cambio pagina non lo tolgono. Ciò che fallisce dentro una finestra resta scritto nella finestra, con il toast sopra di lei. Un elenco che non si carica ha il suo riquadro con «Try again» (il messaggio non lo ripete) e il toast. Chi esegue da sé un'azione usa `showOutcome({ severity, summary, detail? })` e, quando ne comincia un'altra fuori dalla pagina, `clearOutcome()`.
 - `embedded`: senza intestazione né filtri propri, filtri dalla pagina con `externalFilters` (UI66). `deleteName(row)` dà il nome nelle conferme. `context` passa un `HttpContext` alle richieste, per l'interceptor degli errori. `reload()` e `clearSelection()` sono pubblici; output `saved` e `removed`.
 - Testi in inglese da tradurre con `FMC_CRUD_TEXTS` (31 chiavi, con il paginatore in `paginator`). Funzioni pure: `fmcListParams`, `fmcFiltersChanged`, `fmcListErrorText`, `fmcErrorDetail`, `fmcDetailRows`.
 - Servono `provideFmcCrudApi({ prefix })` e `<fmc-toast>` nel layout.
@@ -719,7 +724,31 @@ setDateField('fmc-date-range-field', '2026-03-05', 'from'); // o 'to', o l'input
 
 ## Esito delle operazioni (`@fmc/ui/feedback`)
 
-Toast senza PrimeNG. `fmc-toast` una volta nel layout (`top` per la distanza dall'alto; il nome della X da `FMC_TOAST_TEXTS`); gli scheletri chiamano `FmcToastService.add()` con la stessa forma di `MessageService` di PrimeNG:
+L'esito di un'azione è un messaggio in testa alla pagina o alla scheda (`fmc-message`) **e** un toast (U10). Gli scheletri (`crud`, `meta-form`, `users`, `settings`, `mfa`) lo fanno da sé.
+
+```css
+/* classi `alert` di DaisyUI scritte nel pacchetto */
+@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-feedback.mjs';
+```
+
+**Messaggio** (`fmc-message`): `severity` (`success`, `info`, `warn`, `error`; default `info`), `summary` (`null` = niente, e non occupa spazio), `detail`, `closable` (default sì), `closeLabel`, output `closed` (la X non toglie da sé: lo fa chi svuota `summary`, che sposta anche il focus). La regione `role="status"` è nella pagina anche vuota; un errore è un `role="alert"`. Il progetto non mette `alert` nell'exclude di DaisyUI.
+
+```ts
+protected readonly message = new FmcMessageState(); // success(), error(), show(), clear()
+```
+
+```html
+<fmc-message
+  [severity]="message.severity()"
+  [summary]="message.summary()"
+  [detail]="message.detail()"
+  (closed)="message.clear()"
+/>
+```
+
+`clear()` si chiama quando comincia l'azione dopo, così le stesse parole dette due volte si annunciano due volte.
+
+**Toast**: senza PrimeNG. `fmc-toast` una volta nel layout (`top` per la distanza dall'alto; il nome della X da `FMC_TOAST_TEXTS`); gli scheletri chiamano `FmcToastService.add()` con la stessa forma di `MessageService` di PrimeNG:
 
 ```ts
 inject(FmcToastService).add({
@@ -731,7 +760,23 @@ inject(FmcToastService).add({
 
 Gravità `success`, `info`, `warn`, `error`; `life` in millisecondi (4000 se manca, 0 finché non si chiude con la X). Con il mouse o il focus sui messaggi la scadenza si ferma (`pause`, `resume`). Il contenitore ha `role="status"` ed esiste anche vuoto, così il lettore di schermo annuncia i messaggi; un errore ha anche `role="alert"`. `inline` lo mette nella pagina invece che fisso in alto a destra (catalogo statico). Token: `--brand-{success,info,warning,error}-{bg,text,border}`.
 
-Il contenitore non sta nel top layer: un toast mandato mentre una finestra modale è aperta resterebbe sotto e non verrebbe annunciato. Si manda a finestra chiusa (l'esito di un salvataggio); gli errori di un form restano sul form.
+- **Sopra le finestre**: con un messaggio il contenitore è un `popover="manual"`, quindi sta nel top layer, anche sopra una finestra modale aperta dopo (si riapre; non tocca il focus). Vuoto è chiuso; la regione annunciata sta fuori dal popover e c'è sempre. Una regola del sito su `fmc-toast` (`position`, `z-index`) non lo sposta. Senza l'API Popover resta `position: fixed` come prima.
+- **Dentro una finestra modale il toast è inerte**: si vede, non si annuncia e la sua X non riceve il clic, che passa a ciò che c'è sotto (lo sfondo della finestra: quelle che si chiudono con il clic fuori si chiudono). A finestra chiusa la X funziona. Ciò che va letto o fatto dentro una finestra si scrive nella finestra.
+- **`announce: false`**: toast solo visivo, per parole che annuncia già un altro elemento (`fmc-message`); è fuori dall'albero di accessibilità e la sua X fuori dal Tab, quindi vuole una `life`.
+
+## Chi e quando (`@fmc/ui/record`)
+
+`fmc-record-stamp` (U40): «Created by {name} on {date}» e «Updated by {name} on {date}» in piccolo, sola lettura. `fmc-meta-form` lo mette in fondo alla modifica e `fmc-crud-page` in fondo al dettaglio; una pagina con un dettaglio suo lo mette da sé:
+
+```html
+<fmc-record-stamp [record]="customer()" />
+```
+
+- **Campi del record** (contratto con il backend): `created_by` e `updated_by` **testo** (o `created_by_name` e `updated_by_name`, che vincono), `created_at` e `updated_at` in ISO. Un id numerico o un oggetto come autore non si mostrano (resta «Created on {date}»); senza data resta «Created by {name}»; una data non valida non si scrive; senza niente il componente non occupa spazio.
+- **«Updated» si tace** quando non dice altro da «Created»: stesso autore (o nessuno) e meno di un secondo di distanza, o nessuna data. Così un record appena creato ha una riga sola.
+- **Data** nel formato dei campi data (`LOCALE_ID`), con l'ora nel fuso del browser; un valore con il solo giorno resta quel giorno.
+- **Testi** dal token `FMC_RECORD_TEXTS`; colore dal token `--brand-text-muted`. Lo stile è nel componente: nessun foglio da importare.
+- Funzioni: `fmcStampKeys(record)` (i campi che il timbro ha preso, per non ripeterli) e `fmcStampFields(risposta)` (solo quei campi, per chi li conserva: una risposta può portare un segreto).
 
 ## Paginatore (`@fmc/ui/paginator`)
 
@@ -970,7 +1015,7 @@ Pagine sulle API della doppia chiave di fmc-django (`api/auth/mfa/`). Servono `p
 
 - `fmc-mfa-verify [ticket] [methods] (done) (backToLogin)`: secondo passo del login. Quando il login risponde con `mfa_required` (`isFmcMfaLoginStep`), la pagina tiene il ticket in memoria (mai nell'indirizzo) e mostra questo componente; `done` arriva a sessione aperta.
 - `fmc-mfa-setup [ticket] [methods] (done) (cancelled) (backToLogin)`: attivazione dell'app di autenticazione o di una passkey. Con il ticket e `setup_required` è la prima configurazione obbligatoria, e la conferma apre la sessione. Alla prima attivazione mostra i codici di riserva una volta.
-- `fmc-mfa-manage`: pagina dell'utente collegato (metodi, passkey, codici rimasti, codici nuovi, rimozione con conferma). Usa `FmcToastService`: serve `fmc-toast` nel layout.
+- `fmc-mfa-manage`: pagina dell'utente collegato (metodi, passkey, codici rimasti, codici nuovi, rimozione con conferma). L'esito di un'attivazione o di una rimozione è in cima (`fmc-message`) e in un toast: serve `fmc-toast` nel layout.
 
 Le passkey usano le funzioni WebAuthn del browser (`PublicKeyCredential.parse*OptionsFromJSON`); se mancano, la scelta della passkey non compare (e se era l'unico metodo permesso lo dice un avviso). Il QR è un SVG disegnato dal componente con i moduli di `qrcode.create`, senza `innerHTML`; `qrcode` è CommonJS: per togliere l'avviso della build si aggiunge `"allowedCommonJsDependencies": ["qrcode"]` alle opzioni di build. Nei test si sostituiscono i token `FMC_WEBAUTHN` e `FMC_QR_MATRIX`. I testi vengono dal token `FMC_MFA_TEXTS_TOKEN`; l'input `texts` (parziale) vince voce per voce (`FMC_MFA_TEXTS` è l'oggetto con i default inglesi). Al cambio di passo il focus va sul titolo del passo nuovo.
 
@@ -1053,11 +1098,11 @@ Il link resta nella pagina mentre si clicca (Firefox non scarica da un link stac
 
 ## Impostazioni (`@fmc/ui/settings`)
 
-`fmc-app-settings`: pagina dello staff su `api/manage/system/settings/` (GET e PATCH), con posta in uscita e destinatari delle notifiche dei contatti. Invia solo i campi cambiati; la password non si rilegge mai (`mail_password_set` dice se c'è) e lasciata vuota resta quella salvata. Errori sotto il campo, `detail` in cima, esito con `FmcToastService`. Testi dal token `FMC_APP_SETTINGS_TEXTS_TOKEN`; l'input `texts` (parziale) vince voce per voce.
+`fmc-app-settings`: pagina dello staff su `api/manage/system/settings/` (GET e PATCH), con posta in uscita e destinatari delle notifiche dei contatti. Invia solo i campi cambiati; la password non si rilegge mai (`mail_password_set` dice se c'è) e lasciata vuota resta quella salvata. Errori sotto il campo, `detail` in cima, esito del salvataggio in cima (`fmc-message`) e in un toast. Testi dal token `FMC_APP_SETTINGS_TEXTS_TOKEN`; l'input `texts` (parziale) vince voce per voce.
 
 ## Pagina-catalogo (`@fmc/ui/catalog`)
 
-`fmc-catalog` mostra ogni componente del pacchetto in ogni stato con i token del sito (S11): ogni tipo di campo in sei stati (normale, compilato, obbligatorio con aiuto, errore, disabilitato, sola lettura), campi con ricerca (`fmc-autocomplete-field`, `fmc-address-field`), pulsanti, suggerimento e pannello flottante (`tooltip`), etichette, messaggi, tabella nativa, tabella dei dati (`table`: ogni tipo di colonna, azioni con il motivo, righe espandibili e scelte, attesa, tabella vuota, celle proprie, ordinamento, 360 px e schede), finestra con un form, finestre di conferma (`fmc-confirm-dialog`), form dai metadati (`meta-form`), pagina di gestione (`crud`: con filtri, con un filtro di partenza, vuota, incorporata), utenti (`users`), cambio obbligato della password (`auth`), domanda delle modifiche non salvate, paginatore, schede (`tabs`, le due varianti), riordino delle righe (`reorder`, sezione da proiettare), ritaglio delle immagini (`crop`, sezione da proiettare), toast, schede numeriche, grafici (anche a barre orizzontali), durate (`format`) e dettaglio del log. È una pagina per chi sviluppa: testi in inglese, mai servita ai visitatori.
+`fmc-catalog` mostra ogni componente del pacchetto in ogni stato con i token del sito (S11): ogni tipo di campo in sei stati (normale, compilato, obbligatorio con aiuto, errore, disabilitato, sola lettura), campi con ricerca (`fmc-autocomplete-field`, `fmc-address-field`), pulsanti, suggerimento e pannello flottante (`tooltip`), etichette, messaggi, tabella nativa, tabella dei dati (`table`: ogni tipo di colonna, azioni con il motivo, righe espandibili e scelte, attesa, tabella vuota, celle proprie, ordinamento, 360 px e schede), finestra con un form, finestre di conferma (`fmc-confirm-dialog`), form dai metadati (`meta-form`), pagina di gestione (`crud`: con filtri, con un filtro di partenza, vuota, incorporata), utenti (`users`), cambio obbligato della password (`auth`), domanda delle modifiche non salvate, paginatore, schede (`tabs`, le due varianti), riordino delle righe (`reorder`, sezione da proiettare), ritaglio delle immagini (`crop`, sezione da proiettare), messaggi in testa (le quattro gravità) e toast, chi e quando (`record`), schede numeriche, grafici (anche a barre orizzontali), durate (`format`) e dettaglio del log. È una pagina per chi sviluppa: testi in inglese, mai servita ai visitatori.
 
 Il form dai metadati e la pagina di gestione leggono da un `FmcCrudApi` finto che il catalogo fornisce da sé (`providers` del componente): risponde subito con cinque righe inventate, quindi il progetto che monta il catalogo non ha bisogno di `provideHttpClient` e la pagina non fa nessuna richiesta vera. Nell'app filtri, ordinamento, pagine e il form di «New customer» si provano; nel file statico (senza JavaScript) le righe sono già nella pagina ma le liste dei campi con ricerca, le righe aperte e le finestre restano chiuse.
 
@@ -1096,7 +1141,7 @@ Quando esce una versione nuova di Angular dentro l'intervallo, si aggiunge alla 
 ## Struttura
 
 - `projects/fmc-ui/src/`: punto di ingresso principale, quasi vuoto.
-- `projects/fmc-ui/<parte>/`: un punto di ingresso per parte (`format`, `form`, `meta-form`, `table`, `crud`, `dialog`, `paginator`, `tabs`, `opening-hours`, `reorder`, `crop`, `feedback`, `dashboard`, `log`, `mfa`, `auth`, `users`, `settings`, `files`, `http`, `texts`, `tooltip`, `unsaved-changes`, `testing`, `catalog`), ognuno con `ng-package.json` e `src/public-api.ts`.
+- `projects/fmc-ui/<parte>/`: un punto di ingresso per parte (`format`, `form`, `meta-form`, `table`, `crud`, `dialog`, `paginator`, `tabs`, `opening-hours`, `reorder`, `crop`, `feedback`, `record`, `dashboard`, `log`, `mfa`, `auth`, `users`, `settings`, `files`, `http`, `texts`, `tooltip`, `unsaved-changes`, `testing`, `catalog`), ognuno con `ng-package.json` e `src/public-api.ts`.
 - Grafica solo con i token `--brand-*` e le classi `fmc-`. Testi solo dai token di `projects/fmc-ui/texts/`, con il default in inglese, senza `$localize`.
 - Un componente nuovo vuole uno scenario in `projects/fmc-ui/testing/texts/scenarios/` che lo mostri in ogni stato: senza, `texts-coverage.spec.ts` fallisce con il suo nome; con un testo scritto fisso, fallisce con il testo. `fixed-texts.spec.ts` controlla i sorgenti.
 

@@ -11,6 +11,7 @@ import * as metaForm from '@fmc/ui/meta-form';
 import * as mfa from '@fmc/ui/mfa';
 import * as openingHours from '@fmc/ui/opening-hours';
 import * as paginator from '@fmc/ui/paginator';
+import * as record from '@fmc/ui/record';
 import * as reorder from '@fmc/ui/reorder';
 import * as settings from '@fmc/ui/settings';
 import * as table from '@fmc/ui/table';
@@ -57,6 +58,7 @@ const RE_EXPORTS: readonly { entryPoint: string; module: Exports; names: readonl
     module: paginator,
     names: ['FMC_PAGINATOR_TEXTS', 'FMC_PAGINATOR_TEXTS_EN'],
   },
+  { entryPoint: 'record', module: record, names: ['FMC_RECORD_TEXTS', 'FMC_RECORD_TEXTS_EN'] },
   { entryPoint: 'reorder', module: reorder, names: ['FMC_REORDER_TEXTS', 'FMC_REORDER_TEXTS_EN'] },
   {
     entryPoint: 'settings',

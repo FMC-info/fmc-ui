@@ -7,6 +7,7 @@ import {
 import { ChangeDetectionStrategy, Component, signal, viewChild } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { FmcToastService } from '@fmc/ui/feedback';
 import { FmcAddressField, FmcFileField, type FmcAddressSuggestion } from '@fmc/ui/form';
 import { chooseOption, optionLabels, setDateField } from '@fmc/ui/testing';
 import { of } from 'rxjs';
@@ -38,6 +39,7 @@ import type {
       [hideActions]="hideActions()"
       [submitLabel]="submitLabel()"
       [ownPassword]="ownPassword()"
+      [toast]="toast()"
       (saved)="saved.push($event)"
       (cancelled)="cancelledCount = cancelledCount + 1"
       (dirtyChange)="dirty.push($event)"
@@ -69,6 +71,7 @@ class Host {
   readonly hideActions = signal(false);
   readonly submitLabel = signal<string | null>(null);
   readonly ownPassword = signal<FmcFormOwnPassword | null>(null);
+  readonly toast = signal(true);
   readonly form = viewChild.required(FmcMetaForm);
   readonly saved: unknown[] = [];
   readonly dirty: boolean[] = [];
@@ -770,6 +773,208 @@ describe('FmcMetaForm', () => {
         req.flush('<html>Not found</html>', { status: 404, statusText: 'x' }),
       );
       expect(alertText()).toBe('The form could not be saved.');
+    });
+  });
+
+  describe('the outcome (U10)', () => {
+    const head = () => el.querySelector<HTMLElement>('form.fmc-meta-form > fmc-message');
+    const headText = () => (head()?.textContent ?? '').trim();
+    const toasts = () =>
+      TestBed.inject(FmcToastService)
+        .messages()
+        .map((m) => [m.severity, m.summary, (m as { announce?: boolean }).announce ?? true]);
+    const start = async () => {
+      await create();
+      await answerOptions(META);
+      await type('name', 'Rossi');
+    };
+    const post = () => http.expectOne({ method: 'POST', url: 'api/clients/' });
+    const refuse = async (body: object, status = 400) => {
+      await submit();
+      post().flush(body, { status, statusText: 'x' });
+      await settle();
+    };
+
+    it('says a save in the head of the form and with a toast, announced once', async () => {
+      await start();
+      await submit();
+      post().flush({ id: 9 });
+      await settle();
+      expect(head()!.querySelector('[role="status"]')!.textContent).toContain('Saved.');
+      expect(toasts()).toEqual([['success', 'Saved.', false]]);
+    });
+
+    it('drops the success at the next send and keeps it when the host puts the answer in', async () => {
+      await start();
+      await submit();
+      post().flush({ id: 9 });
+      await settle();
+      host.record.set({ id: 9, name: 'Rossi' });
+      await settle();
+      await answerOptions(META, 'api/clients/9/');
+      expect(headText()).toBe('Saved.');
+      await submit();
+      expect(headText()).toBe('');
+      http.expectOne({ method: 'PATCH', url: 'api/clients/9/' }).flush({ id: 9 });
+      await settle();
+      expect(headText()).toBe('Saved.');
+      // Another record: what was said is not about it
+      host.record.set({ id: 10, name: 'Bianchi' });
+      await settle();
+      await answerOptions(META, 'api/clients/10/');
+      expect(headText()).toBe('');
+    });
+
+    it('puts the focus on «Save» when the message is closed with its X', async () => {
+      await start();
+      await submit();
+      post().flush({ id: 9 });
+      await settle();
+      head()!.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click();
+      await settle();
+      expect(headText()).toBe('');
+      expect(document.activeElement).toBe(el.querySelector('.fmc-meta-submit'));
+    });
+
+    it('can be asked for no toast', async () => {
+      await create((h) => h.toast.set(false));
+      await answerOptions(META);
+      await type('name', 'Rossi');
+      await refuse({ name: ['Already used.'] });
+      await submit();
+      post().flush({ id: 9 });
+      await settle();
+      expect(headText()).toBe('Saved.');
+      expect(toasts()).toEqual([]);
+    });
+
+    it('keeps «check the fields» until they are corrected, with a visual toast', async () => {
+      await start();
+      await refuse({ name: ['Already used.'], city: ['Unknown.'] });
+      expect(alertText()).toContain('Check the highlighted fields.');
+      expect(toasts()).toEqual([['error', 'Check the highlighted fields.', false]]);
+      await type('name', 'Verdi');
+      expect(alertText()).toContain('Check the highlighted fields.');
+      await type('city', 'Roma');
+      expect(alertText()).toBeUndefined();
+    });
+
+    it('keeps a general message of the server when the fields are corrected', async () => {
+      await start();
+      await refuse({ name: ['Already used.'], detail: 'Not allowed.' });
+      await type('name', 'Verdi');
+      expect(alertText()).toContain('Not allowed.');
+    });
+
+    it('adds no toast when (saved) has already sent one', async () => {
+      await start();
+      const service = TestBed.inject(FmcToastService);
+      host.saved.push = (...items: unknown[]) => {
+        service.add({ severity: 'success', summary: 'Mine.' });
+        return Array.prototype.push.apply(host.saved, items);
+      };
+      await submit();
+      post().flush({ id: 9 });
+      await settle();
+      expect(toasts().map((t) => t[1])).toEqual(['Mine.']);
+      expect(headText()).toBe('Saved.');
+    });
+
+    it('adds no toast when the interceptor of the project has told the failure', async () => {
+      await start();
+      await submit();
+      TestBed.inject(FmcToastService).add({ severity: 'error', summary: 'Server down.' });
+      post().flush('boom', { status: 500, statusText: 'x' });
+      await settle();
+      expect(toasts().map((t) => t[1])).toEqual(['Server down.']);
+    });
+
+    it('announces the toast of a success when the host closes the form at once', async () => {
+      await start();
+      host.saved.push = (...items: unknown[]) => {
+        fixture.nativeElement.querySelector('fmc-meta-form').remove();
+        return Array.prototype.push.apply(host.saved, items);
+      };
+      await submit();
+      post().flush({ id: 9 });
+      await settle();
+      expect(toasts()).toEqual([['success', 'Saved.', true]]);
+    });
+
+    it('says nothing of a save without a path, where nothing has been sent', async () => {
+      await create((h) => {
+        h.path.set(null);
+        h.metadata.set(META);
+      });
+      await type('name', 'Rossi');
+      await submit();
+      expect(host.saved).toHaveLength(1);
+      expect(headText()).toBe('');
+      expect(toasts()).toEqual([]);
+    });
+  });
+
+  describe('who and when (U40)', () => {
+    const stamp = () =>
+      (el.querySelector('fmc-record-stamp')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const RECORD = {
+      id: 5,
+      name: 'Rossi',
+      created_by: 'anna',
+      created_at: '2026-03-05T10:30:00',
+      updated_by: 'bruno',
+      updated_at: '2026-12-09T14:05:00',
+    };
+
+    it('stands at the end of the form of a record being edited', async () => {
+      await create((h) => {
+        h.recordId.set(5);
+        h.record.set(RECORD);
+      });
+      await answerOptions(META, 'api/clients/5/');
+      expect(el.querySelector('form.fmc-meta-form')!.lastElementChild!.tagName).toBe(
+        'FMC-RECORD-STAMP',
+      );
+      expect(stamp()).toContain('Created by anna on');
+      expect(stamp()).toContain('Updated by bruno on');
+    });
+
+    it('is not there on a creation, nor on a copy', async () => {
+      await create((h) => h.prefill.set(RECORD));
+      await answerOptions(META);
+      expect(el.querySelector('form.fmc-meta-form')).not.toBeNull();
+      expect(el.querySelector('fmc-record-stamp')).toBeNull();
+    });
+
+    it('follows the answer of a save while the form stays open', async () => {
+      await create((h) => {
+        h.recordId.set(5);
+        h.record.set(RECORD);
+      });
+      await answerOptions(META, 'api/clients/5/');
+      await submit();
+      http
+        .expectOne({ method: 'PATCH', url: 'api/clients/5/' })
+        .flush({ id: 5, updated_by: 'carla', updated_at: '2026-12-23T09:00:00' });
+      await settle();
+      expect(stamp()).toContain('Created by anna on');
+      expect(stamp()).toContain('Updated by carla on');
+    });
+
+    it('keeps of the answer only who and when: it may carry a temporary password', async () => {
+      await create((h) => {
+        h.recordId.set(5);
+        h.record.set(RECORD);
+      });
+      await answerOptions(META, 'api/clients/5/');
+      await submit();
+      http
+        .expectOne({ method: 'PATCH', url: 'api/clients/5/' })
+        .flush({ id: 5, temporary_password: 'Once-Only-42', updated_by: 'carla' });
+      await settle();
+      const meta = fixture.debugElement.query(By.directive(FmcMetaForm)).componentInstance;
+      const stamped = (meta as unknown as { stamped: () => object }).stamped();
+      expect(JSON.stringify(stamped)).not.toContain('Once-Only-42');
     });
   });
 

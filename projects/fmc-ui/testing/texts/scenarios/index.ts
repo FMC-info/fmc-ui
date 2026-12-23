@@ -11,6 +11,7 @@ import { metaFormCoveredBy, metaFormScenarios } from './meta-form';
 import { mfaScenarios } from './mfa';
 import { openingHoursScenarios } from './opening-hours';
 import { paginatorScenarios } from './paginator';
+import { recordScenarios } from './record';
 import { reorderScenarios } from './reorder';
 import { settingsScenarios } from './settings';
 import { tableScenarios } from './table';
@@ -31,6 +32,7 @@ export const SCENARIOS: readonly Scenario[] = [
   ...mfaScenarios,
   ...openingHoursScenarios,
   ...paginatorScenarios,
+  ...recordScenarios,
   ...reorderScenarios,
   ...settingsScenarios,
   ...tableScenarios,

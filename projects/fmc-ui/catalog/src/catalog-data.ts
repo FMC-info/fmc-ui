@@ -509,6 +509,11 @@ export const META: FmcFormMetadata = {
 /** Il record da modificare: ha un segreto già salvato (`mail_password_set`) e un logo già caricato. */
 export const META_RECORD: Record<string, unknown> = {
   id: 7,
+  // U40: the automatic fields, at the end of the form
+  created_by: 'anna',
+  created_at: '2026-03-05T10:30:00',
+  updated_by: 'bruno',
+  updated_at: '2026-12-09T14:05:00',
   name: 'Alpha S.r.l.',
   code: 'AL-0001',
   kind: 'company',

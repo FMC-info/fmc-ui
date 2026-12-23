@@ -633,6 +633,20 @@ describe('@fmc/ui/catalog', () => {
     expect(host.querySelector('.fmc-floating-panel')!.getAttribute('popover')).toBe('manual');
   });
 
+  it('shows the message of each severity and who and when (U10, U40)', async () => {
+    const host = await render();
+    for (const tone of ['success', 'info', 'warning', 'error']) {
+      expect(host.querySelector(`fmc-message .alert-${tone}`), tone).not.toBeNull();
+    }
+    const stamps = host.querySelectorAll('[aria-labelledby="fmc-catalog-record"] fmc-record-stamp');
+    expect(stamps[0].querySelectorAll('p')).toHaveLength(2);
+    expect(stamps[1].querySelectorAll('p')).toHaveLength(1);
+    // And at the end of the edit of the form from metadata
+    expect(
+      host.querySelector('[aria-labelledby="fmc-catalog-meta-form"] fmc-record-stamp p'),
+    ).not.toBeNull();
+  });
+
   it('shows buttons, tags, messages, table, dialog, stat cards, chart and log detail', async () => {
     const host = await render();
     for (const selector of [

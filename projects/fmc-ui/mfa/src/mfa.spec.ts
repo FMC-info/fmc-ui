@@ -496,6 +496,9 @@ describe('FmcMfaManage', () => {
     await settle(fixture);
     expect(add).toHaveBeenCalledWith(expect.objectContaining({ severity: 'success' }));
     expect(el(fixture).textContent).toContain('No passkeys.');
+    // Also at the head of the section; the toast is then only visual
+    expect(el(fixture).querySelector('section > fmc-message')!.textContent!.trim()).not.toBe('');
+    expect(add).toHaveBeenCalledWith(expect.objectContaining({ announce: false }));
   });
 
   it('shows the refusal of the backend for the last method', async () => {

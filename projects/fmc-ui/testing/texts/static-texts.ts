@@ -192,6 +192,7 @@ export const TECHNICAL_INPUTS: Readonly<Record<string, { value: string; why: str
   'FmcFloatingPanel.placement': { value: 'below', why: 'side of the anchor, a layout keyword' },
   'FmcFormDialog.width': { value: 'min(960px, 96vw)', why: 'CSS width' },
   'FmcToast.top': { value: '16px', why: 'CSS distance from the top' },
+  'FmcMessage.severity': { value: 'info', why: 'severity keyword, a colour and an icon' },
   'FmcDateField.mode': { value: 'date', why: 'kind of control, not shown' },
   'FmcNumberField.step': { value: 'any', why: 'HTML step attribute' },
   'FmcTextField.type': { value: 'text', why: 'HTML type of the input' },

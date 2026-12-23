@@ -6,7 +6,7 @@ import {
 } from '@angular/common/http/testing';
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { FmcToastService } from '@fmc/ui/feedback';
+import { FmcToast, FmcToastService } from '@fmc/ui/feedback';
 import { FmcConflicts, FmcFormRows, FmcFormSection, type FmcFormMetadata } from '@fmc/ui/meta-form';
 import { FmcCell, FmcRowDetail, type FmcRowActionEvent } from '@fmc/ui/table';
 import { chooseOption, optionLabels, setDateField } from '@fmc/ui/testing';
@@ -893,7 +893,9 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       await settle();
       expect(formDialog().hasAttribute('open')).toBe(true);
       expect(text('.fmc-form-dialog .fmc-field-error')).toContain('Already used.');
-      expect(toasts()).toEqual([]);
+      // The refusal has its visual toast, never the one of a save (U10)
+      const shown = TestBed.inject(FmcToastService).messages();
+      expect(shown.map((m) => [m.severity, m.announce])).toEqual([['error', false]]);
     });
 
     it('closes at once with Esc when nothing was written', async () => {
@@ -1113,7 +1115,7 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       expect(alert.getAttribute('role')).toBe('alert');
       expect(alert.textContent).toContain('3 activities are linked.');
       expect(q<HTMLButtonElement>('.fmc-confirm-dialog-confirm').disabled).toBe(false);
-      expect(toasts()).toEqual([]);
+      expect(toasts()).toEqual(['It cannot be deleted: 3 activities are linked.']);
       expect(host.events.removed).toEqual([]);
       http.expectNone((r) => r.method === 'GET' && r.url === 'api/clients/');
     });
@@ -1242,7 +1244,7 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       await settle();
       expect(confirmDialog().hasAttribute('open')).toBe(true);
       expect(q('.fmc-confirm-dialog-error').textContent).toContain('You cannot reset yourself.');
-      expect(toasts()).toEqual([]);
+      expect(toasts()).toEqual(['You cannot reset yourself.']);
     });
 
     it('POSTs at once an action without confirmation, and tells a failure with a toast', async () => {
@@ -1471,6 +1473,125 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
     });
   });
 
+  describe('the outcome of an action (U10)', () => {
+    const head = () => q('fmc-crud-page > fmc-message');
+    const headText = () => (head()?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const silent = () =>
+      TestBed.inject(FmcToastService)
+        .messages()
+        .map((m) => [m.summary, (m as { announce?: boolean }).announce ?? true]);
+    const save = async () => {
+      await click(q('.fmc-crud-new'));
+      http.expectOne({ method: 'OPTIONS', url: 'api/clients/' }).flush(META);
+      await settle();
+      await typeInto(q<HTMLInputElement>('fmc-meta-form [id$="-name"]'), 'Verdi');
+      await click(q('.fmc-meta-submit'));
+      http.expectOne({ method: 'POST', url: 'api/clients/' }).flush({ id: 3, name: 'Verdi' });
+      await settle();
+      await answer();
+    };
+
+    it('says a save in the head of the page and with a toast, announced once', async () => {
+      await open();
+      await save();
+      expect(headText()).toBe('Saved.');
+      expect(head().querySelector('[role="status"]')!.textContent).toContain('Saved.');
+      // The message is the one announced: the toast with the same words is only visual
+      expect(silent()).toEqual([['Saved.', false]]);
+      // The form inside the window says nothing of its own
+      expect(qa('fmc-meta-form fmc-message').map((m) => m.textContent!.trim())).not.toContain(
+        'Saved.',
+      );
+    });
+
+    it('drops the success at the next action, and keeps an error until then', async () => {
+      await open();
+      await save();
+      await click(button('Ping', bodyRows()[0]));
+      expect(headText()).toBe('');
+      http
+        .expectOne({ method: 'POST', url: 'api/clients/1/ping/' })
+        .flush({ detail: 'No way.' }, { status: 400, statusText: 'Bad request' });
+      await settle();
+      expect(head().querySelector('[role="alert"]')!.textContent).toContain('No way.');
+      TestBed.inject(FmcToastService).clear();
+      await settle();
+      expect(headText()).toBe('No way.');
+      await click(button('Delete', bodyRows()[0]));
+      expect(headText()).toBe('');
+      await click(q('.fmc-confirm-dialog-cancel'));
+    });
+
+    it('keeps the message through a sort, a filter or a change of page', async () => {
+      await open(ROWS, 100);
+      await click(button('Ping', bodyRows()[0]));
+      http.expectOne({ method: 'POST', url: 'api/clients/1/ping/' }).flush({});
+      await settle();
+      await answer(ROWS, 100);
+      await choose(statusSelect(), 'Active');
+      await answer(ROWS, 100);
+      expect(headText()).toBe('Done.');
+    });
+
+    it('closes the message with its X and puts the focus on «New»', async () => {
+      await open();
+      await save();
+      const close = head().querySelector<HTMLButtonElement>('button[aria-label="Close"]')!;
+      close.focus();
+      await click(close);
+      expect(headText()).toBe('');
+      expect(document.activeElement).toBe(q('.fmc-crud-new'));
+    });
+
+    it('keeps the box of a list that cannot be loaded, with a visual toast', async () => {
+      await create();
+      listRequest().flush('boom', { status: 500, statusText: 'Server error' });
+      await settle();
+      expect(q('.fmc-crud-error').textContent).toContain('The list could not be loaded.');
+      expect(silent()).toEqual([['The list could not be loaded.', false]]);
+      // Not twice in the page
+      expect(headText()).toBe('');
+    });
+
+    it('says the refusal of a confirmation in its window and with a visual toast', async () => {
+      await open();
+      await click(button('Delete', bodyRows()[0]));
+      await click(q('.fmc-confirm-dialog-confirm'));
+      http
+        .expectOne({ method: 'DELETE', url: 'api/clients/1/' })
+        .flush({ detail: 'Linked.' }, { status: 400, statusText: 'Bad request' });
+      await settle();
+      expect(head()).not.toBeNull();
+      expect(headText()).toBe('');
+      expect(silent()).toEqual([['Linked.', false]]);
+    });
+
+    it('announces the outcome once, with the toast container in the page', async () => {
+      const toast = TestBed.createComponent(FmcToast);
+      document.body.appendChild(toast.nativeElement);
+      try {
+        await open();
+        await save();
+        await toast.whenStable();
+        const announced = Array.from(
+          document.querySelectorAll('[role="status"], [role="alert"], [aria-live]'),
+        )
+          .flatMap((region) => Array.from(region.querySelectorAll('p')))
+          .filter((p) => !p.closest('[aria-hidden="true"]') && p.textContent!.includes('Saved.'));
+        expect(new Set(announced).size).toBe(1);
+        expect((toast.nativeElement as HTMLElement).textContent).toContain('Saved.');
+      } finally {
+        toast.nativeElement.remove();
+      }
+    });
+
+    it('puts the message at the head of an embedded list', async () => {
+      await create((h) => h.config.set({ ...CONFIG, embedded: true }));
+      await answer();
+      expect(q('fmc-crud-page').firstElementChild!.tagName).toBe('FMC-MESSAGE');
+    });
+  });
+
   describe('details of a row (canView)', () => {
     it('opens a read-only window with the columns as the table writes them', async () => {
       await create((h) => h.config.set({ ...CONFIG, canView: true }));
@@ -1485,6 +1606,32 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       expect(pairs[1]).toEqual(['Status', 'A']);
       // il file non si ripete nel dettaglio
       expect(pairs.map((p) => p[0])).not.toContain('File');
+    });
+
+    it('says who and when at its end, without repeating it among the rows (U40)', async () => {
+      const columns: FmcCrudConfig<Row>['columns'] = [
+        { key: 'name', label: 'Name' },
+        { key: 'created_by', label: 'Author' },
+        { key: 'created_at', label: 'Made on', type: 'datetime' },
+        // An id is not a name: the stamp leaves it to the columns
+        { key: 'updated_by', label: 'Editor id' },
+      ];
+      await create((h) => h.config.set({ ...CONFIG, canView: true, columns }));
+      await answer([
+        {
+          ...ROWS[0],
+          created_by: 'anna',
+          created_at: '2026-03-05T10:30:00',
+          updated_by: 7,
+        } as unknown as Row,
+      ]);
+      await click(button('View', bodyRows()[0]));
+      expect(text('fmc-crud-page > fmc-dialog fmc-record-stamp')).toContain('Created by anna on');
+      expect(text('fmc-crud-page > fmc-dialog fmc-record-stamp')).not.toContain('Updated');
+      expect(qa('.fmc-crud-detail-item dt').map((dt) => dt.textContent!.trim())).toEqual([
+        'Name',
+        'Editor id',
+      ]);
     });
   });
 });

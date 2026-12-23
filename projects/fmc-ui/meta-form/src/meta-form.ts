@@ -13,10 +13,12 @@ import {
   DestroyRef,
   effect,
   ElementRef,
+  EnvironmentInjector,
   inject,
   Injector,
   input,
   isDevMode,
+  linkedSignal,
   LOCALE_ID,
   output,
   signal,
@@ -25,6 +27,7 @@ import {
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, type AbstractControl } from '@angular/forms';
 import { FmcConfirmDialog } from '@fmc/ui/dialog';
+import { FmcMessage, FmcToastService } from '@fmc/ui/feedback';
 import {
   FMC_FIELD_HELP_MAX_LENGTH,
   FmcAddressField,
@@ -51,6 +54,7 @@ import {
 } from '@fmc/ui/form';
 import { FmcCrudApi, type FmcId } from '@fmc/ui/http';
 import type { FmcHoursServerErrors } from '@fmc/ui/opening-hours';
+import { FmcRecordStamp, fmcStampFields } from '@fmc/ui/record';
 import { FMC_FORM_TEXTS, FMC_META_FORM_TEXTS } from '@fmc/ui/texts';
 import {
   catchError,
@@ -120,6 +124,7 @@ let nextId = 0;
 const DEPENDENCY_PAGE_SIZE = 100;
 /** Attesa, in millisecondi, dall'ultimo cambio del campo che pilota una cascata. */
 export const FMC_META_DEPENDENCY_DEBOUNCE_MS = 150;
+const TOAST_LIFE = 4000;
 
 /** `empty` = risposta valida senza scelte; `error` = la richiesta è fallita (non si sa cosa c'è). */
 type DependencyState = 'waiting' | 'loading' | 'ready' | 'empty' | 'error';
@@ -167,6 +172,10 @@ interface Conflict {
  *   corpo con `confirm: true`. La convenzione di `confirm` la deve seguire il backend del progetto.
  * - **Invio**: un solo invio alla volta, JSON o `FormData` se c'è un file (D13). Con `hideActions`
  *   i pulsanti non ci sono e il contenitore chiama `submit()`.
+ * - **Outcome** (U10): a save is told by `fmc-message` at the head and by a toast; a refusal by the
+ *   general message and by a toast. The toast is only visual where the message announces the same,
+ *   and is left out when the host or its interceptor has already sent one. `savedMessage` and
+ *   `toast` turn them off: the management page says the save itself.
  * - `dirtyChange` dice se ci sono modifiche dell'utente non salvate: per `fmc-form-dialog` (U05).
  *
  * La configurazione (`cells`, `dependencies`, `lockedFields`) deve essere stabile (una costante o un
@@ -187,9 +196,11 @@ interface Conflict {
     FmcFieldGroup,
     FmcFieldTip,
     FmcFileField,
+    FmcMessage,
     FmcMetaHoursField,
     FmcNumberField,
     FmcPasswordField,
+    FmcRecordStamp,
     FmcSelectField,
     FmcTextareaField,
     FmcTextField,
@@ -227,6 +238,10 @@ export class FmcMetaForm {
   readonly submitLabel = input<string | null>(null);
   /** Contesto delle richieste, per chi mostra da sé gli errori (lo legge l'interceptor del progetto). */
   readonly context = input<HttpContext | null>(null);
+  /** The message of a save at the head of the form; off where the page around says it. */
+  readonly savedMessage = input(true, { transform: booleanAttribute });
+  /** The toast of a save and of a refusal; off for who sends their own later. */
+  readonly toast = input(true, { transform: booleanAttribute });
 
   /** Salvato: la risposta del server (o il corpo, senza `path`). */
   readonly saved = output<unknown>();
@@ -237,7 +252,10 @@ export class FmcMetaForm {
   private readonly api = inject(FmcCrudApi);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
+  // For what runs also after a host has destroyed the form
+  private readonly appInjector = inject(EnvironmentInjector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly toasts = inject(FmcToastService);
   private readonly locale = inject(LOCALE_ID);
   protected readonly texts = inject(FMC_META_FORM_TEXTS);
   private readonly formTexts = inject(FMC_FORM_TEXTS);
@@ -254,7 +272,20 @@ export class FmcMetaForm {
   protected readonly loadFailed = signal(false);
   private readonly savingState = signal(false);
   private readonly dirtyState = signal(false);
-  protected readonly error = signal('');
+  private readonly error = signal('');
+  // The general message only says «check the fields»: it goes when they have all been changed
+  private readonly onlyFields = signal(false);
+  private readonly uncorrected = signal<ReadonlySet<string>>(new Set());
+  protected readonly shownError = computed(() =>
+    this.onlyFields() && !this.uncorrected().size && !this.rowErrors()?.size ? '' : this.error(),
+  );
+  // The ids of the record that was saved, before and after: the message is about it
+  private readonly savedIds = signal<readonly (FmcId | null)[]>([]);
+  protected readonly savedText = computed(() =>
+    this.savedIds().includes(this.editId()) ? this.texts.saved : null,
+  );
+  // The last toast there was when the request left: what comes later may have told its outcome
+  private toastsBefore = -1;
   protected readonly conflict = signal<Conflict | null>(null);
   /** Errore del `400` sul campo che l'ha causato; sparisce quando quel campo cambia (U04). */
   private readonly serverErrors = signal<Record<string, string>>({});
@@ -300,6 +331,15 @@ export class FmcMetaForm {
     return typeof id === 'number' || typeof id === 'string' ? id : null;
   });
   protected readonly editing = computed(() => this.editId() !== null);
+  // Who and when as a save has answered them, until the host gives another record
+  private readonly answered = linkedSignal<unknown, object | null>({
+    source: () => [this.record(), this.editId()],
+    computation: () => null,
+  });
+  /** U40: who and when, only of a record being edited. */
+  protected readonly stamped = computed(() =>
+    this.editing() ? { ...this.record(), ...this.answered() } : null,
+  );
   private readonly cascadeFields = computed(() => new Set(this.dependencies().map((d) => d.field)));
 
   /** Il form costruito dai metadati; `null` finché i metadati non sono arrivati. */
@@ -382,9 +422,11 @@ export class FmcMetaForm {
       const fields = base();
       untracked(() => this.rebuild(fields));
     });
-    this.ownPasswordControl.valueChanges
-      .pipe(takeUntilDestroyed())
-      .subscribe(() => this.ownPasswordError.set(''));
+    this.ownPasswordControl.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.ownPasswordError.set('');
+      const own = this.ownPassword();
+      if (own) this.corrected(own.name);
+    });
     this.destroyRef.onDestroy(() => {
       this.wiring.unsubscribe();
       this.forgetOwnPassword();
@@ -478,7 +520,13 @@ export class FmcMetaForm {
     this.dirtyChange.emit(value);
   }
 
+  private corrected(name: string): void {
+    const rest = new Set(this.uncorrected());
+    if (rest.delete(name)) this.uncorrected.set(rest);
+  }
+
   private clearServerError(name: string, nested: boolean): void {
+    this.corrected(name);
     if (name in this.serverErrors()) {
       const { [name]: _removed, ...rest } = this.serverErrors();
       this.serverErrors.set(rest);
@@ -919,6 +967,9 @@ export class FmcMetaForm {
   private send(confirm: boolean): void {
     const state = this.state();
     if (!state || this.savingState()) return;
+    // A new action: what was said of the one before goes
+    this.savedIds.set([]);
+    this.toastsBefore = this.lastToast();
     const { group: form, fields } = state;
     const own = this.askedPassword();
     const ownPassword = this.ownPasswordControl.value;
@@ -932,6 +983,7 @@ export class FmcMetaForm {
     }
     this.savingState.set(true);
     this.error.set('');
+    this.onlyFields.set(false);
     this.serverErrors.set({});
     this.hoursErrors.set({});
     this.rowErrors.set(null);
@@ -947,7 +999,7 @@ export class FmcMetaForm {
     }
     const path = this.path();
     if (!path) {
-      this.finish(body, values, state, sent);
+      this.finish(body, values, state, sent, false);
       return;
     }
     const context = this.context() ?? undefined;
@@ -957,7 +1009,7 @@ export class FmcMetaForm {
         ? this.api.update<unknown>(path, id, body, context)
         : this.api.create<unknown>(path, body, context);
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (response) => this.finish(response, values, state, sent),
+      next: (response) => this.finish(response, values, state, sent, true),
       error: (err: unknown) => {
         this.savingState.set(false);
         this.fail(err, fields, sent);
@@ -980,6 +1032,7 @@ export class FmcMetaForm {
     this.conflict.set(null);
     this.rowErrors.set(new FmcServerErrors(messages, errorShape(fields.filter((f) => !f.hidden))));
     this.error.set(this.texts.saveError);
+    this.toastError();
     this.focusFirstError();
   }
 
@@ -988,6 +1041,7 @@ export class FmcMetaForm {
     values: Record<string, unknown>,
     state: Scope,
     sent: Map<RowsList, number[]>,
+    stored: boolean,
   ): void {
     const form = this.form();
     this.savingState.set(false);
@@ -1000,7 +1054,67 @@ export class FmcMetaForm {
     this.forgetOwnPassword();
     form?.markAsPristine();
     this.setDirty(false);
+    if (stored) this.answered.set(fmcStampFields(response));
+    // Without a `path` nothing has been stored: who receives the body says the outcome
+    if (stored && this.savedMessage()) {
+      const id = (response as { id?: FmcId } | null)?.id;
+      this.savedIds.set([this.editId(), id ?? this.editId()]);
+    }
+    const before = this.lastToast();
     this.saved.emit(response);
+    // Not a second toast when the host has already sent its own in `(saved)`
+    if (stored && this.toast() && this.lastToast() <= before) this.toastSaved();
+  }
+
+  // ── Outcome (U10) ───────────────────────────────────────────────────────────────
+
+  private lastToast(): number {
+    return this.toasts.messages().at(-1)?.id ?? -1;
+  }
+
+  private toastSaved(): void {
+    const host = this.host.nativeElement;
+    // After the render: a host that closed the form in `(saved)` has taken the message away
+    afterNextRender(
+      () => {
+        const read = this.savedMessage() && host.isConnected && !host.closest('dialog:not([open])');
+        this.toasts.add({
+          severity: 'success',
+          summary: this.texts.saved,
+          life: TOAST_LIFE,
+          announce: !read,
+        });
+      },
+      { injector: this.appInjector },
+    );
+  }
+
+  /** The general message announces the refusal: the toast with its words is only visual. */
+  private toastError(): void {
+    if (!this.toast()) return;
+    // An interceptor of the project may have told the failure of this request already
+    const told = this.toasts
+      .messages()
+      .some((m) => m.severity === 'error' && m.id > this.toastsBefore);
+    if (told) return;
+    this.toasts.add({
+      severity: 'error',
+      summary: this.error(),
+      life: TOAST_LIFE,
+      announce: false,
+    });
+  }
+
+  protected closeSaved(): void {
+    this.savedIds.set([]);
+    // The X is gone with the message: to the button of the form, or its first field, not to the body
+    afterNextRender(
+      () => {
+        const host = this.host.nativeElement;
+        (host.querySelector<HTMLElement>('.fmc-meta-submit') ?? firstControl(host))?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   /** Dopo il salvataggio i segreti si svuotano e lo stato si rilegge dalla risposta (`<campo>_set`), o da ciò che si è mandato. */
@@ -1087,10 +1201,11 @@ export class FmcMetaForm {
     this.hoursErrors.set(split.nested as Record<string, FmcHoursServerErrors>);
     const onFields =
       Object.keys(split.byField).length + Object.keys(split.nested).length + rows.size;
-    this.error.set(
-      [...split.general, ...rows.general].join(' ') ||
-        (onFields ? this.texts.checkFields : this.texts.saveError),
-    );
+    const general = [...split.general, ...rows.general].join(' ');
+    this.uncorrected.set(new Set([...Object.keys(split.byField), ...Object.keys(split.nested)]));
+    this.onlyFields.set(!general && onFields > 0);
+    this.error.set(general || (onFields ? this.texts.checkFields : this.texts.saveError));
+    this.toastError();
     if (onFields) this.focusFirstError();
   }
 }

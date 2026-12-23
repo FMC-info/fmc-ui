@@ -24,7 +24,12 @@ import {
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { FmcConfirmDialog, FmcDialog, FmcFormDialog } from '@fmc/ui/dialog';
-import { FmcToastService } from '@fmc/ui/feedback';
+import {
+  FmcMessage,
+  FmcMessageState,
+  FmcToastService,
+  type FmcMessageContent,
+} from '@fmc/ui/feedback';
 import { downloadBlob } from '@fmc/ui/files';
 import {
   FmcDateField,
@@ -37,6 +42,7 @@ import {
 import { FmcCrudApi, fmcPathSegment, type FmcId } from '@fmc/ui/http';
 import { FmcConflicts, FmcFormRows, FmcFormSection, FmcMetaForm } from '@fmc/ui/meta-form';
 import { FmcPaginator, type FmcPageChange } from '@fmc/ui/paginator';
+import { FmcRecordStamp, fmcStampKeys } from '@fmc/ui/record';
 import {
   FMC_TABLE_FORMATS,
   FmcCell,
@@ -112,9 +118,14 @@ let nextId = 0;
  *   350 ms dopo l'ultimo tasto; i filtri a scelta e di data subito. «Reset» è spento, con il motivo
  *   (UI65), finché i filtri sono quelli di partenza.
  * - **Nuovo e modifica**: `fmc-meta-form` dentro `fmc-form-dialog` (U05): con modifiche non salvate
- *   Esc, la X e «Annulla» chiedono prima conferma. Dopo il salvataggio la finestra si chiude, un toast
- *   dà l'esito e l'elenco si ricarica. Con `externalForm` la finestra non c'è: la pagina emette
- *   `createRequested`, `editRequested` e `copyRequested`.
+ *   Esc, la X e «Annulla» chiedono prima conferma. Dopo il salvataggio la finestra si chiude, l'esito
+ *   si vede in testa e nel toast e l'elenco si ricarica. Con `externalForm` la finestra non c'è: la
+ *   pagina emette `createRequested`, `editRequested` e `copyRequested`.
+ * - **Outcome** (U10): every action is told by `fmc-message` at the head and by a toast, which is
+ *   then only visual. The message goes at the next action (new, edit, copy, delete, row action,
+ *   download) or with its X, not with a sort, a filter or a change of page. What fails inside a
+ *   window is told there, with a visual toast; a list that cannot be loaded keeps its own box. A host that runs an action
+ *   itself says it with `showOutcome()`.
  * - **Eliminazione e azioni di riga con conferma**: `fmc-confirm-dialog`. L'eliminazione è `danger`;
  *   un `400` (il `ProtectedError` con i record collegati) lascia aperta la finestra con il `detail`
  *   del server. Un'azione con `action` fa un POST a `<path><id>/<action>/`; senza, la pagina emette
@@ -144,8 +155,10 @@ let nextId = 0;
     FmcFormDialog,
     FmcFormRows,
     FmcFormSection,
+    FmcMessage,
     FmcMetaForm,
     FmcPaginator,
+    FmcRecordStamp,
     FmcRowDetail,
     FmcSelectField,
     FmcTextField,
@@ -232,6 +245,11 @@ export class FmcCrudPage<T extends object = object> {
     source: this.listKey,
     computation: () => 1,
   });
+
+  /** The message at the head of the page (U10). */
+  protected readonly message = new FmcMessageState();
+  // The last toast there was when a request left: what comes later may have told its failure
+  private toastsBefore = -1;
 
   private readonly reloadTick = signal(0);
   protected readonly rows = signal<readonly T[]>([]);
@@ -350,14 +368,15 @@ export class FmcCrudPage<T extends object = object> {
   );
   protected readonly viewRows = computed(() => {
     const row = this.viewing();
-    return row
-      ? fmcDetailRows(
-          this.config().columns,
-          row,
-          { locale: this.locale, formats: this.tableFormats },
-          this.tableTexts,
-        )
-      : [];
+    if (!row) return [];
+    // U40: who and when stand in the stamp at the end, not twice
+    const stamped = fmcStampKeys(row);
+    return fmcDetailRows(
+      this.config().columns.filter((column) => !stamped.includes(column.key)),
+      row,
+      { locale: this.locale, formats: this.tableFormats },
+      this.tableTexts,
+    );
   });
 
   constructor() {
@@ -370,6 +389,7 @@ export class FmcCrudPage<T extends object = object> {
         tap(() => {
           this.loading.set(true);
           this.loadError.set('');
+          this.toastsBefore = this.toasts.messages().at(-1)?.id ?? -1;
         }),
         switchMap((request) =>
           this.api.list<T>(request.path, request.params, this.context() ?? undefined).pipe(
@@ -385,6 +405,7 @@ export class FmcCrudPage<T extends object = object> {
           this.rows.set([]);
           this.count.set(0);
           this.loadError.set(fmcListErrorText(err, this.filters(), this.texts.loadError));
+          this.toastError(this.loadError());
           this.settleFocus();
           return;
         }
@@ -423,6 +444,36 @@ export class FmcCrudPage<T extends object = object> {
   /** Toglie la scelta delle righe (dopo un'operazione di gruppo riuscita). */
   clearSelection(): void {
     this.table()?.clearSelection();
+  }
+
+  // --- Outcome (U10) -------------------------------------------------------------------------
+
+  /** For hosts that ran an action themselves: the message at the head and the toast. */
+  showOutcome(content: FmcMessageContent): void {
+    this.message.show(content);
+    // The message announces it: the toast is only visual
+    this.toasts.add({ ...content, life: TOAST_LIFE, announce: false });
+  }
+
+  /** For hosts: an action of theirs starts, what was said before is no longer about it. */
+  clearOutcome(): void {
+    this.message.clear();
+  }
+
+  protected closeOutcome(): void {
+    this.message.clear();
+    // The X is gone with the message: the focus does not stay on the body of the page
+    afterNextRender(() => this.restoreFocus(), { injector: this.injector });
+  }
+
+  // The box in place of the table, or the window, holds the message and announces it
+  private toastError(summary: string): void {
+    const told = this.toasts
+      .messages()
+      .some((m) => m.severity === 'error' && m.id > this.toastsBefore);
+    if (!told) {
+      this.toasts.add({ severity: 'error', summary, life: TOAST_LIFE, announce: false });
+    }
   }
 
   // --- Filtri --------------------------------------------------------------------------------
@@ -541,16 +592,19 @@ export class FmcCrudPage<T extends object = object> {
   // --- Form ----------------------------------------------------------------------------------
 
   protected startCreate(): void {
+    this.message.clear();
     if (this.config().externalForm) this.createRequested.emit();
     else this.openForm(null, null);
   }
 
   protected startEdit(row: T): void {
+    this.message.clear();
     if (this.config().externalForm) this.editRequested.emit(row);
     else this.openForm(row, null);
   }
 
   protected startCopy(row: T): void {
+    this.message.clear();
     if (this.config().externalForm) this.copyRequested.emit(row);
     else this.openForm(null, row);
   }
@@ -569,9 +623,9 @@ export class FmcCrudPage<T extends object = object> {
   }
 
   protected formSaved(response: unknown): void {
-    // La finestra si chiude prima del toast: un toast sotto una finestra modale non si leggerebbe
+    // La finestra si chiude prima dell'esito: dentro una finestra modale non si leggerebbe
     this.closeForm();
-    this.notify(this.texts.saved);
+    this.showOutcome({ severity: 'success', summary: this.texts.saved });
     this.focusAfterLoad = 'restore';
     this.reload();
     this.saved.emit(response);
@@ -631,6 +685,7 @@ export class FmcCrudPage<T extends object = object> {
   // --- Eliminazione e azioni di riga ---------------------------------------------------------
 
   protected askDelete(row: T): void {
+    this.message.clear();
     if (this.config().externalDelete) {
       this.removeRequested.emit(row);
       return;
@@ -640,6 +695,7 @@ export class FmcCrudPage<T extends object = object> {
   }
 
   protected onRowAction(event: FmcRowActionEvent<T>): void {
+    this.message.clear();
     const action = this.config().rowActions?.find((a) => a.key === event.action.key);
     if (!action?.action) {
       this.rowAction.emit(event);
@@ -673,6 +729,7 @@ export class FmcCrudPage<T extends object = object> {
       );
       return;
     }
+    this.toastsBefore = this.toasts.messages().at(-1)?.id ?? -1;
     this.busy.set(true);
     const context = this.context() ?? undefined;
     const call: Observable<unknown> =
@@ -683,11 +740,13 @@ export class FmcCrudPage<T extends object = object> {
       next: () => {
         this.busy.set(false);
         this.pending.set(null);
-        this.notify(
-          pending.kind === 'delete'
-            ? this.texts.deleted
-            : (pending.action.doneMessage ?? this.texts.actionDone),
-        );
+        this.showOutcome({
+          severity: 'success',
+          summary:
+            pending.kind === 'delete'
+              ? this.texts.deleted
+              : (pending.action.doneMessage ?? this.texts.actionDone),
+        });
         this.focusAfterLoad = 'restore';
         this.reload();
         if (pending.kind === 'delete') this.removed.emit(pending.row);
@@ -698,16 +757,17 @@ export class FmcCrudPage<T extends object = object> {
           fmcErrorDetail(err) ??
             (pending.kind === 'delete' ? this.texts.deleteError : this.texts.actionError),
         );
+        this.toastError(this.confirmError());
       },
     });
   }
 
-  /** Un'azione senza conferma: parte subito, e l'esito è un toast (anche l'errore, non c'è una finestra). */
+  /** Un'azione senza conferma: parte subito, e l'esito si dice sulla pagina (non c'è una finestra). */
   private runAction(action: FmcCrudRowAction<T>, row: T): void {
     if (this.actionRunning()) return;
     const id = this.idOf(row);
     if (id === null) {
-      this.toasts.add({ severity: 'error', summary: this.texts.actionError, life: TOAST_LIFE });
+      this.showOutcome({ severity: 'error', summary: this.texts.actionError });
       return;
     }
     this.actionRunning.set(true);
@@ -717,16 +777,18 @@ export class FmcCrudPage<T extends object = object> {
       .subscribe({
         next: () => {
           this.actionRunning.set(false);
-          this.notify(action.doneMessage ?? this.texts.actionDone);
+          this.showOutcome({
+            severity: 'success',
+            summary: action.doneMessage ?? this.texts.actionDone,
+          });
           this.focusAfterLoad = 'restore';
           this.reload();
         },
         error: (err: unknown) => {
           this.actionRunning.set(false);
-          this.toasts.add({
+          this.showOutcome({
             severity: 'error',
             summary: fmcErrorDetail(err) ?? this.texts.actionError,
-            life: TOAST_LIFE,
           });
         },
       });
@@ -735,21 +797,23 @@ export class FmcCrudPage<T extends object = object> {
   // --- Download ------------------------------------------------------------------------------
 
   protected download(event: FmcDownloadEvent<T>): void {
+    this.message.clear();
     const config = this.config();
+    const failed = () => this.showOutcome({ severity: 'error', summary: this.texts.downloadError });
     let path: string | null;
     if (config.downloadPath) path = config.downloadPath(event);
     else {
       const id = this.idOf(event.row);
       // Senza id non c'è un indirizzo da scaricare: lo si dice, invece di chiedere `clients/undefined/…`
       if (id === null) {
-        this.toasts.add({ severity: 'error', summary: this.texts.downloadError, life: TOAST_LIFE });
+        failed();
         return;
       }
       try {
         path = `${config.path}${fmcPathSegment(id)}/download/`;
       } catch {
         // un id come `..` cambierebbe l'indirizzo: non si chiede niente
-        this.toasts.add({ severity: 'error', summary: this.texts.downloadError, life: TOAST_LIFE });
+        failed();
         return;
       }
     }
@@ -760,12 +824,7 @@ export class FmcCrudPage<T extends object = object> {
       .subscribe({
         // Il nome lo dà il backend (D50); senza, quello del pacchetto
         next: ({ blob, filename }) => downloadBlob(blob, filename ?? this.texts.downloadName),
-        error: () =>
-          this.toasts.add({
-            severity: 'error',
-            summary: this.texts.downloadError,
-            life: TOAST_LIFE,
-          }),
+        error: failed,
       });
   }
 
@@ -780,9 +839,5 @@ export class FmcCrudPage<T extends object = object> {
 
   private recordName(row: T): string {
     return fmcRecordName(this.config(), row);
-  }
-
-  private notify(summary: string): void {
-    this.toasts.add({ severity: 'success', summary, life: TOAST_LIFE });
   }
 }

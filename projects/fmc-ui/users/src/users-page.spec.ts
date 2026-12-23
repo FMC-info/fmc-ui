@@ -1098,6 +1098,24 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       expect(cellsOf('rossi')[2]).toBe('«disabled»');
     });
 
+    it('says it also at the head of the page, in the one message of the list', async () => {
+      await open();
+      await ask('rossi', '«actionDisable»');
+      await click(confirmButton());
+      http
+        .expectOne({ method: 'PATCH', url: 'api/users/2/' })
+        .flush({ ...ROSSI, is_active: false });
+      await settle();
+      const messages = qa('fmc-crud-page > fmc-message');
+      expect(messages).toHaveLength(1);
+      expect(text(messages[0])).toBe('«disableDone»');
+      expect(TestBed.inject(FmcToastService).messages()[0]).toMatchObject({ announce: false });
+      await answerList([ADMIN, { ...ROSSI, is_active: false }, BIANCHI, VERDI]);
+      await ask('bianchi', '«actionEnable»');
+      expect(text(q('fmc-crud-page > fmc-message'))).toBe('');
+      await click(cancelButton());
+    });
+
     it('asks, without red, before enabling, and sends is_active true', async () => {
       await open();
       await ask('bianchi', '«actionEnable»');

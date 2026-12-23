@@ -98,6 +98,8 @@ describe('crud.css', () => {
                 'fmc-text-field',
                 'fmc-paginator',
                 'fmc-dialog',
+                'fmc-message',
+                'fmc-record-stamp',
                 'fmc-table-formats',
                 'fmc-table-texts',
               ].includes(name),

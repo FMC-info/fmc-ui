@@ -21,7 +21,6 @@ import {
   type FmcCrudRowAction,
 } from '@fmc/ui/crud';
 import { FmcConfirmDialog } from '@fmc/ui/dialog';
-import { FmcToastService } from '@fmc/ui/feedback';
 import { FmcCrudApi } from '@fmc/ui/http';
 import { fmcTableFormat, type FmcRowActionEvent } from '@fmc/ui/table';
 import { FMC_USERS_TEXTS } from '@fmc/ui/texts';
@@ -38,7 +37,6 @@ import type { FmcCurrentUser, FmcUserRow, FmcUsersConfig } from './users-types';
 
 // U25/AU13/UI65 users panel on `fmc-crud-page`; one confirm dialog driven by the `pending` signal
 
-const TOAST_LIFE = 4000;
 const DISABLE = 'fmc-users-disable';
 const ENABLE = 'fmc-users-enable';
 const RESET = 'fmc-users-reset-password';
@@ -183,7 +181,6 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
   readonly rowAction = output<FmcRowActionEvent<T>>();
 
   private readonly api = inject(FmcCrudApi);
-  private readonly toasts = inject(FmcToastService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly texts = inject(FMC_USERS_TEXTS);
@@ -411,7 +408,8 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
     }
     this.pending.set(null);
     this.forgetOwnPassword();
-    this.toasts.add({ severity: 'success', summary: this.doneText(pending), life: TOAST_LIFE });
+    // U10: in the one message of the list, which clears it at the next action
+    this.crud()?.showOutcome({ severity: 'success', summary: this.doneText(pending) });
     this.crud()?.reload({ restoreFocus: true });
   }
 

@@ -15,6 +15,8 @@ export interface FmcMetaFormTexts {
   loadError: string;
   save: string;
   cancel: string;
+  /** The message and the toast after a save, outside the management page. */
+  saved: string;
   /** Messaggio generale quando il server ha rifiutato solo dei campi. */
   checkFields: string;
   /** Messaggio generale quando il server non dice altro. */
@@ -55,6 +57,7 @@ export const FMC_META_FORM_TEXTS_EN: FmcMetaFormTexts = {
   loadError: 'The form could not be loaded.',
   save: 'Save',
   cancel: 'Cancel',
+  saved: 'Saved.',
   checkFields: 'Check the highlighted fields.',
   saveError: 'The form could not be saved.',
   loadingOptions: 'Loading…',

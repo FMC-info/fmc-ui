@@ -5,10 +5,19 @@
     [attr.aria-busy]="saving() || null"
     (ngSubmit)="submit()"
   >
-    @if (error()) {
+    <!-- U10: the success of a save, outside the management page -->
+    @if (savedMessage()) {
+      <fmc-message
+        severity="success"
+        [summary]="savedText()"
+        [closeLabel]="texts.close"
+        (closed)="closeSaved()"
+      />
+    }
+    @if (shownError()) {
       <div class="alert alert-error alert-soft fmc-meta-error" role="alert">
         <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
-        <span>{{ error() }}</span>
+        <span>{{ shownError() }}</span>
       </div>
     }
 
@@ -434,6 +443,11 @@
           {{ submitLabel() ?? texts.save }}
         </button>
       </div>
+    }
+
+    <!-- U40: who and when, at the end of an edit -->
+    @if (stamped(); as record) {
+      <fmc-record-stamp [record]="record" />
     }
   </form>
 } @else if (loadFailed()) {

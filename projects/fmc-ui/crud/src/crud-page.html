@@ -1,3 +1,12 @@
+<!-- U10: the outcome of the last action, at the head of the page (or of the embedded list) -->
+<fmc-message
+  [severity]="message.severity()"
+  [summary]="message.summary()"
+  [detail]="message.detail()"
+  [closeLabel]="texts.close"
+  (closed)="closeOutcome()"
+/>
+
 @if (!embedded()) {
   <header class="fmc-crud-head">
     <div class="fmc-crud-heading">
@@ -237,6 +246,7 @@
       [ownPassword]="config().form?.ownPassword ?? null"
       [context]="context()"
       [focusFirst]="true"
+      [savedMessage]="false"
       (saved)="formSaved($event)"
       (cancelled)="formDialog.requestClose('cancel-button')"
       (dirtyChange)="formDirty.set($event)"
@@ -322,4 +332,5 @@
       </div>
     }
   </dl>
+  <fmc-record-stamp [record]="viewing()" />
 </fmc-dialog>

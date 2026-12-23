@@ -1,8 +1,11 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
   computed,
   inject,
   input,
@@ -10,7 +13,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { FmcToastService } from '@fmc/ui/feedback';
+import { FmcMessage, FmcMessageState, FmcToastService } from '@fmc/ui/feedback';
 import { FMC_API_BASE, fmcApiUrl } from '@fmc/ui/http';
 import {
   FmcCheckboxField,
@@ -90,6 +93,7 @@ function toValues(data: FmcAppSettingsData): FormValues {
   selector: 'fmc-app-settings',
   imports: [
     ReactiveFormsModule,
+    FmcMessage,
     FmcTextField,
     FmcNumberField,
     FmcPasswordField,
@@ -136,6 +140,11 @@ function toValues(data: FmcAppSettingsData): FormValues {
         novalidate
       >
         <div class="card-body">
+          <fmc-message
+            [severity]="outcome.severity()"
+            [summary]="outcome.summary()"
+            (closed)="closeOutcome()"
+          />
           @if (detail(); as message) {
             <div class="alert alert-error alert-soft" role="alert">{{ message }}</div>
           }
@@ -259,6 +268,10 @@ export class FmcAppSettings {
   protected readonly loadFailed = signal(false);
   protected readonly saving = signal(false);
   protected readonly detail = signal<string | null>(null);
+  /** The message at the head of the card (U10). */
+  protected readonly outcome = new FmcMessageState();
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   protected readonly errors = signal<Partial<Record<FieldName, string>>>({});
 
   protected readonly form = new FormGroup({
@@ -322,6 +335,7 @@ export class FmcAppSettings {
   protected cancel(): void {
     const saved = this.saved();
     if (!saved) return;
+    this.outcome.clear();
     this.errors.set({});
     this.detail.set(null);
     this.form.reset(saved);
@@ -337,6 +351,7 @@ export class FmcAppSettings {
       if (f === 'mail_password' && !now.mail_password) continue;
       body[f] = now[f];
     }
+    this.outcome.clear();
     this.errors.set({});
     this.detail.set(null);
     this.saving.set(true);
@@ -347,13 +362,25 @@ export class FmcAppSettings {
         next: (data) => {
           this.apply(data);
           this.saving.set(false);
-          this.toast.add({ severity: 'success', summary: this.t().saved });
+          const summary = this.t().saved;
+          this.outcome.success(summary);
+          // The message announces it: the toast is only visual
+          this.toast.add({ severity: 'success', summary, announce: false });
         },
         error: (err: HttpErrorResponse) => {
           this.saving.set(false);
           this.showErrors(err);
         },
       });
+  }
+
+  protected closeOutcome(): void {
+    this.outcome.clear();
+    // The X is gone with the message: to «Save», not to the body of the page
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLElement>('button[type="submit"]')?.focus(),
+      { injector: this.injector },
+    );
   }
 
   /** Errori DRF: `{campo: [messaggi]}` sotto il campo, `detail` e il resto nell'alert. */

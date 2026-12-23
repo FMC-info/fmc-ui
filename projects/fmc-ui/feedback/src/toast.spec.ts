@@ -88,8 +88,9 @@ describe('FmcToast', () => {
   it('has an announced region even when empty, at the given distance from the top', () => {
     const region = el.querySelector<HTMLElement>('[role="status"]')!;
     expect(region.getAttribute('aria-live')).toBe('polite');
-    expect(region.children.length).toBe(0);
-    expect(region.style.top).toBe('68px');
+    const box = region.querySelector<HTMLElement>('.fmc-toast')!;
+    expect(box.children.length).toBe(0);
+    expect(box.style.top).toBe('68px');
   });
 
   it('shows summary, detail and icon with the colors of the severity', async () => {
@@ -116,7 +117,7 @@ describe('FmcToast', () => {
   });
 
   it('pauses the expiry with the mouse or the focus on the messages', async () => {
-    const region = el.querySelector<HTMLElement>('[role="status"]')!;
+    const region = el.querySelector<HTMLElement>('.fmc-toast')!;
     const pause = vi.spyOn(service, 'pause');
     const resume = vi.spyOn(service, 'resume');
     region.dispatchEvent(new MouseEvent('mouseenter'));
@@ -139,6 +140,77 @@ describe('FmcToast', () => {
     await fixture.whenStable();
     const close = el.querySelector<HTMLButtonElement>('.fmc-toast-close')!;
     expect(close.getAttribute('aria-label')).toBe('Close');
+    close.click();
+    await fixture.whenStable();
+    expect(el.querySelector('.fmc-toast-item')).toBeNull();
+  });
+
+  const box = () => el.querySelector<HTMLElement>('.fmc-toast')!;
+  const isOpen = () => box().hasAttribute('data-popover-open');
+  const add = (more: object = {}) =>
+    service.add({ severity: 'success', summary: 'Salvato.', life: 0, ...more });
+
+  it('goes to the top layer while it has messages, and closes when it is empty', async () => {
+    expect(box().getAttribute('popover')).toBe('manual');
+    expect(isOpen()).toBe(false);
+    add();
+    await fixture.whenStable();
+    expect(isOpen()).toBe(true);
+    // The live region is outside the popover, so it is there also while this is closed
+    expect(box().parentElement!.getAttribute('role')).toBe('status');
+    service.clear();
+    await fixture.whenStable();
+    expect(isOpen()).toBe(false);
+  });
+
+  it('comes back above a modal window opened after it', async () => {
+    add();
+    await fixture.whenStable();
+    const calls: string[] = [];
+    box().hidePopover = () => void calls.push('hide');
+    box().showPopover = () => void calls.push('show');
+    const dialog = document.createElement('dialog');
+    document.body.appendChild(dialog);
+    try {
+      dialog.showModal();
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(calls).toEqual(['hide', 'show']);
+    } finally {
+      dialog.remove();
+    }
+  });
+
+  it('does not take the focus away from its own X to do it', async () => {
+    add();
+    await fixture.whenStable();
+    document.body.appendChild(el);
+    el.querySelector<HTMLButtonElement>('.fmc-toast-close')!.focus();
+    const hide = vi.fn();
+    box().hidePopover = hide;
+    const dialog = document.createElement('dialog');
+    document.body.appendChild(dialog);
+    try {
+      dialog.setAttribute('open', '');
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(hide).not.toHaveBeenCalled();
+    } finally {
+      dialog.remove();
+      el.remove();
+    }
+  });
+
+  it('keeps a toast that is only visual out of the accessibility tree and of the Tab order', async () => {
+    add({ severity: 'error', announce: false });
+    await fixture.whenStable();
+    const item = el.querySelector<HTMLElement>('.fmc-toast-item')!;
+    expect(item.getAttribute('aria-hidden')).toBe('true');
+    expect(item.hasAttribute('role')).toBe(false);
+    const close = item.querySelector<HTMLButtonElement>('.fmc-toast-close')!;
+    expect(close.getAttribute('tabindex')).toBe('-1');
+    // A click must not move the focus into a hidden subtree
+    const down = new MouseEvent('mousedown', { cancelable: true });
+    close.dispatchEvent(down);
+    expect(down.defaultPrevented).toBe(true);
     close.click();
     await fixture.whenStable();
     expect(el.querySelector('.fmc-toast-item')).toBeNull();

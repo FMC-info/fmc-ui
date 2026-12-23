@@ -1275,7 +1275,30 @@
 
   <section aria-labelledby="fmc-catalog-toast">
     <h2 id="fmc-catalog-toast">Operation results (&#64;fmc/ui/feedback)</h2>
+    <p class="fmc-catalog-state">
+      The message at the head of a page or of a card (<code>fmc-message</code>), one of each
+      severity; it stays until the next action or its X.
+    </p>
+    <fmc-message severity="success" summary="Saved." />
+    <fmc-message severity="info" summary="Information." detail="With a detail." />
+    <fmc-message severity="warn" summary="Warning." />
+    <fmc-message severity="error" summary="The item could not be deleted." />
+    <p class="fmc-catalog-state">
+      The toast, which goes on its own; in the app it is above the modal windows too.
+    </p>
     <fmc-toast inline />
+  </section>
+
+  <section aria-labelledby="fmc-catalog-record">
+    <h2 id="fmc-catalog-record">Who and when (&#64;fmc/ui/record)</h2>
+    <p class="fmc-catalog-state">
+      From the automatic fields of a record, in the format of the page: at the end of an edit and of
+      a detail. An author given only as an id is left out.
+    </p>
+    <h3>Created and then updated</h3>
+    <fmc-record-stamp [record]="stampedRecord" />
+    <h3>Only created, the author given as an id</h3>
+    <fmc-record-stamp [record]="stampedById" />
   </section>
 
   <section aria-labelledby="fmc-catalog-dashboard">

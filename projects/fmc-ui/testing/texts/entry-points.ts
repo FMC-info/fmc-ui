@@ -14,6 +14,7 @@ import * as metaForm from '@fmc/ui/meta-form';
 import * as mfa from '@fmc/ui/mfa';
 import * as openingHours from '@fmc/ui/opening-hours';
 import * as paginator from '@fmc/ui/paginator';
+import * as record from '@fmc/ui/record';
 import * as reorder from '@fmc/ui/reorder';
 import * as settings from '@fmc/ui/settings';
 import * as table from '@fmc/ui/table';
@@ -43,6 +44,7 @@ export const ENTRY_POINT_MODULES: Readonly<Record<string, EntryPointModule>> = {
   mfa,
   'opening-hours': openingHours,
   paginator,
+  record,
   reorder,
   settings,
   table,
