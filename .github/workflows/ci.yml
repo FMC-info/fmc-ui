@@ -120,6 +120,8 @@ jobs:
           sed -i "1i import { FmcToast } from '@fmc/ui/feedback';\nexport const FMC_FEEDBACK_CHECK = FmcToast;" "$app"
           sed -i "1i import { FmcPaginator } from '@fmc/ui/paginator';\nexport const FMC_PAGINATOR_CHECK = FmcPaginator;" "$app"
           sed -i "1i import { FmcRecordStamp } from '@fmc/ui/record';\nexport const FMC_RECORD_CHECK = FmcRecordStamp;" "$app"
+          sed -i "1i import { FmcFloatingPanel, FmcTip } from '@fmc/ui/tooltip';\nexport const FMC_TOOLTIP_CHECK = [FmcFloatingPanel, FmcTip];" "$app"
+          sed -i "1i import { FmcLogsPage } from '@fmc/ui/log';\nexport const FMC_LOGS_PAGE_CHECK = FmcLogsPage;" "$app"
           sed -i "1i import { FmcTabs } from '@fmc/ui/tabs';\nexport const FMC_TABS_CHECK = FmcTabs;" "$app"
           sed -i "1i import { FmcOpeningHoursField } from '@fmc/ui/opening-hours';\nexport const FMC_OPENING_HOURS_CHECK = FmcOpeningHoursField;" "$app"
           sed -i "1i import { stubNativeDialog } from '@fmc/ui/testing';\nexport const FMC_TESTING_CHECK = stubNativeDialog;" "$app"
@@ -138,6 +140,7 @@ jobs:
           sed -i "1i import type { CanDeactivateFn } from '@angular/router';\nimport { fmcUnsavedChangesGuard } from '@fmc/ui/dialog';\nexport const FMC_GUARD_CHECK: CanDeactivateFn<unknown> = fmcUnsavedChangesGuard;" "$app"
           # U42: the linked cards take the Router of the app, which must fit the type they ask for
           sed -i "1i import { Router as FmcRouter } from '@angular/router';\nimport { provideFmcStatLinks } from '@fmc/ui/dashboard';\nexport const FMC_STAT_LINKS_CHECK = provideFmcStatLinks(FmcRouter);" "$app"
+          echo "@import '@fmc/ui/styles/tooltip.css';" >> src/styles.css
           echo "@import '@fmc/ui/styles/dashboard.css';" >> src/styles.css
           echo "@import '@fmc/ui/styles/log.css';" >> src/styles.css
           echo "@import '@fmc/ui/styles/tabs.css';" >> src/styles.css
