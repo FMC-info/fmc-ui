@@ -124,7 +124,7 @@ Un componente per tipo di campo, per i form reattivi (`formControlName`). L'erro
 
 Errori:
 
-- Chiavi che il pacchetto conosce, in quest'ordine: `incomplete` (numero, data o ora scritti a metà: lo controlla il campo da sé), `required` (testo diverso per select, casella, gruppo di caselle e file), `email`, `minlength`, `maxlength`, `min`, `max`, `minDate` e `maxDate` (data fuori da `min` e `max` del campo: lo controlla il campo da sé). Limiti scritti nella lingua della pagina (`LOCALE_ID`).
+- Chiavi che il pacchetto conosce, in quest'ordine: `incomplete` (numero, data o ora scritti a metà: lo controlla il campo da sé), `required` (testo diverso per select, casella, gruppo di caselle e file), `email`, `minlength`, `maxlength`, `min`, `max`, `minDate` e `maxDate` (data fuori da `min` e `max` del campo: lo controlla il campo da sé). Limiti scritti nella lingua della pagina (`LOCALE_ID`). Il campo data ha in più `shortYear` e `noSuchDate`, che vengono prima di tutte.
 - L'errore passato con `error` (es. quello del server sul campo) vince sempre.
 - Le chiavi proprie del progetto (es. i requisiti della password) restano al progetto, che le mostra con `error` o vicino al campo; una chiave sconosciuta non mostra niente, mai un messaggio generico.
 - Aiuto ed errore restano visibili insieme, tutti e due in `aria-describedby`.
@@ -140,7 +140,7 @@ Da sapere:
 - `fmc-select-field`: la select del pacchetto, con voci a capo e mai tagliate. Vedi «Select» qui sotto.
 - Disabilitato solo dal form (`control.disable()`), non con un attributo.
 - `fmc-date-field withTime` accetta e restituisce `YYYY-MM-DDTHH:mm` (senza secondi né fuso): un valore con il fuso va convertito prima.
-- `fmc-date-field mode`: `date` (default, controllo nativo), `year` (una select, valore numero), `year-month` (due select, mese e anno, valore `YYYY-MM`; non `input type=month`, che Firefox e Safari mostrano come testo libero) e `month` (una select, valore da 1 a 12). Mesi nella lingua della pagina (`LOCALE_ID`) con `Intl` e l'iniziale maiuscola; anni da `min` e `max` (anche `"2020"` o una data intera), altrimenti quest'anno −10…+10, dal più recente. In `year-month` con una sola parte scelta il form riceve `null` e il campo ha l'errore `incomplete`. Testi `month`, `year` e `selectPlaceholder` di `FMC_FORM_TEXTS`; funzioni `monthNames` e `yearRange`.
+- `fmc-date-field mode`: `date` (default: testo e calendario, vedi «Data» qui sotto; con `withTime` il controllo nativo), `year` (una select, valore numero), `year-month` (due select, mese e anno, valore `YYYY-MM`; non `input type=month`, che Firefox e Safari mostrano come testo libero) e `month` (una select, valore da 1 a 12). Mesi nella lingua della pagina (`LOCALE_ID`) con `Intl` e l'iniziale maiuscola; anni da `min` e `max` (anche `"2020"` o una data intera), altrimenti quest'anno −10…+10, dal più recente. In `year-month` con una sola parte scelta il form riceve `null` e il campo ha l'errore `incomplete`. Testi `month`, `year` e `selectPlaceholder` di `FMC_FORM_TEXTS`; funzioni `monthNames` e `yearRange`.
 - La select in sola lettura si mostra disabilitata, con `aria-readonly`.
 - `fmc-file-field` si vede come un pulsante tenue («Choose image», «Change file»… da `FMC_FORM_TEXTS`), che è una seconda etichetta del campo nativo: il campo resta nella pagina, fuori dalla vista ma raggiungibile da tastiera (Spazio o Invio aprono la scelta). Non accetta più un file trascinato sopra. Sotto il pulsante: nome e peso del file scelto (in `aria-describedby`) e, per ogni immagine scelta, l'anteprima, o il testo `previewUnavailable` se il browser non sa disegnarla (es. HEIC). Con `image`, prima della scelta, l'anteprima di `currentUrl`.
 - `fmc-file-field` ha come valore il `File` scelto (o `null`): un file di un tipo che non rispetta `accept` (estensioni, tipi MIME, famiglie come `image/*`; funzione `fileMatchesAccept`) o oltre `maxSize` (byte) non entra nel form, mostra subito il suo errore (`fileWrongType` con `{types}`, `fileTooLarge` con `{max}`, o gli input `wrongTypeMessage` e `tooLargeMessage`) e lascia il controllo non valido (`fileType`, `fileTooLarge`) finché non se ne sceglie un altro. La finestra del browser filtra già con `accept`, ma «Tutti i file» la salta. Con `currentUrl` mostra il file già salvato e `required` non vale più. Limiti e formati li legge il progetto dai metadati del backend. Con `aspectRatio` (e `cropMaxSize`, default 1024) l'immagine scelta passa dalla finestra di ritaglio di `@fmc/ui/crop`, se il progetto la registra: vedi la sezione «Ritaglio delle immagini».
@@ -170,6 +170,30 @@ providers: [{ provide: FMC_FORM_TEXTS, useValue: FORM_TEXTS_IT }],
 - **Tastiera** (ARIA APG): a elenco chiuso giù, su, Invio e Spazio lo aprono, Home e Fine lo aprono sulla prima e sull'ultima voce. A elenco aperto frecce, Home, Fine, PagSu e PagGiù (di 10); Invio, Spazio e Alt+su scelgono; Tab sceglie e passa oltre; Esc chiude senza cambiare e **non chiude la finestra** intorno. Le lettere cercano la voce (più lettere entro 500 ms, la stessa lettera ripetuta passa alla successiva, senza accenti né maiuscole), anche a elenco chiuso. Le voci disabilitate si saltano.
 - **Nel DOM** non c'è più `<select>`: un `button role="combobox"` con classi `fmc-input fmc-select-button` (l'id è `fieldId`, il nome è l'etichetta, il valore letto è il suo testo) e, solo ad elenco aperto, un `ul role="listbox"` di `li role="option"` (`aria-selected` = voce scelta). Con `name` c'è un `input type="hidden"` con il valore. Un CSS o un test del progetto che cerca `select` va cambiato: nei test `chooseOption` di `@fmc/ui/testing`.
 - **CSS**: classi `fmc-select*` in `form.css`, che importa da sé `tooltip.css`.
+
+### Data
+
+`fmc-date-field` senza `withTime` (U31) è un campo di testo nel formato della lingua (`LOCALE_ID`), con dentro a destra il pulsante del calendario.
+
+```html
+<fmc-date-field label="Scadenza" formControlName="due" min="2026-01-01" />
+```
+
+- **Valore**: invariato, `YYYY-MM-DD` o `null`. C'è solo quando il testo è una data; altrimenti è `null` con l'errore `incomplete`, `shortYear` (anno a due cifre: rifiutato, il secolo non si indovina; testo `shortYearDate`) o `noSuchDate` (31/02; testo `noSuchDate`). Un valore con l'ora (`2026-03-05T10:30`) mostra la data e resta com'è finché l'utente non lo tocca.
+- **Scrittura**: `it` → `gg/mm/aaaa`, `en-US` → `mm/dd/yyyy`, `de` → `dd.mm.yyyy`. Si accettano `/ . -` o spazi, una o due cifre per giorno e mese (`1/2/2026` è l'1 febbraio in `it`, il 2 gennaio in `en-US`), otto cifre attaccate (`05032026`) e una data ISO incollata. All'uscita un testo valido si riscrive (`01/02/2026`), uno sbagliato resta. Il segnaposto viene dai testi `dayPlaceholder`, `monthPlaceholder` e `yearPlaceholder`; `placeholder`, se passato, vince; `autocomplete` di default è `off`.
+- **Calendario** (ARIA APG «Date Picker Dialog»), caricato con `@defer` alla prima apertura: un mese, sei righe, settimana secondo la lingua (lunedì in italiano), mese e anno avanti e indietro, «Today» e «Clear» in fondo. Si apre dal pulsante, o con giù (anche Alt+giù) dal campo. Frecce (giorno e settimana), Home e Fine (inizio e fine settimana), PagSu e PagGiù (mese), con Maiusc l'anno; Invio e Spazio scelgono, chiudono e riportano il focus da dove si era aperto; Tab resta nel pannello; Esc chiude senza scegliere e **non chiude la finestra** intorno. Si chiude anche con un clic fuori. I giorni fuori da `min` e `max` sono spenti e il focus non ci va.
+- Il passaggio del focus al calendario non segna il campo come toccato: conta l'uscita da tutto il campo. `reset()` pulisce anche un testo scritto a metà.
+- In sola lettura e disabilitato non c'è il pulsante.
+- **«Oggi»** è il giorno locale del browser. Un sito dà il suo (es. il giorno della sede, D07) con `FMC_TODAY`, una funzione letta a ogni apertura:
+
+```ts
+import { FMC_TODAY } from '@fmc/ui/form';
+
+providers: [{ provide: FMC_TODAY, useValue: () => office.today() /* 'YYYY-MM-DD' */ }],
+```
+
+- **Nel DOM** non c'è più `input type="date"`: un `input type="text"` con classi `fmc-input fmc-date-input` (l'id è `fieldId`), un `button.fmc-date-button` e, con `name`, un `input type="hidden"` con il valore ISO (l'invio nativo di un form resta in ISO). A calendario aperto, `[role="dialog"].fmc-calendar` con una `table[role="grid"]`, giorni `td[data-date]`. Un CSS o un test del progetto che cerca `input[type=date]` va cambiato: nei test `setDateField`. Vale anche per i campi `date` di `fmc-meta-form` e dei filtri di `fmc-crud-page`.
+- **CSS**: classi `fmc-date*` e `fmc-calendar*` in `form.css`; celle di 44 px, il pannello è largo 326 px e alto 387.
 
 ### Campi con ricerca
 
@@ -534,6 +558,17 @@ expect(optionLabels(el.querySelector('fmc-select-field')!)).toEqual(['Select…'
 - Sono **sincrone**, anche in un test zoneless: disegnano con `TestBed.tick()` prima e dopo, senza `detectChanges()`. Ciò che la scelta avvia (richieste, timer) resta al test.
 - Lanciano un errore se la voce manca o è disabilitata, se il campo è disabilitato o in sola lettura, o se il selettore trova più campi.
 - La scelta porta il focus sul campo, come un clic.
+
+Per un `fmc-date-field` di sola data:
+
+```ts
+setDateField('.fmc-crud-filters fmc-date-field', '2026-03-05');
+setDateField(el.querySelector('#due')!, '31/02/2026'); // per provare un errore
+setDateField('#due', null); // svuota
+```
+
+- Il valore è la data ISO (uguale in ogni lingua, la scelta più semplice) o il testo che scriverebbe la persona nel formato della pagina; `null` svuota. Scrive nel campo senza aprire il calendario; un testo valido resta nel formato della pagina.
+- Il campo si dà come elemento (`fmc-date-field`, il suo `input` o un contenitore con un solo campo data) o come selettore CSS. È **sincrona** come `chooseOption`; non dà il focus e non segna il controllo come toccato. Lancia un errore se il campo è disabilitato o in sola lettura, o se trova zero o più campi.
 
 ## Esito delle operazioni (`@fmc/ui/feedback`)
 

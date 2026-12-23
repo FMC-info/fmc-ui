@@ -892,6 +892,8 @@
       >
         <fmc-text-field label="Company name" [ngModel]="'Alpha S.r.l.'" required />
         <fmc-select-field label="Service" [options]="longOptions" [ngModel]="1" />
+        <!-- The calendar opens above the window -->
+        <fmc-date-field label="Next visit" [ngModel]="'2026-12-09'" />
         <div fmcDialogActions>
           <button type="button" class="btn btn-outline btn-sm">Cancel</button>
           <button type="button" class="btn btn-primary btn-sm">

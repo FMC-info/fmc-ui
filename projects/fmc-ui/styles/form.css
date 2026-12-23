@@ -748,6 +748,244 @@
     }
   }
 
+  /* Date field (U31): the calendar button lies inside the field, on the right. After the rules of
+     the error, whose padding would take back the room of the button */
+  :where(.fmc-date) {
+    position: relative;
+    min-width: 0;
+  }
+
+  :where(.fmc-date > .fmc-input) {
+    padding-inline-end: 2.75rem;
+  }
+
+  :where(.fmc-date > .fmc-input[aria-invalid='true']) {
+    padding-inline-end: calc(2.75rem - 1px);
+  }
+
+  :where(.fmc-date-button) {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    padding: 0;
+    font: inherit;
+    color: var(--brand-field-text);
+    background: transparent;
+    border: 0;
+    border-radius: var(--brand-field-radius);
+    cursor: pointer;
+  }
+
+  :where(.fmc-date-button:focus-visible) {
+    outline: 2px solid var(--brand-field-focus);
+    outline-offset: -4px;
+  }
+
+  /* Hover paints around the icon only: the whole button would cover the border of the field */
+  :where(.fmc-date-button > .bi) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: var(--brand-field-radius);
+  }
+
+  /* Without the Popover API the panel keeps its height: the calendar is not a list to scroll */
+  :where(.fmc-date-panel).fmc-floating-fallback {
+    max-height: none;
+  }
+
+  /* Calendar: seven columns of 44 px, six rows in every month. It has no motion of its own */
+  :where(.fmc-calendar, .fmc-calendar-loading) {
+    display: block;
+    box-sizing: border-box;
+    width: 20.25rem;
+    max-width: 100%;
+  }
+
+  /* As low as the targets of 44 px allow: under 390 px high, so that it fits above or below a field
+     in the middle of a phone screen */
+  :where(.fmc-calendar) {
+    padding: 0.25rem 0.5rem;
+  }
+
+  :where(.fmc-calendar-loading) {
+    height: 24rem;
+  }
+
+  :where(.fmc-calendar-failed) {
+    padding: 0.75rem;
+  }
+
+  :where(.fmc-calendar-head) {
+    display: flex;
+    align-items: center;
+  }
+
+  :where(.fmc-calendar-title) {
+    flex: 1;
+    min-width: 0;
+    font-weight: 700;
+    font-size: 0.95rem;
+    text-align: center;
+  }
+
+  :where(.fmc-calendar-nav) {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    font: inherit;
+    color: var(--brand-field-text);
+    background: transparent;
+    border: 0;
+    border-radius: var(--brand-field-radius);
+    cursor: pointer;
+  }
+
+  :where(.fmc-calendar-grid) {
+    margin: 0 auto;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+
+  :where(.fmc-calendar-grid th) {
+    position: relative;
+    width: 2.75rem;
+    padding: 0;
+    line-height: 1.25rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-align: center;
+    color: var(--brand-field-placeholder);
+  }
+
+  :where(.fmc-calendar-grid td) {
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    text-align: center;
+    vertical-align: middle;
+  }
+
+  :where(.fmc-calendar-grid td[data-date]) {
+    cursor: pointer;
+  }
+
+  /* The ring of the focus is drawn on the day inside, which forced colours keep */
+  :where(.fmc-calendar-grid td:focus-visible) {
+    outline: none;
+  }
+
+  :where(.fmc-calendar-day) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: var(--brand-field-radius);
+  }
+
+  :where(
+    .fmc-calendar-grid td[data-date]:not([aria-disabled='true']):hover > .fmc-calendar-day,
+    .fmc-calendar-nav:not([aria-disabled='true']):hover,
+    .fmc-calendar-action:not(:disabled):hover,
+    .fmc-date-button:hover > .bi
+  ) {
+    background: color-mix(in srgb, var(--brand-field-focus) 12%, var(--brand-field-bg));
+  }
+
+  /* Today: a ring and weight. Chosen day: filled. Focus: a ring outside, with a gap */
+  :where(.fmc-calendar-grid td[aria-current='date'] > .fmc-calendar-day) {
+    font-weight: 700;
+    border: 2px solid var(--brand-field-focus);
+  }
+
+  :where(.fmc-calendar-grid td[aria-selected='true'] > .fmc-calendar-day) {
+    font-weight: 700;
+    color: var(--brand-field-bg);
+    background: var(--brand-field-focus);
+  }
+
+  :where(.fmc-calendar-grid td:focus-visible > .fmc-calendar-day) {
+    outline: 2px solid var(--brand-field-focus);
+    outline-offset: 2px;
+  }
+
+  :where(.fmc-calendar-nav:focus-visible, .fmc-calendar-action:focus-visible) {
+    outline: 2px solid var(--brand-field-focus);
+    outline-offset: -2px;
+  }
+
+  :where(
+    .fmc-calendar-grid td[aria-disabled='true'],
+    .fmc-calendar-nav[aria-disabled='true'],
+    .fmc-calendar-action:disabled
+  ) {
+    cursor: not-allowed;
+    opacity: 0.35;
+  }
+
+  /* The names of the days in full, for screen readers only */
+  :where(.fmc-calendar-sr) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  :where(.fmc-calendar-foot) {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding-top: 0.25rem;
+    border-top: 1px solid var(--brand-field-border);
+  }
+
+  :where(.fmc-calendar-action) {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    font: inherit;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--brand-field-text);
+    background: transparent;
+    border: 1px solid var(--brand-field-border);
+    border-radius: var(--brand-field-radius);
+    cursor: pointer;
+  }
+
+  /* Forced colours paint over backgrounds: the chosen day keeps the colours of a selection */
+  @media (forced-colors: active) {
+    :where(.fmc-calendar-grid td[aria-selected='true'] > .fmc-calendar-day) {
+      forced-color-adjust: none;
+      color: HighlightText;
+      background: Highlight;
+    }
+
+    :where(.fmc-calendar-grid td[aria-current='date'] > .fmc-calendar-day) {
+      border-color: CanvasText;
+    }
+
+    :where(.fmc-calendar-grid td[aria-disabled='true']) {
+      color: GrayText;
+      opacity: 1;
+    }
+  }
+
   /* Public grid of twelve columns (U37), shared with the metadata form (.fmc-meta-*):
        <div class="fmc-grid"><fmc-text-field class="fmc-col" style="--fmc-span: 4" /></div>
      The columns follow the width of the grid, not of the screen (container query) */

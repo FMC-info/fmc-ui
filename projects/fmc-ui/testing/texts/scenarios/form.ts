@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { DeferBlockState } from '@angular/core/testing';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   FmcAddressField,
@@ -511,14 +512,29 @@ const numberField: Scenario = {
 
 const dateField: Scenario = {
   component: 'FmcDateField',
+  manualDeferBlocks: true,
   async run(ctx) {
     const fixture = await ctx.mount(DateHost);
     const root = fixture.nativeElement as HTMLElement;
     await ctx.check('untouched: date, date and time, year, month, year and month');
     choose(must<HTMLSelectElement>(root, '#d-ym-year'), String(new Date().getFullYear()));
-    halfWritten(must<HTMLInputElement>(root, '#d-half'));
+    const half = must<HTMLInputElement>(root, '#d-half');
+    typeInto(half, '12/');
     fixture.componentInstance.form.markAllAsTouched();
     await ctx.check('touched: required, before the minimum, after the maximum, incomplete');
+    typeInto(half, '1/2/26');
+    await ctx.check('a year with two digits');
+    typeInto(half, '31/02/2026');
+    await ctx.check('a date that does not exist');
+
+    // The calendar is loaded the first time it opens
+    must<HTMLButtonElement>(root, '#d-min + .fmc-date-button').click();
+    await ctx.settle();
+    const [calendar] = await fixture.getDeferBlocks();
+    await calendar.render(DeferBlockState.Complete);
+    await ctx.check('the open calendar: title, buttons, names of the days');
+    await calendar.render(DeferBlockState.Error);
+    await ctx.check('the calendar could not be loaded');
   },
 };
 
@@ -685,5 +701,6 @@ export const formScenarios: readonly Scenario[] = [
 export const formCoveredBy: Readonly<Record<string, string>> = {
   FmcFieldFrame: 'FmcTextField',
   FmcFieldTip: 'FmcTextField',
+  FmcCalendar: 'FmcDateField',
   FmcComboboxPopup: 'FmcAutocompleteField',
 };

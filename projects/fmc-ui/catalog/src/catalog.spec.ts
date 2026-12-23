@@ -117,8 +117,9 @@ describe('@fmc/ui/catalog', () => {
     expect(required).toEqual(['Second choice', 'First choice', 'Third choice']);
     expect(optionLabels(selects.at(-1)!).at(-1)).toContain('with the air handling units');
     expect(host.querySelectorAll('.fmc-date-parts select').length).toBe(2);
-    // A select inside a window
+    // A select and a date field inside a window
     expect(page.querySelector('fmc-form-dialog fmc-select-field')).not.toBeNull();
+    expect(page.querySelector('fmc-form-dialog fmc-date-field')).not.toBeNull();
     expect(page.querySelector('.fmc-paginator-goto-input')).not.toBeNull();
   });
 

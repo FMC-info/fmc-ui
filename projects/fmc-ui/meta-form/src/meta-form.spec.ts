@@ -8,7 +8,7 @@ import { ChangeDetectionStrategy, Component, signal, viewChild } from '@angular/
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { FmcAddressField, FmcFileField, type FmcAddressSuggestion } from '@fmc/ui/form';
-import { chooseOption, optionLabels } from '@fmc/ui/testing';
+import { chooseOption, optionLabels, setDateField } from '@fmc/ui/testing';
 import { of } from 'rxjs';
 import { FmcMetaForm } from './meta-form';
 import { FmcConflicts, FmcFormSection } from './meta-templates';
@@ -295,7 +295,8 @@ describe('FmcMetaForm', () => {
       expect(control('qty').max).toBe('9');
       expect(control('qty').step).toBe('1');
       expect(control('price').step).toBe('any');
-      expect(control('day').type).toBe('date');
+      // A date is the text field with calendar, a date and time still the native one
+      expect(control('day').classList).toContain('fmc-date-input');
       expect(control('at').type).toBe('datetime-local');
       expect(control('opens').type).toBe('time');
       // The year mode of the date field is still a native select
@@ -316,7 +317,8 @@ describe('FmcMetaForm', () => {
       await type('notes', 'Line 1\nLine 2');
       await type('qty', '3');
       await type('price', '12.5');
-      await type('day', '2026-03-05');
+      setDateField('[id$="-day"]', '2026-03-05');
+      await settle();
       await type('at', '2026-03-05T09:30');
       await type('opens', '08:15');
       const box = el.querySelectorAll<HTMLInputElement>(

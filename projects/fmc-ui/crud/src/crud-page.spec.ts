@@ -9,7 +9,7 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { FmcToastService } from '@fmc/ui/feedback';
 import { FmcConflicts, FmcFormSection, type FmcFormMetadata } from '@fmc/ui/meta-form';
 import { FmcCell, FmcRowDetail, type FmcRowActionEvent } from '@fmc/ui/table';
-import { chooseOption, optionLabels } from '@fmc/ui/testing';
+import { chooseOption, optionLabels, setDateField } from '@fmc/ui/testing';
 import { FmcCrudPage } from './crud-page';
 import type { FmcCrudConfig } from './crud-types';
 
@@ -467,7 +467,7 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       expect(searchInput().getAttribute('placeholder')).toBe('e.g. Ros*');
       const select = statusSelect();
       expect(optionLabels(select)).toEqual(['Anyone', 'Alfa', 'Beta']);
-      expect(qa('.fmc-crud-filters input[type="date"]')).toHaveLength(1);
+      expect(qa('.fmc-crud-filters input.fmc-date-input')).toHaveLength(1);
       expect(qa('.fmc-crud-filters input[type="datetime-local"]')).toHaveLength(2);
       const labels = qa('.fmc-crud-filters .fmc-field-label').map((l) => l.textContent?.trim());
       expect(labels).toContain('When (from)');
@@ -475,6 +475,24 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       await choose(select, 'Beta');
       const request = listRequest();
       expect(param(request, 'admin')).toBe('6');
+      request.flush({ count: 0, results: [] });
+      await settle();
+    });
+
+    it('asks the list again only when the date of a filter changes, with its ISO value', async () => {
+      await create((h) =>
+        h.config.set({ ...CONFIG, filters: [{ key: 'day', label: 'Day', type: 'date' }] }),
+      );
+      await answer();
+      const day = q<HTMLInputElement>('.fmc-crud-filters input.fmc-date-input');
+      // A half written date changes nothing: no request (http.verify would find it)
+      for (const half of ['5', '5/', '5/3/20']) setDateField(day, half);
+      await settle();
+      http.expectNone((r) => r.method === 'GET' && r.url === 'api/clients/');
+      setDateField(day, '2026-03-05');
+      await settle();
+      const request = listRequest();
+      expect(param(request, 'day')).toBe('2026-03-05');
       request.flush({ count: 0, results: [] });
       await settle();
     });

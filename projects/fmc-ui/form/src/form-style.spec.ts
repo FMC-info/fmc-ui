@@ -84,6 +84,18 @@ describe('form.css', () => {
     });
   });
 
+  describe('U31: the date field', () => {
+    it('keeps the room of the calendar button also in error', () => {
+      const room = ':where(.fmc-date > .fmc-input)';
+      const wrong = ":where(.fmc-date > .fmc-input[aria-invalid='true'])";
+      // After the padding of the error, which would take the room back
+      expect(position(room)).toBeGreaterThan(position(":where(.fmc-input[aria-invalid='true'])"));
+      expect(rule(room)?.body).toContain('padding-inline-end: 2.75rem');
+      expect(rule(wrong)?.body).toContain('padding-inline-end: calc(2.75rem - 1px)');
+      expect(rule(':where(.fmc-date-button)')?.body).toContain('width: 2.75rem');
+    });
+  });
+
   describe('U37: the grid of twelve columns', () => {
     const COL = ':where(.fmc-col, .fmc-meta-cell)';
     const AMOUNT = ':where(.fmc-col-amount)';

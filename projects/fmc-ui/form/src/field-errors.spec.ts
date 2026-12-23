@@ -1,6 +1,7 @@
 import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { setDateField } from '@fmc/ui/testing';
 import { FmcCheckboxField } from './checkbox-field';
 import { FmcCheckboxGroupField } from './checkbox-group-field';
 import { FmcDateField } from './date-field';
@@ -209,8 +210,8 @@ describe('errors shown by the fields', () => {
 
   it('says when a date is half written, checked again on leaving the field', async () => {
     const input = el.querySelector<HTMLInputElement>('#day')!;
-    // jsdom non conosce badInput: lo si finge come lo darebbe il browser con «12/__/2026»
-    Object.defineProperty(input, 'validity', { value: { badInput: true } });
+    setDateField(input, '12/');
+    expect(error('day')).toBeNull();
     input.dispatchEvent(new Event('blur'));
     await fixture.whenStable();
     expect(host.form.controls.day.errors).toEqual({ incomplete: true });

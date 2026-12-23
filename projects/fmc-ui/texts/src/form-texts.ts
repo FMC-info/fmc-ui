@@ -57,6 +57,26 @@ export interface FmcFormTexts {
   incompleteTime: string;
   minDate: string;
   maxDate: string;
+  // Date field with calendar. The three letters groups make the placeholder («dd/mm/yyyy»), in the
+  // order and with the separator of the language of the page
+  dayPlaceholder: string;
+  monthPlaceholder: string;
+  yearPlaceholder: string;
+  /** Name of the calendar button; `{label}` is the label of the field. */
+  chooseDate: string;
+  /** The same with a date in the field; `{date}` is that date in words. */
+  changeDate: string;
+  /** Name of the calendar panel; `{label}` is the label of the field. */
+  calendarLabel: string;
+  previousMonth: string;
+  nextMonth: string;
+  previousYear: string;
+  nextYear: string;
+  today: string;
+  clearDate: string;
+  calendarLoadError: string;
+  shortYearDate: string;
+  noSuchDate: string;
 }
 
 export const FMC_FORM_TEXTS_EN: FmcFormTexts = {
@@ -98,6 +118,21 @@ export const FMC_FORM_TEXTS_EN: FmcFormTexts = {
   incompleteTime: 'Enter a complete time.',
   minDate: 'Enter a date from {min} onwards.',
   maxDate: 'Enter a date up to {max}.',
+  dayPlaceholder: 'dd',
+  monthPlaceholder: 'mm',
+  yearPlaceholder: 'yyyy',
+  chooseDate: 'Choose date: {label}',
+  changeDate: 'Change date: {label}, {date} selected',
+  calendarLabel: 'Calendar: {label}',
+  previousMonth: 'Previous month',
+  nextMonth: 'Next month',
+  previousYear: 'Previous year',
+  nextYear: 'Next year',
+  today: 'Today',
+  clearDate: 'Clear',
+  calendarLoadError: 'The calendar could not be loaded.',
+  shortYearDate: 'Write the year with four digits.',
+  noSuchDate: 'This date does not exist.',
 };
 
 export const FMC_FORM_TEXTS = new InjectionToken<FmcFormTexts>('FMC_FORM_TEXTS', {

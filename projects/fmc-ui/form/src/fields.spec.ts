@@ -1,7 +1,7 @@
 import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { chooseOption, optionLabels } from '@fmc/ui/testing';
+import { chooseOption, optionLabels, setDateField } from '@fmc/ui/testing';
 import { FmcCheckboxField } from './checkbox-field';
 import { FmcDateField } from './date-field';
 import { FmcNumberField } from './number-field';
@@ -147,13 +147,13 @@ describe('@fmc/ui/form fields', () => {
     expect(host.form.value.hours).toBeNull();
   });
 
-  it('uses date or datetime-local and emits null when cleared', () => {
+  it('uses a date text or datetime-local and emits null when cleared', () => {
     const { host, q } = setup();
-    expect(q<HTMLInputElement>('#day').type).toBe('date');
+    expect(q<HTMLInputElement>('#day').classList).toContain('fmc-date-input');
     expect(q<HTMLInputElement>('#at').type).toBe('datetime-local');
-    type(q<HTMLInputElement>('#day'), '2026-12-08');
+    setDateField(q('#day'), '2026-12-08');
     expect(host.form.value.day).toBe('2026-12-08');
-    type(q<HTMLInputElement>('#day'), '');
+    setDateField(q('#day'), null);
     expect(host.form.value.day).toBeNull();
   });
 
@@ -223,7 +223,7 @@ describe('@fmc/ui/form fields', () => {
   it('rewrites number, date and text on reset with an unchanged value', () => {
     const { fixture, host, q } = setup();
     type(q<HTMLInputElement>('#hours'), '4');
-    type(q<HTMLInputElement>('#day'), '2026-01-02');
+    setDateField(q('#day'), '2026-01-02');
     type(q<HTMLInputElement>('#email'), 'z@z.it');
     host.form.patchValue({ hours: null, day: null, email: 'a@b.it' });
     fixture.detectChanges();
