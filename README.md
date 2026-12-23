@@ -83,6 +83,37 @@ Foglio da importare nel CSS globale, dopo i token (non serve nessun `@source`):
 - Per i lettori di schermo il testo sta sempre in `aria-description` sul pulsante (non se è identico all'`aria-label`); il fumetto visivo è nascosto a loro. Testo `null` o vuoto: nessun effetto.
 - Il fumetto si crea solo quando si apre, dentro il `<dialog>` aperto attorno al pulsante o in `body`: una tabella con molti pulsanti non ha un nodo per ognuno.
 - Un pulsante `disabled` non riceve il puntatore: il motivo lo dice il contenitore (UI65). Con `aria-disabled` il suggerimento funziona.
+- `fmcTipPlacement="below"` lo apre sotto (sopra se sotto non c'è posto): per i pulsanti di una finestra di domanda, che hanno sopra il testo da leggere.
+
+**Ogni pulsante del pacchetto ha il suggerimento** (U41): una frase che dice cosa fa, mai il nome ripetuto, dai testi del suo componente (chiavi `…Tip`). Non lo hanno gli elementi che sono campi (la select, l'interruttore degli orari, le schede), i pallini «?», che aprono il loro fumetto, e i pulsanti spenti con il motivo (UI65): lì il fumetto è il motivo, mai due insieme. I pulsanti in più che il sito scrive nei suoi modelli prendono `fmcTip` dal sito.
+
+Perciò il foglio `tooltip.css` serve **a ogni componente con pulsanti**. `form.css` e `table.css` lo importano già; chi non importa nessuno dei due lo importa da sé (senza, il fumetto esce senza stile).
+
+**Azioni configurate dal sito**: il pacchetto non inventa la frase di ciò che non conosce.
+
+| Dove                                      | Campo                                        | Senza                                                                              |
+| ----------------------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `FmcCrudConfig`                           | `newTip`                                     | la frase generica di `FMC_CRUD_TEXTS.newTip`                                       |
+| `rowActions[]` (tabella e gestione)       | `tip`: testo, o funzione della riga          | **nessun fumetto**, e in sviluppo un `console.warn` una volta per azione           |
+| `confirm` di un'azione di riga (gestione) | `confirmTip`                                 | la frase generica di conferma                                                      |
+| `fmc-confirm-dialog`                      | `confirmTip`, `cancelTip`, `closeTip`        | le frasi generiche di `FMC_DIALOG_TEXTS`                                           |
+| `fmc-form-dialog`                         | `discardTip`, `keepTip`, `closeTip`          | come sopra                                                                         |
+| `fmc-dialog`, `fmc-drawer`                | `closeTip`                                   | come sopra                                                                         |
+| `fmc-meta-form`                           | `submitTip` (accanto a `submitLabel`)        | `saveTip`; con un `submitLabel` del sito, `submitTip` dei testi (promette l'invio) |
+| `fmc-password-field`                      | `showTip`, `hideTip`                         | le frasi di `FMC_FORM_TEXTS`                                                       |
+| `fmc-paginator`                           | `firstTip` … `lastTip`, `pageTip`, `gotoTip` | le frasi di `FMC_PAGINATOR_TEXTS`                                                  |
+| `fmc-toast`, `fmc-message`                | `closeTip`                                   | la frase di `FMC_TOAST_TEXTS`                                                      |
+
+**Il colore segue il ruolo** (U41), uguale in tutte le pagine:
+
+| Ruolo      | Classe        | Pulsanti                                                                                              |
+| ---------- | ------------- | ----------------------------------------------------------------------------------------------------- |
+| principale | `btn-primary` | salva, conferma, nuovo (anche «Aggiungi passkey»)                                                     |
+| secondario | `btn-outline` | annulla, indietro, chiudi, e le alternative di pari peso (riprova, «Reset», copia e scarica i codici) |
+| pericolo   | `btn-error`   | elimina e conferma di eliminazione, chiudi o lascia senza salvare                                     |
+| testo      | `btn-ghost`   | azioni minori, icone di riga e di finestra                                                            |
+
+I pulsanti senza `btn` (calendario, orari, paginatore, riordino, ritaglio, file) seguono gli stessi ruoli con le classi del loro foglio.
 
 **Pannello flottante** (`fmcFloatingPanel`), per tendine, elenchi e calendari: si mette sull'elemento del pannello, creato con `@if` quando è aperto. Aprirlo e chiuderlo (Esc, clic fuori, focus) resta a chi lo usa.
 
@@ -459,14 +490,14 @@ Scheletro della tabella guidato da una configurazione (U03, UI65), su `table`, `
 
 - **Colonne** (`FmcColumn<T>`): `key` (con il punto per i campi annidati), `label`, `type` (`text`, `number`, `money`, `date`, `datetime`, `datetimestack`, `month`, `badge`, `state`, `dot`, `icon`, `image`, `link`, `download`, `downloads`, `list`), `align`, `minWidth`, `sub`, `mono`, `bold`, `suffix`, `preline`, `emptyLabel`, `states` e `labelKey` (con `FmcBadgeVariant`: `success`, `warning`, `error`, `info`, `neutral`, `primary`), `format`, `help`. Date, mesi e importi con le funzioni di Angular, nella lingua della pagina (`LOCALE_ID`): il progetto registra il locale con `registerLocaleData`. Formati nel token `FMC_TABLE_FORMATS`.
 - **Opzioni** (`FmcTableOptions<T>`): `label` (nome accessibile della tabella e della regione), `rowKey` (default `id`), `rowName`, `expandable`, `expandableWhen`, `expandMode` (`single` o `multiple`), `selectable`, `selectableRow`, `rowClass`, `mobile` (`scroll` o `cards`), `canView`, `canCopy`, `canEdit`, `canDelete`, `rowActions`, `emptyText`, `leadingLabel`.
-- **Azioni di riga** (`FmcRowAction<T>`: `key`, `label`, `icon`, `variant`, `visible`, `disabledReason`, `reasonDisplay`). Un'azione disabilitata dice sempre il motivo (UI65): `disabledReason` dà il testo, che sta in un contenitore con il suggerimento di DaisyUI (raggiungibile da tastiera e col tocco) e in un testo nascosto collegato con `aria-describedby`, oppure, con `reasonDisplay: 'text'`, come testo visibile accanto. Mai solo `title`.
+- **Azioni di riga** (`FmcRowAction<T>`: `key`, `label`, `tip` (il suggerimento, U41: testo o funzione della riga), `icon`, `variant`, `visible`, `disabledReason`, `reasonDisplay`). Un'azione disabilitata dice sempre il motivo (UI65): `disabledReason` dà il testo, che sta in un contenitore con il suggerimento di DaisyUI (raggiungibile da tastiera e col tocco) e in un testo nascosto collegato con `aria-describedby`, oppure, con `reasonDisplay: 'text'`, come testo visibile accanto. Mai solo `title`.
 - **Una sola barra di scorrimento orizzontale**, gemella e incollata in fondo allo schermo: nessun antenato della tabella deve avere `overflow`.
 - Testi in inglese da tradurre con `FMC_TABLE_TEXTS`. Funzioni pure: `fmcTableMinWidth`, `FMC_COLUMN_MIN_WIDTH`, `fmcResolve`, `fmcActionState`, `fmcIsRowToggleClick`.
 - Il riordino delle righe non è nella tabella: si usa `@fmc/ui/reorder` su una tabella propria.
 - **Ordinamento** facoltativo: colonne con `sortable` (e `sortKey` se il backend usa un altro nome), input `ordering` e output `orderingChange` (nessuno → `campo` → `-campo` → nessuno, `aria-sort` sull'intestazione). La tabella non riordina le righe: lo fa chi le dà. Funzioni `fmcSortKey`, `fmcSortState`, `fmcNextOrdering`.
 
 ```css
-@import '@fmc/ui/styles/table.css';
+@import '@fmc/ui/styles/table.css'; /* con tooltip.css, per i suggerimenti dei pulsanti */
 @source '../node_modules/@fmc/ui/fesm2022/fmc-ui-table.mjs';
 ```
 
@@ -507,7 +538,8 @@ export const CLIENTS: FmcCrudConfig<Client> = {
 - **Scrittura**: nuovo, modifica e copia in `fmc-form-dialog` con `fmc-meta-form` (`form`: `cells`, `dependencies`, `groupNotes`, `lockedFields`, `width`, `ownPassword` per chiedere la password di chi agisce solo in alcune modifiche); con modifiche non salvate la chiusura chiede conferma (U05); esito e ricarica. Con `externalForm` la pagina emette `createRequested`, `editRequested` e `copyRequested` e non apre niente. Eliminazione con `fmc-confirm-dialog` (`danger`); un `400` mostra il `detail` del server nella finestra. Azioni di riga (`FmcCrudRowAction`): con `action` il POST a `<path><id>/<action>/` (con `confirm` facoltativo); senza `action` solo `(rowAction)`. Download delle colonne `download` e `downloads` con il nome del backend (D50): `<path><id>/download/` o `downloadPath`. `canView` apre il dettaglio in sola lettura, con in fondo `fmc-record-stamp` (U40): le colonne che il timbro mostra già (`created_by`, `created_by_name`, `created_at`, `updated_*`) non si ripetono fra le righe.
 - **Esito di ogni azione** (U10): creazione, modifica, copia, eliminazione, azione di riga e download fallito danno un messaggio in testa alla pagina (con `embedded`, in testa al riquadro) **e** un toast, che è solo visivo perché l'annuncio lo fa il messaggio. Il messaggio resta fino all'azione dopo (nuovo, modifica, copia, elimina, azione di riga, download) o alla sua X; ordinamento, filtri e cambio pagina non lo tolgono. Ciò che fallisce dentro una finestra resta scritto nella finestra, con il toast sopra di lei. Un elenco che non si carica ha il suo riquadro con «Try again» (il messaggio non lo ripete) e il toast. Chi esegue da sé un'azione usa `showOutcome({ severity, summary, detail? })` e, quando ne comincia un'altra fuori dalla pagina, `clearOutcome()`.
 - `embedded`: senza intestazione né filtri propri, filtri dalla pagina con `externalFilters` (UI66). `deleteName(row)` dà il nome nelle conferme. `context` passa un `HttpContext` alle richieste, per l'interceptor degli errori. `reload()` e `clearSelection()` sono pubblici; output `saved` e `removed`.
-- Testi in inglese da tradurre con `FMC_CRUD_TEXTS` (31 chiavi, con il paginatore in `paginator`). Funzioni pure: `fmcListParams`, `fmcFiltersChanged`, `fmcListErrorText`, `fmcErrorDetail`, `fmcDetailRows`.
+- **Suggerimenti** (U41): `newTip`, `rowActions[].tip` e `confirm.confirmTip` nella configurazione; gli altri pulsanti li prendono da `FMC_CRUD_TEXTS` e da quelli delle parti che la pagina compone.
+- Testi in inglese da tradurre con `FMC_CRUD_TEXTS` (41 chiavi, con il paginatore in `paginator`). Funzioni pure: `fmcListParams`, `fmcFiltersChanged`, `fmcListErrorText`, `fmcErrorDetail`, `fmcDetailRows`.
 - Servono `provideFmcCrudApi({ prefix })` e `<fmc-toast>` nel layout.
 
 ```css
@@ -596,6 +628,8 @@ Su `<dialog>` nativo con `showModal()`: il browser tiene il focus dentro e rende
 ```
 
 `fmc-drawer`: lo stesso sul lato sinistro, alto come lo schermo (menu su mobile); colori con `panelClass`.
+
+I pulsanti delle finestre hanno il suggerimento (U41): il foglio `tooltip.css` va importato. La X ha `closeTip`; il sito mette `fmcTip` sui pulsanti che scrive in `fmcDialogActions`.
 
 `fmc-form-dialog`, per ogni finestra che contiene un form. Il clic fuori non la chiude; Esc, la X e «Annulla» la chiudono subito se non ci sono modifiche, altrimenti chiedono «Chiudere senza salvare?» con il focus su «Continua a modificare».
 
@@ -727,6 +761,7 @@ setDateField('fmc-date-range-field', '2026-03-05', 'from'); // o 'to', o l'input
 L'esito di un'azione è un messaggio in testa alla pagina o alla scheda (`fmc-message`) **e** un toast (U10). Gli scheletri (`crud`, `meta-form`, `users`, `settings`, `mfa`) lo fanno da sé.
 
 ```css
+@import '@fmc/ui/styles/tooltip.css'; /* suggerimento della X di toast e messaggio */
 /* classi `alert` di DaisyUI scritte nel pacchetto */
 @source '../node_modules/@fmc/ui/fesm2022/fmc-ui-feedback.mjs';
 ```
@@ -793,6 +828,8 @@ Gravità `success`, `info`, `warn`, `error`; `life` in millisecondi (4000 se man
 ```
 
 Sul telefono (`pointer: coarse`) pulsanti, select e campo hanno un'area di tocco di 44×44 px senza cambiare aspetto (alti 40 px; select e campo stanno dentro un `label` senza testo, classe `fmc-paginator-field`).
+
+I pulsanti hanno il suggerimento (U41; input `firstTip`, `prevTip`, `nextTip`, `lastTip`, `pageTip` con `{page}`, `gotoTip`): si importa `@import '@fmc/ui/styles/tooltip.css';`.
 
 `pageChange` porta pagina e righe; cambiando le righe si riparte dalla prima. Testi da `FMC_PAGINATOR_TEXTS`; per un paginatore solo gli input `report`, `pageLabel` (segnaposto `{page}`, `{pages}`, `{total}`), `navLabel`, `firstLabel`, `prevLabel`, `nextLabel`, `lastLabel`, `sizeLabel`, `gotoLabel`, `gotoButton`, `gotoError` (segnaposto `{pages}`). Token: `--brand-bg`, `--brand-surface`, `--brand-text`, `--brand-text-muted`, `--brand-primary-soft`, `--brand-field-*` (facoltativi).
 
@@ -932,6 +969,7 @@ protected reorder(event: FmcReorderEvent): void {
 Stile: un foglio da importare nel CSS globale dopo i token, in `@layer components` e a specificità zero (come `form.css`); non serve nessun `@source`:
 
 ```css
+@import '@fmc/ui/styles/tooltip.css'; /* suggerimenti di «Su» e «Giù» */
 @import '@fmc/ui/styles/reorder.css';
 ```
 
@@ -980,6 +1018,7 @@ providers: [provideFmcImageCropper()];
 Stile: un foglio da importare nel CSS globale dopo i token, in `@layer components` e a specificità zero; non serve nessun `@source` (il pacchetto non ha classi di DaisyUI nel template):
 
 ```css
+@import '@fmc/ui/styles/tooltip.css'; /* suggerimenti dei pulsanti della finestra */
 @import '@fmc/ui/styles/crop.css';
 ```
 
@@ -1018,6 +1057,8 @@ Pagine sulle API della doppia chiave di fmc-django (`api/auth/mfa/`). Servono `p
 - `fmc-mfa-manage`: pagina dell'utente collegato (metodi, passkey, codici rimasti, codici nuovi, rimozione con conferma). L'esito di un'attivazione o di una rimozione è in cima (`fmc-message`) e in un toast: serve `fmc-toast` nel layout.
 
 Le passkey usano le funzioni WebAuthn del browser (`PublicKeyCredential.parse*OptionsFromJSON`); se mancano, la scelta della passkey non compare (e se era l'unico metodo permesso lo dice un avviso). Il QR è un SVG disegnato dal componente con i moduli di `qrcode.create`, senza `innerHTML`; `qrcode` è CommonJS: per togliere l'avviso della build si aggiunge `"allowedCommonJsDependencies": ["qrcode"]` alle opzioni di build. Nei test si sostituiscono i token `FMC_WEBAUTHN` e `FMC_QR_MATRIX`. I testi vengono dal token `FMC_MFA_TEXTS_TOKEN`; l'input `texts` (parziale) vince voce per voce (`FMC_MFA_TEXTS` è l'oggetto con i default inglesi). Al cambio di passo il focus va sul titolo del passo nuovo.
+
+I pulsanti hanno il suggerimento (U41): si importa `tooltip.css` (lo fa già `form.css`, che serve ai campi di queste pagine).
 
 I componenti di `mfa` e `settings` usano classi di DaisyUI e Tailwind nei template (`alert`, `btn`, `card`, `loading`, `sr-only`): il progetto le genera solo se legge i file del pacchetto, con `@source "../node_modules/@fmc/ui/fesm2022/fmc-ui-mfa.mjs";` (e `fmc-ui-settings.mjs`) nel suo CSS. Token usati: `--brand-bg`, `--brand-border`, `--brand-dark`, `--brand-primary`, `--brand-surface`, `--brand-text-muted`, `--brand-font-heading`, `--brand-font-mono`.
 
@@ -1098,7 +1139,7 @@ Il link resta nella pagina mentre si clicca (Firefox non scarica da un link stac
 
 ## Impostazioni (`@fmc/ui/settings`)
 
-`fmc-app-settings`: pagina dello staff su `api/manage/system/settings/` (GET e PATCH), con posta in uscita e destinatari delle notifiche dei contatti. Invia solo i campi cambiati; la password non si rilegge mai (`mail_password_set` dice se c'è) e lasciata vuota resta quella salvata. Errori sotto il campo, `detail` in cima, esito del salvataggio in cima (`fmc-message`) e in un toast. Testi dal token `FMC_APP_SETTINGS_TEXTS_TOKEN`; l'input `texts` (parziale) vince voce per voce.
+`fmc-app-settings`: pagina dello staff su `api/manage/system/settings/` (GET e PATCH), con posta in uscita e destinatari delle notifiche dei contatti. Invia solo i campi cambiati; la password non si rilegge mai (`mail_password_set` dice se c'è) e lasciata vuota resta quella salvata. Errori sotto il campo, `detail` in cima, esito del salvataggio in cima (`fmc-message`) e in un toast. Testi dal token `FMC_APP_SETTINGS_TEXTS_TOKEN`; l'input `texts` (parziale) vince voce per voce. I pulsanti hanno il suggerimento (U41): si importa `tooltip.css` (lo fa già `form.css`, che serve ai campi della pagina).
 
 ## Pagina-catalogo (`@fmc/ui/catalog`)
 

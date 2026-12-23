@@ -323,6 +323,16 @@ describe('texts in the components (G03), at run time', () => {
       if (parts.length) throw new Error(`\n${parts.join('\n\n')}\n`);
     });
 
+    it('give every button a suggestion that says what it does, not its name (U41)', () => {
+      const untipped = reports.flatMap((report) => report.untipped);
+      const lines = untipped.map(
+        (found) => `  ${found.component} > ${found.state} > ${found.button}: ${found.problem}`,
+      );
+      if (lines.length) {
+        throw new Error(`\nBUTTONS WITHOUT A SUGGESTION (${lines.length})\n${lines.join('\n')}\n`);
+      }
+    });
+
     it('are all shown by some state: a text of a token that no scenario shows is a state not reached', () => {
       const shown = new Set(reports.flatMap((report) => [...report.shownKeys]));
       const never = [...new Set(tokenKeys(tokens))].filter(

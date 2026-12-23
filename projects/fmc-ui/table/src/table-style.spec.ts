@@ -92,7 +92,9 @@ describe('table.css', () => {
     });
 
     it('gives every class a fmc- prefix, except the DaisyUI one it adds a state to', () => {
-      const classes = new Set([...css.matchAll(/\.([a-zA-Z][\w-]*)/g)].map((m) => m[1]));
+      // The file name of an @import is not a class
+      const own = css.replace(/@import [^;]+;/g, '');
+      const classes = new Set([...own.matchAll(/\.([a-zA-Z][\w-]*)/g)].map((m) => m[1]));
       expect([...classes].filter((name) => !name.startsWith('fmc-') && name !== 'tooltip')).toEqual(
         [],
       );

@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
 import { FMC_DIALOG_TEXTS } from '@fmc/ui/texts';
+import { FmcTip } from '@fmc/ui/tooltip';
 import { FmcUnsavedChanges } from '@fmc/ui/unsaved-changes';
 import { FmcDialog } from './dialog';
 
 /** Dialog of `fmcUnsavedChangesGuard` (U29): once in the layout; Esc, X and backdrop all mean "stay". */
 @Component({
   selector: 'fmc-unsaved-changes-dialog',
-  imports: [FmcDialog],
+  imports: [FmcDialog, FmcTip],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <fmc-dialog
@@ -15,6 +16,7 @@ import { FmcDialog } from './dialog';
       [header]="texts.leaveTitle"
       width="min(440px, 92vw)"
       [closeLabel]="texts.stay"
+      [closeTip]="texts.stayTip"
       (closed)="changes.stay()"
     >
       <p class="fmc-unsaved-message">{{ texts.leaveMessage }}</p>
@@ -23,6 +25,8 @@ import { FmcDialog } from './dialog';
           type="button"
           class="fmc-unsaved-stay btn btn-sm btn-outline"
           fmcDialogInitialFocus
+          [fmcTip]="texts.stayTip"
+          fmcTipPlacement="below"
           (click)="changes.stay()"
         >
           {{ texts.stay }}
@@ -30,6 +34,8 @@ import { FmcDialog } from './dialog';
         <button
           type="button"
           class="fmc-unsaved-leave btn btn-sm btn-error"
+          [fmcTip]="texts.leaveTip"
+          fmcTipPlacement="below"
           (click)="changes.leave()"
         >
           {{ texts.leave }}

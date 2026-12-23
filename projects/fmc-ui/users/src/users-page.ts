@@ -58,6 +58,7 @@ interface ConfirmView {
   header: string;
   message: string;
   confirmLabel: string;
+  confirmTip: string;
   danger: boolean;
 }
 
@@ -120,6 +121,9 @@ const OWN_PASSWORD_KINDS = new Set<Kind>(['delete', 'reset']);
       [confirmLabel]="view().confirmLabel"
       [cancelLabel]="texts.cancel"
       [closeLabel]="texts.close"
+      [confirmTip]="view().confirmTip"
+      [cancelTip]="texts.cancelTip"
+      [closeTip]="texts.closeTip"
       [danger]="view().danger"
       [busy]="busy()"
       [error]="error()"
@@ -204,6 +208,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
       {
         key: DISABLE,
         label: t.actionDisable,
+        tip: t.actionDisableTip,
         icon: 'person-dash',
         variant: 'warning',
         visible: (row) => row.is_active,
@@ -212,6 +217,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
       {
         key: ENABLE,
         label: t.actionEnable,
+        tip: t.actionEnableTip,
         icon: 'person-check',
         variant: 'success',
         visible: (row) => !row.is_active,
@@ -220,6 +226,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
       {
         key: RESET,
         label: t.actionResetPassword,
+        tip: t.actionResetPasswordTip,
         icon: 'key',
         disabledReason: (row) => restrictions(row).resetPassword,
       },
@@ -229,6 +236,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
             {
               key: MFA,
               label: t.actionMfaReset,
+              tip: t.actionMfaResetTip,
               icon: 'shield-lock',
               disabledReason: (row: T) => restrictions(row).mfaReset,
             },
@@ -242,6 +250,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
       path: this.path(),
       singular: t.singular,
       newLabel: t.newLabel,
+      newTip: t.newTip,
       columns: fmcUsersColumns(login, t, config.columns),
       filters: fmcUsersFilters(login, t, config),
       canCreate: config.canCreate !== false,
@@ -475,7 +484,15 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
 
   private confirmView(pending: Pending<T> | null): ConfirmView {
     const t = this.texts;
-    if (!pending) return { header: '', message: '', confirmLabel: t.close, danger: false };
+    if (!pending) {
+      return {
+        header: '',
+        message: '',
+        confirmLabel: t.close,
+        confirmTip: t.closeTip,
+        danger: false,
+      };
+    }
     const values = { name: this.nameOf(pending.row), detail: pending.detail };
     const say = (template: string): string => fmcTableFormat(template, values);
     switch (pending.kind) {
@@ -484,6 +501,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
           header: say(t.disableTitle),
           message: say(t.disableMessage),
           confirmLabel: t.disableConfirm,
+          confirmTip: t.disableConfirmTip,
           danger: true,
         };
       case 'enable':
@@ -491,6 +509,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
           header: say(t.enableTitle),
           message: say(t.enableMessage),
           confirmLabel: t.enableConfirm,
+          confirmTip: t.enableConfirmTip,
           danger: false,
         };
       case 'delete':
@@ -499,6 +518,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
             header: say(t.tracesTitle),
             message: say(t.tracesDisabledMessage),
             confirmLabel: t.close,
+            confirmTip: t.closeTip,
             danger: false,
           };
         }
@@ -507,6 +527,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
             header: say(t.tracesTitle),
             message: say(t.tracesMessage),
             confirmLabel: t.disableConfirm,
+            confirmTip: t.disableConfirmTip,
             danger: true,
           };
         }
@@ -514,6 +535,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
           header: say(t.deleteTitle),
           message: say(t.deleteMessage),
           confirmLabel: t.deleteConfirm,
+          confirmTip: t.deleteConfirmTip,
           danger: true,
         };
       case 'reset':
@@ -522,6 +544,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
             header: say(t.resetLastResortTitle),
             message: say(t.resetLastResortMessage),
             confirmLabel: t.resetLastResortConfirm,
+            confirmTip: t.resetConfirmTip,
             danger: true,
           };
         }
@@ -529,6 +552,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
           header: say(t.resetTitle),
           message: say(t.resetMessage),
           confirmLabel: t.resetConfirm,
+          confirmTip: t.resetConfirmTip,
           danger: true,
         };
       case 'mfa':
@@ -536,6 +560,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
           header: say(t.mfaResetTitle),
           message: say(t.mfaResetMessage),
           confirmLabel: t.mfaResetConfirm,
+          confirmTip: t.mfaResetConfirmTip,
           danger: false,
         };
     }

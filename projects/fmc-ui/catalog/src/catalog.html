@@ -640,20 +640,50 @@
 
   <section aria-labelledby="fmc-catalog-buttons">
     <h2 id="fmc-catalog-buttons">Buttons (DaisyUI btn)</h2>
+    <p class="fmc-catalog-state">
+      The colour follows the role (U41): primary to save, confirm and create; secondary to cancel
+      and go back; danger to delete; text for minor actions and row icons. Every button has a
+      suggestion that says what it does (hover it, or reach it with Tab).
+    </p>
     <div class="fmc-catalog-row">
-      <button type="button" class="btn btn-primary btn-sm">
+      <button
+        type="button"
+        class="btn btn-primary btn-sm"
+        fmcTip="Saves the changes and closes the card."
+      >
         <i class="bi bi-check-lg" aria-hidden="true"></i> Primary
       </button>
-      <button type="button" class="btn btn-outline btn-sm">Secondary</button>
-      <button type="button" class="btn btn-error btn-sm">
+      <button
+        type="button"
+        class="btn btn-outline btn-sm"
+        fmcTip="Leaves the card without storing the changes."
+      >
+        Secondary
+      </button>
+      <button
+        type="button"
+        class="btn btn-error btn-sm"
+        fmcTip="Deletes the record for good, after a confirmation."
+      >
         <i class="bi bi-trash" aria-hidden="true"></i> Danger
       </button>
-      <button type="button" class="btn btn-ghost btn-sm">Text</button>
+      <button
+        type="button"
+        class="btn btn-ghost btn-sm"
+        fmcTip="Shows the rest of the information."
+      >
+        Text
+      </button>
       <button type="button" class="btn btn-primary btn-sm" disabled>
         <span class="loading loading-spinner loading-sm" aria-hidden="true"></span> Working
       </button>
       <button type="button" class="btn btn-primary btn-sm" disabled>Disabled</button>
-      <button type="button" class="btn btn-ghost btn-sm btn-circle" aria-label="Edit">
+      <button
+        type="button"
+        class="btn btn-ghost btn-sm btn-circle"
+        aria-label="Edit"
+        fmcTip="Opens the record to change its data."
+      >
         <i class="bi bi-pencil" aria-hidden="true"></i>
       </button>
     </div>

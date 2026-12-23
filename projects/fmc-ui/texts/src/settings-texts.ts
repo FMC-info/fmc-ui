@@ -25,6 +25,11 @@ export interface FmcAppSettingsTexts {
   saveError: string;
   showPassword: string;
   hidePassword: string;
+  // Suggestions of the buttons (U41): what each one does, never its name again
+  saveTip: string;
+  cancelTip: string;
+  showPasswordTip: string;
+  hidePasswordTip: string;
 }
 
 export const FMC_APP_SETTINGS_TEXTS_EN: FmcAppSettingsTexts = {
@@ -53,6 +58,10 @@ export const FMC_APP_SETTINGS_TEXTS_EN: FmcAppSettingsTexts = {
   saveError: 'The settings could not be saved.',
   showPassword: 'Show password',
   hidePassword: 'Hide password',
+  saveTip: 'Stores these settings; the site uses them from now on.',
+  cancelTip: 'Puts the fields back to the stored values.',
+  showPasswordTip: 'Lets you read the characters you have typed.',
+  hidePasswordTip: 'Covers the characters again, so nobody can read them.',
 };
 
 /** English default as an object, kept for importers; to translate, provide `FMC_APP_SETTINGS_TEXTS_TOKEN`. */

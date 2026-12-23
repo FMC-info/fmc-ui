@@ -47,6 +47,12 @@ export const TEXT_ATTRIBUTE_NAMES: ReadonlySet<string> = new Set([
   'emptyLabel',
   'closeLabel',
   'message',
+  // Suggestions of the buttons (U41)
+  'fmcTip',
+  'closeTip',
+  'confirmTip',
+  'cancelTip',
+  'submitTip',
 ]);
 
 export interface StaticFinding {
@@ -191,6 +197,7 @@ export const TECHNICAL_INPUTS: Readonly<Record<string, { value: string; why: str
   'FmcFloatingPanel.matchWidth': { value: 'min', why: 'how wide the panel is, a layout keyword' },
   'FmcFloatingPanel.placement': { value: 'below', why: 'side of the anchor, a layout keyword' },
   'FmcFormDialog.width': { value: 'min(960px, 96vw)', why: 'CSS width' },
+  'FmcTip.fmcTipPlacement': { value: 'above', why: 'side of the button, a layout keyword' },
   'FmcToast.top': { value: '16px', why: 'CSS distance from the top' },
   'FmcMessage.severity': { value: 'info', why: 'severity keyword, a colour and an icon' },
   'FmcDateField.mode': { value: 'date', why: 'kind of control, not shown' },

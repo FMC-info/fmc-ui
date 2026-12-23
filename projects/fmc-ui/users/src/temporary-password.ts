@@ -12,6 +12,7 @@ import {
 import { FmcDialog } from '@fmc/ui/dialog';
 import { fmcTableFormat } from '@fmc/ui/table';
 import { FMC_USERS_TEXTS } from '@fmc/ui/texts';
+import { FmcTip } from '@fmc/ui/tooltip';
 
 // U25/AU13: the password is shown once and no signal copies it; the click outside does not close
 
@@ -27,7 +28,7 @@ interface View {
 /** Temporary password dialog; on `closed` the host must clear the `password` input. */
 @Component({
   selector: 'fmc-temporary-password',
-  imports: [FmcDialog],
+  imports: [FmcDialog, FmcTip],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     .fmc-password-body {
@@ -71,6 +72,7 @@ interface View {
       [visible]="open()"
       [header]="t.passwordTitle"
       [closeLabel]="t.close"
+      [closeTip]="t.closeTip"
       [closeOnBackdrop]="false"
       (closed)="requestClose()"
       (hidden)="hidden.emit()"
@@ -90,12 +92,20 @@ interface View {
             type="button"
             class="btn btn-primary btn-sm"
             fmcDialogInitialFocus
+            [fmcTip]="t.copyTip"
+            fmcTipPlacement="below"
             (click)="copy()"
           >
             <i class="bi bi-clipboard" aria-hidden="true"></i>
             {{ t.copy }}
           </button>
-          <button type="button" class="btn btn-outline btn-sm" (click)="requestClose()">
+          <button
+            type="button"
+            class="btn btn-outline btn-sm"
+            [fmcTip]="t.closeTip"
+            fmcTipPlacement="below"
+            (click)="requestClose()"
+          >
             {{ t.close }}
           </button>
         </div>

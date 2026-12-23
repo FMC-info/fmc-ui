@@ -33,6 +33,12 @@ export interface FmcCropTexts {
   tooSmall: string;
   /** Errore sul campo: il pezzo di codice della finestra non si è caricato (rete, sito aggiornato). */
   loadFailed: string;
+  // Suggestions of the buttons (U41): what each one does, never its name again
+  zoomInTip: string;
+  zoomOutTip: string;
+  applyTip: string;
+  /** Of «Cancel» and of the X of the window. */
+  cancelTip: string;
 }
 
 export const FMC_CROP_TEXTS_EN: FmcCropTexts = {
@@ -51,6 +57,10 @@ export const FMC_CROP_TEXTS_EN: FmcCropTexts = {
   failed: 'The image could not be cropped. Try again or choose another one.',
   tooSmall: 'This image is too small for the required proportion. Choose a larger one.',
   loadFailed: 'The crop window could not be loaded. Reload the page and try again.',
+  zoomInTip: 'Makes the frame smaller, to keep a closer detail.',
+  zoomOutTip: 'Makes the frame larger, to keep more of the picture.',
+  applyTip: 'Cuts the picture to the frame and puts it in the field.',
+  cancelTip: 'Closes without cutting: the chosen picture is not used.',
 };
 
 export const FMC_CROP_TEXTS = new InjectionToken<FmcCropTexts>('FMC_CROP_TEXTS', {

@@ -4,6 +4,7 @@
   [summary]="message.summary()"
   [detail]="message.detail()"
   [closeLabel]="texts.close"
+  [closeTip]="texts.dismissTip"
   (closed)="closeOutcome()"
 />
 
@@ -109,6 +110,7 @@
       [class.fmc-disabled-reason]="!filtersChanged()"
       [attr.data-tip]="filtersChanged() ? null : texts.resetDisabled"
       [attr.tabindex]="filtersChanged() ? null : 0"
+      [attr.role]="filtersChanged() ? null : 'group'"
       [attr.aria-describedby]="filtersChanged() ? null : resetReasonId"
     >
       <button
@@ -116,6 +118,7 @@
         class="btn btn-outline btn-sm fmc-crud-reset-button"
         [disabled]="!filtersChanged()"
         [attr.aria-describedby]="filtersChanged() ? null : resetReasonId"
+        [fmcTip]="filtersChanged() ? texts.resetTip : null"
         (click)="resetFilters()"
       >
         <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
@@ -136,7 +139,12 @@
   <div class="alert alert-error alert-soft fmc-crud-error" role="alert" tabindex="-1">
     <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
     <span>{{ loadError() }}</span>
-    <button type="button" class="btn btn-outline btn-sm fmc-crud-retry" (click)="retry()">
+    <button
+      type="button"
+      class="btn btn-outline btn-sm fmc-crud-retry"
+      [fmcTip]="texts.retryTip"
+      (click)="retry()"
+    >
       {{ texts.retry }}
     </button>
   </div>
@@ -206,13 +214,24 @@
       [gotoLabel]="texts.paginator.goto"
       [gotoButton]="texts.paginator.gotoButton"
       [gotoError]="texts.paginator.gotoError"
+      [firstTip]="texts.paginator.firstTip"
+      [prevTip]="texts.paginator.prevTip"
+      [nextTip]="texts.paginator.nextTip"
+      [lastTip]="texts.paginator.lastTip"
+      [pageTip]="texts.paginator.pageTip"
+      [gotoTip]="texts.paginator.gotoTip"
       (pageChange)="changePage($event)"
     />
   }
 }
 
 <ng-template #newButton>
-  <button type="button" class="btn btn-primary btn-sm fmc-crud-new" (click)="startCreate()">
+  <button
+    type="button"
+    class="btn btn-primary btn-sm fmc-crud-new"
+    [fmcTip]="config().newTip ?? texts.newTip"
+    (click)="startCreate()"
+  >
     <i class="bi bi-plus-lg" aria-hidden="true"></i>
     {{ config().newLabel ?? texts.new }}
   </button>
@@ -231,6 +250,9 @@
   [discardMessage]="texts.discardMessage"
   [discardLabel]="texts.discard"
   [keepLabel]="texts.keep"
+  [closeTip]="texts.closeTip"
+  [discardTip]="texts.discardTip"
+  [keepTip]="texts.keepTip"
   (cancelled)="closeForm()"
   (hidden)="restoreFocus()"
 >
@@ -309,6 +331,9 @@
   [confirmLabel]="confirmView().confirmLabel"
   [cancelLabel]="texts.cancel"
   [closeLabel]="texts.close"
+  [confirmTip]="confirmView().confirmTip"
+  [cancelTip]="texts.cancelTip"
+  [closeTip]="texts.closeTip"
   [danger]="confirmView().danger"
   [busy]="busy()"
   [error]="confirmError()"
@@ -322,6 +347,7 @@
   [visible]="viewing() !== null"
   [header]="viewTitle()"
   [closeLabel]="texts.close"
+  [closeTip]="texts.closeTip"
   (closed)="viewing.set(null)"
 >
   <dl class="fmc-crud-detail">

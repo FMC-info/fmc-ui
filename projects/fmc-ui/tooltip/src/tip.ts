@@ -49,6 +49,11 @@ function focusIsVisible(target: Element): boolean {
 })
 export class FmcTip implements AfterContentChecked {
   readonly fmcTip = input<string | null | undefined>();
+  /**
+   * `below` for a button with something to read right above it (the question of a window): the
+   * bubble goes to the other side by itself when there is no room.
+   */
+  readonly fmcTipPlacement = input<'above' | 'below'>('above');
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly doc = inject(DOCUMENT);
@@ -162,7 +167,13 @@ export class FmcTip implements AfterContentChecked {
     this.bubble = bubble;
     this.floating = floatElement(
       bubble,
-      { anchor: this.host, align: 'center', matchWidth: 'none', placement: 'above', gap: 8 },
+      {
+        anchor: this.host,
+        align: 'center',
+        matchWidth: 'none',
+        placement: this.fmcTipPlacement(),
+        gap: 8,
+      },
       { fallback: 'fixed', scrolls: false },
     );
     this.doc.addEventListener('keydown', this.onKey, true);

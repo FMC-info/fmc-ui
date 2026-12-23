@@ -10,6 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { FMC_TOAST_TEXTS } from '@fmc/ui/texts';
+import { FmcTip } from '@fmc/ui/tooltip';
 import { FMC_SEVERITY_ICONS, type FmcToastSeverity } from './severity';
 
 // Whole class names, so that Tailwind of the project finds them in the package
@@ -63,7 +64,7 @@ export class FmcMessageState {
  */
 @Component({
   selector: 'fmc-message',
-  imports: [NgTemplateOutlet],
+  imports: [NgTemplateOutlet, FmcTip],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.fmc-message-empty]': '!summary()' },
   styles: `
@@ -134,6 +135,7 @@ export class FmcMessageState {
             type="button"
             class="fmc-message-close"
             [attr.aria-label]="closeLabel()"
+            [fmcTip]="closeTip()"
             (click)="closed.emit()"
           >
             <i class="bi bi-x-lg" aria-hidden="true"></i>
@@ -153,6 +155,8 @@ export class FmcMessage {
   readonly detail = input<string | null>(null);
   readonly closable = input(true, { transform: booleanAttribute });
   readonly closeLabel = input(this.texts.close);
+  /** Suggestion of the X (U41). */
+  readonly closeTip = input(this.texts.closeTip);
 
   /** The X: the owner empties `summary`, and moves the focus if it wants to. */
   readonly closed = output<void>();

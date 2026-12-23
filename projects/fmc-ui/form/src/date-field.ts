@@ -14,7 +14,7 @@ import {
   type ValidationErrors,
   type Validator,
 } from '@angular/forms';
-import { FmcFloatingPanel } from '@fmc/ui/tooltip';
+import { FmcFloatingPanel, FmcTip } from '@fmc/ui/tooltip';
 import { FmcCalendar } from './calendar';
 import { fmcMonthRange, monthNames, yearRange, type FmcYearSpan } from './date-parts';
 import {
@@ -80,6 +80,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
     FmcCalendar,
     FmcMonthGrid,
     FmcTimeSpinners,
+    FmcTip,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [provideFieldAccessor(() => FmcDateField), provideFieldValidator(() => FmcDateField)],
@@ -145,6 +146,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
               aria-haspopup="dialog"
               [attr.aria-expanded]="popup.expanded()"
               [attr.aria-label]="buttonLabel()"
+              [fmcTip]="format() === 'month' ? texts.monthPanelTip : texts.calendarTip"
               (mousedown)="$event.preventDefault()"
               (click)="togglePanel(box, opener)"
               (blur)="popup.blur($event, box)"

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { FMC_FORM_TEXTS } from '@fmc/ui/texts';
+import { FmcTip } from '@fmc/ui/tooltip';
 
 /** Hour and minute as far as they are known: null is «not given», never zero. */
 export interface FmcClockTime {
@@ -15,6 +16,8 @@ interface Unit {
   label: string;
   increase: string;
   decrease: string;
+  increaseTip: string;
+  decreaseTip: string;
   max: number;
   step: number;
 }
@@ -28,6 +31,7 @@ const pad = (value: number | null) => (value == null ? '' : String(value).padSta
  */
 @Component({
   selector: 'fmc-time-spinners',
+  imports: [FmcTip],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'fmc-time-spinners' },
   template: `
@@ -40,6 +44,7 @@ const pad = (value: number | null) => (value == null ? '' : String(value).padSta
             tabindex="-1"
             class="fmc-calendar-nav fmc-spin-button"
             [attr.aria-label]="unit.decrease"
+            [fmcTip]="unit.decreaseTip"
             (mousedown)="$event.preventDefault()"
             (click)="step(unit, -1)"
           >
@@ -66,6 +71,7 @@ const pad = (value: number | null) => (value == null ? '' : String(value).padSta
             tabindex="-1"
             class="fmc-calendar-nav fmc-spin-button"
             [attr.aria-label]="unit.increase"
+            [fmcTip]="unit.increaseTip"
             (mousedown)="$event.preventDefault()"
             (click)="step(unit, 1)"
           >
@@ -89,6 +95,8 @@ export class FmcTimeSpinners {
       label: this.texts.hours,
       increase: this.texts.increaseHours,
       decrease: this.texts.decreaseHours,
+      increaseTip: this.texts.increaseHoursTip,
+      decreaseTip: this.texts.decreaseHoursTip,
       max: 23,
       step: 1,
     },
@@ -97,6 +105,8 @@ export class FmcTimeSpinners {
       label: this.texts.minutes,
       increase: this.texts.increaseMinutes,
       decrease: this.texts.decreaseMinutes,
+      increaseTip: this.texts.increaseMinutesTip,
+      decreaseTip: this.texts.decreaseMinutesTip,
       max: 59,
       step: MINUTE_STEP,
     },

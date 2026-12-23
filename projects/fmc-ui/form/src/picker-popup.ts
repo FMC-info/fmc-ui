@@ -55,7 +55,9 @@ export function fmcPickerPopup(config: FmcPickerPopupConfig) {
     if (!current) return;
     const { root } = current;
     const outside = (event: Event) => {
-      if (root.contains(event.target as Node)) return;
+      const target = event.target as Element;
+      // The bubble of a suggestion stands on the page, but belongs to a button (U41)
+      if (root.contains(target) || target.closest?.('.fmc-tip')) return;
       close();
       config.left();
     };

@@ -31,6 +31,16 @@ export interface FmcTableTexts {
   open: string;
   empty: string;
   loading: string;
+  // Suggestions of the buttons (U41): what each one does, never its name again
+  viewTip: string;
+  copyTip: string;
+  editTip: string;
+  deleteTip: string;
+  expandTip: string;
+  /** Of the sort button of a header, with `{label}`. */
+  sortTip: string;
+  /** Of the buttons of the `download` and `downloads` columns. */
+  downloadTip: string;
 }
 
 export const FMC_TABLE_TEXTS_EN: FmcTableTexts = {
@@ -51,6 +61,13 @@ export const FMC_TABLE_TEXTS_EN: FmcTableTexts = {
   open: 'Open',
   empty: 'No items to show.',
   loading: 'Loading…',
+  viewTip: 'Opens this item to read all its data.',
+  copyTip: 'Starts a new item from the data of this one.',
+  editTip: 'Opens this item to change its data.',
+  deleteTip: 'Removes this item from the list for good.',
+  expandTip: 'Opens or closes the rest of the information of this row.',
+  sortTip: 'Orders the rows by {label}; press again to reverse the order or to remove it.',
+  downloadTip: 'Saves this file on your device.',
 };
 
 export const FMC_TABLE_TEXTS = new InjectionToken<FmcTableTexts>('FMC_TABLE_TEXTS', {

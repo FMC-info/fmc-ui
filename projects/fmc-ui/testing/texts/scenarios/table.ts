@@ -141,12 +141,14 @@ const FULL: FmcTableOptions<Row> = {
     {
       key: 'reset',
       label: '‹Reset access›',
+      tip: '‹What the reset does›',
       icon: 'shield-x',
       disabledReason: (row) => (row.id === 2 ? '‹Not allowed on a closed client›' : null),
     },
     {
       key: 'note',
       label: '‹Send note›',
+      tip: (row) => `‹Writes a note to ${row.id}›`,
       icon: 'chat',
       reasonDisplay: 'text',
       disabledReason: (row) => (row.id === 2 ? '‹The client has no email›' : null),

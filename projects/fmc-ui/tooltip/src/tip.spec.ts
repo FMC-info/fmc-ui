@@ -14,6 +14,9 @@ import { FMC_TIP_CLOSE_MS, FMC_TIP_OPEN_MS, FmcTip } from './tip';
       <i aria-hidden="true"></i>
     </button>
     <button id="soft" type="button" aria-disabled="true" fmcTip="Sends the quote">Send</button>
+    <button id="under" type="button" fmcTip="Keeps the message free" fmcTipPlacement="below">
+      Keep
+    </button>
     @if (extra()) {
       <button id="extra" type="button" fmcTip="Extra action">Extra</button>
     }
@@ -254,6 +257,19 @@ describe('[fmcTip]', () => {
     fixture.destroy();
     vi.advanceTimersByTime(FMC_TIP_OPEN_MS);
     expect(bubbles()).toHaveLength(0);
+  });
+
+  it('opens above its button, and below where the button asks for it', () => {
+    // jsdom measures nothing: a button in the middle of the screen has room on both sides
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(100, 300, 80, 40),
+    );
+    focus(button());
+    expect(bubble().getAttribute('data-fmc-side')).toBe('above');
+    focus(button('other'));
+    expect(bubble().getAttribute('data-fmc-side')).toBe('above');
+    focus(button('under'));
+    expect(bubble().getAttribute('data-fmc-side')).toBe('below');
   });
 
   it('is a fixed bubble where the Popover API is missing', () => {

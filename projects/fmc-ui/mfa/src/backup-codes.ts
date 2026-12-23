@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { downloadBlob } from '@fmc/ui/files';
 import { FMC_MFA_TEXTS_TOKEN, type FmcMfaTexts } from '@fmc/ui/texts';
+import { FmcTip } from '@fmc/ui/tooltip';
 import { fmcMfaTexts } from './merge-texts';
 import { FMC_MFA_BASE_STYLES } from './mfa-styles';
 
@@ -21,6 +22,7 @@ import { FMC_MFA_BASE_STYLES } from './mfa-styles';
  */
 @Component({
   selector: 'fmc-mfa-backup-codes',
+  imports: [FmcTip],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [
     FMC_MFA_BASE_STYLES,
@@ -54,13 +56,28 @@ import { FMC_MFA_BASE_STYLES } from './mfa-styles';
         }
       </ol>
       <div class="fmc-mfa-codes-actions">
-        <button type="button" class="btn btn-outline btn-sm" (click)="copy()">
+        <button
+          type="button"
+          class="btn btn-outline btn-sm"
+          [fmcTip]="t().backupCopyTip"
+          (click)="copy()"
+        >
           <i class="bi bi-clipboard" aria-hidden="true"></i> {{ t().backupCopy }}
         </button>
-        <button type="button" class="btn btn-outline btn-sm" (click)="download()">
+        <button
+          type="button"
+          class="btn btn-outline btn-sm"
+          [fmcTip]="t().backupDownloadTip"
+          (click)="download()"
+        >
           <i class="bi bi-download" aria-hidden="true"></i> {{ t().backupDownload }}
         </button>
-        <button type="button" class="btn btn-primary btn-sm" (click)="done.emit()">
+        <button
+          type="button"
+          class="btn btn-primary btn-sm"
+          [fmcTip]="t().backupDoneTip"
+          (click)="done.emit()"
+        >
           {{ t().backupDone }}
         </button>
       </div>

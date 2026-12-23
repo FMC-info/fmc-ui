@@ -51,6 +51,8 @@ export interface FmcCrudConfirm {
   message: string;
   /** Testo del pulsante; senza, quello di `FMC_CRUD_TEXTS`. */
   confirmLabel?: string;
+  /** Suggestion of that button (U41): what confirming does; without, a generic one. */
+  confirmTip?: string;
   /** Pulsante in rosso e focus su «Annulla». */
   danger?: boolean;
 }
@@ -100,6 +102,8 @@ export interface FmcCrudConfig<T extends object = object> {
    * sbaglierebbe il genere. Senza, quello di `FMC_CRUD_TEXTS`.
    */
   newLabel?: string;
+  /** Suggestion of that button (U41): what it does, not its name; without, a generic one. */
+  newTip?: string;
   columns: readonly FmcColumn<T>[];
   filters?: readonly FmcCrudFilter[];
 

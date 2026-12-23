@@ -11,6 +11,7 @@
         severity="success"
         [summary]="savedText()"
         [closeLabel]="texts.close"
+        [closeTip]="texts.dismissTip"
         (closed)="closeSaved()"
       />
     }
@@ -138,6 +139,7 @@
                     class="btn btn-ghost btn-sm fmc-meta-row-remove"
                     [disabled]="saving()"
                     [attr.aria-label]="removeRowLabel(list, i)"
+                    [fmcTip]="removeRowTip(list, i)"
                     (click)="removeRow(list, i)"
                   >
                     <i class="bi bi-trash" aria-hidden="true"></i>
@@ -169,6 +171,7 @@
               class="btn btn-outline btn-sm fmc-meta-row-add"
               [disabled]="saving()"
               [attr.aria-label]="addRowLabel(list)"
+              [fmcTip]="addRowTip(list)"
               (click)="addRow(list)"
             >
               <i class="bi bi-plus-lg" aria-hidden="true"></i>
@@ -430,11 +433,17 @@
           type="button"
           class="btn btn-outline btn-sm fmc-meta-cancel"
           [disabled]="saving()"
+          [fmcTip]="texts.cancelTip"
           (click)="cancelled.emit()"
         >
           {{ texts.cancel }}
         </button>
-        <button type="submit" class="btn btn-primary btn-sm fmc-meta-submit" [disabled]="saving()">
+        <button
+          type="submit"
+          class="btn btn-primary btn-sm fmc-meta-submit"
+          [disabled]="saving()"
+          [fmcTip]="submitTip() ?? (submitLabel() ? texts.submitTip : texts.saveTip)"
+        >
           @if (saving()) {
             <span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
           } @else {
@@ -475,6 +484,9 @@
   [confirmLabel]="texts.confirmButton"
   [cancelLabel]="texts.cancel"
   [closeLabel]="texts.close"
+  [confirmTip]="texts.confirmButtonTip"
+  [cancelTip]="texts.confirmCancelTip"
+  [closeTip]="texts.closeTip"
   [busy]="saving()"
   (confirmed)="confirmConflict()"
   (cancelled)="cancelConflict()"

@@ -54,6 +54,7 @@ import {
   type FmcRowActionEvent,
 } from '@fmc/ui/table';
 import { FMC_CRUD_TEXTS, FMC_TABLE_TEXTS } from '@fmc/ui/texts';
+import { FmcTip } from '@fmc/ui/tooltip';
 import {
   catchError,
   distinctUntilChanged,
@@ -162,6 +163,7 @@ let nextId = 0;
     FmcRowDetail,
     FmcSelectField,
     FmcTextField,
+    FmcTip,
   ],
   templateUrl: './crud-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -343,13 +345,20 @@ export class FmcCrudPage<T extends object = object> {
     const pending = this.pending();
     const singular = this.config().singular;
     if (!pending)
-      return { header: '', message: '', confirmLabel: this.texts.confirm, danger: false };
+      return {
+        header: '',
+        message: '',
+        confirmLabel: this.texts.confirm,
+        confirmTip: this.texts.confirmTip,
+        danger: false,
+      };
     const name = this.recordName(pending.row) || singular;
     if (pending.kind === 'delete') {
       return {
         header: fmcTableFormat(this.texts.deleteTitle, { singular }),
         message: fmcTableFormat(this.texts.deleteMessage, { name }),
         confirmLabel: this.texts.delete,
+        confirmTip: this.texts.deleteConfirmTip,
         danger: true,
       };
     }
@@ -358,6 +367,7 @@ export class FmcCrudPage<T extends object = object> {
       header: confirm?.title ?? '',
       message: fmcTableFormat(confirm?.message ?? '', { name }),
       confirmLabel: confirm?.confirmLabel ?? this.texts.confirm,
+      confirmTip: confirm?.confirmTip ?? this.texts.confirmTip,
       danger: !!confirm?.danger,
     };
   });

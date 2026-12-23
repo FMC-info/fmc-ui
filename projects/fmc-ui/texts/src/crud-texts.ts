@@ -57,6 +57,21 @@ export interface FmcCrudTexts {
   empty: string;
   /** Nome del file scaricato se il server non lo dà. */
   downloadName: string;
+  // Suggestions of the buttons (U41): what each one does, never its name again
+  /** Of «New», when the configuration gives no `newTip`. */
+  newTip: string;
+  resetTip: string;
+  retryTip: string;
+  deleteConfirmTip: string;
+  /** Of the button of a row action, when `confirm.confirmTip` is not given. */
+  confirmTip: string;
+  cancelTip: string;
+  /** Of the X of a window. */
+  closeTip: string;
+  discardTip: string;
+  keepTip: string;
+  /** Of the X of the message at the head. */
+  dismissTip: string;
   paginator: FmcCrudPaginatorTexts;
 }
 
@@ -91,6 +106,16 @@ export const FMC_CRUD_TEXTS_EN: FmcCrudTexts = {
   retry: 'Try again',
   empty: 'No items to show.',
   downloadName: 'download',
+  newTip: 'Opens an empty form to add an item to the list.',
+  resetTip: 'Puts the filters back as they were when the page opened.',
+  retryTip: 'Asks the server for the list again.',
+  deleteConfirmTip: 'Deletes it for good: there is no way back.',
+  confirmTip: 'Goes ahead with what this window asks.',
+  cancelTip: 'Leaves everything as it is and closes the window.',
+  closeTip: 'Closes this window and goes back to the list.',
+  discardTip: 'Closes the form and throws away what you have changed.',
+  keepTip: 'Goes back to the form with your changes.',
+  dismissTip: 'Hides this message.',
   paginator: FMC_PAGINATOR_TEXTS_EN,
 };
 

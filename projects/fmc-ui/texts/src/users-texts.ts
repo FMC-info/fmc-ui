@@ -91,6 +91,22 @@ export interface FmcUsersTexts {
   /** The password stays readable and selectable. */
   copyFailed: string;
   close: string;
+
+  // Suggestions of the buttons (U41): what each one does, never its name again
+  newTip: string;
+  actionDisableTip: string;
+  actionEnableTip: string;
+  actionResetPasswordTip: string;
+  actionMfaResetTip: string;
+  disableConfirmTip: string;
+  enableConfirmTip: string;
+  deleteConfirmTip: string;
+  resetConfirmTip: string;
+  mfaResetConfirmTip: string;
+  cancelTip: string;
+  /** Of the X of a window and of «Close». */
+  closeTip: string;
+  copyTip: string;
 }
 
 export const FMC_USERS_TEXTS_EN: FmcUsersTexts = {
@@ -171,6 +187,19 @@ export const FMC_USERS_TEXTS_EN: FmcUsersTexts = {
   copied: 'Copied to the clipboard.',
   copyFailed: 'The password could not be copied. Select it and copy it by hand.',
   close: 'Close',
+  newTip: 'Opens an empty form to create an account.',
+  actionDisableTip: 'Stops this account from signing in, after a confirmation.',
+  actionEnableTip: 'Lets this account sign in again, after a confirmation.',
+  actionResetPasswordTip: 'Gives this account a temporary password, after a confirmation.',
+  actionMfaResetTip: 'Lets the person set up the second step again, after a confirmation.',
+  disableConfirmTip: 'Closes the access of this account from now on.',
+  enableConfirmTip: 'Opens the access of this account again.',
+  deleteConfirmTip: 'Deletes the account for good: there is no way back.',
+  resetConfirmTip: 'Replaces the password and shows the temporary one, once.',
+  mfaResetConfirmTip: 'Removes the second step of this account now.',
+  cancelTip: 'Leaves the account as it is and closes the window.',
+  closeTip: 'Closes this window and goes back to the list.',
+  copyTip: 'Puts the password on the clipboard, to paste it where you need.',
 };
 
 export const FMC_USERS_TEXTS = new InjectionToken<FmcUsersTexts>('FMC_USERS_TEXTS', {

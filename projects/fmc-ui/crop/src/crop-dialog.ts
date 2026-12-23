@@ -17,6 +17,7 @@ import {
 import { FmcDialog } from '@fmc/ui/dialog';
 import type { FmcImageCropResult } from '@fmc/ui/form';
 import { FMC_CROP_TEXTS, type FmcCropTexts } from '@fmc/ui/texts';
+import { FmcTip } from '@fmc/ui/tooltip';
 import { ImageCropperComponent, type LoadedImage } from 'ngx-image-cropper';
 import {
   FMC_CROP_ZOOM_MAX,
@@ -62,7 +63,7 @@ let nextId = 0;
  */
 @Component({
   selector: 'fmc-crop-dialog',
-  imports: [FmcDialog, ImageCropperComponent],
+  imports: [FmcDialog, FmcTip, ImageCropperComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(window:resize)': 'onResize()' },
   template: `
@@ -72,6 +73,7 @@ let nextId = 0;
       width="min(36rem, 96vw)"
       [header]="texts.title"
       [closeLabel]="texts.cancel"
+      [closeTip]="texts.cancelTip"
       [closable]="!busy()"
       [closeOnBackdrop]="false"
       (closed)="cancel()"
@@ -104,6 +106,7 @@ let nextId = 0;
           type="button"
           class="fmc-crop-icon-button"
           [attr.aria-label]="texts.zoomOut"
+          [fmcTip]="texts.zoomOutTip"
           [disabled]="!ready()"
           [attr.aria-disabled]="busy() || zoom() <= zoomMin || null"
           (click)="zoomBy(-zoomStep)"
@@ -127,6 +130,7 @@ let nextId = 0;
           type="button"
           class="fmc-crop-icon-button"
           [attr.aria-label]="texts.zoomIn"
+          [fmcTip]="texts.zoomInTip"
           [disabled]="!ready()"
           [attr.aria-disabled]="busy() || zoom() >= zoomMax || null"
           (click)="zoomBy(zoomStep)"
@@ -144,6 +148,7 @@ let nextId = 0;
           class="fmc-crop-button"
           fmcDialogInitialFocus
           [attr.aria-disabled]="busy() || null"
+          [fmcTip]="texts.cancelTip"
           (click)="cancel()"
         >
           {{ texts.cancel }}
@@ -153,6 +158,7 @@ let nextId = 0;
           class="fmc-crop-button fmc-crop-button-primary"
           [disabled]="!ready()"
           [attr.aria-disabled]="busy() || null"
+          [fmcTip]="texts.applyTip"
           (click)="apply()"
         >
           {{ busy() ? texts.working : texts.apply }}

@@ -14,6 +14,15 @@ export interface FmcDialogTexts {
   leaveMessage: string;
   leave: string;
   stay: string;
+  // Suggestions of the buttons (U41): what each one does, never its name again
+  /** Of the X of a window and of the drawer. */
+  closeTip: string;
+  confirmTip: string;
+  cancelTip: string;
+  discardTip: string;
+  keepTip: string;
+  leaveTip: string;
+  stayTip: string;
 }
 
 export const FMC_DIALOG_TEXTS_EN: FmcDialogTexts = {
@@ -28,6 +37,13 @@ export const FMC_DIALOG_TEXTS_EN: FmcDialogTexts = {
   leaveMessage: 'This page has unsaved changes: if you leave, they will be lost.',
   leave: 'Leave without saving',
   stay: 'Stay on the page',
+  closeTip: 'Closes this window and goes back to the page.',
+  confirmTip: 'Goes ahead with what this window asks.',
+  cancelTip: 'Leaves everything as it is and closes the window.',
+  discardTip: 'Closes the form and throws away what you have changed.',
+  keepTip: 'Goes back to the form with your changes.',
+  leaveTip: 'Changes page and throws away what you have written here.',
+  stayTip: 'Keeps you here, with what you have written.',
 };
 
 export const FMC_DIALOG_TEXTS = new InjectionToken<FmcDialogTexts>('FMC_DIALOG_TEXTS', {

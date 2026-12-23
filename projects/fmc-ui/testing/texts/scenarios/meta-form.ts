@@ -224,6 +224,11 @@ const metaForm: Scenario = {
     await ctx.check('saved: the message at the head and the toast (U10)');
     fixture.destroy();
 
+    // A label of the host for the submit button, with no suggestion of its own
+    const own = await ctx.mount(FmcMetaForm, { metadata: {}, submitLabel: '‹Send›' });
+    await ctx.check('a submit button with the label of the host');
+    own.destroy();
+
     await rows(ctx);
   },
 };

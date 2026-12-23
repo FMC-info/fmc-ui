@@ -42,6 +42,14 @@ export interface FmcOpeningHoursTexts {
   errorOverlap: string;
   /** `{day}` è il giorno da cui l'intervallo precedente sfora. */
   errorOverlapPrevious: string;
+  // Suggestions of the buttons (U41): what each one does, never its name again
+  removeIntervalTip: string;
+  addIntervalTip: string;
+  copyTip: string;
+  copyAllTip: string;
+  copyWeekdaysTip: string;
+  copyConfirmTip: string;
+  copyCancelTip: string;
 }
 
 export const FMC_OPENING_HOURS_TEXTS_EN: FmcOpeningHoursTexts = {
@@ -67,6 +75,13 @@ export const FMC_OPENING_HOURS_TEXTS_EN: FmcOpeningHoursTexts = {
   errorEqual: 'Opening and closing times must be different.',
   errorOverlap: 'This interval overlaps another interval of the same day.',
   errorOverlapPrevious: 'This overlaps the interval that continues from {day}.',
+  removeIntervalTip: 'Takes this opening time off the day.',
+  addIntervalTip: 'Puts one more opening and closing time on this day.',
+  copyTip: 'Chooses other days that get the same hours as this one.',
+  copyAllTip: 'Ticks every day of the week.',
+  copyWeekdaysTip: 'Ticks the five working days.',
+  copyConfirmTip: 'Gives the ticked days the hours of this one.',
+  copyCancelTip: 'Closes the choice of days without changing them.',
 };
 
 export const FMC_OPENING_HOURS_TEXTS = new InjectionToken<FmcOpeningHoursTexts>(

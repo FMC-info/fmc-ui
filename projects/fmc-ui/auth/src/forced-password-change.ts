@@ -16,6 +16,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { FmcPasswordField } from '@fmc/ui/form';
 import { FMC_AUTH_TEXTS } from '@fmc/ui/texts';
+import { FmcTip } from '@fmc/ui/tooltip';
 import { FmcAuthApi } from './auth-api';
 import { FmcPasswordChecklist } from './password-checklist';
 import { fmcPasswordRules, type FmcPasswordRule } from './password-rules';
@@ -39,7 +40,7 @@ const SERVER_FIELDS: readonly (readonly [string, Field])[] = [
 
 @Component({
   selector: 'fmc-forced-password-change',
-  imports: [ReactiveFormsModule, FmcPasswordField, FmcPasswordChecklist],
+  imports: [ReactiveFormsModule, FmcPasswordField, FmcPasswordChecklist, FmcTip],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host {
@@ -147,7 +148,12 @@ const SERVER_FIELDS: readonly (readonly [string, Field])[] = [
           />
 
           <div class="fmc-auth-actions">
-            <button type="submit" class="btn btn-primary" [disabled]="busy()">
+            <button
+              type="submit"
+              class="btn btn-primary"
+              [disabled]="busy()"
+              [fmcTip]="t.changeSubmitTip"
+            >
               @if (busy()) {
                 <span class="loading loading-spinner loading-xs" aria-hidden="true"></span>
               }
@@ -157,6 +163,7 @@ const SERVER_FIELDS: readonly (readonly [string, Field])[] = [
               type="button"
               class="btn btn-ghost"
               [disabled]="signingOut()"
+              [fmcTip]="t.signOutTip"
               (click)="signOut.emit()"
             >
               {{ t.signOut }}

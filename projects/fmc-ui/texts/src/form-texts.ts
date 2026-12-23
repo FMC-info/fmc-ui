@@ -97,6 +97,29 @@ export interface FmcFormTexts {
   rangeTo: string;
   dateRange: string;
   requiredRange: string;
+  // Suggestions of the buttons (U41): what each one does, never its name again
+  showPasswordTip: string;
+  hidePasswordTip: string;
+  selectAllTip: string;
+  deselectAllTip: string;
+  chooseFileTip: string;
+  removeFileTip: string;
+  undoRemoveFileTip: string;
+  /** Of the button of the date field, and of the month field. */
+  calendarTip: string;
+  monthPanelTip: string;
+  previousMonthTip: string;
+  nextMonthTip: string;
+  previousYearTip: string;
+  nextYearTip: string;
+  todayTip: string;
+  thisMonthTip: string;
+  clearDateTip: string;
+  doneTip: string;
+  increaseHoursTip: string;
+  decreaseHoursTip: string;
+  increaseMinutesTip: string;
+  decreaseMinutesTip: string;
 }
 
 export const FMC_FORM_TEXTS_EN: FmcFormTexts = {
@@ -170,6 +193,27 @@ export const FMC_FORM_TEXTS_EN: FmcFormTexts = {
   rangeTo: 'To',
   dateRange: 'The start is after the end.',
   requiredRange: 'Enter both dates.',
+  showPasswordTip: 'Lets you read the characters you have typed.',
+  hidePasswordTip: 'Covers the characters again, so nobody can read them.',
+  selectAllTip: 'Ticks every choice of this group.',
+  deselectAllTip: 'Unticks every choice of this group.',
+  chooseFileTip: 'Opens the files of your device to pick one.',
+  removeFileTip: 'Marks the saved file to be deleted when you save.',
+  undoRemoveFileTip: 'Keeps the saved file, as it was.',
+  calendarTip: 'Opens a calendar to pick the day.',
+  monthPanelTip: 'Opens a list of months to pick one.',
+  previousMonthTip: 'Shows the month before the one on screen.',
+  nextMonthTip: 'Shows the month after the one on screen.',
+  previousYearTip: 'Goes one year back.',
+  nextYearTip: 'Goes one year forward.',
+  todayTip: 'Puts the date of today in the field.',
+  thisMonthTip: 'Puts the current month in the field.',
+  clearDateTip: 'Empties the field.',
+  doneTip: 'Keeps the date and time chosen and closes the calendar.',
+  increaseHoursTip: 'Moves the time one hour later.',
+  decreaseHoursTip: 'Moves the time one hour earlier.',
+  increaseMinutesTip: 'Moves the time forward to the next five minutes.',
+  decreaseMinutesTip: 'Moves the time back to the five minutes before.',
 };
 
 export const FMC_FORM_TEXTS = new InjectionToken<FmcFormTexts>('FMC_FORM_TEXTS', {

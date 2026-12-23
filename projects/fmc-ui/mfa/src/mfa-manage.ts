@@ -16,6 +16,7 @@ import { firstValueFrom } from 'rxjs';
 import { FmcDialog } from '@fmc/ui/dialog';
 import { FmcMessage, FmcMessageState, FmcToastService } from '@fmc/ui/feedback';
 import { FMC_MFA_TEXTS_TOKEN, type FmcMfaTexts } from '@fmc/ui/texts';
+import { FmcTip } from '@fmc/ui/tooltip';
 import { FmcMfaBackupCodes } from './backup-codes';
 import { fmcMfaTexts } from './merge-texts';
 import { FmcMfaApi, FmcMfaMethod, FmcMfaPasskey, FmcMfaStatus, fmcApiDetail } from './mfa-api';
@@ -32,7 +33,7 @@ type Pending = { kind: 'totp' } | { kind: 'passkey'; passkey: FmcMfaPasskey };
 
 @Component({
   selector: 'fmc-mfa-manage',
-  imports: [DatePipe, FmcDialog, FmcMessage, FmcMfaSetup, FmcMfaBackupCodes],
+  imports: [DatePipe, FmcDialog, FmcMessage, FmcMfaSetup, FmcMfaBackupCodes, FmcTip],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [
     FMC_MFA_BASE_STYLES,
@@ -88,6 +89,7 @@ type Pending = { kind: 'totp' } | { kind: 'passkey'; passkey: FmcMfaPasskey };
         [severity]="outcome.severity()"
         [summary]="outcome.summary()"
         [closeLabel]="t().close"
+        [closeTip]="t().dismissTip"
         (closed)="closeOutcome()"
       />
 
@@ -126,6 +128,7 @@ type Pending = { kind: 'totp' } | { kind: 'passkey'; passkey: FmcMfaPasskey };
                   type="button"
                   class="btn btn-outline btn-error btn-sm"
                   [disabled]="busy()"
+                  [fmcTip]="t().removeAppTip"
                   (click)="askRemoval({ kind: 'totp' })"
                 >
                   {{ t().remove }}
@@ -135,6 +138,7 @@ type Pending = { kind: 'totp' } | { kind: 'passkey'; passkey: FmcMfaPasskey };
                   type="button"
                   class="btn btn-primary btn-sm"
                   [disabled]="busy()"
+                  [fmcTip]="t().setUpAppTip"
                   (click)="startAdding(['totp'])"
                 >
                   {{ t().setUpApp }}
@@ -166,7 +170,8 @@ type Pending = { kind: 'totp' } | { kind: 'passkey'; passkey: FmcMfaPasskey };
                       type="button"
                       class="btn btn-outline btn-error btn-sm"
                       [disabled]="busy()"
-                      [attr.aria-label]="t().remove + ' ' + (p.name || t().choosePasskey)"
+                      [attr.aria-label]="removeName(p)"
+                      [fmcTip]="t().removePasskeyTip"
                       (click)="askRemoval({ kind: 'passkey', passkey: p })"
                     >
                       {{ t().remove }}
@@ -181,8 +186,9 @@ type Pending = { kind: 'totp' } | { kind: 'passkey'; passkey: FmcMfaPasskey };
               <div>
                 <button
                   type="button"
-                  class="btn btn-outline btn-sm"
+                  class="btn btn-primary btn-sm"
                   [disabled]="busy()"
+                  [fmcTip]="t().addPasskeyTip"
                   (click)="startAdding(['passkey'])"
                 >
                   <i class="bi bi-plus-lg" aria-hidden="true"></i> {{ t().addPasskey }}
@@ -202,6 +208,7 @@ type Pending = { kind: 'totp' } | { kind: 'passkey'; passkey: FmcMfaPasskey };
                   type="button"
                   class="btn btn-outline btn-sm"
                   [disabled]="busy()"
+                  [fmcTip]="t().newBackupCodesTip"
                   (click)="renewCodes()"
                 >
                   {{ t().newBackupCodes }}
@@ -222,17 +229,26 @@ type Pending = { kind: 'totp' } | { kind: 'passkey'; passkey: FmcMfaPasskey };
       [visible]="!!pending()"
       [header]="t().removeTitle"
       [closeLabel]="t().close"
+      [closeTip]="t().closeTip"
       (closed)="pending.set(null)"
     >
       <p>{{ t().removeMessage }}</p>
       <div class="fmc-mfa-confirm-actions">
-        <button type="button" class="btn btn-outline btn-sm" (click)="pending.set(null)">
+        <button
+          type="button"
+          class="btn btn-outline btn-sm"
+          [fmcTip]="t().cancelTip"
+          fmcTipPlacement="below"
+          (click)="pending.set(null)"
+        >
           {{ t().cancel }}
         </button>
         <button
           type="button"
           class="btn btn-error btn-sm"
           [disabled]="busy()"
+          [fmcTip]="t().removeConfirmTip"
+          fmcTipPlacement="below"
           (click)="confirmRemove()"
         >
           {{ t().remove }}
@@ -275,6 +291,12 @@ export class FmcMfaManage implements OnInit {
     return s.backup_codes_left
       ? this.t().backupLeft.replace('{n}', String(s.backup_codes_left))
       : this.t().backupNone;
+  }
+
+  // A replacer function: a name with `$&` in it must stay as it is
+  protected removeName(passkey: FmcMfaPasskey): string {
+    const name = passkey.name || this.t().choosePasskey;
+    return this.t().removeNamed.replace('{name}', () => name);
   }
 
   protected async added(): Promise<void> {

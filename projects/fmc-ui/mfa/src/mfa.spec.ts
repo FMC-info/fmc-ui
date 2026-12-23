@@ -501,6 +501,13 @@ describe('FmcMfaManage', () => {
     expect(add).toHaveBeenCalledWith(expect.objectContaining({ announce: false }));
   });
 
+  it('names «Remove» of a passkey with the word order of the texts (removeNamed)', async () => {
+    await create();
+    fixture.componentRef.setInput('texts', { removeNamed: '{name}: remove it' });
+    await settle(fixture);
+    expect(el(fixture).querySelector('[aria-label="Portatile: remove it"]')).not.toBeNull();
+  });
+
   it('shows the refusal of the backend for the last method', async () => {
     await create({ ...STATUS, registered: ['totp'], passkeys: [] });
     button(fixture, 'Remove').click();

@@ -50,6 +50,21 @@ export interface FmcMetaFormTexts {
   rowRemoved: string;
   /** Under a list that cannot be sent with a new file as it is: nothing is saved. */
   rowsWithFile: string;
+  // Suggestions of the buttons (U41): what each one does, never its name again
+  saveTip: string;
+  /** Of the submit button with a `submitLabel` of the host and no `submitTip`. */
+  submitTip: string;
+  cancelTip: string;
+  /** With `{label}`, the label of the list. */
+  addRowTip: string;
+  /** With `{row}`, the whole name of the row. */
+  removeRowTip: string;
+  /** Of the two buttons of the `409` window, and of its X. */
+  confirmButtonTip: string;
+  confirmCancelTip: string;
+  closeTip: string;
+  /** Of the X of the message at the head. */
+  dismissTip: string;
 }
 
 export const FMC_META_FORM_TEXTS_EN: FmcMetaFormTexts = {
@@ -78,6 +93,15 @@ export const FMC_META_FORM_TEXTS_EN: FmcMetaFormTexts = {
   rowAdded: '{row} added.',
   rowRemoved: '{row} removed.',
   rowsWithFile: '{label} cannot be saved together with a file.',
+  saveTip: 'Stores what you have written in the form.',
+  submitTip: 'Sends what you have written in the form.',
+  cancelTip: 'Leaves the form without storing what you have changed.',
+  addRowTip: 'Puts an empty row at the end of {label}, to fill in.',
+  removeRowTip: 'Takes {row} out of the form; it is deleted when you save.',
+  confirmButtonTip: 'Saves anyway, despite what this window says.',
+  confirmCancelTip: 'Goes back to the form without saving.',
+  closeTip: 'Closes this window and goes back to the form.',
+  dismissTip: 'Hides this message.',
 };
 
 export const FMC_META_FORM_TEXTS = new InjectionToken<FmcMetaFormTexts>('FMC_META_FORM_TEXTS', {

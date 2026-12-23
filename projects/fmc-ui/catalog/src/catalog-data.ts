@@ -281,10 +281,17 @@ export const ACTION_OPTIONS: FmcTableOptions<CatalogRow> = {
   canEdit: true,
   canDelete: true,
   rowActions: [
-    { key: 'mail', label: 'Send a reminder', icon: 'envelope', variant: 'primary' },
+    {
+      key: 'mail',
+      label: 'Send a reminder',
+      tip: (row) => `Writes to ${row.name} that a payment is due.`,
+      icon: 'envelope',
+      variant: 'primary',
+    },
     {
       key: 'suspend',
       label: 'Suspend',
+      tip: 'Stops the supplies to this customer until you restart them.',
       icon: 'pause-circle',
       variant: 'warning',
       disabledReason: (row) => (row.status === 'suspended' ? 'Already suspended.' : null),
@@ -292,6 +299,7 @@ export const ACTION_OPTIONS: FmcTableOptions<CatalogRow> = {
     {
       key: 'invoice',
       label: 'Create the invoice',
+      tip: 'Makes an invoice with the amount of this row.',
       icon: 'receipt',
       reasonDisplay: 'text',
       disabledReason: (row) => (row.amount === 0 ? 'Nothing to invoice.' : null),
@@ -299,6 +307,7 @@ export const ACTION_OPTIONS: FmcTableOptions<CatalogRow> = {
     {
       key: 'archive',
       label: 'Archive',
+      tip: 'Moves the customer out of the list of those you work with.',
       icon: 'archive',
       visible: (row) => row.status !== 'active',
     },

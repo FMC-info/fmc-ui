@@ -16,13 +16,6 @@ Lavori decisi ma rinviati a una versione successiva alla 0.7.0. Ogni voce dice d
 - **Perché è rinviata**: prima fmc-django deve esporli nella configurazione pubblica (`GET api/auth/config/`).
 - **Correzione proposta**: il frontend legge i requisiti da `config/`, nella stessa lettura del campo di accesso; `[rules]` resta per chi li vuole diversi, e senza risposta l'elenco non si mostra.
 
-## Il nome dei pulsanti «Remove» della doppia chiave è composto nel codice
-
-- **File**: `projects/fmc-ui/mfa/src/mfa-manage.ts` (`aria-label` = `t().remove` più il nome della passkey).
-- **Problema**: il nome dipende dall'ordine delle parole della lingua; per alcune lingue serve un testo intero con `{name}`.
-- **Perché è rinviata**: una chiave nuova in `FmcMfaTexts` è un errore di compilazione per i progetti che la traducono; in italiano e in inglese l'ordine è giusto.
-- **Correzione proposta**: chiave `removeNamed` («Remove {name}») nella prima versione che cambia già `FmcMfaTexts`.
-
 ## La finestra di conferma non può nascondere il pulsante di conferma
 
 - **File**: `projects/fmc-ui/dialog/src/confirm-dialog.ts`, usata da `projects/fmc-ui/users/src/users-page.ts`.
@@ -43,13 +36,6 @@ Lavori decisi ma rinviati a una versione successiva alla 0.7.0. Ogni voce dice d
 - **Problema**: si cercano solo le classi con `@Component`: un `aria-label` fisso nell'`host` di una `@Directive` si vede solo se uno scenario la monta.
 - **Perché è rinviata**: oggi nessuna direttiva del pacchetto ha testi nell'`host`.
 - **Correzione proposta**: leggere anche `@Directive` nel solo controllo statico.
-
-## Il suggerimento disabilitato non ha ruolo né nome
-
-- **File**: `projects/fmc-ui/table/src/data-table.html` righe 180-184 e lo span del «Reset» in `projects/fmc-ui/crud/src/crud-page.html`.
-- **Problema**: `<span tabindex="0">` senza ruolo né nome accessibile: un lettore di schermo lo annuncia come un elemento vuoto che prende il focus.
-- **Perché è rinviata**: il motivo è già letto dal pulsante (`aria-describedby`, testo `sr-only`); cambiare il markup tocca i test di accessibilità e l'aspetto del suggerimento, e non blocca nessun flusso.
-- **Correzione proposta**: `role="group"` con `aria-describedby` verso il motivo, oppure `role="note"`.
 
 ## Le schede su telefono perdono la semantica di tabella in WebKit
 

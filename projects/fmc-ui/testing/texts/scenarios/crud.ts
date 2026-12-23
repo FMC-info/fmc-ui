@@ -50,11 +50,12 @@ const CONFIG: FmcCrudConfig<Row> = {
       key: 'reset',
       label: '‹Reset access›',
       icon: 'shield-x',
+      tip: '‹What the reset does›',
       action: 'mfa-reset',
       confirm: { title: '‹Reset access?›', message: '‹Reset the access of {name}›', danger: true },
     },
-    { key: 'ping', label: '‹Ping›', icon: 'bell', action: 'ping' },
-    { key: 'note', label: '‹Note›', icon: 'chat' },
+    { key: 'ping', label: '‹Ping›', tip: '‹What the ping does›', icon: 'bell', action: 'ping' },
+    { key: 'note', label: '‹Note›', tip: '‹What the note does›', icon: 'chat' },
   ],
 };
 

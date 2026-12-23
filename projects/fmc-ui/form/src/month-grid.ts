@@ -6,6 +6,7 @@ import {
   linkedSignal,
   output,
 } from '@angular/core';
+import { FmcTip } from '@fmc/ui/tooltip';
 import { monthNames } from './date-parts';
 import { fmcAddMonths, fmcClampDay } from './date-text';
 import { FmcGridPanel } from './grid-panel';
@@ -22,6 +23,7 @@ const COLUMNS = 3;
  */
 @Component({
   selector: 'fmc-month-grid',
+  imports: [FmcTip],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'fmc-calendar fmc-months',
@@ -36,6 +38,7 @@ const COLUMNS = 3;
         type="button"
         class="fmc-calendar-nav"
         [attr.aria-label]="texts.previousYear"
+        [fmcTip]="texts.previousYearTip"
         [attr.aria-disabled]="atStart() || null"
         (click)="page(-12)"
       >
@@ -46,6 +49,7 @@ const COLUMNS = 3;
         type="button"
         class="fmc-calendar-nav"
         [attr.aria-label]="texts.nextYear"
+        [fmcTip]="texts.nextYearTip"
         [attr.aria-disabled]="atEnd() || null"
         (click)="page(12)"
       >
@@ -86,6 +90,7 @@ const COLUMNS = 3;
         type="button"
         class="fmc-calendar-action fmc-calendar-today"
         [disabled]="todayOff()"
+        [fmcTip]="texts.thisMonthTip"
         (click)="pick(today())"
       >
         {{ texts.thisMonth }}
@@ -94,6 +99,7 @@ const COLUMNS = 3;
         type="button"
         class="fmc-calendar-action fmc-calendar-clear"
         [disabled]="!clearable()"
+        [fmcTip]="texts.clearDateTip"
         (click)="cleared.emit()"
       >
         {{ texts.clearDate }}

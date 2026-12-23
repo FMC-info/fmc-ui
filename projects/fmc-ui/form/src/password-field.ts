@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { FmcTip } from '@fmc/ui/tooltip';
 import { FmcFieldBase, provideFieldAccessor } from './field-base';
 import { FmcFieldFrame } from './field-frame';
 
@@ -9,7 +10,7 @@ import { FmcFieldFrame } from './field-frame';
  */
 @Component({
   selector: 'fmc-password-field',
-  imports: [FmcFieldFrame],
+  imports: [FmcFieldFrame, FmcTip],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [provideFieldAccessor(() => FmcPasswordField)],
   template: `
@@ -51,6 +52,7 @@ import { FmcFieldFrame } from './field-frame';
           [attr.aria-controls]="fieldId()"
           [attr.aria-pressed]="visible()"
           [attr.aria-label]="toggleLabel()"
+          [fmcTip]="toggleTip()"
           [disabled]="isDisabled()"
           (click)="visible.set(!visible())"
         >
@@ -68,7 +70,15 @@ import { FmcFieldFrame } from './field-frame';
 export class FmcPasswordField extends FmcFieldBase<string> {
   readonly showLabel = input<string | null | undefined>(null);
   readonly hideLabel = input<string | null | undefined>(null);
+  /** Suggestions of the button (U41), instead of those of the texts. */
+  readonly showTip = input<string | null | undefined>(null);
+  readonly hideTip = input<string | null | undefined>(null);
   protected readonly visible = signal(false);
+  protected readonly toggleTip = computed(() =>
+    this.visible()
+      ? (this.hideTip() ?? this.texts.hidePasswordTip)
+      : (this.showTip() ?? this.texts.showPasswordTip),
+  );
   protected readonly toggleLabel = computed(() =>
     this.visible()
       ? (this.hideLabel() ?? this.texts.hidePassword)

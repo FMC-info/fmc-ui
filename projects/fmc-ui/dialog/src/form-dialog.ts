@@ -7,6 +7,7 @@ import {
   output,
 } from '@angular/core';
 import { FMC_DIALOG_TEXTS } from '@fmc/ui/texts';
+import { FmcTip } from '@fmc/ui/tooltip';
 import { CloseGuard, CloseTrigger } from './close-guard';
 import { FmcDialog } from './dialog';
 
@@ -25,7 +26,7 @@ import { FmcDialog } from './dialog';
  */
 @Component({
   selector: 'fmc-form-dialog',
-  imports: [FmcDialog],
+  imports: [FmcDialog, FmcTip],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <fmc-dialog
@@ -35,6 +36,7 @@ import { FmcDialog } from './dialog';
       [width]="width()"
       [closeOnBackdrop]="false"
       [closeLabel]="closeLabel()"
+      [closeTip]="closeTip()"
       [inline]="inline()"
       (closed)="requestClose($event)"
       (hidden)="onHidden()"
@@ -49,6 +51,7 @@ import { FmcDialog } from './dialog';
       [header]="discardTitle()"
       width="min(440px, 92vw)"
       [closeLabel]="keepLabel()"
+      [closeTip]="keepTip()"
       (closed)="keepEditing()"
     >
       <p class="fmc-form-dialog-message">{{ discardMessage() }}</p>
@@ -57,6 +60,8 @@ import { FmcDialog } from './dialog';
           type="button"
           class="fmc-form-dialog-keep btn btn-sm btn-outline"
           fmcDialogInitialFocus
+          [fmcTip]="keepTip()"
+          fmcTipPlacement="below"
           (click)="keepEditing()"
         >
           {{ keepLabel() }}
@@ -64,6 +69,8 @@ import { FmcDialog } from './dialog';
         <button
           type="button"
           class="fmc-form-dialog-discard btn btn-sm btn-error"
+          [fmcTip]="discardTip()"
+          fmcTipPlacement="below"
           (click)="discard()"
         >
           {{ discardLabel() }}
@@ -87,6 +94,10 @@ export class FmcFormDialog {
   readonly discardMessage = input(this.texts.discardMessage);
   readonly discardLabel = input(this.texts.discard);
   readonly keepLabel = input(this.texts.keep);
+  /** Suggestions of the X and of the two buttons of the question (U41). */
+  readonly closeTip = input(this.texts.closeTip);
+  readonly discardTip = input(this.texts.discardTip);
+  readonly keepTip = input(this.texts.keepTip);
 
   /** L'utente vuole chiudere senza salvare (con o senza conferma): la pagina mette `visible` a falso. */
   readonly cancelled = output<void>();

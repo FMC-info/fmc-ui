@@ -56,6 +56,7 @@ import { FmcCrudApi, type FmcId } from '@fmc/ui/http';
 import type { FmcHoursServerErrors } from '@fmc/ui/opening-hours';
 import { FmcRecordStamp, fmcStampFields } from '@fmc/ui/record';
 import { FMC_FORM_TEXTS, FMC_META_FORM_TEXTS } from '@fmc/ui/texts';
+import { FmcTip } from '@fmc/ui/tooltip';
 import {
   catchError,
   distinctUntilChanged,
@@ -205,6 +206,7 @@ interface Conflict {
     FmcTextareaField,
     FmcTextField,
     FmcTimeField,
+    FmcTip,
   ],
   templateUrl: './meta-form.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -236,6 +238,8 @@ export class FmcMetaForm {
   readonly hideActions = input(false, { transform: booleanAttribute });
   /** Testo del pulsante di invio, al posto di `save` di `FMC_META_FORM_TEXTS`. */
   readonly submitLabel = input<string | null>(null);
+  /** Suggestion of the submit button (U41): what sending does; without, a generic one. */
+  readonly submitTip = input<string | null>(null);
   /** Contesto delle richieste, per chi mostra da sé gli errori (lo legge l'interceptor del progetto). */
   readonly context = input<HttpContext | null>(null);
   /** The message of a save at the head of the form; off where the page around says it. */
@@ -788,6 +792,14 @@ export class FmcMetaForm {
     return list.config.addLabel
       ? null
       : this.texts.addRowLabel.replace('{label}', list.field.meta.label);
+  }
+
+  protected removeRowTip(list: RowsList, index: number): string {
+    return this.texts.removeRowTip.replace('{row}', this.rowTitle(list, index));
+  }
+
+  protected addRowTip(list: RowsList): string {
+    return this.texts.addRowTip.replace('{label}', list.field.meta.label);
   }
 
   protected listError(list: RowsList): string | null {

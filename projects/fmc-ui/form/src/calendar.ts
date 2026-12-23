@@ -6,6 +6,7 @@ import {
   linkedSignal,
   output,
 } from '@angular/core';
+import { FmcTip } from '@fmc/ui/tooltip';
 import {
   fmcAddDays,
   fmcAddMonths,
@@ -38,6 +39,7 @@ interface Day {
  */
 @Component({
   selector: 'fmc-calendar',
+  imports: [FmcTip],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'fmc-calendar',
@@ -52,6 +54,7 @@ interface Day {
         type="button"
         class="fmc-calendar-nav"
         [attr.aria-label]="texts.previousYear"
+        [fmcTip]="texts.previousYearTip"
         [attr.aria-disabled]="atStart() || null"
         (click)="page(-12)"
       >
@@ -61,6 +64,7 @@ interface Day {
         type="button"
         class="fmc-calendar-nav"
         [attr.aria-label]="texts.previousMonth"
+        [fmcTip]="texts.previousMonthTip"
         [attr.aria-disabled]="atStart() || null"
         (click)="page(-1)"
       >
@@ -71,6 +75,7 @@ interface Day {
         type="button"
         class="fmc-calendar-nav"
         [attr.aria-label]="texts.nextMonth"
+        [fmcTip]="texts.nextMonthTip"
         [attr.aria-disabled]="atEnd() || null"
         (click)="page(1)"
       >
@@ -80,6 +85,7 @@ interface Day {
         type="button"
         class="fmc-calendar-nav"
         [attr.aria-label]="texts.nextYear"
+        [fmcTip]="texts.nextYearTip"
         [attr.aria-disabled]="atEnd() || null"
         (click)="page(12)"
       >
@@ -132,6 +138,7 @@ interface Day {
         type="button"
         class="fmc-calendar-action fmc-calendar-today"
         [disabled]="todayOff()"
+        [fmcTip]="texts.todayTip"
         (click)="pick(today())"
       >
         {{ texts.today }}
@@ -140,12 +147,18 @@ interface Day {
         type="button"
         class="fmc-calendar-action fmc-calendar-clear"
         [disabled]="!clearable()"
+        [fmcTip]="texts.clearDateTip"
         (click)="cleared.emit()"
       >
         {{ texts.clearDate }}
       </button>
       @if (doneButton()) {
-        <button type="button" class="fmc-calendar-action fmc-calendar-done" (click)="done.emit()">
+        <button
+          type="button"
+          class="fmc-calendar-action fmc-calendar-done"
+          [fmcTip]="texts.doneTip"
+          (click)="done.emit()"
+        >
           {{ texts.done }}
         </button>
       }

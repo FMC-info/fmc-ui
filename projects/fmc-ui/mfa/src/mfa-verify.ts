@@ -15,6 +15,7 @@ import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { FmcTextField } from '@fmc/ui/form';
 import { FMC_MFA_TEXTS_TOKEN, type FmcMfaTexts } from '@fmc/ui/texts';
+import { FmcTip } from '@fmc/ui/tooltip';
 import { fmcMfaTexts } from './merge-texts';
 import { FmcMfaApi, FmcMfaMethod, fmcApiDetail } from './mfa-api';
 import { FMC_MFA_BASE_STYLES } from './mfa-styles';
@@ -30,7 +31,7 @@ import { FMC_WEBAUTHN } from './webauthn';
  */
 @Component({
   selector: 'fmc-mfa-verify',
-  imports: [FormsModule, FmcTextField],
+  imports: [FormsModule, FmcTextField, FmcTip],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [
     FMC_MFA_BASE_STYLES,
@@ -62,6 +63,7 @@ import { FMC_WEBAUTHN } from './webauthn';
             type="button"
             class="btn btn-primary btn-sm fmc-mfa-passkey"
             [disabled]="busy()"
+            [fmcTip]="t().usePasskeyTip"
             (click)="usePasskey()"
           >
             <i class="bi bi-fingerprint" aria-hidden="true"></i> {{ t().usePasskey }}
@@ -83,7 +85,12 @@ import { FMC_WEBAUTHN } from './webauthn';
               [(ngModel)]="code"
               (ngModelChange)="appCodeTyped($event)"
             />
-            <button type="submit" class="btn btn-primary btn-sm" [disabled]="busy()">
+            <button
+              type="submit"
+              class="btn btn-primary btn-sm"
+              [disabled]="busy()"
+              [fmcTip]="t().verifySubmitTip"
+            >
               {{ t().verifySubmit }}
             </button>
           </form>
@@ -101,13 +108,19 @@ import { FMC_WEBAUTHN } from './webauthn';
               [error]="codeError()"
               [(ngModel)]="code"
             />
-            <button type="submit" class="btn btn-primary btn-sm" [disabled]="busy()">
+            <button
+              type="submit"
+              class="btn btn-primary btn-sm"
+              [disabled]="busy()"
+              [fmcTip]="t().verifySubmitTip"
+            >
               {{ t().verifySubmit }}
             </button>
           </form>
           <button
             type="button"
             class="btn btn-ghost btn-sm fmc-mfa-switch"
+            [fmcTip]="hasTotp() ? t().useAppCodeTip : t().usePasskeyTip"
             (click)="switchTo(hasTotp() ? 'totp' : 'passkey')"
           >
             {{ hasTotp() ? t().useAppCode : t().usePasskey }}
@@ -116,6 +129,7 @@ import { FMC_WEBAUTHN } from './webauthn';
           <button
             type="button"
             class="btn btn-ghost btn-sm fmc-mfa-switch"
+            [fmcTip]="t().useBackupCodeTip"
             (click)="switchTo('backup')"
           >
             {{ t().useBackupCode }}
@@ -123,7 +137,8 @@ import { FMC_WEBAUTHN } from './webauthn';
         }
         <button
           type="button"
-          class="btn btn-link btn-sm fmc-mfa-switch"
+          class="btn btn-outline btn-sm fmc-mfa-switch"
+          [fmcTip]="t().backToLoginTip"
           (click)="backToLogin.emit()"
         >
           {{ t().backToLogin }}

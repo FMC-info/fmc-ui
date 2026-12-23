@@ -23,6 +23,7 @@ import {
   FmcTextareaField,
 } from '@fmc/ui/form';
 import { FMC_APP_SETTINGS_TEXTS_TOKEN, type FmcAppSettingsTexts } from '@fmc/ui/texts';
+import { FmcTip } from '@fmc/ui/tooltip';
 
 /**
  * Pagina delle Impostazioni dello staff: posta in uscita e destinatari delle notifiche.
@@ -99,6 +100,7 @@ function toValues(data: FmcAppSettingsData): FormValues {
     FmcPasswordField,
     FmcTextareaField,
     FmcCheckboxField,
+    FmcTip,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
@@ -181,6 +183,8 @@ function toValues(data: FmcAppSettingsData): FormValues {
               [help]="passwordHelp()"
               [showLabel]="t().showPassword"
               [hideLabel]="t().hidePassword"
+              [showTip]="t().showPasswordTip"
+              [hideTip]="t().hidePasswordTip"
               [error]="errors()['mail_password']"
             />
             <fmc-checkbox-field
@@ -231,7 +235,12 @@ function toValues(data: FmcAppSettingsData): FormValues {
           </section>
 
           <div class="fmc-settings-actions">
-            <button type="submit" class="btn btn-primary btn-sm" [disabled]="saving()">
+            <button
+              type="submit"
+              class="btn btn-primary btn-sm"
+              [disabled]="saving()"
+              [fmcTip]="t().saveTip"
+            >
               @if (saving()) {
                 <span class="loading loading-spinner loading-xs" aria-hidden="true"></span>
                 <span class="sr-only">{{ t().saving }}</span>
@@ -242,6 +251,7 @@ function toValues(data: FmcAppSettingsData): FormValues {
               type="button"
               class="btn btn-outline btn-sm"
               [disabled]="!dirty() || saving()"
+              [fmcTip]="t().cancelTip"
               (click)="cancel()"
             >
               {{ t().cancel }}

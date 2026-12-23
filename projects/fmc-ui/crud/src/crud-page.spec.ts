@@ -945,6 +945,31 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       expect(formDialog().hasAttribute('open')).toBe(false);
     });
 
+    it('takes the suggestions of the configuration, else those of the texts (U41)', async () => {
+      const tipOf = (selector: string) => q(selector).getAttribute('aria-description');
+      await open();
+      expect(tipOf('.fmc-crud-new')).toBe('Opens an empty form to add an item to the list.');
+      await click(button('Reset access', bodyRows()[0]));
+      expect(tipOf('.fmc-confirm-dialog-confirm')).toBe('Goes ahead with what this window asks.');
+      await click(q('.fmc-confirm-dialog-cancel'));
+
+      const [reset, ...others] = CONFIG.rowActions!;
+      host.config.set({
+        ...CONFIG,
+        newTip: 'Opens the sheet of a new client.',
+        rowActions: [
+          { ...reset, confirm: { ...reset.confirm!, confirmTip: 'Signs the client out.' } },
+          ...others,
+        ],
+      });
+      await settle();
+      lists().forEach((request) => request.flush({ count: ROWS.length, results: ROWS }));
+      await settle();
+      expect(tipOf('.fmc-crud-new')).toBe('Opens the sheet of a new client.');
+      await click(button('Reset access', bodyRows()[0]));
+      expect(tipOf('.fmc-confirm-dialog-confirm')).toBe('Signs the client out.');
+    });
+
     it('hides new, edit and delete when the config turns them off', async () => {
       await create((h) =>
         h.config.set({ ...CONFIG, canCreate: false, canEdit: false, canDelete: false }),

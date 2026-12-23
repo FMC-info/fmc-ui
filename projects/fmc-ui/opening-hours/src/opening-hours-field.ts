@@ -20,6 +20,7 @@ import {
   provideFieldValidator,
 } from '@fmc/ui/form';
 import { FMC_OPENING_HOURS_TEXTS } from '@fmc/ui/texts';
+import { FmcTip } from '@fmc/ui/tooltip';
 import { fmcHoursFormat } from './hours-format';
 import {
   FMC_DEFAULT_INTERVAL,
@@ -90,7 +91,7 @@ interface DayView {
  */
 @Component({
   selector: 'fmc-opening-hours-field',
-  imports: [FmcFieldTip],
+  imports: [FmcFieldTip, FmcTip],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [
     provideFieldAccessor(() => FmcOpeningHoursField),
@@ -206,6 +207,7 @@ interface DayView {
                           type="button"
                           class="fmc-hours-remove"
                           [attr.aria-label]="iv.removeLabel"
+                          [fmcTip]="hoursTexts.removeIntervalTip"
                           [disabled]="isDisabled()"
                           (click)="removeInterval(day.key, iv.index)"
                         >
@@ -245,6 +247,7 @@ interface DayView {
                       type="button"
                       class="fmc-hours-action"
                       [attr.aria-label]="day.addLabel"
+                      [fmcTip]="hoursTexts.addIntervalTip"
                       [disabled]="isDisabled()"
                       (click)="addInterval(day.key)"
                     >
@@ -259,6 +262,7 @@ interface DayView {
                       [id]="day.copyButtonId"
                       [attr.aria-label]="day.copyLabel"
                       [attr.aria-expanded]="day.copyOpen"
+                      [fmcTip]="hoursTexts.copyTip"
                       [disabled]="isDisabled()"
                       (click)="openCopy(day.key)"
                     >
@@ -273,10 +277,20 @@ interface DayView {
                 <fieldset class="fmc-hours-copy" (keydown.escape)="closeCopy($event)">
                   <legend class="fmc-hours-copy-title">{{ day.copyTitle }}</legend>
                   <div class="fmc-hours-copy-presets">
-                    <button type="button" class="fmc-hours-link" (click)="pickPreset('all')">
+                    <button
+                      type="button"
+                      class="fmc-hours-link"
+                      [fmcTip]="hoursTexts.copyAllTip"
+                      (click)="pickPreset('all')"
+                    >
                       {{ hoursTexts.copyAll }}
                     </button>
-                    <button type="button" class="fmc-hours-link" (click)="pickPreset('weekdays')">
+                    <button
+                      type="button"
+                      class="fmc-hours-link"
+                      [fmcTip]="hoursTexts.copyWeekdaysTip"
+                      (click)="pickPreset('weekdays')"
+                    >
                       {{ hoursTexts.copyWeekdays }}
                     </button>
                   </div>
@@ -298,11 +312,17 @@ interface DayView {
                       type="button"
                       class="fmc-hours-action fmc-hours-action-primary"
                       [disabled]="!copyTargets().size"
+                      [fmcTip]="hoursTexts.copyConfirmTip"
                       (click)="confirmCopy()"
                     >
                       {{ hoursTexts.copyConfirm }}
                     </button>
-                    <button type="button" class="fmc-hours-action" (click)="closeCopy()">
+                    <button
+                      type="button"
+                      class="fmc-hours-action"
+                      [fmcTip]="hoursTexts.copyCancelTip"
+                      (click)="closeCopy()"
+                    >
                       {{ hoursTexts.copyCancel }}
                     </button>
                   </div>

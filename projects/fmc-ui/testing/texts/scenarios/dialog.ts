@@ -8,18 +8,21 @@ import {
   FmcUnsavedChanges,
   FmcUnsavedChangesDialog,
 } from '@fmc/ui/dialog';
+import { FmcTip } from '@fmc/ui/tooltip';
 import type { Scenario } from '../scenario';
 import { must } from './helpers';
 
 // Button and close texts come from the tokens: only data (title, message) is passed, marked.
 
 @Component({
-  imports: [FmcDialog],
+  imports: [FmcDialog, FmcTip],
   changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <fmc-dialog header="‹Title›" [visible]="true" [closable]="closable()">
       <p>‹Body›</p>
-      <div fmcDialogActions><button type="button">‹Action›</button></div>
+      <div fmcDialogActions>
+        <button type="button" fmcTip="‹What the action does›">‹Action›</button>
+      </div>
     </fmc-dialog>
   `,
 })

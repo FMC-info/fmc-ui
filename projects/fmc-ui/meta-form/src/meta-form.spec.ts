@@ -382,6 +382,20 @@ describe('FmcMetaForm', () => {
     });
   });
 
+  describe('suggestions of the buttons (U41)', () => {
+    const submitTip = () => el.querySelector('.fmc-meta-submit')!.getAttribute('aria-description');
+
+    it('says what sending does, also with a label of the host', async () => {
+      await create();
+      await answerOptions(META);
+      expect(submitTip()).toBe('Stores what you have written in the form.');
+      // A label of the host may not be a save: the sentence promises only the sending
+      host.submitLabel.set('Send');
+      await settle();
+      expect(submitTip()).toBe('Sends what you have written in the form.');
+    });
+  });
+
   describe('focus', () => {
     it('puts the focus on the first field when asked (inside a dialog)', async () => {
       await create((h) => h.focusFirst.set(true));

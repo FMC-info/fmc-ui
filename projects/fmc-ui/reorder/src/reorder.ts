@@ -20,6 +20,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { FMC_REORDER_TEXTS } from '@fmc/ui/texts';
+import { FmcTip } from '@fmc/ui/tooltip';
 import { fmcMoveItem } from './move-item';
 import { fmcReorderFormat } from './reorder-format';
 
@@ -419,7 +420,7 @@ export class FmcReorderRow {
 /** Maniglia di trascinamento e pulsanti Su e Giù di una riga, da mettere in una sua cella. */
 @Component({
   selector: 'fmc-reorder-buttons',
-  imports: [CdkDragHandle],
+  imports: [CdkDragHandle, FmcTip],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'fmc-reorder-buttons' },
   template: `
@@ -438,6 +439,7 @@ export class FmcReorderRow {
       type="button"
       class="fmc-reorder-button"
       [attr.aria-label]="upLabel()"
+      [fmcTip]="upTip"
       [attr.aria-disabled]="canMoveUp() ? null : 'true'"
       (click)="moveUp($event)"
     >
@@ -450,6 +452,7 @@ export class FmcReorderRow {
       type="button"
       class="fmc-reorder-button"
       [attr.aria-label]="downLabel()"
+      [fmcTip]="downTip"
       [attr.aria-disabled]="canMoveDown() ? null : 'true'"
       (click)="moveDown($event)"
     >
@@ -462,6 +465,8 @@ export class FmcReorderRow {
 export class FmcReorderButtons {
   private readonly row = inject(FmcReorderRow);
   private readonly texts = inject(FMC_REORDER_TEXTS);
+  protected readonly upTip = this.texts.moveUpTip;
+  protected readonly downTip = this.texts.moveDownTip;
   private readonly upButton = viewChild.required<ElementRef<HTMLButtonElement>>('up');
   private readonly downButton = viewChild.required<ElementRef<HTMLButtonElement>>('down');
 

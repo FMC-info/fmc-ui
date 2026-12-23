@@ -12,6 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { FMC_TOAST_TEXTS } from '@fmc/ui/texts';
+import { FmcTip } from '@fmc/ui/tooltip';
 import { FMC_SEVERITY_ICONS, type FmcToastSeverity } from './severity';
 
 /**
@@ -108,6 +109,7 @@ const TOKENS: Record<FmcToastSeverity, string> = {
 
 @Component({
   selector: 'fmc-toast',
+  imports: [FmcTip],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     /* The second half undoes the style the browser gives to [popover] */
@@ -211,6 +213,7 @@ const TOKENS: Record<FmcToastSeverity, string> = {
               class="fmc-toast-close"
               [attr.aria-label]="closeLabel()"
               [attr.tabindex]="m.announce === false ? -1 : null"
+              [fmcTip]="closeTip()"
               (mousedown)="keepFocusOut($event, m)"
               (click)="close(m.id)"
             >
@@ -229,6 +232,8 @@ export class FmcToast {
   /** Distanza dall'alto (es. sotto una barra fissa). */
   readonly top = input('16px');
   readonly closeLabel = input(this.texts.close);
+  /** Suggestion of the X (U41). */
+  readonly closeTip = input(this.texts.closeTip);
   /** Nella pagina invece che fisso in alto a destra (catalogo statico). */
   readonly inline = input(false, { transform: booleanAttribute });
 
