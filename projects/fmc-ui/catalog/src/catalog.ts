@@ -78,6 +78,10 @@ import {
   META_LOCKED,
   META_NOTES,
   META_RECORD,
+  ROWS_CELLS,
+  ROWS_META,
+  ROWS_PATH,
+  ROWS_RECORD,
   MULTIPLE_OPTIONS,
   PLAIN_OPTIONS,
   ROWS,
@@ -545,6 +549,10 @@ export class FmcCatalog {
   protected readonly metaCells = META_CELLS;
   protected readonly metaNotes = META_NOTES;
   protected readonly metaLocked = META_LOCKED;
+  protected readonly rowsPath = ROWS_PATH;
+  protected readonly rowsMeta = ROWS_META;
+  protected readonly rowsRecord = ROWS_RECORD;
+  protected readonly rowsCells = ROWS_CELLS;
   /** Il corpo che il form avrebbe inviato: senza `path` non parte nessuna richiesta, `saved` lo emette. */
   protected readonly metaBody = signal('');
   protected readonly crudFiltered = CRUD_FILTERED;

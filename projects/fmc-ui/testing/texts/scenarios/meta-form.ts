@@ -9,8 +9,8 @@ import {
   type FmcFormMetadata,
 } from '@fmc/ui/meta-form';
 import { chooseOption, optionLabels } from '@fmc/ui/testing';
-import type { Scenario } from '../scenario';
-import { must, typeInto } from './helpers';
+import type { Scenario, ScenarioContext } from '../scenario';
+import { chooseFiles, must, typeInto } from './helpers';
 
 // Metadata texts are marked data; the form's own texts come from the tokens.
 
@@ -218,8 +218,68 @@ const metaForm: Scenario = {
       .expectOne({ method: 'PATCH', url: 'api/clients/5/' })
       .flush({}, { status: 409, statusText: 'Conflict' });
     await ctx.check('confirmation required (409) without a detail from the server');
+    fixture.destroy();
+
+    await rows(ctx);
   },
 };
+
+/** U33: the rows of a nested serializer, added, removed and refused. */
+async function rows(ctx: ScenarioContext): Promise<void> {
+  const fixture = await ctx.mount(RowsHost);
+  const root = fixture.nativeElement as HTMLElement;
+  await ctx.check('a list of rows, with the buttons of each');
+  must<HTMLButtonElement>(root, '.fmc-meta-row-add').click();
+  await ctx.check('a row added');
+  must<HTMLButtonElement>(root, '.fmc-meta-row-remove').click();
+  await ctx.check('a row removed');
+
+  must<HTMLButtonElement>(root, '.fmc-meta-submit').click();
+  await ctx.settle();
+  ctx.http.expectOne({ method: 'PATCH', url: 'api/contracts/3/' }).flush(
+    {
+      contacts: [{ email: ['‹Already used›'], id: ['‹Unknown row›'] }],
+    },
+    { status: 400, statusText: 'Bad request' },
+  );
+  await ctx.check('a field of a row refused (400), and what has no field in the general message');
+
+  chooseFiles(must<HTMLInputElement>(root, 'input[type=file]'), new File(['x'], '‹scan.txt›'));
+  must<HTMLButtonElement>(root, '.fmc-meta-row-remove').click();
+  await ctx.settle();
+  must<HTMLButtonElement>(root, '.fmc-meta-submit').click();
+  await ctx.check('a list emptied together with a file: nothing is sent');
+}
+
+const ROWS_METADATA: FmcFormMetadata = {
+  actions: {
+    POST: {
+      scan: { type: 'file upload', label: '‹Scan›' },
+      contacts: {
+        type: 'field',
+        label: '‹Contacts›',
+        help_text: '‹Who gets it›',
+        child: {
+          type: 'nested object',
+          children: {
+            id: { type: 'integer', label: '‹Id›', read_only: true },
+            email: { type: 'email', label: '‹Email›' },
+          },
+        },
+      },
+    },
+  },
+};
+
+@Component({
+  imports: [FmcMetaForm],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  template: '<fmc-meta-form path="contracts/" [metadata]="metadata" [record]="record" />',
+})
+class RowsHost {
+  protected readonly metadata = ROWS_METADATA;
+  protected readonly record = { id: 3, contacts: [{ id: 31, email: '‹a@x.it›' }] };
+}
 
 export const metaFormScenarios: readonly Scenario[] = [metaForm];
 

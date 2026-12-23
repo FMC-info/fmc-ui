@@ -62,6 +62,66 @@
     min-height: 12rem;
   }
 
+  /* U33: a list of rows. No border nor padding at the sides, so the grid of each row keeps the
+     columns of the fields above (U37) */
+  :where(.fmc-meta-rows) {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  :where(.fmc-meta-rows > legend) {
+    margin-bottom: 0.25rem;
+    padding: 0;
+  }
+
+  /* Only the legend: the labels inside the rows take the colour from their own field (U34) */
+  :where(.fmc-meta-rows-invalid > legend) {
+    color: var(--brand-field-error);
+  }
+
+  :where(.fmc-meta-row) {
+    min-width: 0;
+    padding-block: 0.25rem 1rem;
+    border-top: 1px solid var(--brand-field-border);
+  }
+
+  :where(.fmc-meta-row-head) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+  }
+
+  :where(.fmc-meta-row-title) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--brand-field-text);
+  }
+
+  /* The message of a whole row stands under its title, not under one of its fields */
+  :where(.fmc-meta-row > .fmc-field-error) {
+    margin-bottom: 0.5rem;
+  }
+
+  :where(.fmc-meta-row-invalid > .fmc-meta-row-head > .fmc-meta-row-title) {
+    color: var(--brand-field-error);
+  }
+
+  :where(.fmc-meta-rows-error) {
+    margin-top: 0.5rem;
+  }
+
+  /* A list inside a row: indented, with a rule that shows which row it belongs to */
+  :where(.fmc-meta-row .fmc-meta-rows) {
+    padding-inline-start: 0.75rem;
+    border-inline-start: 3px solid var(--brand-field-border);
+  }
+
   /* AU13: the password of who acts, under the sections */
   :where(.fmc-meta-own-password) {
     margin-top: 1.25rem;
@@ -79,6 +139,11 @@
 /* Sul telefono (puntatore «coarse») i pulsanti di invio salgono a 44 px di altezza (X03): si cambia
    la variabile che DaisyUI legge per la misura, senza !important */
 @layer utilities {
+  /* The buttons of the rows are targets of 44 px with every pointer */
+  :where(.fmc-meta-row-remove, .fmc-meta-row-add) {
+    --size: 2.75rem;
+  }
+
   @media (pointer: coarse) {
     :where(.fmc-meta-actions > .btn) {
       --size: 2.75rem;

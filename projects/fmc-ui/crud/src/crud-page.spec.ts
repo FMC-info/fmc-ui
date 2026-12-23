@@ -7,7 +7,7 @@ import {
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { FmcToastService } from '@fmc/ui/feedback';
-import { FmcConflicts, FmcFormSection, type FmcFormMetadata } from '@fmc/ui/meta-form';
+import { FmcConflicts, FmcFormRows, FmcFormSection, type FmcFormMetadata } from '@fmc/ui/meta-form';
 import { FmcCell, FmcRowDetail, type FmcRowActionEvent } from '@fmc/ui/table';
 import { chooseOption, optionLabels, setDateField } from '@fmc/ui/testing';
 import { FmcCrudPage } from './crud-page';
@@ -81,7 +81,7 @@ const CONFIG: FmcCrudConfig<Row> = {
 };
 
 @Component({
-  imports: [FmcCrudPage, FmcCell, FmcRowDetail, FmcFormSection, FmcConflicts],
+  imports: [FmcCrudPage, FmcCell, FmcRowDetail, FmcFormSection, FmcConflicts, FmcFormRows],
   changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <fmc-crud-page
@@ -111,6 +111,21 @@ const CONFIG: FmcCrudConfig<Row> = {
             <li>{{ c.client }}</li>
           }
         </ul>
+      </ng-template>
+      <ng-template
+        fmcFormRows="contacts"
+        let-rows
+        let-error="error"
+        let-add="add"
+        let-remove="remove"
+      >
+        @for (row of rows.controls; track row; let i = $index) {
+          <div class="own-row" data-fmc-row>
+            <span class="own-error">{{ error('[' + i + '].email') }}</span>
+            <button type="button" class="own-remove" (click)="remove(i)">-</button>
+          </div>
+        }
+        <button type="button" class="own-add" (click)="add()">+</button>
       </ng-template>
     </fmc-crud-page>
   `,
@@ -1007,6 +1022,37 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       await click(q('.fmc-meta-cancel'));
       await click(q('.fmc-form-dialog-discard'));
       expect(page.unsavedChanges()).toBe(false);
+    });
+
+    it('hands the rows of a list to the `fmcFormRows` template of the page (U33)', async () => {
+      await open();
+      await click(q('.fmc-crud-new'));
+      optionsRequest().flush({
+        actions: {
+          POST: {
+            contacts: {
+              type: 'field',
+              label: 'Contacts',
+              child: {
+                type: 'nested object',
+                children: { email: { type: 'email', label: 'Email' } },
+              },
+            },
+          },
+        },
+      });
+      await settle();
+      await click(q('.own-add'));
+      await click(q('.own-add'));
+      expect(qa('.own-row')).toHaveLength(2);
+      await click(q('.fmc-meta-submit'));
+      http
+        .expectOne({ method: 'POST', url: 'api/clients/' })
+        .flush({ contacts: [{}, { email: ['Taken.'] }] }, { status: 400, statusText: 'Bad' });
+      await settle();
+      expect(qa('.own-error').map((e) => e.textContent)).toEqual(['', 'Taken.']);
+      await click(q('.own-remove'));
+      expect(qa('.own-error').map((e) => e.textContent)).toEqual(['Taken.']);
     });
 
     it('puts the own content of a section of the page inside the form', async () => {

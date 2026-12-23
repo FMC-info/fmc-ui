@@ -1,5 +1,10 @@
 import { Validators, type ValidatorFn } from '@angular/forms';
-import { fmcFold, type FmcAddressSuggestion, type FmcDateMode } from '@fmc/ui/form';
+import {
+  fmcFlattenError,
+  fmcFold,
+  type FmcAddressSuggestion,
+  type FmcDateMode,
+} from '@fmc/ui/form';
 import type {
   FmcBuiltBody,
   FmcFieldChoice,
@@ -9,8 +14,12 @@ import type {
   FmcFormField,
   FmcFormGroupMeta,
   FmcFormMetadata,
+  FmcRowData,
   FmcSplitErrors,
 } from './meta-types';
+
+// The class of the errors lives with the fields, so a hand-written form does not load this one
+export { FmcServerErrors, fmcFlattenError, type FmcServerErrorsOptions } from '@fmc/ui/form';
 
 /*
  * Logica del form dei metadati, in funzioni pure (niente DOM, niente HTTP): il componente le
@@ -73,6 +82,9 @@ export function fmcFieldKind(
   secret = false,
 ): FmcFieldKind {
   if (meta.type === 'opening_hours') return 'hours';
+  // A nested serializer (U33): many of them are rows; one alone is not drawn
+  if (meta.child?.children) return 'rows';
+  if (meta.children || meta.type === 'nested object') return 'nested';
   // Una voce per riga: testo su più righe
   if (meta.type === 'lines') return 'textarea';
   // Data a select (anno, mese) dichiarata dal backend: vale anche su un campo intero o di testo
@@ -100,7 +112,14 @@ export function fmcSpan(kind: FmcFieldKind, meta: FmcFieldMeta, cell?: FmcFormCe
   if (given != null && Number.isFinite(given)) {
     return Math.min(FMC_META_COLUMNS, Math.max(1, Math.floor(given)));
   }
-  const wide: readonly FmcFieldKind[] = ['textarea', 'multiselect', 'file', 'hours', 'checkbox'];
+  const wide: readonly FmcFieldKind[] = [
+    'textarea',
+    'multiselect',
+    'file',
+    'hours',
+    'checkbox',
+    'rows',
+  ];
   return wide.includes(kind) || meta.width === 'full' ? FMC_META_COLUMNS : FMC_META_DEFAULT_SPAN;
 }
 
@@ -144,6 +163,7 @@ export function fmcEmptyValue(kind: FmcFieldKind): unknown {
     case 'checkbox':
       return false;
     case 'multiselect':
+    case 'rows':
       return [];
     case 'text':
     case 'textarea':
@@ -206,6 +226,9 @@ function initialValue(
       return null;
     case 'hours':
       return empty ? null : value;
+    case 'rows':
+      // The rows of the record: the form makes a group of controls of each one
+      return Array.isArray(value) ? value : [];
     default:
       return empty ? '' : String(value);
   }
@@ -224,6 +247,8 @@ export interface FmcBuildOptions {
   locked?: readonly string[];
   /** Campi le cui scelte arrivano da una dipendenza. */
   cascade?: ReadonlySet<string>;
+  /** Told why a nested field is left out. */
+  warn?: (message: string) => void;
 }
 
 /**
@@ -257,6 +282,26 @@ export function fmcBuildFields(options: FmcBuildOptions): FmcFormField[] {
       options.cascade?.has(name) ?? false,
       secretSet !== null,
     );
+    if (kind === 'nested') {
+      options.warn?.(`fmc-meta-form: "${name}" is one nested object, it is not drawn nor sent.`);
+      continue;
+    }
+    // Without the list in the record an empty one would be sent, and every saved row deleted
+    if (kind === 'rows' && editing && record?.[name] === undefined) {
+      options.warn?.(
+        `fmc-meta-form: the record has no "${name}", its rows are not drawn nor sent.`,
+      );
+      continue;
+    }
+    const rows =
+      kind === 'rows'
+        ? {
+            children: meta.child!.children!,
+            config: cell?.rows ?? {},
+            min: cell?.rows?.min ?? meta.min_length ?? null,
+            max: cell?.rows?.max ?? meta.max_length ?? null,
+          }
+        : undefined;
     const hidden = !!cell?.hidden;
     const file = record?.[`${name}_url`] ?? record?.[name];
     const currentFile = kind === 'file' && file && typeof file === 'string' ? file : null;
@@ -268,13 +313,15 @@ export function fmcBuildFields(options: FmcBuildOptions): FmcFormField[] {
       // Senza `<campo>_set` in modifica non si sa se la password c'è, e una vuota non parte mai
       // (resta quella salvata): obbligatoria renderebbe il form non valido per sempre. Con
       // `<campo>_set` falso, invece, manca davvero e serve
-      required:
-        !!meta.required &&
-        !hidden &&
-        !multi &&
-        secretSet !== true &&
-        !currentFile &&
-        !(editing && kind === 'password' && secretSet === null),
+      // A list is «required» by DRF when the key must be there: the mark is for a minimum of rows
+      required: rows
+        ? !hidden && (rows.min ?? 0) > 0
+        : !!meta.required &&
+          !hidden &&
+          !multi &&
+          secretSet !== true &&
+          !currentFile &&
+          !(editing && kind === 'password' && secretSet === null),
       locked: !!options.locked?.includes(name),
       hidden,
       initial: initialValue(name, meta, kind, src, secretSet !== null),
@@ -282,6 +329,7 @@ export function fmcBuildFields(options: FmcBuildOptions): FmcFormField[] {
       currentFile,
       span: fmcSpan(kind, meta, cell),
       choices: meta.choices ?? [],
+      ...(rows ? { rows } : {}),
     });
   }
   return fields;
@@ -291,6 +339,8 @@ export function fmcBuildFields(options: FmcBuildOptions): FmcFormField[] {
 export function fmcValidators(field: FmcFormField): ValidatorFn[] {
   const { meta, kind } = field;
   const validators: ValidatorFn[] = [];
+  // The limits of a list of rows are its buttons and the answer of the server
+  if (kind === 'rows') return validators;
   if (field.required) validators.push(Validators.required);
   const text = kind === 'text' || kind === 'textarea' || kind === 'password' || kind === 'address';
   if (text && meta.max_length) validators.push(Validators.maxLength(meta.max_length));
@@ -450,11 +500,88 @@ function bodyValue(field: FmcFormField, raw: unknown): unknown {
   }
 }
 
+/** The writable values of the form or of a row; a chosen file stays a `File` where it is. */
+function bodyObject(
+  fields: readonly FmcFormField[],
+  values: Readonly<Record<string, unknown>>,
+  skip?: ReadonlySet<string>,
+): Rec {
+  const out: Rec = {};
+  for (const field of fields) {
+    if (field.locked || skip?.has(field.name)) continue;
+    const raw = values[field.name];
+    if (field.kind === 'file' && raw instanceof File) {
+      out[field.name] = raw;
+    } else if (field.kind === 'rows') {
+      out[field.name] = ((raw ?? []) as FmcRowData[]).map((row) => ({
+        ...(row.id == null ? {} : { id: row.id }),
+        ...bodyObject(row.fields, row.values),
+      }));
+    } else {
+      const value = bodyValue(field, raw);
+      if (value !== OMIT) out[field.name] = value;
+    }
+  }
+  return out;
+}
+
+function hasFile(value: unknown): boolean {
+  if (value instanceof File) return true;
+  if (Array.isArray(value)) return value.some(hasFile);
+  return isPlainObject(value) && Object.values(value).some(hasFile);
+}
+
+/**
+ * The key of a value in `FormData`. A row is `contacts[0]email`, and `visits[0]jobs[0]note` for a
+ * row inside a row: the format DRF reads (`rest_framework.utils.html.parse_html_list`).
+ */
+function appendValue(form: FormData, name: string, value: unknown): void {
+  if (Array.isArray(value)) {
+    value.forEach((item, index) => {
+      if (!isPlainObject(item)) form.append(name, String(item));
+      else {
+        for (const [key, inner] of Object.entries(item)) {
+          appendValue(form, `${name}[${index}]${key}`, inner);
+        }
+      }
+    });
+  } else if (value instanceof File) {
+    form.append(name, value);
+  } else if (value === null) {
+    form.append(name, '');
+  } else if (typeof value === 'object') {
+    form.append(name, JSON.stringify(value));
+  } else {
+    form.append(name, String(value));
+  }
+}
+
+/**
+ * What `FormData` cannot say of a list of rows: that it has been emptied (no key at all means «not
+ * sent»), a row with no key, and more than one value of a multiple choice inside a row (DRF keeps
+ * the last one).
+ */
+function lossyRows(field: FmcFormField, rows: readonly FmcRowData[]): boolean {
+  if (!rows.length) return Array.isArray(field.initial) && field.initial.length > 0;
+  return rows.some((row) => {
+    const sent = bodyObject(row.fields, row.values);
+    if (row.id == null && !Object.values(sent).some((v) => !Array.isArray(v) || v.length)) {
+      return true;
+    }
+    return row.fields.some((inner) => {
+      const value = sent[inner.name];
+      if (inner.kind === 'multiselect') return Array.isArray(value) && value.length > 1;
+      return inner.kind === 'rows' && lossyRows(inner, row.values[inner.name] as FmcRowData[]);
+    });
+  });
+}
+
 /**
  * Il corpo da inviare. I campi `skip` (bloccati per questo utente) non partono mai: decide il
  * backend. JSON, o `FormData` se c'è un file da caricare (D13): lì le liste ripetono la chiave, gli
  * oggetti (gli orari) vanno come testo JSON, `null` come testo vuoto (DRF lo legge come `null`) e il
  * file da togliere è `''`. `confirm` aggiunge la conferma che il backend ha chiesto con un `409`.
+ * The value of a list of rows (U33) is an array of `FmcRowData`: the rows to send, in order.
  *
  * Limite del multipart: una lista vuota non scrive nessuna chiave, e DRF su un PATCH multipart
  * legge «chiave assente» come «campo non inviato» (`ManyRelatedField` e `MultipleChoiceField` non
@@ -471,51 +598,26 @@ export function fmcBuildBody(
     extra?: Readonly<Record<string, string>>;
   } = {},
 ): FmcBuiltBody {
-  const json: Rec = { ...options.extra };
-  const files: [string, File][] = [];
-  for (const field of fields) {
-    if (field.locked || options.skip?.has(field.name)) continue;
-    const raw = values[field.name];
-    if (field.kind === 'file' && raw instanceof File) {
-      files.push([field.name, raw]);
-      continue;
-    }
-    const value = bodyValue(field, raw);
-    if (value !== OMIT) json[field.name] = value;
-  }
-  if (!files.length) {
+  const json: Rec = { ...options.extra, ...bodyObject(fields, values, options.skip) };
+  if (!hasFile(json)) {
     if (options.confirm) json[FMC_META_CONFIRM_FIELD] = true;
     return { body: json, multipart: false };
   }
   const form = new FormData();
-  for (const [name, value] of Object.entries(json)) {
-    if (Array.isArray(value)) {
-      for (const item of value) form.append(name, String(item));
-    } else if (value === null) {
-      form.append(name, '');
-    } else if (typeof value === 'object') {
-      form.append(name, JSON.stringify(value));
-    } else {
-      form.append(name, String(value));
-    }
+  // The files of the form go last
+  const entries = Object.entries(json);
+  for (const [name, value] of entries) {
+    if (!(value instanceof File)) appendValue(form, name, value);
   }
-  for (const [name, file] of files) form.append(name, file);
+  for (const [name, value] of entries) {
+    if (value instanceof File) appendValue(form, name, value);
+  }
   if (options.confirm) form.append(FMC_META_CONFIRM_FIELD, 'true');
-  return { body: form, multipart: true };
-}
-
-/** Un errore di DRF (testo, lista, oggetto annidato) come un testo solo. */
-export function fmcFlattenError(value: unknown): string {
-  if (value == null) return '';
-  if (typeof value === 'string') return value;
-  if (Array.isArray(value)) return value.map(fmcFlattenError).filter(Boolean).join(' ');
-  if (typeof value === 'object') {
-    return Object.values(value as Rec)
-      .map(fmcFlattenError)
-      .filter(Boolean)
-      .join(' ');
-  }
-  return String(value);
+  const unsent = fields
+    .filter((f) => f.kind === 'rows' && !f.locked && !options.skip?.has(f.name))
+    .filter((f) => lossyRows(f, (values[f.name] ?? []) as FmcRowData[]))
+    .map((f) => f.name);
+  return { body: form, multipart: true, ...(unsent.length ? { unsent } : {}) };
 }
 
 /** Un oggetto semplice, come lo dà `JSON.parse`: non un `ProgressEvent`, un `Blob` o un `Error`. */

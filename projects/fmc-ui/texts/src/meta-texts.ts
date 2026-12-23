@@ -5,7 +5,8 @@ import { InjectionToken } from '@angular/core';
  * fornendo il token `FMC_META_FORM_TEXTS` con un oggetto completo (un testo nuovo del pacchetto
  * diventa un errore di compilazione finché il progetto non lo traduce). I testi dei singoli campi
  * (obbligatorio, email, lunghezze...) sono di `FMC_FORM_TEXTS`. Segnaposto: `{size}` è il peso
- * massimo di un file, già scritto («5 MB»).
+ * massimo di un file, già scritto («5 MB»); `{label}` is the label of a list of rows, `{n}` the
+ * number of a row and `{row}` its whole name (`rowTitle`).
  */
 export interface FmcMetaFormTexts {
   /** Attesa dei metadati, per i lettori di schermo. */
@@ -34,6 +35,19 @@ export interface FmcMetaFormTexts {
   fileLimit: string;
   /** Il campo degli orari non si è caricato (`@defer`). */
   hoursLoadError: string;
+  /** Name of a row of a list (U33), for its title and for the general messages. */
+  rowTitle: string;
+  /** Button that adds a row (`addLabel` of the list replaces it), and its accessible name. */
+  addRow: string;
+  addRowLabel: string;
+  /** Button that removes a row, and its accessible name. */
+  removeRow: string;
+  removeRowLabel: string;
+  /** Announced after a row has been added or removed. */
+  rowAdded: string;
+  rowRemoved: string;
+  /** Under a list that cannot be sent with a new file as it is: nothing is saved. */
+  rowsWithFile: string;
 }
 
 export const FMC_META_FORM_TEXTS_EN: FmcMetaFormTexts = {
@@ -53,6 +67,14 @@ export const FMC_META_FORM_TEXTS_EN: FmcMetaFormTexts = {
   secretSaved: 'Saved. Leave empty to keep it.',
   fileLimit: 'Maximum {size}.',
   hoursLoadError: 'The opening hours could not be loaded. Reload the page.',
+  rowTitle: '{label}, row {n}',
+  addRow: 'Add',
+  addRowLabel: 'Add to {label}',
+  removeRow: 'Remove',
+  removeRowLabel: 'Remove {row}',
+  rowAdded: '{row} added.',
+  rowRemoved: '{row} removed.',
+  rowsWithFile: '{label} cannot be saved together with a file.',
 };
 
 export const FMC_META_FORM_TEXTS = new InjectionToken<FmcMetaFormTexts>('FMC_META_FORM_TEXTS', {

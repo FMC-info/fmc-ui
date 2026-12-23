@@ -72,6 +72,14 @@ describe('fmcFieldKind', () => {
     ['hours', 'hours', { type: 'opening_hours' }, 'hours'],
     ['password by input_type', 'secret', { type: 'string', input_type: 'password' }, 'password'],
     ['password by name', 'password', { type: 'string' }, 'password'],
+    [
+      'a list with children (nested serializer)',
+      'contacts',
+      { type: 'field', child: { type: 'nested object', children: {} } },
+      'rows',
+    ],
+    ['a list without children', 'codes', { type: 'list', child: { type: 'string' } }, 'text'],
+    ['one nested object', 'address', { type: 'nested object', children: {} }, 'nested'],
   ];
   for (const [title, name, extra, kind] of cases) {
     it(`${title} -> ${kind}`, () => {
@@ -580,6 +588,25 @@ describe('fmcBuildBody', () => {
     );
     expect((multi.body as FormData).get('confirm')).toBe('true');
     expect(fmcBuildBody([field('a')], { a: 'x' }).body).not.toHaveProperty('confirm');
+  });
+
+  it('writes the rows of a list in FormData, and says which list it cannot carry', () => {
+    const tags = field('tags', { kind: 'multiselect', initial: [] });
+    const list = field('contacts', { kind: 'rows', initial: [{ id: 1 }] });
+    const fields = [list, field('logo', { kind: 'file' })];
+    const file = new File(['x'], 'a.png');
+    const row = (values: Record<string, unknown>) => ({ id: 1, fields: [tags], values });
+    const one = fmcBuildBody(fields, { contacts: [row({ tags: ['a'] })], logo: file });
+    expect((one.body as FormData).get('contacts[0]tags')).toBe('a');
+    expect(one.unsent).toBeUndefined();
+    // DRF would keep only the last value of a multiple choice inside a row
+    const two = fmcBuildBody(fields, { contacts: [row({ tags: ['a', 'b'] })], logo: file });
+    expect(two.unsent).toEqual(['contacts']);
+    // In JSON nothing is lost
+    expect(fmcBuildBody(fields, { contacts: [] })).toEqual({
+      body: { contacts: [] },
+      multipart: false,
+    });
   });
 });
 

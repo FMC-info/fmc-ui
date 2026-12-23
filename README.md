@@ -332,7 +332,7 @@ Il form generato dai metadati `OPTIONS` di DRF (U04): segue il modello Django e 
   (cancelled)="close()"
   (dirtyChange)="dirty.set($event)"
 >
-  <ng-template fmcFormSection="place" let-form>…righe annidate…</ng-template>
+  <ng-template fmcFormSection="place" let-form>…contenuto proprio…</ng-template>
   <ng-template fmcConflicts let-conflicts="conflicts">…elenco…</ng-template>
 </fmc-meta-form>
 ```
@@ -345,7 +345,8 @@ Il form generato dai metadati `OPTIONS` di DRF (U04): segue il modello Django e 
 - **Segreti** in sola scrittura (`<campo>_set` nel record) e campi password: mai precompilati, vuoti non partono. **File e immagini**: limiti e formati dai metadati, ritaglio con `aspect_ratio`, `clearable`; JSON, o `FormData` solo se c'è un file (D13). In `FormData` una selezione multipla svuotata non scrive nessuna chiave e DRF su un PATCH la lascia invariata: per svuotarla insieme a un file serve un secondo PATCH in JSON. **Orari** con `@defer`. Select a cascata con caricamento fallito: il valore resta, con un avviso sotto il campo.
 - **Invio** protetto dal doppio clic; `hideActions` e `submit()` per chi tiene i pulsanti fuori; `dirtyChange` per `fmc-form-dialog` (U05). `cells`, `dependencies` e `lockedFields` costanti o signal: se cambiano a form aperto il form si ricostruisce.
 - **Griglia**: la stessa di `fmc-grid` (vedi «Griglia a 12 colonne»; le classi `fmc-meta-grid` e `fmc-meta-cell` restano), quindi una colonna sola quando la griglia, non lo schermo, è più stretta di 40rem (anche in una finestra stretta). Un campo `decimal` è una cella `fmc-col-amount` (almeno 3 colonne); una casella con `span` minore di 12 è una cella `fmc-col-check`.
-- **Funzioni pure** (provate senza DOM): `fmcAmountDecimals`, `fmcNumberLimits`, `fmcBuildFields`, `fmcSections`, `fmcEnabledFields`, `fmcBuildBody`, `fmcSplitServerErrors`, `fmcAddressFill`. Testi: `FMC_META_FORM_TEXTS`. Foglio: `@fmc/ui/styles/meta-form.css`, dopo `form.css` (che ha la griglia), con `@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-meta-form.mjs';`.
+- **Righe collegate** (U33): un serializer annidato con `many=True` è un elenco di righe, vedi «Righe annidate».
+- **Funzioni pure** (provate senza DOM): `fmcAmountDecimals`, `fmcNumberLimits`, `fmcBuildFields`, `fmcSections`, `fmcEnabledFields`, `fmcBuildBody`, `fmcSplitServerErrors`, `fmcAddressFill`, più la classe `FmcServerErrors`. Testi: `FMC_META_FORM_TEXTS`. Foglio: `@fmc/ui/styles/meta-form.css`, dopo `form.css` (che ha la griglia), con `@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-meta-form.mjs';`.
 
 Eccezioni per nome di campo (`cells`) e select a cascata (`dependencies`):
 
@@ -360,6 +361,78 @@ Eccezioni per nome di campo (`cells`) e select a cascata (`dependencies`):
 | `hidden`        | non disegnato, ma nel corpo                                                          |
 | `years`         | `{ before, after }`: anni di un campo `year-month` (default 2 e 2) o `year`          |
 | `suffix`        | unità dentro un campo importo (`€`, `h`): DRF non la dice                            |
+| `rows`          | di un elenco di righe, vedi sotto                                                    |
+
+### Righe annidate (U33)
+
+Una scheda con righe collegate (piano, avvisi, contatti) si salva con **una sola richiesta**: il serializer annida le righe, il backend le scrive in una sola transazione (D39). Il form non fa richieste in più.
+
+**Contratto con il backend.**
+
+- `OPTIONS`: l'elenco (`many=True`) è `{ "type": "field", "required", "read_only", "label", "child": { "type": "nested object", "children": { …campi… } } }` (DRF lo dà da sé). `min_length` e `max_length` dell'elenco diventano il minimo e il massimo di righe.
+- Il corpo: `"contacts": [{…}, {…}]`, con i valori convertiti come i campi semplici (date, mese → primo giorno, decimali, segreti vuoti non inviati). Una riga salvata porta il suo `id`: **il backend riconosce le righe dall'`id`** (senza = nuova; non inviata = da eliminare). In una copia (`prefill`) gli `id` non ci sono.
+- La risposta: se torna l'elenco, le righe nuove prendono il loro `id` (un secondo salvataggio non le ricrea).
+- Il `400` nel formato nativo di DRF, con **l'indice delle righe inviate** e `{}` per quelle valide: `{"contacts": [{}, {}, {"email": ["…"]}]}`, a più livelli, `non_field_errors` dentro una riga, `{"contacts": ["…"]}` per l'elenco intero (lette anche le forme `{"2": {…}}` e `{"non_field_errors": […]}`).
+- **Il record deve contenere l'elenco.** Se manca (es. la riga di una lista che non lo serializza) le righe non si disegnano né si inviano, con un avviso in sviluppo: un elenco vuoto cancellerebbe quelle salvate.
+- **Con un file** il corpo è `FormData`, con i nomi che DRF legge (`contacts[0]email`, `visits[0]jobs[0]note`, `parse_html_list`). `FormData` non sa dire «elenco svuotato» né più valori di una scelta multipla dentro una riga: in quei casi il form non invia e lo scrive sotto l'elenco.
+
+**Cosa fa il form.** Ogni riga è una `fmc-grid` con gli stessi campi, validatori e `dirty` del resto della scheda, un titolo («Contacts, row 2»), «Remove» e, sotto, «Add»; il focus va sul primo campo della riga nuova, o sulla vicina dopo una rimozione, e una regione `role="status"` lo annuncia. L'errore del server va sotto il campo della riga, sparisce quando quel campo cambia, segue la sua riga se se ne toglie un'altra; «Salva» resta attivo. Le righe possono contenere altre righe. Il campo `id` e quelli `read_only` non si disegnano. Niente riordino, niente `dependencies` dentro le righe. Un **oggetto singolo** annidato (`nested object`) non si disegna e non si invia (avviso in sviluppo): lo scrive il progetto, se serve.
+
+```ts
+const cells: Record<string, FmcFormCell> = {
+  contacts: {
+    rows: {
+      cells: { name: { span: 5 }, email: { span: 7 }, fee: { suffix: '€' } },
+      create: () => ({ primary: false }), // valori di una riga nuova
+      include: (row) => !!(row['name'] || row['email']), // una riga vuota non parte
+      canRemove: (row) => !row['locked'],
+      addLabel: 'Aggiungi un contatto',
+    },
+  },
+};
+```
+
+| Chiave di `rows` | Effetto                                                                               |
+| ---------------- | ------------------------------------------------------------------------------------- |
+| `cells`          | eccezioni dei campi della riga (`span`, `suffix`, `enableWhen` fra campi della riga…) |
+| `create`         | valori di una riga nuova, sopra gli `initial` dei metadati                            |
+| `include`        | `false` = riga non inviata e non controllata (riceve i valori dei controlli e l'`id`) |
+| `min`, `max`     | righe ammesse, al posto di `min_length` e `max_length`                                |
+| `canAdd`         | booleano o funzione delle righe (default sì)                                          |
+| `canRemove`      | booleano o funzione di riga e indice (default sì)                                     |
+| `addLabel`       | testo del pulsante che aggiunge                                                       |
+
+**Righe disegnate dal progetto**: `ng-template fmcFormRows="contacts"` (`visits.jobs` per righe dentro righe), anche dentro `<fmc-crud-page>`. Titolo, errore dell'elenco e annuncio restano del form; `data-fmc-row` sull'elemento di ogni riga dà il focus dopo aggiunta e rimozione.
+
+```html
+<ng-template fmcFormRows="contacts" let-rows let-error="error" let-add="add" let-remove="remove">
+  @for (row of rows.controls; track row; let i = $index) {
+  <div data-fmc-row [formGroup]="row">…{{ error('[' + i + '].email') }}…</div>
+  }
+  <button type="button" (click)="add()">Aggiungi</button>
+</ng-template>
+```
+
+Nel contesto: `$implicit` e `rows` (il `FormArray`), `error(percorso)` relativo all'elenco (`'[2].email'`, `'[2]'`, `''`), `add()`, `remove(i)`, `canAdd`, `canRemove(i)`.
+
+### Errori per percorso nei form scritti a mano
+
+`FmcServerErrors` (`@fmc/ui/form`, riesportata da `@fmc/ui/meta-form`) legge il corpo di un `400`. È immutabile: si tiene in un signal.
+
+```ts
+const errors = new FmcServerErrors(err.error, {
+  fields: ['title', 'contacts[].email'], // ciò che il form mostra
+  labels: { contacts: 'Contatti' },
+}).mapRows('contacts', [0, 2, 3]); // indice della riga inviata → riga del form
+errors.at('contacts[2].email'); // testo o null
+errors.list('contacts'); // errore dell'elenco
+errors.row('contacts', 2); // non_field_errors di una riga
+errors.general; // ciò che non ha un campo, con la sua etichetta
+this.errors.set(errors.without('contacts[2].email')); // il campo è cambiato
+this.errors.set(errors.removeRow('contacts', 2)); // tolta una riga
+```
+
+Si passa solo il corpo di un `400`. Nessun errore si perde: un percorso non elencato in `fields` va in `general`.
 
 ## Tabella (`@fmc/ui/table`)
 
@@ -404,6 +477,7 @@ La pagina di gestione guidata da una configurazione (U02): una tabella da gestir
   <ng-template fmcCell="status" let-row let-value="value">…</ng-template>
   <ng-template fmcRowDetail let-row>…</ng-template>
   <ng-template fmcFormSection="place" let-form>…</ng-template>
+  <ng-template fmcFormRows="contacts" let-rows>…</ng-template>
   <ng-template fmcConflicts let-conflicts="conflicts">…</ng-template>
 </fmc-crud-page>
 ```

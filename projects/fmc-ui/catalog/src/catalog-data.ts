@@ -560,6 +560,84 @@ export const META_NOTES: Readonly<Record<string, string>> = {
 
 export const META_LOCKED: readonly string[] = ['internal_code'];
 
+// ── Righe annidate (U33) ───────────────────────────────────────────────────────
+
+export const ROWS_PATH = 'catalog/contracts/';
+
+/** `OPTIONS` of a serializer with nested contacts (`many=True`): DRF gives `child.children`. */
+export const ROWS_META: FmcFormMetadata = {
+  actions: {
+    POST: {
+      title: { type: 'string', label: 'Contract', required: true, max_length: 80 },
+      starts: { type: 'date', label: 'Starts on' },
+      contacts: {
+        type: 'field',
+        label: 'Contacts',
+        help_text: 'Who receives the reports.',
+        child: {
+          type: 'nested object',
+          children: {
+            id: { type: 'integer', label: 'ID', read_only: true },
+            name: { type: 'string', label: 'Name', max_length: 80 },
+            email: { type: 'email', label: 'Email', required: true, max_length: 120 },
+            fee: {
+              type: 'decimal',
+              label: 'Monthly fee',
+              max_digits: 8,
+              decimal_places: 2,
+              allow_null: true,
+            },
+            since: { type: 'date', label: 'Since', allow_null: true },
+            primary: { type: 'boolean', label: 'Primary contact' },
+          },
+        },
+      },
+    },
+  },
+};
+
+export const ROWS_RECORD: Record<string, unknown> = {
+  id: 3,
+  title: 'Maintenance 2026',
+  starts: '2026-01-01',
+  contacts: [
+    {
+      id: 31,
+      name: 'Anna Rossi',
+      email: 'anna@example.com',
+      fee: '1250.00',
+      since: '2024-03-01',
+      primary: true,
+    },
+    { id: 32, name: 'Bruno Verdi', email: 'bruno@example.com', fee: '80.50', primary: false },
+    { id: 33, name: 'Carla Neri', email: 'anna@example.com', fee: null, primary: false },
+  ],
+};
+
+export const ROWS_CELLS: Readonly<Record<string, FmcFormCell>> = {
+  title: { span: 8 },
+  starts: { span: 4 },
+  contacts: {
+    rows: {
+      cells: {
+        name: { span: 5 },
+        email: { span: 7 },
+        fee: { span: 3, suffix: '€' },
+        since: { span: 5 },
+        primary: { span: 4 },
+      },
+      // A row left empty is not sent
+      include: (row) => !!(row['name'] || row['email']),
+      create: () => ({ primary: false }),
+    },
+  },
+};
+
+// The answer of the fake server: the third row is refused, as DRF writes it
+const ROWS_REFUSED = {
+  contacts: [{}, {}, { email: ['Another contact already has this email.'] }],
+};
+
 // ── Pagina di gestione ─────────────────────────────────────────────────────────
 
 const STATUS_CHOICES = [
@@ -750,6 +828,9 @@ export class FmcCatalogCrudApi extends FmcCrudApi {
   }
 
   override update<T>(path: string, id: FmcId, body: unknown): Observable<T> {
+    if (path === ROWS_PATH) {
+      return throwError(() => ({ status: 400, error: ROWS_REFUSED }));
+    }
     return of({ id, ...(body as object) } as T);
   }
 

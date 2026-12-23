@@ -38,18 +38,10 @@
       @if (section.fields.length) {
         <div class="fmc-meta-grid">
           @for (f of section.fields; track f.name) {
-            <!-- U37: a decimal is an amount. U38: a narrow checkbox lines up with the controls -->
-            <div
-              class="fmc-meta-cell"
-              [class.fmc-col-amount]="f.kind === 'number' && f.meta.type === 'decimal'"
-              [class.fmc-col-check]="f.kind === 'checkbox' && f.span < 12"
-              [style.--fmc-span]="f.span"
-            >
-              <ng-container
-                [ngTemplateOutlet]="fieldTpl"
-                [ngTemplateOutletContext]="{ $implicit: f }"
-              />
-            </div>
+            <ng-container
+              [ngTemplateOutlet]="cellTpl"
+              [ngTemplateOutletContext]="{ $implicit: f, row: null }"
+            />
           }
         </div>
       }
@@ -64,49 +56,175 @@
       }
     </ng-template>
 
+    <!-- One cell of the grid, of the form or of a row (`row`) -->
+    <ng-template #cellTpl let-f let-row="row">
+      <!-- U37: a decimal is an amount. U38: a narrow checkbox lines up with the controls -->
+      <div
+        class="fmc-meta-cell"
+        [class.fmc-col-amount]="f.kind === 'number' && f.meta.type === 'decimal'"
+        [class.fmc-col-check]="f.kind === 'checkbox' && f.span < 12"
+        [style.--fmc-span]="f.span"
+      >
+        @if (f.kind === 'rows') {
+          <ng-container
+            [ngTemplateOutlet]="rowsTpl"
+            [ngTemplateOutletContext]="{ $implicit: listOf(f, row) }"
+          />
+        } @else {
+          <ng-container
+            [ngTemplateOutlet]="fieldTpl"
+            [ngTemplateOutletContext]="{ $implicit: f, row: row }"
+          />
+        }
+      </div>
+    </ng-template>
+
+    <!-- U33: a list of nested objects, each row on the same grid as the fields above -->
+    <ng-template #rowsTpl let-list>
+      @let f = list.field;
+      @let id = listId(list);
+      @let help = listHelp(f);
+      <fieldset
+        class="fmc-meta-rows"
+        [id]="id"
+        [class.fmc-meta-rows-invalid]="!!listError(list)"
+        [attr.aria-labelledby]="id + '-label'"
+        [attr.aria-describedby]="describeList(list)"
+      >
+        <legend class="fmc-field-label fmc-field-label-row">
+          <span [id]="id + '-label'">
+            {{ f.meta.label }}
+            @if (f.required) {
+              <span class="fmc-field-required" aria-hidden="true">*</span>
+            }
+          </span>
+          @if (help.tip) {
+            <fmc-field-tip [tipId]="id + '-tip'" [text]="help.tip" [buttonLabel]="tipLabel(f)" />
+          }
+        </legend>
+        @if (help.below) {
+          <p class="fmc-field-help" [id]="id + '-help'">{{ help.below }}</p>
+        }
+
+        @if (rowsTemplate(list); as custom) {
+          <ng-container [ngTemplateOutlet]="custom" [ngTemplateOutletContext]="rowsContext(list)" />
+        } @else {
+          @for (row of list.rows(); track row.key; let i = $index) {
+            @let titleId = rowTitleId(row);
+            @let message = rowError(row);
+            <div
+              class="fmc-meta-row"
+              [class.fmc-meta-row-invalid]="!!message"
+              data-fmc-row
+              [attr.data-fmc-skipped]="row.included ? null : ''"
+              role="group"
+              [attr.aria-labelledby]="titleId"
+              [attr.aria-describedby]="message ? titleId + '-error' : null"
+            >
+              <div class="fmc-meta-row-head">
+                <span class="fmc-meta-row-title" [id]="titleId">{{ rowTitle(list, i) }}</span>
+                @if (canRemoveRow(list, i)) {
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-sm fmc-meta-row-remove"
+                    [disabled]="saving()"
+                    [attr.aria-label]="removeRowLabel(list, i)"
+                    (click)="removeRow(list, i)"
+                  >
+                    <i class="bi bi-trash" aria-hidden="true"></i>
+                    {{ texts.removeRow }}
+                  </button>
+                }
+              </div>
+              @if (message) {
+                <p class="fmc-field-error" [id]="titleId + '-error'">
+                  <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                  <span>{{ message }}</span>
+                </p>
+              }
+              <div class="fmc-meta-grid">
+                @for (inner of row.fields; track inner.name) {
+                  @if (!inner.hidden) {
+                    <ng-container
+                      [ngTemplateOutlet]="cellTpl"
+                      [ngTemplateOutletContext]="{ $implicit: inner, row: row }"
+                    />
+                  }
+                }
+              </div>
+            </div>
+          }
+          @if (canAddRow(list)) {
+            <button
+              type="button"
+              class="btn btn-outline btn-sm fmc-meta-row-add"
+              [disabled]="saving()"
+              [attr.aria-label]="addRowLabel(list)"
+              (click)="addRow(list)"
+            >
+              <i class="bi bi-plus-lg" aria-hidden="true"></i>
+              {{ list.config.addLabel ?? texts.addRow }}
+            </button>
+          }
+        }
+
+        @if (listError(list); as message) {
+          <p class="fmc-field-error fmc-meta-rows-error" role="alert" [id]="id + '-error'">
+            <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+            <span>{{ message }}</span>
+          </p>
+        }
+        <p class="sr-only" role="status">{{ list.announcement() }}</p>
+      </fieldset>
+    </ng-template>
+
     <!--
       Un campo di @fmc/ui/form per ogni tipo (S10): etichetta, asterisco e aria-required, aiuto,
       tooltip ed errore collegati al campo (aria-describedby; aria-invalid sul controllo). Gli
       errori dei validatori li sceglie il campo; quello del server sta sul campo che l'ha causato
-      (U04) e vince.
+      (U04) e vince. `[formControl]`, not `formControlName`: the same template draws the fields of
+      a row, whose controls are not those of the form around it.
     -->
-    <ng-template #fieldTpl let-f>
+    <ng-template #fieldTpl let-f let-row="row">
+      @let control = controlOf(f, row);
+      @let id = fieldId(f, row);
+      @let message = fieldError(f, row);
       @switch (f.kind) {
         @case ('checkbox') {
           <fmc-checkbox-field
-            [formControlName]="f.name"
-            [fieldId]="fieldId(f)"
+            [formControl]="control"
+            [fieldId]="id"
             [label]="f.meta.label"
             [help]="help(f)"
             [tooltip]="tooltip(f)"
-            [error]="fieldError(f)"
+            [error]="message"
           />
         }
         @case ('select') {
           <fmc-select-field
-            [formControlName]="f.name"
-            [fieldId]="fieldId(f)"
+            [formControl]="control"
+            [fieldId]="id"
             [label]="f.meta.label"
             [required]="f.required"
             [help]="help(f)"
             [tooltip]="tooltip(f)"
-            [error]="fieldError(f)"
-            [options]="options()[f.name]"
+            [error]="message"
+            [options]="options(f)"
             [defaultValue]="selectDefault(f)"
-            [emptyLabel]="emptyLabel(f)"
+            [emptyLabel]="emptyLabel(f, row)"
           />
         }
         @case ('autocomplete') {
           <fmc-autocomplete-field
-            [formControlName]="f.name"
-            [fieldId]="fieldId(f)"
+            [formControl]="control"
+            [fieldId]="id"
             [label]="f.meta.label"
             [required]="f.required"
             [help]="help(f)"
             [tooltip]="tooltip(f)"
-            [placeholder]="placeholder(f)"
-            [error]="fieldError(f)"
-            [options]="options()[f.name]"
+            [placeholder]="placeholder(f, row)"
+            [error]="message"
+            [options]="options(f)"
           />
         }
         @case ('number') {
@@ -114,27 +232,27 @@
           @let decimals = amountDecimals(f);
           @if (decimals !== null) {
             <fmc-amount-field
-              [formControlName]="f.name"
-              [fieldId]="fieldId(f)"
+              [formControl]="control"
+              [fieldId]="id"
               [label]="f.meta.label"
               [required]="f.required"
               [help]="help(f)"
               [tooltip]="tooltip(f)"
-              [placeholder]="placeholder(f)"
-              [error]="fieldError(f)"
+              [placeholder]="placeholder(f, row)"
+              [error]="message"
               [decimals]="decimals"
-              [suffix]="cells()[f.name]?.suffix"
+              [suffix]="cellOf(f, row)?.suffix"
             />
           } @else {
             <fmc-number-field
-              [formControlName]="f.name"
-              [fieldId]="fieldId(f)"
+              [formControl]="control"
+              [fieldId]="id"
               [label]="f.meta.label"
               [required]="f.required"
               [help]="help(f)"
               [tooltip]="tooltip(f)"
-              [placeholder]="placeholder(f)"
-              [error]="fieldError(f)"
+              [placeholder]="placeholder(f, row)"
+              [error]="message"
               [step]="f.meta.type === 'integer' ? 1 : 'any'"
               [min]="f.meta.min_value"
               [max]="f.meta.max_value"
@@ -143,29 +261,29 @@
         }
         @case ('textarea') {
           <fmc-textarea-field
-            [formControlName]="f.name"
-            [fieldId]="fieldId(f)"
+            [formControl]="control"
+            [fieldId]="id"
             [label]="f.meta.label"
             [required]="f.required"
             [help]="help(f)"
             [tooltip]="tooltip(f)"
-            [placeholder]="placeholder(f)"
-            [error]="fieldError(f)"
+            [placeholder]="placeholder(f, row)"
+            [error]="message"
             [maxlength]="f.meta.max_length"
             [rows]="f.meta.type === 'lines' ? 8 : 3"
           />
         }
         @case ('date') {
           <fmc-date-field
-            [formControlName]="f.name"
-            [fieldId]="fieldId(f)"
+            [formControl]="control"
+            [fieldId]="id"
             [label]="f.meta.label"
             [required]="f.required"
             [help]="help(f)"
             [tooltip]="tooltip(f)"
-            [error]="fieldError(f)"
+            [error]="message"
             [mode]="dateMode(f)"
-            [years]="cells()[f.name]?.years"
+            [years]="cellOf(f, row)?.years"
             [min]="dateLimit(f, 'min')"
             [max]="dateLimit(f, 'max')"
             [withTime]="f.meta.type === 'datetime'"
@@ -173,83 +291,83 @@
         }
         @case ('time') {
           <fmc-time-field
-            [formControlName]="f.name"
-            [fieldId]="fieldId(f)"
+            [formControl]="control"
+            [fieldId]="id"
             [label]="f.meta.label"
             [required]="f.required"
             [help]="help(f)"
             [tooltip]="tooltip(f)"
-            [error]="fieldError(f)"
+            [error]="message"
           />
         }
         @case ('text') {
           <fmc-text-field
-            [formControlName]="f.name"
-            [fieldId]="fieldId(f)"
+            [formControl]="control"
+            [fieldId]="id"
             [label]="f.meta.label"
             [required]="f.required"
             [help]="help(f)"
             [tooltip]="tooltip(f)"
-            [placeholder]="placeholder(f)"
+            [placeholder]="placeholder(f, row)"
             [autocomplete]="f.meta.autocomplete"
-            [error]="fieldError(f)"
+            [error]="message"
             [type]="textType(f)"
             [inputmode]="inputmode(f)"
             [maxlength]="f.meta.max_length"
           />
         }
         @case ('address') {
-          @if (addressSearch(f); as search) {
+          @if (addressSearch(f, row); as search) {
             <fmc-address-field
-              [formControlName]="f.name"
-              [fieldId]="fieldId(f)"
+              [formControl]="control"
+              [fieldId]="id"
               [label]="f.meta.label"
               [required]="f.required"
               [help]="help(f)"
               [tooltip]="tooltip(f)"
-              [placeholder]="placeholder(f)"
+              [placeholder]="placeholder(f, row)"
               [autocomplete]="f.meta.autocomplete"
-              [error]="fieldError(f)"
+              [error]="message"
               [maxlength]="f.meta.max_length"
               [suggest]="search.suggest"
-              (picked)="pickAddress(f, $event)"
+              (picked)="pickAddress(f, row, $event)"
             />
           }
         }
         @case ('password') {
           <fmc-password-field
-            [formControlName]="f.name"
-            [fieldId]="fieldId(f)"
+            [formControl]="control"
+            [fieldId]="id"
             [label]="f.meta.label"
             [required]="f.required"
             [help]="help(f)"
             [tooltip]="tooltip(f)"
-            [error]="fieldError(f)"
+            [error]="message"
             [autocomplete]="f.meta.autocomplete ?? 'new-password'"
           />
         }
         @case ('multiselect') {
           <fmc-checkbox-group-field
-            [formControlName]="f.name"
-            [fieldId]="fieldId(f)"
+            [formControl]="control"
+            [fieldId]="id"
             [label]="f.meta.label"
             [required]="f.required"
             [help]="help(f)"
             [tooltip]="tooltip(f)"
-            [error]="fieldError(f)"
-            [options]="options()[f.name]"
+            [error]="message"
+            [options]="options(f)"
           />
         }
         @case ('file') {
           <fmc-file-field
-            [formControlName]="f.name"
-            [fieldId]="fieldId(f)"
+            [formControl]="control"
+            [fieldId]="id"
             [label]="f.meta.label"
             [required]="f.required"
             [help]="help(f)"
             [limitText]="fileLimit(f)"
             [tooltip]="tooltip(f)"
-            [error]="fieldError(f)"
+            [error]="message"
             [accept]="f.meta.accept"
             [maxSize]="f.meta.max_size"
             [aspectRatio]="f.meta.aspect_ratio"
@@ -263,13 +381,13 @@
                sulle pagine senza orari -->
           @defer (on immediate) {
             <fmc-meta-hours-field
-              [control]="hoursControl(f)"
+              [control]="control"
               [label]="f.meta.label"
               [required]="f.required"
               [help]="help(f)"
               [tooltip]="tooltip(f)"
-              [error]="fieldError(f)"
-              [serverErrors]="hoursError(f)"
+              [error]="message"
+              [serverErrors]="hoursError(f, row)"
             />
           } @placeholder {
             <!-- Altezza minima: il form non salta quando il campo arriva -->

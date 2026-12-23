@@ -35,7 +35,7 @@ import {
   type FmcOption,
 } from '@fmc/ui/form';
 import { FmcCrudApi, fmcPathSegment, type FmcId } from '@fmc/ui/http';
-import { FmcConflicts, FmcFormSection, FmcMetaForm } from '@fmc/ui/meta-form';
+import { FmcConflicts, FmcFormRows, FmcFormSection, FmcMetaForm } from '@fmc/ui/meta-form';
 import { FmcPaginator, type FmcPageChange } from '@fmc/ui/paginator';
 import {
   FMC_TABLE_FORMATS,
@@ -121,8 +121,8 @@ let nextId = 0;
  *   `rowAction`.
  * - **Download**: colonne `download` e `downloads`, con `FmcCrudApi.download` e il nome dato dal
  *   backend (D50).
- * - **Eccezioni** (K02): i modelli `fmcCell` e `fmcRowDetail` della tabella e `fmcFormSection` e
- *   `fmcConflicts` del form si scrivono dentro `<fmc-crud-page>` e la pagina li inoltra.
+ * - **Eccezioni** (K02): i modelli `fmcCell` e `fmcRowDetail` della tabella e `fmcFormSection`,
+ *   `fmcFormRows` e `fmcConflicts` del form si scrivono dentro `<fmc-crud-page>` e la pagina li inoltra.
  * - `reload()` ricarica l'elenco; con `embedded` la pagina non ha intestazione né filtri propri.
  *
  * Gli errori di richiesta li mostra la pagina (riquadro con «Riprova», messaggi nelle finestre, toast):
@@ -142,6 +142,7 @@ let nextId = 0;
     FmcDateRangeField,
     FmcDialog,
     FmcFormDialog,
+    FmcFormRows,
     FmcFormSection,
     FmcMetaForm,
     FmcPaginator,
@@ -180,6 +181,7 @@ export class FmcCrudPage<T extends object = object> {
   protected readonly cellTemplates = contentChildren(FmcCell);
   protected readonly detailTemplate = contentChild(FmcRowDetail);
   protected readonly sectionTemplates = contentChildren(FmcFormSection);
+  protected readonly rowTemplates = contentChildren(FmcFormRows);
   protected readonly conflictsTemplate = contentChild(FmcConflicts);
   private readonly table = viewChild(FmcDataTable);
   // The date filters, for what they hold written and not yet a value

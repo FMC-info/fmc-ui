@@ -1124,6 +1124,23 @@
     </div>
   </section>
 
+  <section aria-labelledby="fmc-catalog-rows">
+    <h2 id="fmc-catalog-rows">A record with its rows (&#64;fmc/ui/meta-form)</h2>
+    <p class="fmc-catalog-state">
+      A nested serializer is a list of rows on the same grid, saved with the record in one request.
+      Press “Save”: the fake server refuses the email of the third contact, the message goes on that
+      field and “Save” stays on.
+    </p>
+    <div class="fmc-catalog-form">
+      <fmc-meta-form
+        [path]="rowsPath"
+        [metadata]="rowsMeta"
+        [record]="rowsRecord"
+        [cells]="rowsCells"
+      />
+    </div>
+  </section>
+
   <section aria-labelledby="fmc-catalog-crud">
     <h2 id="fmc-catalog-crud">Management page (&#64;fmc/ui/crud)</h2>
     <p class="fmc-catalog-state">

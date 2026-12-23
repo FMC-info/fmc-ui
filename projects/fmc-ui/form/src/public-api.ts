@@ -18,6 +18,7 @@ export {
   type FmcSearchFieldTexts,
 } from '@fmc/ui/texts';
 export * from './field-errors';
+export * from './server-errors';
 export * from './field-base';
 export * from './field-tip';
 export * from './field-frame';

@@ -415,6 +415,24 @@ describe('@fmc/ui/catalog', () => {
     expect(dialogs[3].querySelector('[role="alert"]')!.textContent).toContain('3 invoices');
   });
 
+  it('shows a record with its rows, and the error of the server on the third one (U33)', async () => {
+    const fixture = await mount();
+    const host = fixture.nativeElement.querySelector(
+      '[aria-labelledby="fmc-catalog-rows"]',
+    ) as HTMLElement;
+    const rows = () => [...host.querySelectorAll<HTMLElement>('[data-fmc-row]')];
+    expect(rows()).toHaveLength(3);
+    for (const selector of ['fmc-text-field', 'fmc-amount-field', 'fmc-date-field']) {
+      expect(rows()[0].querySelector(selector), selector).not.toBeNull();
+    }
+    expect(rows()[0].querySelector('fmc-checkbox-field')).not.toBeNull();
+    host.querySelector<HTMLButtonElement>('.fmc-meta-submit')!.click();
+    await settle(fixture);
+    const invalid = [...host.querySelectorAll('[aria-invalid="true"]')];
+    expect(invalid).toHaveLength(1);
+    expect(rows()[2].contains(invalid[0])).toBe(true);
+  });
+
   it('shows the form from metadata with its sections, widths, enableWhen, secret and locked field', async () => {
     const fixture = await mount();
     const host = fixture.nativeElement.querySelector(

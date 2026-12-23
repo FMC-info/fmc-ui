@@ -249,6 +249,30 @@
           />
         </ng-template>
       }
+      @for (list of rowTemplates(); track list) {
+        <ng-template
+          [fmcFormRows]="list.key()"
+          let-rows
+          let-error="error"
+          let-add="add"
+          let-remove="remove"
+          let-canAdd="canAdd"
+          let-canRemove="canRemove"
+        >
+          <ng-container
+            [ngTemplateOutlet]="list.template"
+            [ngTemplateOutletContext]="{
+              $implicit: rows,
+              rows: rows,
+              error: error,
+              add: add,
+              remove: remove,
+              canAdd: canAdd,
+              canRemove: canRemove,
+            }"
+          />
+        </ng-template>
+      }
       @if (conflictsTemplate(); as conflicts) {
         <ng-template fmcConflicts let-body="body" let-detail="detail" let-list="conflicts">
           <ng-container
