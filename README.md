@@ -115,6 +115,20 @@ Perciò il foglio `tooltip.css` serve **a ogni componente con pulsanti**. `form.
 
 I pulsanti senza `btn` (calendario, orari, paginatore, riordino, ritaglio, file) seguono gli stessi ruoli con le classi del loro foglio.
 
+**Riquadro visibile (U09).** `tooltip.css` porta con sé `buttons.css`: a riposo `btn-ghost` e `btn-outline` hanno un fondo tenue (da `--brand-text`) e `btn-ghost` anche il bordo (`--brand-border`), pure con la sola icona. Passaggio del puntatore, focus, pressione e pulsante spento restano quelli di DaisyUI (le regole stanno in `@layer utilities`, sotto-layer `daisyui.l1.l2`, a specificità zero: una utility o un `@utility` del sito vince).
+
+**Barra dei pulsanti**: `fmc-form-actions` in una pagina, `fmcDialogActions` in una finestra. È la stessa barra, in fondo, sempre in vista mentre il contenuto scorre (`position: sticky`), con un solo spazio fra i pulsanti e una sola misura (quella di `btn-sm`, 44 px sul tocco, qualunque classe di misura abbia il pulsante). L'ordine è quello del DOM, quindi anche del Tab: eliminazione per prima, a sinistra, con `fmc-action-delete`; poi a destra annulla, le altre azioni e **salva sempre ultimo**. Le pagine di accesso, recupero e reimpostazione password non la usano: il loro pulsante resta a tutta larghezza.
+
+```html
+<div class="fmc-form-actions">
+  <button type="button" class="btn btn-outline btn-error fmc-action-delete">Elimina</button>
+  <button type="button" class="btn btn-outline">Annulla</button>
+  <button type="submit" class="btn btn-primary">Salva</button>
+</div>
+```
+
+La barra resta in vista finché lo è il suo genitore: va messa come figlia diretta del form (o del contenitore alto quanto il contenuto), non in un `div` tutto suo. Variabili facoltative: `--fmc-actions-bg` (fondo, di default `--brand-bg`; nelle finestre il colore del riquadro) e `--fmc-actions-bottom` (distanza dal fondo, per un sito con qualcosa di fisso in basso).
+
 **Pannello flottante** (`fmcFloatingPanel`), per tendine, elenchi e calendari: si mette sull'elemento del pannello, creato con `@if` quando è aperto. Aprirlo e chiuderlo (Esc, clic fuori, focus) resta a chi lo usa.
 
 ```html
@@ -213,10 +227,12 @@ providers: [{ provide: FMC_FORM_TEXTS, useValue: FORM_TEXTS_IT }],
 <fmc-amount-field label="Compenso" formControlName="fee" suffix="€" [min]="0" />
 ```
 
-- **Input** propri: `decimals` (default 2), `suffix` (un'unità corta dentro il campo, `€` o `h`, fino a 4 caratteri perché `0.000,00` resti intero nella colonna `fmc-col-amount`; è letta dai lettori di schermo), `min` e `max` (errori `min` e `max`, col limite scritto come importo).
+- **Input** propri: `decimals` (default 2), `suffix` (un'unità corta, `€`, `%` o `h`, fino a 4 caratteri perché `0.000,00` resti intero nella colonna `fmc-col-amount`), `min` e `max` (errori `min` e `max`, col limite scritto come importo).
+- **Nel DOM** il campo è un `label.input.fmc-amount` (schema di DaisyUI 5) con dentro `input.fmc-input.fmc-amount-input` e, a destra, `span.label.fmc-amount-suffix` con l'unità (id `<fieldId>-suffix`), che fa parte del nome del campo («Importo €»): con un'unità l'`input` ha `aria-labelledby` sull'etichetta del campo (id `<fieldId>-label`) e sull'unità. L'aspetto è tutto di `form.css` (in `@layer utilities`), con o senza le classi `input` e `label` di DaisyUI generate: non serve nessun `@source`. Bordo, fuoco, errore, sola lettura e disabilitato sono del riquadro `.fmc-amount`, non dell'`input`.
 - **Valore** `number` o `null`. In scrittura accetta anche la stringa decimale di DRF (`"1234.50"`), che resta nel controllo finché l'utente non cambia il numero. Riscrivere lo stesso numero non segna modifiche. `0` è un valore.
 - **Testo**: mentre si scrive non cambia; uscendo si vede `1.234,50`, e rientrando resta così e si modifica. `reset()` pulisce anche un testo non valido. Con `name` c'è un `input type="hidden"` con il numero col punto.
-- **Errori del testo** (il valore è `null`): `incomplete` (non è un numero, testo `incompleteNumber`), `tooManyDecimals` (`{max}` sono i decimali) e `tooManyDigits` (più di 15 cifre, quante ne tiene un `number`). I decimali in più non si arrotondano mai: anche un valore scritto dal form con più decimali (`14.884`) si vede intero, con l'errore. Il rumore di una somma in virgola mobile (`0.1 + 0.2`) non conta.
+- **Errori del testo**: `incomplete` (non è un numero, testo `incompleteNumber`), `tooManyDecimals` (`{max}` sono i decimali) e `tooManyDigits` (più di 15 cifre, quante ne tiene un `number`). I decimali in più non si arrotondano mai: anche un valore scritto dal form con più decimali (`14.884`) si vede intero, con l'errore. Il rumore di una somma in virgola mobile (`0.1 + 0.2`) non conta.
+- **Vuoto o illeggibile**: il valore è `null` in tutti e due i casi. Un campo vuoto non ha errori (salvo `required`); un testo che non dà un valore ha, accanto all'errore che dice perché, `unreadable: true`: `control.hasError('unreadable')`. Passando da vuoto a illeggibile e ritorno il form lo sa (`valueChanges`, `ngModelChange`, controllo `dirty`), anche se il valore non cambia. Un form che riscrive il `null` mentre si digita o all'uscita dal campo non cancella il testo; un valore diverso da `null` riscritto lì (per esempio `0`) lo sostituisce. Anche con `updateOn: 'blur'` il valore digitato arriva al controllo. **Limite con `updateOn: 'submit'`**: all'uscita il controllo ha ancora il valore di prima; un `valueChanges` che lo riscrive con `setValue` rimette quello, e quello digitato si perde. Un numero scritto dal form con troppi decimali resta il suo valore e non è `unreadable`.
 
 Lettura in italiano (`it`); nelle lingue col punto decimale vale lo stesso con `.` e `,` scambiati (`1,234` in `en` è 1234). Separatori e gruppi vengono da `Intl`.
 
@@ -327,12 +343,13 @@ Un campo che mostra un errore ha la classe `fmc-field-invalid` sulla sua cornice
 
 Con `form.css`, anche senza il form dei metadati:
 
-| Classe           | Cosa fa                                                                                                |
-| ---------------- | ------------------------------------------------------------------------------------------------------ |
-| `fmc-grid`       | 12 colonne; sotto i 40rem di larghezza della griglia (non dello schermo) una colonna sola              |
-| `fmc-col`        | occupa `--fmc-span` colonne (1-12, default 6); figlia di `fmc-grid`                                    |
-| `fmc-col-amount` | con `fmc-col`, per un importo: almeno 3 colonne, così `0.000,00` si vede per intero                    |
-| `fmc-col-check`  | con `fmc-col`, per una casella accanto a dei campi: allineata ai controlli. Solo se non è a riga piena |
+| Classe           | Cosa fa                                                                                                                                  |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `fmc-grid`       | 12 colonne; sotto i 40rem di larghezza della griglia (non dello schermo) una colonna sola                                                |
+| `fmc-col`        | occupa `--fmc-span` colonne (1-12, default 6); figlia di `fmc-grid`                                                                      |
+| `fmc-col-amount` | con `fmc-col`, per un importo: almeno 3 colonne sotto i 60rem della griglia, almeno 2 da 60rem in su, così `0.000,00` si vede per intero |
+| `fmc-col-check`  | con `fmc-col`, per una casella accanto a dei campi: allineata ai controlli. Solo se non è a riga piena                                   |
+| `fmc-col-action` | con `fmc-col`, per il pulsante di una riga (elimina): 1 colonna, centrato sulla riga dei controlli, 44 px sul tocco                      |
 
 ```html
 <div class="fmc-grid">
@@ -379,7 +396,7 @@ Il form generato dai metadati `OPTIONS` di DRF (U04): segue il modello Django e 
 - **Esito** (U10): dopo un salvataggio riuscito c'è `fmc-message` in cima («Saved.», chiave `saved` di `FMC_META_FORM_TEXTS`) e il toast; resta fino all'invio dopo, alla X o a un altro record. Dopo un rifiuto c'è il messaggio generale in cima e il toast; «Check the highlighted fields.» sparisce quando tutti i campi segnalati sono stati cambiati, un messaggio del server resta fino all'invio dopo. Si annuncia una volta sola: il toast è solo visivo dove il messaggio dice la stessa cosa (è annunciato se `(saved)` chiude subito il form). Senza `path` non c'è esito del successo: non si è salvato niente.
   - **Niente doppioni**: se il gestore di `(saved)` ha già mandato un suo toast, o l'interceptor del progetto ne ha mandato uno di errore per quella richiesta, il form non aggiunge il suo. Un gestore che manda il toast **più tardi** (dopo una seconda richiesta) mette `[toast]="false"`. `[savedMessage]="false"` toglie il messaggio del successo, come fa la pagina di gestione nella sua finestra: lì il successo lo dice lei.
 - **Chi e quando** (U40): in modifica, in fondo al form, `fmc-record-stamp` con i campi del record, aggiornati con la risposta del salvataggio (vedi «Chi e quando»). Mai in creazione né in copia.
-- **Griglia**: la stessa di `fmc-grid` (vedi «Griglia a 12 colonne»; le classi `fmc-meta-grid` e `fmc-meta-cell` restano), quindi una colonna sola quando la griglia, non lo schermo, è più stretta di 40rem (anche in una finestra stretta). Un campo `decimal` è una cella `fmc-col-amount` (almeno 3 colonne); una casella con `span` minore di 12 è una cella `fmc-col-check`.
+- **Griglia**: la stessa di `fmc-grid` (vedi «Griglia a 12 colonne»; le classi `fmc-meta-grid` e `fmc-meta-cell` restano), quindi una colonna sola quando la griglia, non lo schermo, è più stretta di 40rem (anche in una finestra stretta). Un campo `decimal` è una cella `fmc-col-amount` (almeno 3 colonne, 2 in una griglia di 60rem o più); una casella con `span` minore di 12 è una cella `fmc-col-check`.
 - **Righe collegate** (U33): un serializer annidato con `many=True` è un elenco di righe, vedi «Righe annidate».
 - **Funzioni pure** (provate senza DOM): `fmcAmountDecimals`, `fmcNumberLimits`, `fmcBuildFields`, `fmcSections`, `fmcEnabledFields`, `fmcBuildBody`, `fmcSplitServerErrors`, `fmcAddressFill`, più la classe `FmcServerErrors`. Testi: `FMC_META_FORM_TEXTS`. Foglio: `@fmc/ui/styles/meta-form.css`, dopo `form.css` (che ha la griglia), con `@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-meta-form.mjs';`.
 
@@ -716,7 +733,7 @@ Token: `--brand-text`, `--brand-text-muted`, `--brand-border`, `--brand-surface`
 
 Su `<dialog>` nativo con `showModal()`: il browser tiene il focus dentro e rende inerte il resto della pagina. Aspetto da `modal` e `btn` di DaisyUI, che il progetto carica con il suo tema. Le regole di chiusura (U05) stanno in `decideClose` e `CloseGuard`, senza DOM.
 
-`fmc-dialog`, finestra di conferma o di dettaglio: Esc, la X e il clic fuori emettono `closed` (con la causa) e la pagina mette `visible` a falso; `closable` falso (es. durante un'eliminazione) toglie la X e blocca la chiusura. All'apertura il focus va sull'elemento con l'attributo `fmcDialogInitialFocus`, altrimenti sul primo campo o pulsante del contenuto (niente `autofocus`, che il lint dei progetti vieta). Quando `visible` diventa falso il focus torna a chi l'ha aperta; se la pagina toglie il componente con un `@if`, il focus lo riporta la pagina. Se il browser la chiude da sé (un `cancel` che non si può fermare) vale come Esc, e si riapre se la pagina non mette `visible` a falso. I pulsanti in fondo in un elemento con `fmcDialogActions`. `inline` la disegna aperta nella pagina senza `showModal()` (catalogo statico).
+`fmc-dialog`, finestra di conferma o di dettaglio: Esc, la X e il clic fuori emettono `closed` (con la causa) e la pagina mette `visible` a falso; `closable` falso (es. durante un'eliminazione) toglie la X e blocca la chiusura. All'apertura il focus va sull'elemento con l'attributo `fmcDialogInitialFocus`, altrimenti sul primo campo o pulsante del contenuto (niente `autofocus`, che il lint dei progetti vieta). `fmcDialogActions` è la barra dei pulsanti (vedi «Barra dei pulsanti»): il suo stile è in `buttons.css`, che arriva con `tooltip.css`. Quando `visible` diventa falso il focus torna a chi l'ha aperta; se la pagina toglie il componente con un `@if`, il focus lo riporta la pagina. Se il browser la chiude da sé (un `cancel` che non si può fermare) vale come Esc, e si riapre se la pagina non mette `visible` a falso. I pulsanti in fondo in un elemento con `fmcDialogActions`. `inline` la disegna aperta nella pagina senza `showModal()` (catalogo statico).
 
 ```html
 <fmc-dialog [visible]="true" [header]="title" [closable]="!busy()" (closed)="cancel()">

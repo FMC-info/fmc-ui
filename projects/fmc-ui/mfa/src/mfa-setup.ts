@@ -98,11 +98,6 @@ type Step = 'choose' | 'totp' | 'passkey' | 'codes';
         letter-spacing: 1px;
         word-break: break-all;
       }
-      .fmc-mfa-actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-      }
     `,
   ],
   template: `
@@ -164,7 +159,7 @@ type Step = 'choose' | 'totp' | 'passkey' | 'codes';
                 </li>
               }
             </ul>
-            <div class="fmc-mfa-actions">
+            <div class="fmc-form-actions fmc-mfa-actions">
               @if (ticket()) {
                 <button
                   type="button"
@@ -222,7 +217,7 @@ type Step = 'choose' | 'totp' | 'passkey' | 'codes';
                 [(ngModel)]="code"
                 (ngModelChange)="appCodeTyped($event)"
               />
-              <div class="fmc-mfa-actions">
+              <div class="fmc-form-actions fmc-mfa-actions">
                 <button
                   type="button"
                   class="btn btn-outline btn-sm"
@@ -252,7 +247,7 @@ type Step = 'choose' | 'totp' | 'passkey' | 'codes';
                 [help]="t().passkeyNameHelp"
                 [(ngModel)]="passkeyName"
               />
-              <div class="fmc-mfa-actions">
+              <div class="fmc-form-actions fmc-mfa-actions">
                 <button
                   type="button"
                   class="btn btn-outline btn-sm"

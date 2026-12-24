@@ -39,11 +39,6 @@ import { FMC_MFA_BASE_STYLES } from './mfa-styles';
         font-size: 15px;
         letter-spacing: 1px;
       }
-      .fmc-mfa-codes-actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-      }
     `,
   ],
   template: `
@@ -55,7 +50,13 @@ import { FMC_MFA_BASE_STYLES } from './mfa-styles';
           <li>{{ code }}</li>
         }
       </ol>
-      <div class="fmc-mfa-codes-actions">
+      <!-- Above the bar, which stays last: under it the outcome of «Copy» would be hidden -->
+      <p class="fmc-mfa-live" role="status" aria-live="polite">
+        @if (copied()) {
+          {{ t().backupCopied }}
+        }
+      </p>
+      <div class="fmc-form-actions fmc-mfa-codes-actions">
         <button
           type="button"
           class="btn btn-outline btn-sm"
@@ -81,11 +82,6 @@ import { FMC_MFA_BASE_STYLES } from './mfa-styles';
           {{ t().backupDone }}
         </button>
       </div>
-      <p class="fmc-mfa-live" role="status" aria-live="polite">
-        @if (copied()) {
-          {{ t().backupCopied }}
-        }
-      </p>
     </section>
   `,
 })

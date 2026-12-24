@@ -940,15 +940,16 @@ describe('FmcMetaForm', () => {
       updated_at: '2026-12-09T14:05:00',
     };
 
-    it('stands at the end of the form of a record being edited', async () => {
+    it('stands at the end of the form of a record being edited, above the bar of the buttons', async () => {
       await create((h) => {
         h.recordId.set(5);
         h.record.set(RECORD);
       });
       await answerOptions(META, 'api/clients/5/');
-      expect(el.querySelector('form.fmc-meta-form')!.lastElementChild!.tagName).toBe(
-        'FMC-RECORD-STAMP',
-      );
+      const bar = el.querySelector('form.fmc-meta-form > .fmc-form-actions')!;
+      expect(bar.previousElementSibling!.tagName).toBe('FMC-RECORD-STAMP');
+      // Cancel first, save last: the order of Tab is the order on screen
+      expect([...bar.querySelectorAll('button')].map((b) => b.type)).toEqual(['button', 'submit']);
       expect(stamp()).toContain('Created by anna on');
       expect(stamp()).toContain('Updated by bruno on');
     });

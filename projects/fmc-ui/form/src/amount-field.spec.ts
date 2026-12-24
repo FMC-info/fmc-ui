@@ -6,9 +6,13 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { fmcFormatAmount } from '@fmc/ui/format';
 import { FmcAmountField } from './amount-field';
+import { FmcTextField } from './text-field';
 
 registerLocaleData(localeIt);
 registerLocaleData(localeEs);
+
+// `updateOn` of the control of the next host: it cannot be changed on a control already there
+let updateOn: 'change' | 'blur' = 'change';
 
 @Component({
   imports: [ReactiveFormsModule, FmcAmountField],
@@ -37,7 +41,9 @@ class Host {
   readonly max = signal<number | null>(null);
   readonly readonly = signal(false);
   readonly error = signal<string | null>(null);
-  readonly form = new FormGroup({ amount: new FormControl<number | string | null>(null) });
+  readonly form = new FormGroup({
+    amount: new FormControl<number | string | null>(null, { updateOn }),
+  });
 }
 
 describe('FmcAmountField', () => {
@@ -69,12 +75,17 @@ describe('FmcAmountField', () => {
     await settle();
   };
 
-  beforeEach(async () => {
-    TestBed.configureTestingModule({ providers: [{ provide: LOCALE_ID, useValue: 'it' }] });
+  const mount = async () => {
     fixture = TestBed.createComponent(Host);
     host = fixture.componentInstance;
     el = fixture.nativeElement as HTMLElement;
     await settle();
+  };
+
+  beforeEach(async () => {
+    updateOn = 'change';
+    TestBed.configureTestingModule({ providers: [{ provide: LOCALE_ID, useValue: 'it' }] });
+    await mount();
   });
 
   it('is a text input for decimals, with no name of its own', () => {
@@ -112,7 +123,7 @@ describe('FmcAmountField', () => {
   it('does not round «1,234»: too many decimals', async () => {
     await type('1,234');
     expect(control().value).toBeNull();
-    expect(control().errors).toEqual({ tooManyDecimals: { max: 2 } });
+    expect(control().errors).toEqual({ tooManyDecimals: { max: 2 }, unreadable: true });
     await leave();
     expect(input().value).toBe('1,234');
     expect(error()).toBe('Use at most 2 decimal places.');
@@ -124,12 +135,108 @@ describe('FmcAmountField', () => {
     await type('12,34,5');
     await leave();
     expect(control().value).toBeNull();
-    expect(control().errors).toEqual({ incomplete: true });
+    expect(control().errors).toEqual({ incomplete: true, unreadable: true });
     expect(error()).toBe('Enter a valid number.');
     expect(input().value).toBe('12,34,5');
     await type('12,5');
     expect(error()).toBeNull();
     expect(control().value).toBe(12.5);
+  });
+
+  describe('empty and unreadable', () => {
+    it.each(['abc', '1,234', '1234567890123456'])(
+      'tells «%s» from an empty field, and the form hears of it',
+      async (text) => {
+        const heard: unknown[] = [];
+        control().valueChanges.subscribe((value) => heard.push(value));
+        expect(control().errors).toBeNull();
+        await type(text);
+        expect(control().value).toBeNull();
+        expect(control().hasError('unreadable')).toBe(true);
+        expect(control().dirty).toBe(true);
+        expect(heard).toContain(null);
+        // Back to empty: no value and nothing wrong with it
+        await type('');
+        expect(control().errors).toBeNull();
+      },
+    );
+
+    it('keeps «required» for an empty field and adds «unreadable» to a text', async () => {
+      control().addValidators(Validators.required);
+      await type('');
+      control().updateValueAndValidity();
+      expect(control().hasError('required')).toBe(true);
+      expect(control().hasError('unreadable')).toBe(false);
+      await type('abc');
+      expect(control().hasError('unreadable')).toBe(true);
+    });
+
+    it('does not call unreadable a written number with too many decimals', async () => {
+      await write(14.884);
+      expect(control().errors).toEqual({ tooManyDecimals: { max: 2 } });
+      // A written text that is no number has no value: it is unreadable
+      await write('abc');
+      expect(control().errors).toEqual({ incomplete: true, unreadable: true });
+    });
+
+    it('keeps the text while a form writes back the null of an unreadable one', async () => {
+      control().valueChanges.subscribe((value) => control().setValue(value, { emitEvent: false }));
+      await write(5);
+      await type('5a');
+      expect(input().value).toBe('5a');
+      await type('5ab');
+      expect(input().value).toBe('5ab');
+      expect(control().hasError('unreadable')).toBe(true);
+      // Leaving revalidates, which tells the form again
+      await leave();
+      expect(input().value).toBe('5ab');
+      expect(control().hasError('unreadable')).toBe(true);
+      // Out of the typing, null empties the field as before
+      control().reset();
+      await settle();
+      expect(input().value).toBe('');
+    });
+
+    it('keeps the text of a control updated on leaving, every value written back', async () => {
+      updateOn = 'blur';
+      await mount();
+      await write(5);
+      control().valueChanges.subscribe((value) => control().setValue(value, { emitEvent: false }));
+      await type('5a');
+      await leave();
+      expect(control().value).toBeNull();
+      expect(input().value).toBe('5a');
+      expect(error()).toBe('Enter a valid number.');
+      // A good number gets to the form too, not the value it had before
+      await type('7');
+      await leave();
+      expect(control().value).toBe(7);
+      expect(input().value).toBe('7,00');
+      expect(error()).toBeNull();
+    });
+
+    it('lets a form empty on leaving a written number with too many decimals', async () => {
+      await write(14.884);
+      control().valueChanges.subscribe(() => control().setValue(null, { emitEvent: false }));
+      await leave();
+      expect(control().value).toBeNull();
+      expect(input().value).toBe('');
+    });
+
+    it('lets a form empty a good text it was just told', async () => {
+      control().valueChanges.subscribe(() => control().setValue(null, { emitEvent: false }));
+      await type('5');
+      expect(input().value).toBe('');
+    });
+
+    it('does not turn the control dirty when only the decimals asked change', async () => {
+      host.decimals.set(3);
+      await settle();
+      await write('abc');
+      host.decimals.set(2);
+      await settle();
+      expect(control().dirty).toBe(false);
+    });
   });
 
   it('refuses a number with more digits than it can hold', async () => {
@@ -218,18 +325,43 @@ describe('FmcAmountField', () => {
     expect(input().getAttribute('aria-invalid')).toBe('true');
   });
 
-  it('shows the suffix inside the field and links it to the input', async () => {
+  it('shows the unit inside the field, as a label of the input', async () => {
     expect(el.querySelector('.fmc-amount-suffix')).toBeNull();
     host.suffix.set('€');
     await settle();
-    const suffix = el.querySelector('.fmc-amount .fmc-amount-suffix')!;
+    const suffix = el.querySelector('label.input.fmc-amount > span.label.fmc-amount-suffix')!;
     expect(suffix.textContent).toBe('€');
     expect(suffix.getAttribute('aria-hidden')).toBeNull();
-    expect(input().getAttribute('aria-describedby')!.split(' ')).toContain(suffix.id);
+    // On the right of the input, and part of its name: the field label first, then the unit
+    expect(input().nextElementSibling).toBe(suffix);
+    expect([...input().labels!].map((l) => l.textContent!.trim())).toEqual(['Importo', '€']);
+    // Said outright too: the field label then the unit, each id once
+    expect(input().getAttribute('aria-labelledby')).toBe('amount-label amount-suffix');
+    const named = ['amount-label', 'amount-suffix'].map((id) => el.querySelectorAll(`#${id}`));
+    expect(named.map((found) => found.length)).toEqual([1, 1]);
+    expect(named.map((found) => found[0].textContent!.trim())).toEqual(['Importo', '€']);
     // The euro sign written in the field is taken as part of the amount
     await type('€ 5');
     await leave();
     expect(input().value).toBe('5,00');
+  });
+
+  it('has no `aria-labelledby` without a unit, its label being enough', async () => {
+    expect(input().hasAttribute('aria-labelledby')).toBe(false);
+    host.suffix.set('€');
+    await settle();
+    host.suffix.set(' ');
+    await settle();
+    expect(input().hasAttribute('aria-labelledby')).toBe(false);
+  });
+
+  it('gives no id to the label of the other fields', async () => {
+    const other = TestBed.createComponent(FmcTextField);
+    other.componentRef.setInput('label', 'Note');
+    await other.whenStable();
+    const label = (other.nativeElement as HTMLElement).querySelector('label')!;
+    expect(label.textContent!.trim()).toBe('Note');
+    expect(label.hasAttribute('id')).toBe(false);
   });
 
   it('follows the decimals asked', async () => {

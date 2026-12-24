@@ -8,7 +8,11 @@
  *   -radius; tooltip: --brand-field-tip-bg and -tip-text, the same as the «?» of the fields. Where
  *   the tokens of the fields are missing: --brand-dark, --brand-bg, --brand-text, --brand-border,
  *   and at last the system colours.
+ * - The look of the buttons and the bar of the buttons of a form (buttons.css) come with this sheet:
+ *   whoever has buttons has it.
  */
+
+@import './buttons.css';
 
 @layer components {
   /* In the top layer. The browser's own style of [popover] is undone: inset, margin, border,

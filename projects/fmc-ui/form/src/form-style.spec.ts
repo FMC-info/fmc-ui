@@ -131,6 +131,62 @@ describe('form.css', () => {
       const three = ((40 - 11 * Number(gap)) / 12) * 3 + 2 * Number(gap);
       expect(three).toBeGreaterThanOrEqual(9);
     });
+
+    it('lets an amount take two columns where two are 9rem', () => {
+      const wide = atRule('@container fmc-grid (width >= 60rem)');
+      expect(wide).toContain(AMOUNT);
+      expect(wide).toContain('grid-column: span max(2, var(--fmc-span, 6))');
+      expect(css.indexOf(wide)).toBeGreaterThan(css.indexOf(AMOUNT));
+      const [, gap] = rule(':where(.fmc-grid, .fmc-meta-grid)')!.body.match(
+        /gap: [\d.]+rem ([\d.]+)rem/,
+      )!;
+      const two = ((60 - 11 * Number(gap)) / 12) * 2 + Number(gap);
+      expect(two).toBeGreaterThanOrEqual(9);
+    });
+
+    it('has a cell for the button of a row: one column, the button in the middle', () => {
+      const ACTION = ':where(.fmc-col-action)';
+      expect(rule(ACTION)?.body).toContain('grid-column: span var(--fmc-span, 1)');
+      expect(rule(ACTION)?.body).toContain('justify-items: center');
+      expect(rule(ACTION)?.body).toContain('align-items: center');
+      expect(position(ACTION)).toBeGreaterThan(position(COL));
+      // Under a label line, as the checkbox, where the fields of the row show their labels
+      const beside = atRule('@container fmc-grid (width > 40rem)');
+      expect(beside).toContain(':has(.fmc-field-label:not(.fmc-field-label-hidden))');
+      expect(beside).toContain('> .fmc-col-action');
+    });
+
+    it('makes the button of a row 44 px on touch screens, over `btn-sm`', () => {
+      // In the utilities, the layer of DaisyUI: in components `btn-sm` would win
+      const utilities = atRule('@layer utilities');
+      expect(utilities).toMatch(
+        /@media \(pointer: coarse\)\s*\{\s*:where\(\.fmc-col-action > \.btn\)\s*\{\s*--size: 2\.75rem;/,
+      );
+    });
+  });
+
+  describe('U36: the box of the amount field', () => {
+    const utilities = () => atRule('@layer utilities');
+
+    it('is in the layer of DaisyUI, so that `input` and `label` do not redraw it', () => {
+      expect(utilities()).toContain(':where(.fmc-amount)');
+      expect(utilities()).toContain(':where(.fmc-amount > .fmc-amount-suffix)');
+      expect(rule(':where(.fmc-amount)')?.body).toContain('width: 100%');
+      expect(rule(':where(.fmc-amount)')?.body).toContain('var(--brand-field-border)');
+    });
+
+    it('draws focus, error, read-only and disabled on the box', () => {
+      expect(rule(':where(.fmc-amount:focus-within)')?.body).toContain('var(--brand-field-ring)');
+      const wrong = rule(":where(.fmc-amount:has(> .fmc-amount-input[aria-invalid='true']))");
+      expect(wrong?.body).toContain('border-width: 2px');
+      expect(wrong?.body).toContain('var(--brand-field-error)');
+      expect(
+        rule(':where(.fmc-amount:has(> .fmc-amount-input:read-only:not(:disabled)))')?.body,
+      ).toContain('border-style: dashed');
+      expect(rule(':where(.fmc-amount:has(> .fmc-amount-input:disabled))')?.body).toContain(
+        'var(--brand-field-disabled-bg)',
+      );
+    });
   });
 
   describe('U38: a checkbox beside fields', () => {
@@ -156,7 +212,7 @@ describe('form.css', () => {
     expect(css).not.toMatch(/\b(rgb|hsl)a?\(/);
     for (const r of rules) expect(r.selector, r.selector).toMatch(/^:where\(/);
     for (const match of css.replace(/@import[^;]*;/g, '').matchAll(/\.([a-z][\w-]*)/g)) {
-      expect(match[1], match[1]).toMatch(/^(fmc-|bi$)/);
+      expect(match[1], match[1]).toMatch(/^(fmc-|bi$|btn$)/);
     }
   });
 });

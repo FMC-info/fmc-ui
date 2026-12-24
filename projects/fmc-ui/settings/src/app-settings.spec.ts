@@ -171,6 +171,12 @@ describe('FmcAppSettings', () => {
     expect(cancelButton().disabled).toBe(true);
   });
 
+  it('has Cancel and then Save, the main action last, in the bar of the buttons', async () => {
+    await load();
+    const bar = el.querySelector('form .fmc-form-actions')!;
+    expect([...bar.querySelectorAll('button')]).toEqual([cancelButton(), saveButton()]);
+  });
+
   it('shows a success toast after saving', async () => {
     const toast = TestBed.inject(FmcToastService);
     await load();

@@ -3,9 +3,7 @@
  * form.css:
  *   @import '@fmc/ui/styles/meta-form.css';
  *
- * - I campi sono quelli di @fmc/ui/form (form.css) e le sezioni sono `fmc-field-group`: qui solo
- *   la nota di sezione, il contenuto proprio di una sezione, il messaggio generale, l'attesa e le
- *   azioni.
+ * - Fields from form.css; here only note, extra, error and loading. Action bar: buttons.css (S05).
  * - The grid of twelve columns (`fmc-meta-grid`, `fmc-meta-cell`) is in form.css, with the rules
  *   of the public `fmc-grid` and `fmc-col`: each field takes `--fmc-span` columns (`span` of
  *   `FmcFormCell`, or the default of the field), and a grid narrower than 40rem has one column.
@@ -126,27 +124,12 @@
   :where(.fmc-meta-own-password) {
     margin-top: 1.25rem;
   }
-
-  :where(.fmc-meta-actions) {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 0.625rem;
-    margin-top: 1.5rem;
-  }
 }
 
-/* Sul telefono (puntatore «coarse») i pulsanti di invio salgono a 44 px di altezza (X03): si cambia
-   la variabile che DaisyUI legge per la misura, senza !important */
+/* The size of a button is the variable DaisyUI reads for it, with no !important (S05, X03) */
 @layer utilities {
   /* The buttons of the rows are targets of 44 px with every pointer */
   :where(.fmc-meta-row-remove, .fmc-meta-row-add) {
     --size: 2.75rem;
-  }
-
-  @media (pointer: coarse) {
-    :where(.fmc-meta-actions > .btn) {
-      --size: 2.75rem;
-    }
   }
 }

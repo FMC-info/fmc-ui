@@ -108,6 +108,13 @@ describe('FmcMfaBackupCodes', () => {
     vi.unstubAllGlobals();
   });
 
+  it('says the outcome above the bar of the buttons, which stays last', async () => {
+    const fixture = await create();
+    const bar = el(fixture).querySelector('section > .fmc-form-actions')!;
+    expect(bar.nextElementSibling).toBeNull();
+    expect(bar.previousElementSibling!.getAttribute('role')).toBe('status');
+  });
+
   it('downloads the codes as a .txt file, one per line', async () => {
     // jsdom non ha createObjectURL: si mettono due finte e alla fine si rimettono le originali
     const original = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
