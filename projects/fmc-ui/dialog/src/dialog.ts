@@ -40,8 +40,7 @@ const FOCUSABLE =
  * - `inline`: la finestra si disegna aperta dentro la pagina, senza `showModal()` (catalogo
  *   statico, dove non gira JavaScript).
  *
- * Il contenuto si mostra solo a finestra aperta; i pulsanti in fondo vanno in un elemento con
- * l'attributo `fmcDialogActions`. `--fmc-dialog-body-padding` toglie i margini del corpo.
+ * `fmcDialogActions` is the button bar of buttons.css; `--fmc-dialog-body-padding` pads the body (U05).
  */
 @Component({
   selector: 'fmc-dialog',
@@ -71,13 +70,6 @@ const FOCUSABLE =
     .fmc-dialog .fmc-dialog-body {
       padding: var(--fmc-dialog-body-padding, 16px 20px 20px);
     }
-    .fmc-dialog [fmcDialogActions] {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-      gap: 8px;
-      margin-top: 20px;
-    }
     .fmc-dialog.fmc-dialog-inline {
       position: absolute;
     }
@@ -94,6 +86,13 @@ const FOCUSABLE =
     .fmc-dialog.fmc-dialog-start .fmc-dialog-body {
       flex: 1;
       overflow-y: auto;
+    }
+    /* In a panel the body scrolls: nothing shows under the bar */
+    .fmc-dialog.fmc-dialog-start .fmc-dialog-body:has([fmcDialogActions], .fmc-form-actions) {
+      padding-bottom: 0;
+    }
+    .fmc-dialog.fmc-dialog-start :is([fmcDialogActions], .fmc-form-actions) {
+      margin-bottom: 0;
     }
   `,
   template: `

@@ -16,6 +16,8 @@ class NoChart {
   }
 }
 const providers = [{ provide: FMC_CHART_LOADER, useValue: () => Promise.resolve(NoChart) }];
+// A render of the whole catalog: 1 s alone, up to 8 s while the full suite loads the CPU
+const HEAVY_MS = 20_000;
 
 // Il catalogo deve mostrare ogni tipo di campo in ogni stato (S11): se un componente nuovo o uno
 // stato manca, chi guarda design/preview/ non lo vede.
@@ -54,41 +56,49 @@ describe('@fmc/ui/catalog', () => {
     }
   });
 
-  it('shows each field type in the six states', async () => {
-    const page = await render();
-    // Solo la sezione dei sei stati: i casi nuovi hanno la loro sezione e il loro test
-    const host = page.querySelector('[aria-labelledby="fmc-catalog-fields"]')!;
-    expect(page.querySelector('fmc-form-dialog fmc-text-field')).not.toBeNull();
-    const counts: Record<string, number> = {
-      'fmc-text-field': 3 * 6, // testo, email, telefono
-      'fmc-password-field': 6,
-      'fmc-number-field': 6,
-      'fmc-amount-field': 6,
-      'fmc-textarea-field': 6,
-      'fmc-date-field': 2 * 6,
-      'fmc-time-field': 6,
-      'fmc-select-field': 6,
-      'fmc-checkbox-field': 6,
-      'fmc-checkbox-group-field': 6,
-      'fmc-file-field': 2 * 6,
-    };
-    for (const [selector, count] of Object.entries(counts)) {
-      expect(host.querySelectorAll(selector).length, selector).toBe(count);
-    }
-  });
+  it(
+    'shows each field type in the six states',
+    async () => {
+      const page = await render();
+      // Solo la sezione dei sei stati: i casi nuovi hanno la loro sezione e il loro test
+      const host = page.querySelector('[aria-labelledby="fmc-catalog-fields"]')!;
+      expect(page.querySelector('fmc-form-dialog fmc-text-field')).not.toBeNull();
+      const counts: Record<string, number> = {
+        'fmc-text-field': 3 * 6, // testo, email, telefono
+        'fmc-password-field': 6,
+        'fmc-number-field': 6,
+        'fmc-amount-field': 6,
+        'fmc-textarea-field': 6,
+        'fmc-date-field': 2 * 6,
+        'fmc-time-field': 6,
+        'fmc-select-field': 6,
+        'fmc-checkbox-field': 6,
+        'fmc-checkbox-group-field': 6,
+        'fmc-file-field': 2 * 6,
+      };
+      for (const [selector, count] of Object.entries(counts)) {
+        expect(host.querySelectorAll(selector).length, selector).toBe(count);
+      }
+    },
+    HEAVY_MS,
+  );
 
-  it('renders the states for real: error, disabled and read-only controls', async () => {
-    const host = await render();
-    const text = [...host.querySelectorAll<HTMLInputElement>('fmc-text-field input')];
-    const seen = {
-      error: text.some((i) => i.getAttribute('aria-invalid') === 'true'),
-      disabled: text.some((i) => i.disabled),
-      readOnly: text.some((i) => i.readOnly),
-      value: text.some((i) => i.value === 'Mario Rossi'),
-    };
-    expect(seen).toEqual({ error: true, disabled: true, readOnly: true, value: true });
-    expect(host.textContent).toContain('Field error message.');
-  });
+  it(
+    'renders the states for real: error, disabled and read-only controls',
+    async () => {
+      const host = await render();
+      const text = [...host.querySelectorAll<HTMLInputElement>('fmc-text-field input')];
+      const seen = {
+        error: text.some((i) => i.getAttribute('aria-invalid') === 'true'),
+        disabled: text.some((i) => i.disabled),
+        readOnly: text.some((i) => i.readOnly),
+        value: text.some((i) => i.value === 'Mario Rossi'),
+      };
+      expect(seen).toEqual({ error: true, disabled: true, readOnly: true, value: true });
+      expect(host.textContent).toContain('Field error message.');
+    },
+    HEAVY_MS,
+  );
 
   it('shows the new field cases: tooltip, errors of the field, select, date modes, go to page', async () => {
     const page = await render();
@@ -343,6 +353,7 @@ describe('@fmc/ui/catalog', () => {
     expect(grids[0].querySelector('.fmc-col-check fmc-checkbox-field')).not.toBeNull();
     for (const row of [grids[1], grids[2]]) {
       expect(row.querySelector('.fmc-col-amount fmc-amount-field')).not.toBeNull();
+      expect(row.querySelector('.fmc-col.fmc-col-action > button[aria-label]')).not.toBeNull();
     }
     const frames = grids[3].querySelectorAll('.fmc-field-invalid');
     expect(frames).toHaveLength(6);

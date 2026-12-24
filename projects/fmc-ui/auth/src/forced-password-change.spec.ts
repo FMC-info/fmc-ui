@@ -96,7 +96,7 @@ describe('FmcForcedPasswordChange', () => {
   const alertBox = (): HTMLElement | null => host.querySelector<HTMLElement>('[role="alert"]');
   const submitButton = (): HTMLButtonElement =>
     host.querySelector<HTMLButtonElement>('button[type="submit"]')!;
-  const signOutButton = (): HTMLButtonElement => actionButtons()[1];
+  const signOutButton = (): HTMLButtonElement => actionButtons()[0];
   const actionButtons = (): HTMLButtonElement[] =>
     Array.from(host.querySelectorAll<HTMLButtonElement>('button')).filter(
       (b) => !b.hasAttribute('aria-controls'),
@@ -188,15 +188,16 @@ describe('FmcForcedPasswordChange', () => {
       expect(stateOf(2)).toBe('«ruleUnmet»');
     });
 
-    it('has two buttons, the submit and «Sign out», each with an explicit type', () => {
+    it('has two buttons in the bar, «Sign out» and the submit last, each with an explicit type', () => {
       const buttons = actionButtons();
-      expect(buttons.map((b) => b.textContent!.trim())).toEqual(['«changeSubmit»', '«signOut»']);
-      expect(buttons[0].getAttribute('type')).toBe('submit');
-      expect(buttons[1].getAttribute('type')).toBe('button');
+      expect(buttons.map((b) => b.textContent!.trim())).toEqual(['«signOut»', '«changeSubmit»']);
+      expect(buttons[0].getAttribute('type')).toBe('button');
+      expect(buttons[1].getAttribute('type')).toBe('submit');
       for (const button of host.querySelectorAll('button')) {
         expect(button.getAttribute('type')).toBeTruthy();
       }
-      expect(buttons[0].closest('form')).not.toBeNull();
+      expect(buttons[1].closest('form')).not.toBeNull();
+      expect(buttons.every((b) => !!b.closest('.fmc-form-actions'))).toBe(true);
     });
 
     it('keeps the submit button enabled while the fields are empty', () => {

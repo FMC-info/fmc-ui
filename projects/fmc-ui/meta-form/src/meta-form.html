@@ -434,8 +434,13 @@
       </div>
     }
 
+    <!-- U40: who and when, at the end of an edit; the bar of the buttons stays last -->
+    @if (stamped(); as record) {
+      <fmc-record-stamp [record]="record" />
+    }
+
     @if (!hideActions()) {
-      <div class="fmc-meta-actions">
+      <div class="fmc-form-actions fmc-meta-actions">
         <button
           type="button"
           class="btn btn-outline btn-sm fmc-meta-cancel"
@@ -463,11 +468,6 @@
 
     <!-- Outside what is inert, or it would not be announced -->
     <p class="sr-only fmc-meta-saving" role="status">{{ saving() ? savingText : '' }}</p>
-
-    <!-- U40: who and when, at the end of an edit -->
-    @if (stamped(); as record) {
-      <fmc-record-stamp [record]="record" />
-    }
   </form>
 } @else if (loadFailed()) {
   <div class="alert alert-error alert-soft fmc-meta-error" role="alert">

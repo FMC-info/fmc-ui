@@ -25,6 +25,7 @@ import { FmcFieldTip } from './field-tip';
         class="fmc-field-label"
         [class.fmc-field-label-hidden]="labelHidden()"
         [attr.for]="fieldId()"
+        [attr.id]="labelId()"
       >
         @if (labelTemplate(); as custom) {
           <ng-container [ngTemplateOutlet]="custom" />
@@ -70,6 +71,8 @@ import { FmcFieldTip } from './field-tip';
 export class FmcFieldFrame {
   readonly fieldId = input.required<string>();
   readonly label = input.required<string>();
+  /** Id of the label, for a control named with `aria-labelledby`; without it the label has none. */
+  readonly labelId = input<string | null>(null);
   /** Etichetta con markup (es. un link), al posto del testo di `label`. */
   readonly labelTemplate = input<TemplateRef<unknown> | null>(null);
   readonly required = input(false, { transform: booleanAttribute });

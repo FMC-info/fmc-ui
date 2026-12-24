@@ -60,12 +60,6 @@ interface View {
       font-size: 0.875rem;
       color: var(--brand-text-muted);
     }
-    /* X03: buttons grow to 44 px on touch screens */
-    @media (pointer: coarse) {
-      .fmc-password-actions .btn {
-        --size: 2.75rem;
-      }
-    }
   `,
   template: `
     <fmc-dialog
@@ -90,6 +84,15 @@ interface View {
         <div fmcDialogActions class="fmc-password-actions">
           <button
             type="button"
+            class="btn btn-outline btn-sm"
+            [fmcTip]="t.closeTip"
+            fmcTipPlacement="below"
+            (click)="requestClose()"
+          >
+            {{ t.close }}
+          </button>
+          <button
+            type="button"
             class="btn btn-primary btn-sm"
             fmcDialogInitialFocus
             [fmcTip]="t.copyTip"
@@ -98,15 +101,6 @@ interface View {
           >
             <i class="bi bi-clipboard" aria-hidden="true"></i>
             {{ t.copy }}
-          </button>
-          <button
-            type="button"
-            class="btn btn-outline btn-sm"
-            [fmcTip]="t.closeTip"
-            fmcTipPlacement="below"
-            (click)="requestClose()"
-          >
-            {{ t.close }}
           </button>
         </div>
       }

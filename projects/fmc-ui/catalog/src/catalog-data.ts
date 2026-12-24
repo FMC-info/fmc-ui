@@ -714,6 +714,7 @@ export const CRUD_DEFAULT_FILTER: FmcCrudConfig<CatalogRow> = {
     { key: 'status', label: 'Status', type: 'select', options: STATUS_CHOICES },
   ],
   defaultFilters: { status: 'active' },
+  collapsibleFilters: true,
   canCreate: false,
   canDelete: false,
   table: { rowName },
@@ -794,7 +795,7 @@ export const CATALOG_AUTH_API: Pick<FmcAuthApi, 'config' | 'setPassword'> = {
 
 const LOGS_PATH = 'catalog/logs/';
 
-export const LOGS_CONFIG: FmcLogsConfig = { path: LOGS_PATH };
+export const LOGS_CONFIG: FmcLogsConfig = { path: LOGS_PATH, filterGrid: true };
 
 const LOG_CHOICES: FmcLogChoices = {
   domains: [{ value: 'REG', label: 'Registry' }],

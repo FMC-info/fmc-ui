@@ -5,7 +5,7 @@ import { must, mustAll } from './helpers';
 // Log data is marked: the backend already wrote it; the changes table titles come from tokens.
 
 const FULL: FmcLogDetailData = {
-  action: '‹Update›',
+  action: 'update',
   info: '‹Changed the address›',
   changes: [
     { field: 'street', label: '‹Street›', old: '‹Via Roma›', new: '‹Via Rosa›' },
@@ -45,8 +45,11 @@ const logDetail: Scenario = {
     fixture.componentRef.setInput('message', null);
     await ctx.check('changes only');
 
-    fixture.componentRef.setInput('detail', { action: '‹Login›' });
-    await ctx.check('action only');
+    fixture.componentRef.setInput('detail', { action: 'create' });
+    await ctx.check('a creation, action only');
+
+    fixture.componentRef.setInput('detail', { action: 'delete' });
+    await ctx.check('a deletion, action only');
 
     fixture.componentRef.setInput('detail', {});
     await ctx.check('nothing to show');

@@ -59,6 +59,16 @@ export interface FmcLogsConfig {
   filters?: readonly FmcCrudFilter[];
   /** What the filters open with; the input `initialFilters` wins over it. */
   initialFilters?: Readonly<Record<string, string>>;
+  /**
+   * Default `false`: the filters closed behind a button (`collapsibleFilters` of the CRUD page).
+   * `initialFilters` of this configuration open it too, not only those of the address.
+   */
+  collapsibleFilters?: boolean;
+  /**
+   * Default `false`: the filters on two rows of a twelve column grid, the user first; the code has
+   * a field only when the address sets it (the free search finds codes too).
+   */
+  filterGrid?: boolean;
   /** Rows per page at the start (default of the CRUD page: 50). */
   pageSize?: number;
 }

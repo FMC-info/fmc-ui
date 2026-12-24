@@ -1,0 +1,65 @@
+/* Buttons and form bar (U09, S05), with tooltip.css: utilities as `btn` of DaisyUI, at zero specificity
+   and with the tokens of the site only, so a utility or a `@utility` of the project wins. */
+
+@layer utilities {
+  /* A box at rest (U09): this layer wins over `btn-ghost`, loses to hover, focus and disabled */
+  @layer daisyui.l1.l2 {
+    :where(.btn-ghost, .btn-outline) {
+      --btn-bg: color-mix(in srgb, var(--brand-text, currentColor) 6%, transparent);
+    }
+
+    :where(.btn-ghost) {
+      --btn-border: var(--brand-border, GrayText);
+    }
+  }
+
+  /* The bar, in DOM and Tab order: delete first and left, then cancel, the others, save last */
+  :where(.fmc-form-actions, [fmcDialogActions]) {
+    position: sticky;
+    bottom: var(--fmc-actions-bottom, 0px);
+    z-index: 10;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+    padding-block: 0.75rem;
+    background: var(--fmc-actions-bg, var(--brand-bg, Canvas));
+    border-top: 1px solid var(--brand-border, GrayText);
+  }
+
+  /* In a window the bar has the colour of the box it covers */
+  :where(.fmc-dialog-box) {
+    --fmc-actions-bg: var(--color-base-100);
+  }
+
+  /* In a window the bar takes its padding out of the one of the body, under it */
+  :where([fmcDialogActions], .fmc-dialog-box .fmc-form-actions) {
+    margin-bottom: -0.75rem;
+  }
+
+  :where(.fmc-action-delete) {
+    margin-inline-end: auto;
+  }
+
+  /* One size for every button of the bar, whatever class of size it has */
+  :where(.fmc-form-actions .btn, [fmcDialogActions] .btn) {
+    --size: calc(var(--size-field, 0.25rem) * 8);
+    --fontsize: 0.75rem;
+    --btn-p: 0.75rem;
+    max-width: 100%;
+  }
+
+  /* X03: 44 px targets on touch screens */
+  @media (pointer: coarse) {
+    :where(.fmc-form-actions .btn, [fmcDialogActions] .btn) {
+      --size: 2.75rem;
+    }
+  }
+
+  /* A field that takes the focus is not scrolled under the bar (WCAG 2.4.11) */
+  :where(:root:has(.fmc-form-actions), .fmc-dialog-box:has(.fmc-form-actions, [fmcDialogActions])) {
+    scroll-padding-bottom: 5rem;
+  }
+}

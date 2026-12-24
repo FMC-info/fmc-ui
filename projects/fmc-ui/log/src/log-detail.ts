@@ -66,6 +66,16 @@ function shownData(detail: FmcLogDetailData): [string, unknown][] {
   return Object.entries(detail.data ?? {}).filter(([key]) => !AUTOMATIC_FIELD.test(key));
 }
 
+// The actions on a record, as fmc-django groups them for its sentences; a Map, not an object
+const RECORD_ACTIONS = new Map<string, 'actionCreated' | 'actionUpdated' | 'actionDeleted'>([
+  ['create', 'actionCreated'],
+  ['update', 'actionUpdated'],
+  ['m2m_add', 'actionUpdated'],
+  ['m2m_remove', 'actionUpdated'],
+  ['m2m_clear', 'actionUpdated'],
+  ['delete', 'actionDeleted'],
+]);
+
 /** A value ready to be written: a text, a list or the keys of an object. */
 interface Value {
   text?: string;
@@ -84,8 +94,9 @@ export function hasFmcLogDetail(detail: FmcLogDetailData | null | undefined): bo
 let nextId = 0;
 
 /**
- * Dettaglio di una riga del log di audit (fmc-django): azione, descrizione, motivi di un rifiuto,
- * tabella delle modifiche (prima e dopo) e copia dei dati. Solo presentazione: la pagina della
+ * Dettaglio di una riga del log di audit (fmc-django): frase della riga, azione (creato, modificato,
+ * eliminato; mai il testo grezzo di `action` e `info`), motivi di un rifiuto, tabella delle
+ * modifiche (prima e dopo) e copia dei dati. Solo presentazione: la pagina della
  * lista è `fmc-logs-page`. I valori arrivano già oscurati dal backend (`[REDACTED]`): qui non si
  * oscura niente; si tolgono solo i campi automatici (L31), che le righe vecchie hanno ancora.
  */
@@ -98,16 +109,11 @@ let nextId = 0;
       @if (message()) {
         <p class="fmc-log-message">{{ message() }}</p>
       }
-      @if (detail().action || detail().info) {
+      @if (actionLabel()) {
         <div class="fmc-log-head">
-          @if (detail().action) {
-            <span class="badge badge-soft fmc-log-action" [class]="badgeClass()">{{
-              detail().action
-            }}</span>
-          }
-          @if (detail().info) {
-            <span class="fmc-log-info">{{ detail().info }}</span>
-          }
+          <span class="badge badge-soft fmc-log-action" [class]="badgeClass()">{{
+            actionLabel()
+          }}</span>
         </div>
       }
 
@@ -241,6 +247,10 @@ export class FmcLogDetail {
   readonly newLabel = input(this.texts.after);
 
   protected readonly badgeClass = computed(() => logBadgeClass(this.severity() || this.type()));
+  protected readonly actionLabel = computed(() => {
+    const key = RECORD_ACTIONS.get(this.detail().action ?? '');
+    return key ? this.texts[key] : '';
+  });
   protected readonly changes = computed(() =>
     shownChanges(this.detail()).map((change) => ({
       label: change.label || change.field,

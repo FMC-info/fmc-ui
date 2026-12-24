@@ -61,8 +61,9 @@ describe('meta-form.css', () => {
     for (const token of tokens) expect(token, token).toMatch(/^--(brand-|fmc-span)/);
   });
 
-  it('raises the buttons to 44 px for a coarse pointer, with the variable DaisyUI reads', () => {
-    expect(css).toMatch(/@media \(pointer: coarse\)/);
-    expect(rule('.fmc-meta-actions > .btn')?.body).toBe('--size: 2.75rem;');
+  it('leaves the bar of the buttons to buttons.css, with the rows at 44 px', () => {
+    expect(rule('.fmc-meta-actions')).toBeUndefined();
+    // With the variable DaisyUI reads for the size
+    expect(rule('.fmc-meta-row-remove')?.body).toBe('--size: 2.75rem;');
   });
 });

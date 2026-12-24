@@ -27,12 +27,7 @@ function decimalsOf(value: number): number {
   return Math.max(0, fraction - Number(exponent));
 }
 
-/**
- * An amount (U36): a text field with the decimal keypad, right-aligned. The value is a number, or
- * null while the text is not one (`fmcParseAmount`), with an error of its own; the decimal string
- * of DRF can be written in too. The text is left alone while typing and written in full on leaving
- * («1.234,50»). Decimals beyond `decimals` are an error, never rounded away.
- */
+/** An amount (U36), never rounded; empty and unreadable are both null, told apart by `unreadable`. */
 @Component({
   selector: 'fmc-amount-field',
   imports: [FmcFieldFrame],
@@ -45,6 +40,7 @@ function decimalsOf(value: number): number {
     <fmc-field-frame
       [fieldId]="fieldId()"
       [label]="label()"
+      [labelId]="labelId()"
       [labelHidden]="labelHidden()"
       [required]="required()"
       [help]="helpBelow()"
@@ -55,11 +51,7 @@ function decimalsOf(value: number): number {
       [tipId]="tipId()"
       [tipLabel]="tipLabel()"
     >
-      <div
-        class="fmc-amount"
-        [class.fmc-amount-suffixed]="unit()"
-        [style.--fmc-suffix-length]="unit()?.length"
-      >
+      <label class="input fmc-amount" [class.fmc-amount-suffixed]="unit()">
         <input
           #control
           type="text"
@@ -74,23 +66,19 @@ function decimalsOf(value: number): number {
           [required]="required()"
           [attr.aria-required]="required() || null"
           [attr.aria-invalid]="fieldError() ? true : null"
-          [attr.aria-describedby]="descriptions()"
+          [attr.aria-labelledby]="labelledBy()"
+          [attr.aria-describedby]="describedBy()"
           (input)="commit($any($event.target).value)"
           (change)="rewrite()"
           (blur)="rewrite(); leave()"
         />
         @if (unit(); as text) {
-          <span class="fmc-amount-suffix" [id]="unitId()">{{ text }}</span>
+          <span class="label fmc-amount-suffix" [id]="unitId()">{{ text }}</span>
         }
-        @if (name(); as fieldName) {
-          <input
-            type="hidden"
-            [name]="fieldName"
-            [value]="value() ?? ''"
-            [disabled]="isDisabled()"
-          />
-        }
-      </div>
+      </label>
+      @if (name(); as fieldName) {
+        <input type="hidden" [name]="fieldName" [value]="value() ?? ''" [disabled]="isDisabled()" />
+      }
     </fmc-field-frame>
   `,
 })
@@ -107,15 +95,18 @@ export class FmcAmountField extends FmcFieldBase<number> implements Validator, O
   );
   protected readonly unit = computed(() => this.suffix()?.trim() || null);
   protected readonly unitId = computed(() => `${this.fieldId()}-suffix`);
-  protected readonly descriptions = computed(
-    () => [this.unit() && this.unitId(), this.describedBy()].filter(Boolean).join(' ') || null,
+  // Label then unit as the name of the input: not every screen reader joins two `label`s (U36)
+  protected readonly labelledBy = computed(
+    () => this.unit() && `${this.labelId()} ${this.unitId()}`,
   );
+  /** The form is being told of the text: what it writes back must not erase it. */
+  private telling = false;
 
   ngOnChanges(changes: SimpleChanges): void {
     const decimals = changes['decimals'];
     if (decimals && !decimals.firstChange) {
       if (this.value() != null) this.showText(this.write(this.value()));
-      else this.commit(this.typed());
+      else this.commit(this.typed(), false);
     }
     if (decimals || changes['min'] || changes['max']) this.revalidate();
   }
@@ -123,6 +114,9 @@ export class FmcAmountField extends FmcFieldBase<number> implements Validator, O
   override writeValue(value: number | string | null): void {
     const number = asNumber(value);
     const read = this.read();
+    // The null of a text with no value, written back by a form that was just told, leaves it there
+    const unread = read.kind !== 'valid' && this.value() === null;
+    if (this.telling && unread && (value === null || value === '')) return;
     // A form that writes back what is being typed does not rewrite it under the fingers
     if (number !== null && read.kind === 'valid' && read.value === number) {
       this.value.set(number);
@@ -133,7 +127,10 @@ export class FmcAmountField extends FmcFieldBase<number> implements Validator, O
   }
 
   validate(control: AbstractControl): ValidationErrors | null {
-    return this.textError() ?? this.limitError(control.value);
+    const text = this.textError();
+    if (!text) return this.limitError(control.value);
+    // Written but with no value: a number of the form with too many decimals keeps its value
+    return asNumber(control.value) === null ? { ...text, unreadable: true } : text;
   }
 
   protected override writeControl(element: HTMLElement): void {
@@ -155,14 +152,38 @@ export class FmcAmountField extends FmcFieldBase<number> implements Validator, O
     return this.write(value);
   }
 
-  /** The text is now this: the form hears of a new value, or of a new reason to have none. */
-  protected commit(text: string): void {
+  /** From empty to unreadable and back the value stays null, yet the form is told: dirty (U29). */
+  protected commit(text: string, byUser = true): void {
     const before = this.read().kind;
     this.typed.set(text);
     const now = this.read();
     const value = now.kind === 'valid' ? now.value : null;
-    if (value !== this.value()) this.updateValue(value);
+    const emptied = (before === 'empty') !== (now.kind === 'empty');
+    if (value !== this.value() || (byUser && emptied)) this.tell(() => this.updateValue(value));
     else if (now.kind !== before) this.revalidate();
+  }
+
+  // It emits `valueChanges` too: what a form writes back then must not erase the text
+  protected override revalidate(): void {
+    this.tell(() => super.revalidate());
+  }
+
+  // Touched first: with `updateOn: 'blur'` the typed value is in the control before revalidating
+  protected override leave(): void {
+    this.tell(() => {
+      this.onTouched();
+      this.revalidate();
+    });
+  }
+
+  private tell(action: () => void): void {
+    const before = this.telling;
+    this.telling = true;
+    try {
+      action();
+    } finally {
+      this.telling = before;
+    }
   }
 
   /** A good text is written in full; a wrong one stays, to be corrected. */

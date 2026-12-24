@@ -102,6 +102,16 @@ export function fmcIsRangeFilter(filter: Pick<FmcCrudFilter, 'type' | 'keyTo'>):
   return (filter.type === 'date-range' || filter.type === 'datetime-range') && !!filter.keyTo;
 }
 
+/** How many filters of the bar have a value; a range counts once. */
+export function fmcActiveFilters(
+  filters: readonly Pick<FmcCrudFilter, 'key' | 'keyTo' | 'type'>[],
+  values: Readonly<Record<string, string>>,
+): number {
+  return filters.filter(
+    (filter) => !!values[filter.key] || (fmcIsRangeFilter(filter) && !!values[filter.keyTo!]),
+  ).length;
+}
+
 /** The values of the range filters as their fields take them, by `key`; null with no end. */
 export function fmcRangeValues(
   filters: readonly FmcCrudFilter[],

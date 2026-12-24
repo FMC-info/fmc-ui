@@ -120,11 +120,6 @@ function toValues(data: FmcAppSettingsData): FormValues {
       font-size: 1.125rem;
       font-weight: 600;
     }
-    .fmc-settings-actions {
-      display: flex;
-      gap: 0.5rem;
-      margin-top: 1.5rem;
-    }
   `,
   template: `
     @if (loading()) {
@@ -234,7 +229,16 @@ function toValues(data: FmcAppSettingsData): FormValues {
             />
           </section>
 
-          <div class="fmc-settings-actions">
+          <div class="fmc-form-actions fmc-settings-actions">
+            <button
+              type="button"
+              class="btn btn-outline btn-sm"
+              [disabled]="!dirty() || saving()"
+              [fmcTip]="t().cancelTip"
+              (click)="cancel()"
+            >
+              {{ t().cancel }}
+            </button>
             <button
               type="submit"
               class="btn btn-primary btn-sm"
@@ -246,15 +250,6 @@ function toValues(data: FmcAppSettingsData): FormValues {
                 <span class="sr-only">{{ t().saving }}</span>
               }
               <span [attr.aria-hidden]="saving() || null">{{ t().save }}</span>
-            </button>
-            <button
-              type="button"
-              class="btn btn-outline btn-sm"
-              [disabled]="!dirty() || saving()"
-              [fmcTip]="t().cancelTip"
-              (click)="cancel()"
-            >
-              {{ t().cancel }}
             </button>
           </div>
         </div>

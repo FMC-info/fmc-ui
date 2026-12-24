@@ -43,6 +43,10 @@ export interface FmcCrudFilter {
   emptyLabel?: string;
   /** `date-range` e `datetime-range`: il parametro dell'estremo finale (`date_to`). */
   keyTo?: string;
+  /** Columns out of twelve on the wide grid; with one filter giving it, the bar is a grid. */
+  span?: number;
+  /** Empty columns left before the filter, on the wide grid only; it also turns the grid on. */
+  offset?: number;
 }
 
 /** La finestra di conferma di un'azione di riga. `{name}` nel messaggio è il nome del record. */
@@ -106,6 +110,12 @@ export interface FmcCrudConfig<T extends object = object> {
   newTip?: string;
   columns: readonly FmcColumn<T>[];
   filters?: readonly FmcCrudFilter[];
+  /**
+   * Default `false`: the filter bar is closed behind a button with the number of filters set,
+   * «Reset» beside it; it opens by itself when `initialFilters` has a filter.
+   * Any `initialFilters`, also one the project writes rather than reads from the address.
+   */
+  collapsibleFilters?: boolean;
 
   /** Default `true`. */
   canCreate?: boolean;

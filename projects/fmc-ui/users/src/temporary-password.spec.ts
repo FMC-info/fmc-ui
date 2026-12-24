@@ -188,6 +188,11 @@ describe('FmcTemporaryPassword', () => {
       for (const button of buttons()) expect(button.getAttribute('type')).toBeTruthy();
     });
 
+    it('has «Close» and then «Copy», the main action last, in the bar of the buttons', () => {
+      const bar = dialog().querySelector('[fmcDialogActions]')!;
+      expect([...bar.querySelectorAll('button')]).toEqual([closeButton(), copyButton()]);
+    });
+
     it('puts the focus on «Copy»', () => {
       expect(document.activeElement).toBe(copyButton());
     });

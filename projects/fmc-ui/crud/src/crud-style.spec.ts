@@ -26,6 +26,28 @@ describe('crud.css', () => {
     );
   });
 
+  it('hides a closed filter bar, whatever display the bar has', () => {
+    const closed = css.indexOf(':where(.fmc-crud-filters[hidden])');
+    expect(rule(':where(.fmc-crud-filters[hidden])')?.body).toBe('display: none;');
+    // Same specificity: the rule must come after the ones that give a display
+    expect(closed).toBeGreaterThan(css.indexOf(':where(.fmc-crud-filters-grid)'));
+  });
+
+  it('gives the widths of the filters only to a wide grid, one column on a phone', () => {
+    const grid = rule(':where(.fmc-crud-filters-grid)')?.body;
+    expect(grid).toContain('grid-template-columns: repeat(12, minmax(0, 1fr))');
+    expect(grid).toContain('container: fmc-crud-filters / inline-size');
+    expect(rule(':where(.fmc-crud-filters-grid > *)')?.body).toContain('grid-column: 1 / -1');
+    expect(rule(':where(.fmc-crud-filters-grid > *)')?.body).toContain('max-width: none');
+    expect(rule(':where(.fmc-crud-filters-grid > .fmc-crud-filter-gap)')?.body).toBe(
+      'display: none;',
+    );
+    const wide = css.slice(css.indexOf('@container fmc-crud-filters (width >= 56rem)'));
+    expect(wide).toContain('grid-column: span var(--fmc-span, 3)');
+    const before = css.slice(0, css.indexOf('@container fmc-crud-filters (width >= 56rem)'));
+    expect(before).not.toContain('var(--fmc-span');
+  });
+
   it('lets the heading and the detail shrink', () => {
     expect(rule(':where(.fmc-crud)')?.body).toContain('min-width: 0');
     expect(rule(':where(.fmc-crud-heading)')?.body).toContain('min-width: 0');
@@ -38,6 +60,7 @@ describe('crud.css', () => {
     expect(touch?.selector).toContain('.fmc-crud-head .btn');
     expect(touch?.selector).toContain('.fmc-crud-reset .btn');
     expect(touch?.selector).toContain('.fmc-crud-error .btn');
+    expect(touch?.selector).toContain('.fmc-crud-filters-bar .btn');
   });
 
   describe('house rules', () => {
@@ -55,6 +78,8 @@ describe('crud.css', () => {
         '--brand-text',
         '--brand-text-muted',
         '--brand-font-heading',
+        // Not a token of the site: the columns of one filter, set by the page
+        '--fmc-span',
       ]);
       const used = new Set([...css.matchAll(/var\((--[a-z-]+)/g)].map((m) => m[1]));
       expect([...used].filter((token) => !allowed.has(token))).toEqual([]);

@@ -73,12 +73,6 @@ type Pending = { kind: 'totp' } | { kind: 'passkey'; passkey: FmcMfaPasskey };
         color: var(--brand-text-muted);
         font-size: 0.875rem;
       }
-      .fmc-mfa-confirm-actions {
-        display: flex;
-        justify-content: flex-end;
-        gap: 8px;
-        margin-top: 16px;
-      }
     `,
   ],
   template: `
@@ -233,7 +227,7 @@ type Pending = { kind: 'totp' } | { kind: 'passkey'; passkey: FmcMfaPasskey };
       (closed)="pending.set(null)"
     >
       <p>{{ t().removeMessage }}</p>
-      <div class="fmc-mfa-confirm-actions">
+      <div fmcDialogActions class="fmc-mfa-confirm-actions">
         <button
           type="button"
           class="btn btn-outline btn-sm"

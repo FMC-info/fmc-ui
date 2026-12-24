@@ -69,6 +69,7 @@ import {
 import {
   FMC_CRUD_FILTER_DEBOUNCE_MS,
   FMC_CRUD_PAGE_SIZE,
+  fmcActiveFilters,
   fmcDetailRows,
   fmcErrorDetail,
   fmcFilterChoice,
@@ -95,6 +96,8 @@ import type { FmcCrudConfig, FmcCrudFilter, FmcCrudRowAction } from './crud-type
 const OPTIONS_PAGE_SIZE = 200;
 const FORM_WIDTH = 'min(960px, 96vw)';
 const TOAST_LIFE = 4000;
+/** Columns of a filter with no `span` when the bar is a grid: four in a row. */
+const FILTER_SPAN = 3;
 
 type Pending<T extends object> =
   { kind: 'delete'; row: T } | { kind: 'action'; row: T; action: FmcCrudRowAction<T> };
@@ -123,6 +126,7 @@ let nextId = 0;
  * - **From the address** (U42): `initialFilters` opens the list already filtered, with one request;
  *   it takes the place of `defaultFilters`, «Reset» goes back to them, and it is applied again when
  *   its content changes.
+ * - **Filter bar**: optional `collapsibleFilters` and per filter `span`/`offset` (see the types).
  * - **Nuovo e modifica**: `fmc-meta-form` dentro `fmc-form-dialog` (U05): con modifiche non salvate
  *   Esc, la X e «Annulla» chiedono prima conferma. Dopo il salvataggio la finestra si chiude, l'esito
  *   si vede in testa e nel toast e l'elenco si ricarica. Con `externalForm` la finestra non c'è: la
@@ -301,6 +305,22 @@ export class FmcCrudPage<T extends object = object> {
   protected readonly embedded = computed(() => this.config().embedded === true);
   protected readonly canCreate = computed(() => this.config().canCreate !== false);
   protected readonly filters = computed(() => this.config().filters ?? []);
+  protected readonly collapsible = computed(() => this.config().collapsibleFilters === true);
+  protected readonly grid = computed(() =>
+    this.filters().some((filter) => filter.span !== undefined || filter.offset !== undefined),
+  );
+  protected readonly filtersId = `${this.uid}-filters`;
+  // Only what comes from the address opens it; what the user did stays otherwise
+  protected readonly filtersOpen = linkedSignal<Record<string, string>, boolean>({
+    source: this.initial,
+    computation: (initial, previous) => Object.keys(initial).length > 0 || !!previous?.value,
+  });
+  protected readonly activeFilters = computed(() =>
+    fmcActiveFilters(this.filters(), this.appliedFilters()),
+  );
+  protected readonly activeFiltersText = computed(() =>
+    fmcTableFormat(this.texts.activeFilters, { count: this.activeFilters() }),
+  );
   protected readonly tableOptions = computed(() =>
     fmcTableOptions(this.config(), this.texts.empty),
   );
@@ -607,11 +627,20 @@ export class FmcCrudPage<T extends object = object> {
     this.appliedFilters.set({ ...start });
     this.ranges.set(fmcRangeValues(this.filters(), start));
     // Il pulsante si spegne: il focus torna al primo filtro invece di perdersi
-    afterNextRender(
-      () =>
-        this.host.nativeElement.querySelector<HTMLElement>('.fmc-crud-filters .fmc-input')?.focus(),
-      { injector: this.injector },
-    );
+    const closed = this.collapsible() && !this.filtersOpen();
+    const target = closed ? '.fmc-crud-filters-toggle' : '.fmc-crud-filters .fmc-input';
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(target)?.focus(), {
+      injector: this.injector,
+    });
+  }
+
+  protected toggleFilters(): void {
+    this.filtersOpen.update((open) => !open);
+  }
+
+  /** The columns of a filter on the grid; no style without a grid. */
+  protected filterSpan(filter: FmcCrudFilter): number | null {
+    return this.grid() ? (filter.span ?? FILTER_SPAN) : null;
   }
 
   private loadFilterOptions(filters: readonly FmcCrudFilter[]): void {

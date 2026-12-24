@@ -12,8 +12,9 @@
  *   (autocompletamento e indirizzo) usano solo questi token, più --brand-dark per l'ombra.
  * - Bordo e sfondo sempre visibili, segnaposto di colore diverso dal testo, focus con anello,
  *   errore con bordo e testo (mai solo il colore: c'è anche l'icona), sola lettura riconoscibile.
- * - Grid of twelve columns for the fields of a card: fmc-grid, fmc-col, fmc-col-amount and
- *   fmc-col-check (at the end of the sheet).
+ * - Grid of twelve columns for the fields of a card: fmc-grid, fmc-col, fmc-col-amount,
+ *   fmc-col-check and fmc-col-action (at the end of the sheet).
+ * - In the utilities, after the grid: the amount field and the 44 px button of a row (U36, X03).
  * - The list of the select and of the search fields is a floating panel (@fmc/ui/tooltip): its
  *   sheet comes with this one.
  */
@@ -781,40 +782,6 @@
     border-radius: var(--brand-field-radius);
   }
 
-  /* Amount (U36): right-aligned with tabular digits; the suffix lies inside the field, on the
-     right. After the rules of the error, whose padding would take back the room of the suffix */
-  :where(.fmc-amount) {
-    position: relative;
-    min-width: 0;
-  }
-
-  :where(.fmc-amount > .fmc-input) {
-    text-align: end;
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* 1ch for each character of the suffix, its distance from the border and a gap */
-  :where(.fmc-amount-suffixed > .fmc-input) {
-    padding-inline-end: calc(var(--fmc-suffix-length, 1) * 1ch + 1.25rem);
-  }
-
-  :where(.fmc-amount-suffixed > .fmc-input[aria-invalid='true']) {
-    padding-inline-end: calc(var(--fmc-suffix-length, 1) * 1ch + 1.25rem - 1px);
-  }
-
-  :where(.fmc-amount-suffix) {
-    position: absolute;
-    inset-block: 0;
-    inset-inline-end: 0.75rem;
-    display: flex;
-    align-items: center;
-    font-size: 1rem;
-    color: var(--brand-field-placeholder);
-    white-space: nowrap;
-    /* A click on it goes to the input below */
-    pointer-events: none;
-  }
-
   /* Without the Popover API the panel keeps its height: the calendar is not a list to scroll */
   :where(.fmc-date-panel).fmc-floating-fallback {
     max-height: none;
@@ -1138,6 +1105,22 @@
     min-width: min(100%, 9rem);
   }
 
+  /* From 60rem on, two columns are 9rem too: an amount that asks for two takes two */
+  @container fmc-grid (width >= 60rem) {
+    :where(.fmc-col-amount) {
+      grid-column: span max(2, var(--fmc-span, 6));
+    }
+  }
+
+  /* The cell of the button of a row (delete): one column, the button in the middle */
+  :where(.fmc-col-action) {
+    display: grid;
+    grid-column: span var(--fmc-span, 1);
+    grid-auto-rows: minmax(2.75rem, auto);
+    justify-items: center;
+    align-items: center;
+  }
+
   @container fmc-grid (max-width: 40rem) {
     :where(.fmc-col, .fmc-meta-cell) {
       grid-column: 1 / -1;
@@ -1163,6 +1146,140 @@
 
     :where(.fmc-col-check .fmc-checkbox) {
       margin-top: 0;
+    }
+
+    /* The button of a row lines up with the controls too, where the fields show their labels */
+    :where(
+      :is(.fmc-grid, .fmc-meta-grid):has(.fmc-field-label:not(.fmc-field-label-hidden))
+        > .fmc-col-action
+    ) {
+      grid-template-rows: auto minmax(2.75rem, auto);
+      row-gap: 0.25rem;
+    }
+
+    :where(
+      :is(.fmc-grid, .fmc-meta-grid):has(.fmc-field-label:not(.fmc-field-label-hidden))
+        > .fmc-col-action
+    )::before {
+      content: '\a0';
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+  }
+}
+
+/* Amount (U36): a box with the input and, on the right, its unit as a label (`input` and `label` of
+   DaisyUI 5). In the utilities, the layer of DaisyUI, so that the box looks like the other fields
+   whether the project generates those two classes or not; the states are all written here */
+@layer utilities {
+  :where(.fmc-amount) {
+    box-sizing: border-box;
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    min-height: 2.75rem;
+    padding: 0;
+    font-size: 1rem;
+    color: var(--brand-field-text);
+    background: var(--brand-field-bg);
+    border: 1px solid var(--brand-field-border);
+    border-radius: var(--brand-field-radius);
+    box-shadow: none;
+    cursor: text;
+    transition:
+      border-color 0.15s,
+      box-shadow 0.15s;
+  }
+
+  /* The frame draws the border and the ring: the input inside has none */
+  :where(.fmc-amount > .fmc-amount-input) {
+    display: block;
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    min-height: calc(2.75rem - 2px);
+    padding: 0.5rem 0.75rem;
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    border-radius: inherit;
+    outline: none;
+    box-shadow: none;
+  }
+
+  :where(.fmc-amount > .fmc-amount-input)::placeholder {
+    color: var(--brand-field-placeholder);
+    opacity: 1;
+  }
+
+  /* With a unit there is less room: 0.000,00 stays whole in an fmc-col-amount */
+  :where(.fmc-amount-suffixed > .fmc-amount-input) {
+    padding-inline: 0.5rem;
+  }
+
+  :where(.fmc-amount > .fmc-amount-suffix) {
+    display: flex;
+    flex: none;
+    align-items: center;
+    height: auto;
+    margin: 0;
+    padding-inline: 0.5rem;
+    font-size: 1rem;
+    color: var(--brand-field-placeholder);
+    white-space: nowrap;
+    border-inline-start: 1px solid var(--brand-field-border);
+  }
+
+  :where(.fmc-amount:focus-within) {
+    /* Transparent, not none: with the forced colours of Windows it is the only focus mark (X03) */
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    border-color: var(--brand-field-focus);
+    box-shadow: 0 0 0 3px var(--brand-field-ring);
+  }
+
+  :where(.fmc-amount:has(> .fmc-amount-input:read-only:not(:disabled))) {
+    border-style: dashed;
+    border-color: var(--brand-field-readonly-border);
+  }
+
+  :where(.fmc-amount:has(> .fmc-amount-input:disabled)) {
+    background: var(--brand-field-disabled-bg);
+    cursor: not-allowed;
+    opacity: 0.75;
+  }
+
+  /* The box fades, not the input once more */
+  :where(.fmc-amount > .fmc-amount-input:disabled) {
+    cursor: not-allowed;
+    opacity: 1;
+  }
+
+  /* U34: 2 px border, taken from the room inside, so nothing moves */
+  :where(.fmc-amount:has(> .fmc-amount-input[aria-invalid='true'])) {
+    border-width: 2px;
+    border-color: var(--brand-field-error);
+  }
+
+  :where(.fmc-amount > .fmc-amount-input[aria-invalid='true']) {
+    min-height: calc(2.75rem - 4px);
+    padding: calc(0.5rem - 1px) calc(0.75rem - 1px);
+  }
+
+  :where(.fmc-amount-suffixed > .fmc-amount-input[aria-invalid='true']) {
+    padding-inline: calc(0.5rem - 1px);
+  }
+
+  /* X03: the button of a row is 44 px on touch screens; in components it would lose to `btn-sm` */
+  @media (pointer: coarse) {
+    :where(.fmc-col-action > .btn) {
+      --size: 2.75rem;
     }
   }
 }

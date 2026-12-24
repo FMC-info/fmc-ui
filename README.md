@@ -7,7 +7,7 @@ Libreria Angular `@fmc/ui` con le parti comuni dei progetti FMC-info (regole K03
 Dalla release, a versione fissata (K04), in `package.json`:
 
 ```
-"@fmc/ui": "https://github.com/FMC-info/fmc-ui/releases/download/v0.1.0/fmc-ui-0.1.0.tgz"
+"@fmc/ui": "https://github.com/FMC-info/fmc-ui/releases/download/v0.8.1/fmc-ui-0.8.1.tgz"
 ```
 
 L'hash lo scrive npm in `package-lock.json`. Una release pubblicata non si sostituisce mai: una correzione è una versione nuova.
@@ -115,6 +115,20 @@ Perciò il foglio `tooltip.css` serve **a ogni componente con pulsanti**. `form.
 
 I pulsanti senza `btn` (calendario, orari, paginatore, riordino, ritaglio, file) seguono gli stessi ruoli con le classi del loro foglio.
 
+**Riquadro visibile (U09).** `tooltip.css` porta con sé `buttons.css`: a riposo `btn-ghost` e `btn-outline` hanno un fondo tenue (da `--brand-text`) e `btn-ghost` anche il bordo (`--brand-border`), pure con la sola icona. Passaggio del puntatore, focus, pressione e pulsante spento restano quelli di DaisyUI (le regole stanno in `@layer utilities`, sotto-layer `daisyui.l1.l2`, a specificità zero: una utility o un `@utility` del sito vince).
+
+**Barra dei pulsanti**: `fmc-form-actions` in una pagina, `fmcDialogActions` in una finestra. È la stessa barra, in fondo, sempre in vista mentre il contenuto scorre (`position: sticky`), con un solo spazio fra i pulsanti e una sola misura (quella di `btn-sm`, 44 px sul tocco, qualunque classe di misura abbia il pulsante). L'ordine è quello del DOM, quindi anche del Tab: eliminazione per prima, a sinistra, con `fmc-action-delete`; poi a destra annulla, le altre azioni e **salva sempre ultimo**. Le pagine di accesso, recupero e reimpostazione password non la usano: il loro pulsante resta a tutta larghezza.
+
+```html
+<div class="fmc-form-actions">
+  <button type="button" class="btn btn-outline btn-error fmc-action-delete">Elimina</button>
+  <button type="button" class="btn btn-outline">Annulla</button>
+  <button type="submit" class="btn btn-primary">Salva</button>
+</div>
+```
+
+La barra resta in vista finché lo è il suo genitore: va messa come figlia diretta del form (o del contenitore alto quanto il contenuto), non in un `div` tutto suo. Variabili facoltative: `--fmc-actions-bg` (fondo, di default `--brand-bg`; nelle finestre il colore del riquadro) e `--fmc-actions-bottom` (distanza dal fondo, per un sito con qualcosa di fisso in basso).
+
 **Pannello flottante** (`fmcFloatingPanel`), per tendine, elenchi e calendari: si mette sull'elemento del pannello, creato con `@if` quando è aperto. Aprirlo e chiuderlo (Esc, clic fuori, focus) resta a chi lo usa.
 
 ```html
@@ -213,10 +227,12 @@ providers: [{ provide: FMC_FORM_TEXTS, useValue: FORM_TEXTS_IT }],
 <fmc-amount-field label="Compenso" formControlName="fee" suffix="€" [min]="0" />
 ```
 
-- **Input** propri: `decimals` (default 2), `suffix` (un'unità corta dentro il campo, `€` o `h`, fino a 4 caratteri perché `0.000,00` resti intero nella colonna `fmc-col-amount`; è letta dai lettori di schermo), `min` e `max` (errori `min` e `max`, col limite scritto come importo).
+- **Input** propri: `decimals` (default 2), `suffix` (un'unità corta, `€`, `%` o `h`, fino a 4 caratteri perché `0.000,00` resti intero nella colonna `fmc-col-amount`), `min` e `max` (errori `min` e `max`, col limite scritto come importo).
+- **Nel DOM** il campo è un `label.input.fmc-amount` (schema di DaisyUI 5) con dentro `input.fmc-input.fmc-amount-input` e, a destra, `span.label.fmc-amount-suffix` con l'unità (id `<fieldId>-suffix`), che fa parte del nome del campo («Importo €»): con un'unità l'`input` ha `aria-labelledby` sull'etichetta del campo (id `<fieldId>-label`) e sull'unità. L'aspetto è tutto di `form.css` (in `@layer utilities`), con o senza le classi `input` e `label` di DaisyUI generate: non serve nessun `@source`. Bordo, fuoco, errore, sola lettura e disabilitato sono del riquadro `.fmc-amount`, non dell'`input`.
 - **Valore** `number` o `null`. In scrittura accetta anche la stringa decimale di DRF (`"1234.50"`), che resta nel controllo finché l'utente non cambia il numero. Riscrivere lo stesso numero non segna modifiche. `0` è un valore.
 - **Testo**: mentre si scrive non cambia; uscendo si vede `1.234,50`, e rientrando resta così e si modifica. `reset()` pulisce anche un testo non valido. Con `name` c'è un `input type="hidden"` con il numero col punto.
-- **Errori del testo** (il valore è `null`): `incomplete` (non è un numero, testo `incompleteNumber`), `tooManyDecimals` (`{max}` sono i decimali) e `tooManyDigits` (più di 15 cifre, quante ne tiene un `number`). I decimali in più non si arrotondano mai: anche un valore scritto dal form con più decimali (`14.884`) si vede intero, con l'errore. Il rumore di una somma in virgola mobile (`0.1 + 0.2`) non conta.
+- **Errori del testo**: `incomplete` (non è un numero, testo `incompleteNumber`), `tooManyDecimals` (`{max}` sono i decimali) e `tooManyDigits` (più di 15 cifre, quante ne tiene un `number`). I decimali in più non si arrotondano mai: anche un valore scritto dal form con più decimali (`14.884`) si vede intero, con l'errore. Il rumore di una somma in virgola mobile (`0.1 + 0.2`) non conta.
+- **Vuoto o illeggibile**: il valore è `null` in tutti e due i casi. Un campo vuoto non ha errori (salvo `required`); un testo che non dà un valore ha, accanto all'errore che dice perché, `unreadable: true`: `control.hasError('unreadable')`. Passando da vuoto a illeggibile e ritorno il form lo sa (`valueChanges`, `ngModelChange`, controllo `dirty`), anche se il valore non cambia. Un form che riscrive il `null` mentre si digita o all'uscita dal campo non cancella il testo; un valore diverso da `null` riscritto lì (per esempio `0`) lo sostituisce. Anche con `updateOn: 'blur'` il valore digitato arriva al controllo. **Limite con `updateOn: 'submit'`**: all'uscita il controllo ha ancora il valore di prima; un `valueChanges` che lo riscrive con `setValue` rimette quello, e quello digitato si perde. Un numero scritto dal form con troppi decimali resta il suo valore e non è `unreadable`.
 
 Lettura in italiano (`it`); nelle lingue col punto decimale vale lo stesso con `.` e `,` scambiati (`1,234` in `en` è 1234). Separatori e gruppi vengono da `Intl`.
 
@@ -327,12 +343,13 @@ Un campo che mostra un errore ha la classe `fmc-field-invalid` sulla sua cornice
 
 Con `form.css`, anche senza il form dei metadati:
 
-| Classe           | Cosa fa                                                                                                |
-| ---------------- | ------------------------------------------------------------------------------------------------------ |
-| `fmc-grid`       | 12 colonne; sotto i 40rem di larghezza della griglia (non dello schermo) una colonna sola              |
-| `fmc-col`        | occupa `--fmc-span` colonne (1-12, default 6); figlia di `fmc-grid`                                    |
-| `fmc-col-amount` | con `fmc-col`, per un importo: almeno 3 colonne, così `0.000,00` si vede per intero                    |
-| `fmc-col-check`  | con `fmc-col`, per una casella accanto a dei campi: allineata ai controlli. Solo se non è a riga piena |
+| Classe           | Cosa fa                                                                                                                                  |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `fmc-grid`       | 12 colonne; sotto i 40rem di larghezza della griglia (non dello schermo) una colonna sola                                                |
+| `fmc-col`        | occupa `--fmc-span` colonne (1-12, default 6); figlia di `fmc-grid`                                                                      |
+| `fmc-col-amount` | con `fmc-col`, per un importo: almeno 3 colonne sotto i 60rem della griglia, almeno 2 da 60rem in su, così `0.000,00` si vede per intero |
+| `fmc-col-check`  | con `fmc-col`, per una casella accanto a dei campi: allineata ai controlli. Solo se non è a riga piena                                   |
+| `fmc-col-action` | con `fmc-col`, per il pulsante di una riga (elimina): 1 colonna, centrato sulla riga dei controlli, 44 px sul tocco                      |
 
 ```html
 <div class="fmc-grid">
@@ -379,7 +396,7 @@ Il form generato dai metadati `OPTIONS` di DRF (U04): segue il modello Django e 
 - **Esito** (U10): dopo un salvataggio riuscito c'è `fmc-message` in cima («Saved.», chiave `saved` di `FMC_META_FORM_TEXTS`) e il toast; resta fino all'invio dopo, alla X o a un altro record. Dopo un rifiuto c'è il messaggio generale in cima e il toast; «Check the highlighted fields.» sparisce quando tutti i campi segnalati sono stati cambiati, un messaggio del server resta fino all'invio dopo. Si annuncia una volta sola: il toast è solo visivo dove il messaggio dice la stessa cosa (è annunciato se `(saved)` chiude subito il form). Senza `path` non c'è esito del successo: non si è salvato niente.
   - **Niente doppioni**: se il gestore di `(saved)` ha già mandato un suo toast, o l'interceptor del progetto ne ha mandato uno di errore per quella richiesta, il form non aggiunge il suo. Un gestore che manda il toast **più tardi** (dopo una seconda richiesta) mette `[toast]="false"`. `[savedMessage]="false"` toglie il messaggio del successo, come fa la pagina di gestione nella sua finestra: lì il successo lo dice lei.
 - **Chi e quando** (U40): in modifica, in fondo al form, `fmc-record-stamp` con i campi del record, aggiornati con la risposta del salvataggio (vedi «Chi e quando»). Mai in creazione né in copia.
-- **Griglia**: la stessa di `fmc-grid` (vedi «Griglia a 12 colonne»; le classi `fmc-meta-grid` e `fmc-meta-cell` restano), quindi una colonna sola quando la griglia, non lo schermo, è più stretta di 40rem (anche in una finestra stretta). Un campo `decimal` è una cella `fmc-col-amount` (almeno 3 colonne); una casella con `span` minore di 12 è una cella `fmc-col-check`.
+- **Griglia**: la stessa di `fmc-grid` (vedi «Griglia a 12 colonne»; le classi `fmc-meta-grid` e `fmc-meta-cell` restano), quindi una colonna sola quando la griglia, non lo schermo, è più stretta di 40rem (anche in una finestra stretta). Un campo `decimal` è una cella `fmc-col-amount` (almeno 3 colonne, 2 in una griglia di 60rem o più); una casella con `span` minore di 12 è una cella `fmc-col-check`.
 - **Righe collegate** (U33): un serializer annidato con `many=True` è un elenco di righe, vedi «Righe annidate».
 - **Funzioni pure** (provate senza DOM): `fmcAmountDecimals`, `fmcNumberLimits`, `fmcBuildFields`, `fmcSections`, `fmcEnabledFields`, `fmcBuildBody`, `fmcSplitServerErrors`, `fmcAddressFill`, più la classe `FmcServerErrors`. Testi: `FMC_META_FORM_TEXTS`. Foglio: `@fmc/ui/styles/meta-form.css`, dopo `form.css` (che ha la griglia), con `@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-meta-form.mjs';`.
 
@@ -543,9 +560,11 @@ export const CLIENTS: FmcCrudConfig<Client> = {
 - **Scrittura**: nuovo, modifica e copia in `fmc-form-dialog` con `fmc-meta-form` (`form`: `cells`, `dependencies`, `groupNotes`, `lockedFields`, `width`, `ownPassword` per chiedere la password di chi agisce solo in alcune modifiche); con modifiche non salvate la chiusura chiede conferma (U05); esito e ricarica. Con `externalForm` la pagina emette `createRequested`, `editRequested` e `copyRequested` e non apre niente. Eliminazione con `fmc-confirm-dialog` (`danger`); un `400` mostra il `detail` del server nella finestra. Azioni di riga (`FmcCrudRowAction`): con `action` il POST a `<path><id>/<action>/` (con `confirm` facoltativo); senza `action` solo `(rowAction)`. Download delle colonne `download` e `downloads` con il nome del backend (D50): `<path><id>/download/` o `downloadPath`. `canView` apre il dettaglio in sola lettura, con in fondo `fmc-record-stamp` (U40): le colonne che il timbro mostra già (`created_by`, `created_by_name`, `created_at`, `updated_*`) non si ripetono fra le righe.
 - **Esito di ogni azione** (U10): creazione, modifica, copia, eliminazione, azione di riga e download fallito danno un messaggio in testa alla pagina (con `embedded`, in testa al riquadro) **e** un toast, che è solo visivo perché l'annuncio lo fa il messaggio. Il messaggio resta fino all'azione dopo (nuovo, modifica, copia, elimina, azione di riga, download) o alla sua X; ordinamento, filtri e cambio pagina non lo tolgono. Ciò che fallisce dentro una finestra resta scritto nella finestra, con il toast sopra di lei. Un elenco che non si carica ha il suo riquadro con «Try again» (il messaggio non lo ripete) e il toast. Chi esegue da sé un'azione usa `showOutcome({ severity, summary, detail? })` e, quando ne comincia un'altra fuori dalla pagina, `clearOutcome()`.
 - **Filtri dall'indirizzo** (U42): l'input `initialFilters` apre l'elenco già filtrato, con una sola richiesta, al posto di `defaultFilters`; «Reset» torna ai `defaultFilters` ed è acceso finché i filtri sono diversi. Se quello che si passa non ha nessun valore, valgono i `defaultFilters`; se ne ha almeno uno, sostituisce i default di **tutti** i filtri dichiarati (una scheda dice per intero che cosa conta: un filtro non nominato resta vuoto). Se il contenuto cambia a pagina aperta si riapplica; lo stesso contenuto in un oggetto nuovo non tocca quello che l'utente ha cambiato. L'indirizzo lo può scrivere chiunque: passano solo le chiavi di `filters` (le due di un intervallo comprese), con valori che si potrebbero dare a mano (date `AAAA-MM-GG`, con ora `AAAA-MM-GGTHH:mm`; in un filtro con l'ora un giorno da solo vale dalle 00:00 per `key` e fino alle 23:59 per `keyTo`, e i secondi si scartano; una scelta fra quelle di `options`, un intervallo non al contrario); il resto non parte e in sviluppo un avviso lo nomina. **Un valore scartato** (una scelta fuori da `options`, un intervallo al contrario, che cade con tutti e due gli estremi) **non filtra**: l'elenco è più largo di quanto chiede l'indirizzo, e in produzione niente lo dice. Se non resta nessun valore valido valgono i `defaultFilters`; senza, l'elenco è **non filtrato**. Le scelte di `optionsPath` non si conoscono all'apertura: il valore parte com'è e la tendina lo mostra quando arrivano. Di un parametro ripetuto vale l'ultimo. `fmcFiltersFromParams(queryParams, config.filters)` legge dai parametri solo le chiavi dei filtri, senza importare il router.
+- **Filtri a scomparsa** (`collapsibleFilters: true`, facoltativo): la barra parte chiusa dietro il pulsante «Filters» (`texts.filters`), con `aria-expanded` e `aria-controls`, e «Reset» accanto. Il numero dei filtri impostati (un intervallo conta uno, i `defaultFilters` compresi) è sul pulsante e viene annunciato quando cambia (`activeFilters`, con `{count}`). Si apre da sola quando `initialFilters` porta almeno un filtro accettato, dall'indirizzo o scritto dal progetto (anche `initialFilters` di `FmcLogsConfig`); i `defaultFilters` non la aprono. Chiusa, la barra resta nella pagina. Il pulsante usa `badge` di DaisyUI.
+- **Larghezze dei filtri** (`span` e `offset` del filtro, facoltativi): basta che un filtro ne abbia uno e la barra diventa una griglia di 12 colonne. `span` sono le colonne (senza, 3), `offset` le colonne lasciate vuote prima. Valgono solo quando la **barra** è larga almeno 56rem (container query, non lo schermo); fra 40rem e 56rem due filtri per riga e l'intervallo su una riga intera; sotto, uno per riga, senza scorrimento orizzontale a 390 px. L'ordine a schermo è quello di `filters`. Senza `span` né `offset` la barra è quella di sempre.
 - `embedded`: senza intestazione né filtri propri, filtri dalla pagina con `externalFilters` (UI66). `deleteName(row)` dà il nome nelle conferme. `context` passa un `HttpContext` alle richieste, per l'interceptor degli errori. `reload()` e `clearSelection()` sono pubblici; output `saved` e `removed`.
 - **Suggerimenti** (U41): `newTip`, `rowActions[].tip` e `confirm.confirmTip` nella configurazione; gli altri pulsanti li prendono da `FMC_CRUD_TEXTS` e da quelli delle parti che la pagina compone.
-- Testi in inglese da tradurre con `FMC_CRUD_TEXTS` (41 chiavi, con il paginatore in `paginator`). Funzioni pure: `fmcListParams`, `fmcFiltersChanged`, `fmcListErrorText`, `fmcErrorDetail`, `fmcDetailRows`.
+- Testi in inglese da tradurre con `FMC_CRUD_TEXTS` (43 chiavi, con il paginatore in `paginator`). Funzioni pure: `fmcListParams`, `fmcFiltersChanged`, `fmcActiveFilters`, `fmcListErrorText`, `fmcErrorDetail`, `fmcDetailRows`.
 - Servono `provideFmcCrudApi({ prefix })` e `<fmc-toast>` nel layout.
 
 ```css
@@ -659,13 +678,15 @@ protected readonly LOGS: FmcLogsConfig = { path: 'system/logs/' }; // il resto �
 
 **Solo staff**: lo garantiscono le API (`403` agli altri) e le rotte del progetto (guard, voce di menu nella sezione Sistema, U19). La pagina non controlla l'utente.
 
-- Sta su `fmc-crud-page`, in sola lettura: niente nuovo, modifica, elimina. Colonne: data e ora, severità (colore e testo), codice, app e oggetto, messaggio, record, autore. La riga si apre su `fmc-log-detail` quando c'è qualcosa da vedere. Sul telefono ogni riga è una scheda (`mobile: 'cards'`).
+- Sta su `fmc-crud-page`, in sola lettura: niente nuovo, modifica, elimina. Colonne: data e ora, severità (`badge` pieno con il testo: il tema del sito dà ai `--color-*-content` un contrasto leggibile), codice, app e tipologia, messaggio, record, autore. La riga si apre su `fmc-log-detail`, con la frase della riga in cima, quando c'è qualcosa da vedere. Sul telefono ogni riga è una scheda (`mobile: 'cards'`).
 - **Nessuna colonna si ordina**: l'ordine è quello del server (le righe più recenti prima), che non accetta `ordering`.
 - **Record**: `record_name`, nelle eliminazioni con l'id (`Alfa (#12)`); senza nome, `entity_display` (o `entity`) e `#object_id`.
 - **Autore**: `author_display`, poi `created_by_name`, poi un testo secondo `author_kind` (con `#id` se c'è l'utente): mai vuoto.
-- **Filtri**: ricerca libera (`search`), periodo con ora (`date_from`, `date_to`), app (`domain`), oggetto (`object_code`), severità, entità, utente (`created_by`, con «senza utente» = `none`), codice (`code`, con i jolly `*` e `%` scritti nel segnaposto). `action` e `object_id` compaiono solo se li dà `initialFilters` (un collegamento alla storia di un record).
+- **Filtri**: ricerca libera (`search`), periodo con ora (`date_from`, `date_to`), app (`domain`), tipologia (`object_code`, testo `object`), severità, entità, utente (`created_by`, con «senza utente» = `none`), codice (`code`, con i jolly `*` e `%` scritti nel segnaposto). `action` e `object_id` compaiono solo se li dà `initialFilters` (un collegamento alla storia di un record).
+- **Disposizione su griglia** (`filterGrid: true`, facoltativa): due righe di 12 colonne, [ricerca 4, vuoto 2, periodo 6] e [utente 4, app 2, tipologia 2, severità 2, entità 2]; il campo del codice non c'è (la ricerca libera trova anche i codici, con i jolly da fmc-django 0.8.1) e compare solo se `code` arriva da `initialFilters`, da svuotare o togliere con «Reset». Un filtro del progetto con la `key` di uno del pacchetto ne tiene il posto, se non dà i suoi `span` e `offset`. Senza, la barra è quella di sempre. Le righe sono due con `collapsibleFilters` insieme: senza, «Reset» sta nella griglia e occupa una terza riga.
+- **A scomparsa** (`collapsibleFilters: true`, facoltativo): come in `fmc-crud-page`. Perché si apra con i filtri dell'indirizzo il sito li passa a `[initialFilters]` (anche i `queryParams` della rotta così come sono).
 - **Scelte dei filtri**: una sola richiesta, `GET <path>choices/`, prima dell'elenco, che parte quando risponde. Se fallisce la pagina lo dice e resta usabile con ricerca, periodo e codice; un filtro dato dall'indirizzo resta, con il suo valore come unica scelta. Anche con le scelte caricate, un valore dell'indirizzo che non è fra loro si aggiunge (etichetta = valore): toglierlo allargherebbe l'elenco. Con un backend 0.7.x (`choices/` risponde 404) app, oggetto, severità e `created_by=none` non si disegnano e non si mandano: quel server li ignora o li rifiuta. Ogni riga ha un nome proprio per i pulsanti (codice, data e ora, `#id`).
-- **`config`** (`FmcLogsConfig`): `path` (obbligatorio), `title`, `subtitle`, `pageSize`, `initialFilters` (l'input con lo stesso nome vince), `columns` e `filters` in più; una colonna o un filtro con la stessa `key` di uno del pacchetto ne prende il posto. L'input `context` passa un `HttpContext` a ogni richiesta.
+- **`config`** (`FmcLogsConfig`): `path` (obbligatorio), `title`, `subtitle`, `pageSize`, `initialFilters` (l'input con lo stesso nome vince), `collapsibleFilters`, `filterGrid`, `columns` e `filters` in più; una colonna o un filtro con la stessa `key` di uno del pacchetto ne prende il posto. L'input `context` passa un `HttpContext` a ogni richiesta.
 
 **Contratto** (`FmcLogRow`, `FmcLogChoices`):
 
@@ -678,7 +699,7 @@ protected readonly LOGS: FmcLogsConfig = { path: 'system/logs/' }; // il resto �
 
 ### Dettaglio di una riga
 
-Azione su `badge` di DaisyUI con il colore della gravità, descrizione, motivi di un rifiuto, tabella delle modifiche e copia dei dati. Lo usa la pagina; chi ha una lista sua lo mette nella riga espansa:
+Frase della riga, azione su `badge` di DaisyUI con il colore della gravità («Created», «Updated», «Deleted» dai testi: `actionCreated`, `actionUpdated`, `actionDeleted`; le relazioni multiple contano come modifica, le altre azioni non mostrano niente), motivi di un rifiuto, tabella delle modifiche e copia dei dati. `action` e `info` non si scrivono mai così come arrivano. Lo usa la pagina; chi ha una lista sua lo mette nella riga espansa:
 
 ```html
 <fmc-log-detail [detail]="row.detail" [severity]="row.severity" [message]="row.message" />
@@ -716,7 +737,7 @@ Token: `--brand-text`, `--brand-text-muted`, `--brand-border`, `--brand-surface`
 
 Su `<dialog>` nativo con `showModal()`: il browser tiene il focus dentro e rende inerte il resto della pagina. Aspetto da `modal` e `btn` di DaisyUI, che il progetto carica con il suo tema. Le regole di chiusura (U05) stanno in `decideClose` e `CloseGuard`, senza DOM.
 
-`fmc-dialog`, finestra di conferma o di dettaglio: Esc, la X e il clic fuori emettono `closed` (con la causa) e la pagina mette `visible` a falso; `closable` falso (es. durante un'eliminazione) toglie la X e blocca la chiusura. All'apertura il focus va sull'elemento con l'attributo `fmcDialogInitialFocus`, altrimenti sul primo campo o pulsante del contenuto (niente `autofocus`, che il lint dei progetti vieta). Quando `visible` diventa falso il focus torna a chi l'ha aperta; se la pagina toglie il componente con un `@if`, il focus lo riporta la pagina. Se il browser la chiude da sé (un `cancel` che non si può fermare) vale come Esc, e si riapre se la pagina non mette `visible` a falso. I pulsanti in fondo in un elemento con `fmcDialogActions`. `inline` la disegna aperta nella pagina senza `showModal()` (catalogo statico).
+`fmc-dialog`, finestra di conferma o di dettaglio: Esc, la X e il clic fuori emettono `closed` (con la causa) e la pagina mette `visible` a falso; `closable` falso (es. durante un'eliminazione) toglie la X e blocca la chiusura. All'apertura il focus va sull'elemento con l'attributo `fmcDialogInitialFocus`, altrimenti sul primo campo o pulsante del contenuto (niente `autofocus`, che il lint dei progetti vieta). `fmcDialogActions` è la barra dei pulsanti (vedi «Barra dei pulsanti»): il suo stile è in `buttons.css`, che arriva con `tooltip.css`. Quando `visible` diventa falso il focus torna a chi l'ha aperta; se la pagina toglie il componente con un `@if`, il focus lo riporta la pagina. Se il browser la chiude da sé (un `cancel` che non si può fermare) vale come Esc, e si riapre se la pagina non mette `visible` a falso. I pulsanti in fondo in un elemento con `fmcDialogActions`. `inline` la disegna aperta nella pagina senza `showModal()` (catalogo statico).
 
 ```html
 <fmc-dialog [visible]="true" [header]="title" [closable]="!busy()" (closed)="cancel()">

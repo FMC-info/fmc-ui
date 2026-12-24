@@ -49,5 +49,6 @@ describe('@fmc/ui/catalog projected sections', () => {
     // Il campo per provare il ritaglio c'è, con la proporzione 1:1 del catalogo
     expect(crop!.parentElement!.querySelector('input[type="file"]')).not.toBeNull();
     expect(el.querySelectorAll('.fmc-crop-sample button, .fmc-crop-sample input')).toHaveLength(1);
-  });
+    // A render of the whole catalog: 1.5 s alone, up to 8 s while the full suite loads the CPU
+  }, 20_000);
 });

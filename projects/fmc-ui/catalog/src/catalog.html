@@ -506,7 +506,8 @@
     <h2 id="fmc-catalog-grid">Grid and errors (&#64;fmc/ui/styles/form.css)</h2>
     <p>
       Twelve columns: <code>fmc-grid</code>, <code>fmc-col</code> with <code>--fmc-span</code>,
-      <code>fmc-col-amount</code> and <code>fmc-col-check</code>. Narrower than 40rem, one column.
+      <code>fmc-col-amount</code>, <code>fmc-col-check</code> and <code>fmc-col-action</code>.
+      Narrower than 40rem, one column.
     </p>
 
     <h3>Fields with a checkbox, then repeated rows</h3>
@@ -535,9 +536,19 @@
           formControlName="description"
         />
         <fmc-date-field class="fmc-col" style="--fmc-span: 3" label="Due" formControlName="start" />
-        <!-- Two columns asked, three taken: 0.000,00 is shown in full -->
+        <!-- Two columns asked: three taken under 60rem, so that 0.000,00 is shown in full -->
         <div class="fmc-col fmc-col-amount" style="--fmc-span: 2">
           <fmc-amount-field label="Amount" suffix="€" formControlName="amount" />
+        </div>
+        <div class="fmc-col fmc-col-action">
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm btn-square"
+            aria-label="Delete the row"
+            fmcTip="Takes the row off the list."
+          >
+            <i class="bi bi-trash" aria-hidden="true"></i>
+          </button>
         </div>
       </div>
     }
@@ -1184,7 +1195,10 @@
       <fmc-crud-page [config]="crudFiltered" />
     </div>
 
-    <h3>With a starting filter (Status: Active; Reset goes back to it)</h3>
+    <h3>
+      With a starting filter (Status: Active; Reset goes back to it), the filters closed behind a
+      button (<code>collapsibleFilters</code>)
+    </h3>
     <div class="fmc-catalog-crud">
       <fmc-crud-page [config]="crudDefault" />
     </div>
@@ -1413,7 +1427,10 @@
 
   <section aria-labelledby="fmc-catalog-log">
     <h2 id="fmc-catalog-log">Audit log (&#64;fmc/ui/log)</h2>
-    <h3>The page, with a row of every kind</h3>
+    <h3>
+      The page, with a row of every kind and the filters on a twelve column grid
+      (<code>filterGrid</code>)
+    </h3>
     <fmc-logs-page [config]="logsConfig" />
     <h3>Detail of a change</h3>
     <fmc-log-detail

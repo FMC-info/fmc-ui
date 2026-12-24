@@ -106,6 +106,20 @@
     padding: 0 1.25rem;
   }
 
+  /* In the bar of the buttons: the size of the bar (buttons.css), 44 px on touch screens */
+  :where([fmcDialogActions] > .fmc-crop-button) {
+    min-height: 2rem;
+    padding: 0 0.75rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+
+  @media (pointer: coarse) {
+    :where([fmcDialogActions] > .fmc-crop-button) {
+      min-height: 2.75rem;
+    }
+  }
+
   :where(.fmc-crop-icon-button:hover, .fmc-crop-button:hover) {
     background: var(--brand-border);
   }

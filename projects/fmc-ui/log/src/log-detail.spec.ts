@@ -10,12 +10,33 @@ describe('@fmc/ui/log', () => {
     return fixture.nativeElement as HTMLElement;
   };
 
-  it('shows the action with the colour of the severity and the description', () => {
+  it('names the action with the texts, with the colour of the severity, and no raw info', () => {
     const host = render({ action: 'update', info: 'Contratto #4' }, { type: 'W' });
     const tag = host.querySelector('.fmc-log-action')!;
-    expect(tag.textContent?.trim()).toBe('update');
+    expect(tag.textContent?.trim()).toBe('Updated');
     expect(tag.classList).toContain('badge-warning');
-    expect(host.querySelector('.fmc-log-info')?.textContent).toBe('Contratto #4');
+    expect(host.textContent).not.toContain('Contratto #4');
+    expect(host.textContent).not.toContain('update');
+  });
+
+  it('names only what was done to a record, and writes no other action', () => {
+    const named: Record<string, string> = {
+      create: 'Created',
+      update: 'Updated',
+      m2m_add: 'Updated',
+      m2m_remove: 'Updated',
+      m2m_clear: 'Updated',
+      delete: 'Deleted',
+    };
+    for (const [action, label] of Object.entries(named)) {
+      const host = render({ action });
+      expect(host.querySelector('.fmc-log-action')?.textContent?.trim(), action).toBe(label);
+    }
+    for (const action of ['rejected', 'login', 'bulk', 'legacy', 'constructor', '']) {
+      const host = render({ action, info: 'raw text' });
+      expect(host.querySelector('.fmc-log-head'), action).toBeNull();
+      expect(host.textContent?.trim(), action).toBe('');
+    }
   });
 
   it('shows the message of the row at the top as plain text, above everything else', () => {
@@ -30,7 +51,6 @@ describe('@fmc/ui/log', () => {
     expect(all[0]).toBe(message);
     // Niente di ciò che c'era viene tolto
     expect(host.querySelector('.fmc-log-action')).not.toBeNull();
-    expect(host.querySelector('.fmc-log-info')).not.toBeNull();
     expect(host.querySelector('.fmc-log-changes')).not.toBeNull();
   });
 

@@ -80,20 +80,6 @@ const SERVER_FIELDS: readonly (readonly [string, Field])[] = [
       gap: 1rem;
       min-width: 0;
     }
-    .fmc-auth-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-    }
-    .fmc-auth-actions .btn {
-      max-width: 100%;
-    }
-    /* X03: buttons grow to 44 px on touch screens */
-    @media (pointer: coarse) {
-      .fmc-auth-actions .btn {
-        --size: 2.75rem;
-      }
-    }
   `,
   template: `
     <section class="fmc-auth-page" aria-labelledby="fmc-forced-title">
@@ -147,10 +133,19 @@ const SERVER_FIELDS: readonly (readonly [string, Field])[] = [
             [error]="messages().confirm"
           />
 
-          <div class="fmc-auth-actions">
+          <div class="fmc-form-actions fmc-auth-actions">
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm"
+              [disabled]="signingOut()"
+              [fmcTip]="t.signOutTip"
+              (click)="signOut.emit()"
+            >
+              {{ t.signOut }}
+            </button>
             <button
               type="submit"
-              class="btn btn-primary"
+              class="btn btn-primary btn-sm"
               [disabled]="busy()"
               [fmcTip]="t.changeSubmitTip"
             >
@@ -158,15 +153,6 @@ const SERVER_FIELDS: readonly (readonly [string, Field])[] = [
                 <span class="loading loading-spinner loading-xs" aria-hidden="true"></span>
               }
               {{ t.changeSubmit }}
-            </button>
-            <button
-              type="button"
-              class="btn btn-ghost"
-              [disabled]="signingOut()"
-              [fmcTip]="t.signOutTip"
-              (click)="signOut.emit()"
-            >
-              {{ t.signOut }}
             </button>
           </div>
         </form>
