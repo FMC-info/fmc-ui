@@ -17,6 +17,10 @@ export interface FmcLogTexts {
   reasonMore: string;
   yes: string;
   no: string;
+  /** The action of a row on a record, shown by the detail; other actions show none. */
+  actionCreated: string;
+  actionUpdated: string;
+  actionDeleted: string;
 
   /** Page title when the configuration gives none. */
   title: string;
@@ -65,20 +69,23 @@ export const FMC_LOG_TEXTS_EN: FmcLogTexts = {
   reasonMore: 'Other reasons not listed: {count}',
   yes: 'Yes',
   no: 'No',
+  actionCreated: 'Created',
+  actionUpdated: 'Updated',
+  actionDeleted: 'Deleted',
   title: 'Logs',
   empty: 'No log entries to show.',
   loading: 'Loading the filters…',
   choicesError:
     'The choices of the filters could not be loaded: the list works with the other filters.',
   dateColumn: 'Date and time',
-  areaColumn: 'App and object',
+  areaColumn: 'App and type',
   messageColumn: 'Message',
   recordColumn: 'Record',
   authorColumn: 'Author',
   searchPlaceholder: 'Search in summary, code, table or author',
   period: 'Period',
   domain: 'App',
-  object: 'Object',
+  object: 'Type',
   severity: 'Severity',
   entity: 'Entity',
   user: 'User',

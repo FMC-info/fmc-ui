@@ -155,7 +155,7 @@ describe('@fmc/ui/log, FmcLogsPage', () => {
     listRequest().flush({ count: 1, results: [row(1)] });
     await settle();
     expect(optionLabels(select('App'))).toEqual(['All', 'Registry']);
-    expect(optionLabels(select('Object'))).toEqual(['All', 'Customers']);
+    expect(optionLabels(select('Type'))).toEqual(['All', 'Customers']);
     expect(optionLabels(select('Severity'))).toEqual(['All', 'Warning']);
     expect(optionLabels(select('Entity'))).toEqual(['All', 'Customer']);
     expect(optionLabels(select('User'))).toEqual(['All', 'No user', 'anna']);
@@ -165,7 +165,7 @@ describe('@fmc/ui/log, FmcLogsPage', () => {
 
   it('filters by object with object_code', async () => {
     await open();
-    chooseOption(select('Object'), 'Customers');
+    chooseOption(select('Type'), 'Customers');
     expect(await sent()).toEqual({ object_code: 'CL' });
   });
 
@@ -200,8 +200,10 @@ describe('@fmc/ui/log, FmcLogsPage', () => {
     const badge = q('tbody td[data-label="Severity"] .badge');
     expect(clean(badge)).toBe('Warning');
     expect(badge.classList).toContain('badge-warning');
+    // A full badge: the soft one hardly told a warning from an information
+    expect(badge.classList).not.toContain('badge-soft');
     expect(cell(0, 'Code')).toBe('REGCL02I');
-    expect(cell(0, 'App and object')).toBe('Registry Customers');
+    expect(cell(0, 'App and type')).toBe('Registry Customers');
     expect(cell(0, 'Message')).toBe('Customer Alpha changed');
     expect(cell(0, 'Record')).toBe('Alpha');
     expect(cell(0, 'Author')).toBe('anna');
@@ -224,7 +226,7 @@ describe('@fmc/ui/log, FmcLogsPage', () => {
     const badge = q('tbody td[data-label="Severity"] .badge');
     expect(clean(badge)).toBe('Warning');
     expect(badge.classList).toContain('badge-warning');
-    expect(cell(0, 'App and object')).toBe('REG DB');
+    expect(cell(0, 'App and type')).toBe('REG DB');
     expect(cell(0, 'Record')).toBe('registry.Customer #4');
     q<HTMLButtonElement>('.fmc-expander').click();
     await settle();
@@ -314,7 +316,7 @@ describe('@fmc/ui/log, FmcLogsPage', () => {
     });
     choicesRequest().flush({}, { status: 404, statusText: 'Not found' });
     expect(await sent()).toEqual({ entity: 'registry.Customer' });
-    for (const label of ['App', 'Object', 'Severity', 'User']) {
+    for (const label of ['App', 'Type', 'Severity', 'User']) {
       expect(filter(label), label).toBeUndefined();
     }
   });
@@ -373,6 +375,90 @@ describe('@fmc/ui/log, FmcLogsPage', () => {
     expect(clean(q('h1'))).toBe('Register');
     expect(cell(0, 'Summary')).toBe('UPDATE | Alpha');
     expect(filter('Summary text')).toBeDefined();
+  });
+
+  it('opens a row on the sentence of the server and the translated action, nothing raw', async () => {
+    const detail = { action: 'update', info: 'raw info', data: { name: 'Alpha' } };
+    await open([row(1, { detail })]);
+    q<HTMLButtonElement>('.fmc-expander').click();
+    await settle();
+    expect(clean(q('.fmc-log-message'))).toBe('Customer Alpha changed');
+    expect(clean(q('.fmc-log-action'))).toBe('Updated');
+    expect(clean(q('fmc-log-detail'))).not.toContain('raw info');
+    expect(clean(q('fmc-log-detail'))).not.toContain('update');
+  });
+
+  describe('optional layout of the filters', () => {
+    const labels = () => qa('.fmc-crud-filter .fmc-field-label').map(clean);
+    const spans = () =>
+      qa('.fmc-crud-filter').map((field) => field.style.getPropertyValue('--fmc-span'));
+    const GRID: FmcLogsConfig = { path: 'system/logs/', filterGrid: true };
+
+    it('stays as it was without it: open, no grid, the code field', async () => {
+      await open();
+      expect(q('.fmc-crud-filters-toggle')).toBeNull();
+      expect(q('.fmc-crud-filters-grid')).toBeNull();
+      expect(filter('Code')).toBeDefined();
+      expect(labels().slice(-2)).toEqual(['User', 'Code']);
+    });
+
+    it('lays two rows of twelve columns, the user first, without a code field', async () => {
+      await open([], GRID);
+      expect(q('.fmc-crud-filters').classList).toContain('fmc-crud-filters-grid');
+      const search = 'Search in summary, code, table or author';
+      expect(labels()).toEqual([
+        search,
+        // The legend of the two ends, for screen readers
+        'Period',
+        'Period (from)',
+        'Period (to)',
+        'User',
+        'App',
+        'Type',
+        'Severity',
+        'Entity',
+      ]);
+      // Search 4, gap 2, period 6 (3 and 3); user 4, then 2 each
+      expect(spans()).toEqual(['4', '6', '4', '2', '2', '2', '2']);
+      const gaps = qa('.fmc-crud-filter-gap');
+      expect(gaps.map((gap) => gap.style.getPropertyValue('--fmc-span'))).toEqual(['2']);
+      expect(gaps[0].nextElementSibling?.tagName.toLowerCase()).toBe('fmc-date-range-field');
+    });
+
+    it('shows a code of the address, which can be emptied', async () => {
+      expect(await open([], GRID, { code: 'REG*' })).toEqual({ code: 'REG*' });
+      const input = filter('Code').querySelector('input')!;
+      expect(input.value).toBe('REG*');
+      expect(input.placeholder).toContain('REGCL0*');
+      await typeInto(input, '');
+      expect(await sent()).toEqual({});
+    });
+
+    it('keeps the place of a filter the project replaces', async () => {
+      await open([], { ...GRID, filters: [{ key: 'domain', label: 'Area' }] });
+      expect(filter('Area').style.getPropertyValue('--fmc-span')).toBe('2');
+    });
+
+    it('opens a closed bar also for the start filters of the configuration', async () => {
+      const config: FmcLogsConfig = {
+        path: 'system/logs/',
+        collapsibleFilters: true,
+        initialFilters: { severity: 'W' },
+      };
+      expect(await open([], config)).toEqual({ severity: 'W' });
+      expect(q('.fmc-crud-filters-toggle').getAttribute('aria-expanded')).toBe('true');
+      expect(q('.fmc-crud-filters').hasAttribute('hidden')).toBe(false);
+    });
+
+    it('closes the filters behind a button, open when the address has one', async () => {
+      const config: FmcLogsConfig = { path: 'system/logs/', collapsibleFilters: true };
+      await open([], config);
+      const toggle = () => q('.fmc-crud-filters-toggle');
+      expect(toggle().getAttribute('aria-expanded')).toBe('false');
+      fixture.componentRef.setInput('initialFilters', { severity: 'W' });
+      await sent();
+      expect(toggle().getAttribute('aria-expanded')).toBe('true');
+    });
   });
 
   it('does not ask choices/ again when the filters of the address change', async () => {

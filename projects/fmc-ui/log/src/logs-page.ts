@@ -48,11 +48,9 @@ import type { FmcLogChoices, FmcLogRow, FmcLogsConfig } from './logs-types';
       }
       <fmc-crud-page [config]="crud" [context]="context()" [initialFilters]="opened()">
         <ng-template fmcCell="severity" let-row>
-          <span
-            class="badge badge-sm badge-soft whitespace-nowrap"
-            [class]="badgeClass(severity(row).code)"
-            >{{ severity(row).label }}</span
-          >
+          <span class="badge badge-sm whitespace-nowrap" [class]="badgeClass(severity(row).code)">{{
+            severity(row).label
+          }}</span>
         </ng-template>
         <ng-template fmcCell="area" let-row>
           <span class="fmc-logs-area">
@@ -71,7 +69,11 @@ import type { FmcLogChoices, FmcLogRow, FmcLogsConfig } from './logs-types';
           <span class="fmc-logs-wrap">{{ author(row) }}</span>
         </ng-template>
         <ng-template fmcRowDetail let-row>
-          <fmc-log-detail [detail]="row.detail" [severity]="severity(row).code" />
+          <fmc-log-detail
+            [detail]="row.detail"
+            [severity]="severity(row).code"
+            [message]="row.message"
+          />
         </ng-template>
       </fmc-crud-page>
     } @else {
@@ -119,7 +121,8 @@ export class FmcLogsPage {
       // Only for the windows of a record, which a read only page does not open
       singular: '',
       columns: logColumns(texts, config.columns),
-      filters: logFilters(texts, choices, this.opened() ?? {}, config.filters),
+      filters: logFilters(texts, choices, this.opened() ?? {}, config.filters, config.filterGrid),
+      collapsibleFilters: config.collapsibleFilters,
       canCreate: false,
       canEdit: false,
       canDelete: false,

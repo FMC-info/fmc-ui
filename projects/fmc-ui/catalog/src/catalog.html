@@ -1195,7 +1195,10 @@
       <fmc-crud-page [config]="crudFiltered" />
     </div>
 
-    <h3>With a starting filter (Status: Active; Reset goes back to it)</h3>
+    <h3>
+      With a starting filter (Status: Active; Reset goes back to it), the filters closed behind a
+      button (<code>collapsibleFilters</code>)
+    </h3>
     <div class="fmc-catalog-crud">
       <fmc-crud-page [config]="crudDefault" />
     </div>
@@ -1424,7 +1427,10 @@
 
   <section aria-labelledby="fmc-catalog-log">
     <h2 id="fmc-catalog-log">Audit log (&#64;fmc/ui/log)</h2>
-    <h3>The page, with a row of every kind</h3>
+    <h3>
+      The page, with a row of every kind and the filters on a twelve column grid
+      (<code>filterGrid</code>)
+    </h3>
     <fmc-logs-page [config]="logsConfig" />
     <h3>Detail of a change</h3>
     <fmc-log-detail

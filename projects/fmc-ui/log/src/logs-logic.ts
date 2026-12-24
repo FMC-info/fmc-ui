@@ -85,11 +85,26 @@ function single(value: unknown): string {
   return given(last) ? String(last) : '';
 }
 
+/** The columns of each filter on the grid: search 4, gap 2, period 6; user 4, then 2 each. */
+const GRID: Readonly<Record<string, Pick<FmcCrudFilter, 'span' | 'offset'>>> = {
+  search: { span: 4 },
+  date_from: { span: 6, offset: 2 },
+  created_by: { span: 4 },
+  domain: { span: 2 },
+  object_code: { span: 2 },
+  severity: { span: 2 },
+  entity: { span: 2 },
+  code: { span: 2 },
+  action: { span: 2 },
+  object_id: { span: 2 },
+};
+
 export function logFilters(
   texts: FmcLogTexts,
   choices: LogChoices,
   initial: Readonly<Record<string, unknown>>,
   extra?: readonly FmcCrudFilter[],
+  grid = false,
 ): FmcCrudFilter[] {
   const loaded = choices.state === 'loaded' ? choices.value : null;
   // A 0.7.x backend ignores or refuses domain, object_code, severity and created_by=none
@@ -117,10 +132,25 @@ export function logFilters(
       : select('created_by', texts.user, loaded?.users, [{ value: 'none', label: texts.noUser }]);
 
   // Shown only when the address sets them: a link to the history of a record
-  const fromAddress = (key: string, label: string): FmcCrudFilter[] =>
-    single(initial[key]) ? [{ key, label, type: 'text', placeholder: label }] : [];
+  const fromAddress = (key: string, label: string, placeholder = label): FmcCrudFilter[] =>
+    single(initial[key]) ? [{ key, label, type: 'text', placeholder }] : [];
 
-  return withExtra<FmcCrudFilter>(
+  const vocabulary = old
+    ? []
+    : [
+        ...select('domain', texts.domain, loaded?.domains),
+        ...select('object_code', texts.object, loaded?.objects),
+        ...select('severity', texts.severity, loaded?.severities),
+      ];
+  const entity = select('entity', texts.entity, loaded?.entities);
+  const code: FmcCrudFilter = {
+    key: 'code',
+    label: texts.code,
+    type: 'text',
+    placeholder: texts.codePlaceholder,
+  };
+
+  const filters = withExtra<FmcCrudFilter>(
     [
       {
         key: 'search',
@@ -135,19 +165,14 @@ export function logFilters(
         // A 0.7.x backend takes days only
         type: old ? 'date-range' : 'datetime-range',
       },
-      ...(old
-        ? []
-        : [
-            ...select('domain', texts.domain, loaded?.domains),
-            ...select('object_code', texts.object, loaded?.objects),
-            ...select('severity', texts.severity, loaded?.severities),
-          ]),
-      ...select('entity', texts.entity, loaded?.entities),
-      ...ofUser(),
-      { key: 'code', label: texts.code, type: 'text', placeholder: texts.codePlaceholder },
+      // On the grid the user opens the second row, and the free search stands for the code
+      ...(grid ? [...ofUser(), ...vocabulary, ...entity] : [...vocabulary, ...entity, ...ofUser()]),
+      ...(grid ? fromAddress('code', code.label, code.placeholder) : [code]),
       ...fromAddress('action', texts.action),
       ...fromAddress('object_id', texts.objectId),
     ],
     extra,
   );
+  // A filter of the project keeps the place of the one it replaces, unless it says its own
+  return grid ? filters.map((filter) => ({ ...GRID[filter.key], ...filter })) : filters;
 }

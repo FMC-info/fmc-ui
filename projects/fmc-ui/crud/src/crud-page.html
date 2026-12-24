@@ -29,12 +29,52 @@
 <!-- Barra dei filtri: gli stessi campi dei form (@fmc/ui/form). Nell'elenco incorporato non c'è,
      i filtri li dà la pagina che lo ospita (UI66) -->
 @if (!embedded() && filters().length) {
-  <div class="fmc-crud-filters" role="group" [attr.aria-label]="texts.filters">
+  @if (collapsible()) {
+    <!-- The number of filters set is in the name of the button and announced when it changes -->
+    <div class="fmc-crud-filters-bar">
+      <button
+        type="button"
+        class="btn btn-outline btn-sm fmc-crud-filters-toggle"
+        [attr.aria-expanded]="filtersOpen()"
+        [attr.aria-controls]="filtersId"
+        [fmcTip]="texts.filtersTip"
+        (click)="toggleFilters()"
+      >
+        <i class="bi bi-funnel" aria-hidden="true"></i>
+        {{ texts.filters }}
+        @if (activeFilters()) {
+          <span class="badge badge-sm badge-primary" aria-hidden="true">{{ activeFilters() }}</span>
+          <span class="sr-only">{{ activeFiltersText() }}</span>
+        }
+        <i
+          class="bi"
+          [class.bi-chevron-down]="!filtersOpen()"
+          [class.bi-chevron-up]="filtersOpen()"
+          aria-hidden="true"
+        ></i>
+      </button>
+      <ng-container [ngTemplateOutlet]="resetControl" />
+      <span class="sr-only" role="status">{{ activeFiltersText() }}</span>
+    </div>
+  }
+  <!-- Closed it stays in the page: the fields keep what is being written in them -->
+  <div
+    class="fmc-crud-filters"
+    role="group"
+    [id]="filtersId"
+    [class.fmc-crud-filters-grid]="grid()"
+    [hidden]="collapsible() && !filtersOpen()"
+    [attr.aria-label]="texts.filters"
+  >
     @for (f of filters(); track f.key) {
+      @if (grid() && f.offset) {
+        <span class="fmc-crud-filter-gap" aria-hidden="true" [style.--fmc-span]="f.offset"></span>
+      }
       @switch (filterKind(f)) {
         @case ('select') {
           <fmc-select-field
             class="fmc-crud-filter"
+            [style.--fmc-span]="filterSpan(f)"
             [fieldId]="fieldId(f.key)"
             [label]="f.label"
             [options]="filterChoices()[f.key]"
@@ -46,6 +86,7 @@
         @case ('date') {
           <fmc-date-field
             class="fmc-crud-filter"
+            [style.--fmc-span]="filterSpan(f)"
             [fieldId]="fieldId(f.key)"
             [label]="f.label"
             [ngModel]="filterValues()[f.key] || null"
@@ -56,6 +97,7 @@
           <!-- The name of the group is for screen readers: the two labels already say it -->
           <fmc-date-range-field
             class="fmc-crud-filter fmc-crud-filter-range"
+            [style.--fmc-span]="filterSpan(f)"
             labelHidden
             [fieldId]="fieldId(f.key)"
             [label]="f.label"
@@ -69,6 +111,7 @@
         @case ('start') {
           <fmc-date-field
             class="fmc-crud-filter"
+            [style.--fmc-span]="filterSpan(f)"
             [fieldId]="fieldId(f.key)"
             [label]="rangeLabel(texts.rangeFrom, f)"
             [withTime]="f.type === 'datetime-range'"
@@ -80,6 +123,7 @@
           <!-- U27: only the placeholder shows; the hidden label has the same text and names the field -->
           <fmc-text-field
             class="fmc-crud-filter"
+            [style.--fmc-span]="filterSpan(f)"
             type="search"
             labelHidden
             [fieldId]="fieldId(f.key)"
@@ -92,6 +136,7 @@
         @default {
           <fmc-text-field
             class="fmc-crud-filter"
+            [style.--fmc-span]="filterSpan(f)"
             [fieldId]="fieldId(f.key)"
             [label]="f.label"
             [placeholder]="f.placeholder ?? texts.search"
@@ -101,35 +146,42 @@
         }
       }
     }
-    <!-- UI65: il pulsante spento non riceve il puntatore né il Tab. Il motivo sta nel contenitore
-         (suggerimento, raggiungibile da tastiera) e in un testo per i lettori di schermo che il
-         pulsante e il contenitore indicano con aria-describedby -->
-    <span
-      class="fmc-crud-reset"
-      [class.tooltip]="!filtersChanged()"
-      [class.fmc-disabled-reason]="!filtersChanged()"
-      [attr.data-tip]="filtersChanged() ? null : texts.resetDisabled"
-      [attr.tabindex]="filtersChanged() ? null : 0"
-      [attr.role]="filtersChanged() ? null : 'group'"
-      [attr.aria-describedby]="filtersChanged() ? null : resetReasonId"
-    >
-      <button
-        type="button"
-        class="btn btn-outline btn-sm fmc-crud-reset-button"
-        [disabled]="!filtersChanged()"
-        [attr.aria-describedby]="filtersChanged() ? null : resetReasonId"
-        [fmcTip]="filtersChanged() ? texts.resetTip : null"
-        (click)="resetFilters()"
-      >
-        <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
-        {{ texts.reset }}
-      </button>
-    </span>
-    @if (!filtersChanged()) {
-      <span class="sr-only" [id]="resetReasonId">{{ texts.resetDisabled }}</span>
+    @if (!collapsible()) {
+      <ng-container [ngTemplateOutlet]="resetControl" />
     }
   </div>
 }
+
+<!-- «Reset»: inside the bar, or beside the button of a collapsible one -->
+<ng-template #resetControl>
+  <!-- UI65: il pulsante spento non riceve il puntatore né il Tab. Il motivo sta nel contenitore
+       (suggerimento, raggiungibile da tastiera) e in un testo per i lettori di schermo che il
+       pulsante e il contenitore indicano con aria-describedby -->
+  <span
+    class="fmc-crud-reset"
+    [class.tooltip]="!filtersChanged()"
+    [class.fmc-disabled-reason]="!filtersChanged()"
+    [attr.data-tip]="filtersChanged() ? null : texts.resetDisabled"
+    [attr.tabindex]="filtersChanged() ? null : 0"
+    [attr.role]="filtersChanged() ? null : 'group'"
+    [attr.aria-describedby]="filtersChanged() ? null : resetReasonId"
+  >
+    <button
+      type="button"
+      class="btn btn-outline btn-sm fmc-crud-reset-button"
+      [disabled]="!filtersChanged()"
+      [attr.aria-describedby]="filtersChanged() ? null : resetReasonId"
+      [fmcTip]="filtersChanged() ? texts.resetTip : null"
+      (click)="resetFilters()"
+    >
+      <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+      {{ texts.reset }}
+    </button>
+  </span>
+  @if (!filtersChanged()) {
+    <span class="sr-only" [id]="resetReasonId">{{ texts.resetDisabled }}</span>
+  }
+</ng-template>
 
 @if (loadError()) {
   <!-- Con l'errore la tabella non c'è (una tabella vuota direbbe «nessun elemento» invece di «non

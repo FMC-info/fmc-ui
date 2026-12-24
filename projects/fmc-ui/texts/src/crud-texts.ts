@@ -13,8 +13,12 @@ export type FmcCrudPaginatorTexts = FmcPaginatorTexts;
  */
 // The page passes these texts to its parts; the parts' own tokens apply only outside the CRUD page
 export interface FmcCrudTexts {
-  /** Nome della barra dei filtri per i lettori di schermo. */
+  /** Nome della barra dei filtri per i lettori di schermo; also the button of a collapsible bar. */
   filters: string;
+  /** Suggestion of that button (U41). */
+  filtersTip: string;
+  /** How many filters are set, with `{count}`: said by the button and announced when it changes. */
+  activeFilters: string;
   /** Suggerimento di un filtro di testo senza `placeholder`. */
   search: string;
   /** Voce vuota di un filtro a scelta. */
@@ -77,6 +81,8 @@ export interface FmcCrudTexts {
 
 export const FMC_CRUD_TEXTS_EN: FmcCrudTexts = {
   filters: 'Filters',
+  filtersTip: 'Shows or hides the fields that narrow the list.',
+  activeFilters: 'Active filters: {count}',
   search: 'Search…',
   all: 'All',
   rangeFrom: '{label} (from)',

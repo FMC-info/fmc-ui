@@ -101,6 +101,19 @@ const crudPage: Scenario = {
     await ctx.check('the list could not be loaded');
     fixture.destroy();
 
+    fixture = await ctx.mount(FmcCrudPage, {
+      config: { ...CONFIG, collapsibleFilters: true, defaultFilters: { kind: 'a' } },
+    });
+    await api.list(ROWS);
+    await ctx.check('the filters closed behind a button, one set');
+    must<HTMLButtonElement>(
+      fixture.nativeElement as HTMLElement,
+      '.fmc-crud-filters-toggle',
+    ).click();
+    await ctx.settle();
+    await ctx.check('the filters opened');
+    fixture.destroy();
+
     fixture = await ctx.mount(FmcCrudPage, { config: CONFIG });
     await api.list([]);
     await ctx.check('an empty list');
