@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.8.1 (2026-12-24)
+
+Dalle prove a mano di website_bartolomeo del 24/12 (regole U09, U36, U37, S05, L10, L31). Nessun input rinominato; cambiano l'aspetto dei pulsanti, il DOM del campo importo e alcuni testi. Si usa con fmc-django 0.8.1 per i jolly sul codice nella ricerca libera del Log (servono con `filterGrid`, che toglie il campo Codice); tutto il resto funziona anche con la 0.8.0.
+
+**Novità**
+
+- **Riquadro visibile a riposo (U09, S05)** per `btn-ghost` e `btn-outline`, anche le X delle finestre e le azioni di riga: nuovo foglio `buttons.css`, che arriva con `tooltip.css` (nessun import nuovo). Dipende dai sotto-layer di DaisyUI 5 (verificato sulla 5.8.3).
+- **Una sola barra dei pulsanti**, `fmc-form-actions` nelle pagine e `fmcDialogActions` nelle finestre: fissa in basso, una misura (44 px sul tocco), Elimina a sinistra con `fmc-action-delete`, Salva sempre ultimo. Variabili facoltative `--fmc-actions-bg` e `--fmc-actions-bottom`.
+- **Importi**: l'unità sta dentro il campo e fa parte del suo nome. Errore nuovo `unreadable`, che distingue un testo illeggibile da un campo vuoto. `FmcFieldFrame` ha l'input facoltativo `labelId`.
+- **Griglia (U37)**: `fmc-col-amount` prende 2 colonne da 60rem di griglia in su; nuova `fmc-col-action` per il pulsante di una riga, 44 px sul tocco.
+- **Dettaglio del log**: la frase della riga in cima e l'azione tradotta («Created», «Updated», «Deleted»); `action` e `info` non si scrivono più così come arrivano. Gravità nell'elenco con il `badge` pieno.
+- **Filtri a scomparsa** (`collapsibleFilters`, facoltativo) in `fmc-crud-page` e `fmc-logs-page`: chiusi dietro un pulsante con il numero dei filtri impostati, «Reset» accanto; si aprono da sé con `initialFilters`.
+- **Larghezze dei filtri**: `span` e `offset` su un filtro del crud (griglia di 12 colonne); `filterGrid` nella configurazione del Log, due righe e il campo Codice solo se arriva da `initialFilters`. Funzione `fmcActiveFilters`.
+
+### Cosa cambia un sito che adotta la 0.8.1
+
+1. **Testi**: finché mancano la compilazione si ferma, se il sito dà gli oggetti interi (G03). `FMC_CRUD_TEXTS`: `filtersTip`, `activeFilters` (con `{count}`). `FMC_LOG_TEXTS`: `actionCreated`, `actionUpdated`, `actionDeleted`. Cambiano i default di `object` («Type», prima «Object») e `areaColumn` («App and type», prima «App and object»): il sito aggiorna sorgente e traduzione.
+2. **Pulsanti**: il riquadro a riposo vale per **tutti** i `btn-ghost` e `btn-outline` del sito, non solo per quelli del pacchetto; una utility o un `@utility` del sito vince. I form del sito usano `fmc-form-actions`, figlia diretta del form, con annulla prima e salva per ultimo.
+3. **Ordine dei pulsanti**: Impostazioni «Annulla, Salva»; password provvisoria «Chiudi, Copia»; cambio obbligato della password «Esci, Cambia». In `fmc-meta-form` «creato da» sta sopra la barra; nei codici di riserva l'esito di «Copia» pure. `.fmc-meta-actions` non ha più regole proprie: un foglio del sito che la ridisegna va rivisto.
+4. **Campo importo, DOM**: `.fmc-amount` da `div` a `label` (`label.input.fmc-amount` con `span.label.fmc-amount-suffix`), l'`input` nascosto ne è fuori, il nome è dato con `aria-labelledby` (`<fieldId>-label` e `<fieldId>-suffix`) e l'unità non è più in `aria-describedby`. Sparisce `--fmc-suffix-length`.
+5. **Campo importo, valore**: un testo illeggibile ha anche `unreadable: true`: un test che confronta `errors` per intero va aggiornato. Da vuoto a illeggibile e ritorno partono `valueChanges` e `ngModelChange(null)` e il controllo diventa `dirty`: un sito che fa `set($event ?? 0)` riscrive `0,00` sopra «-» o «,». Un `null` riscritto dal form mentre si digita o all'uscita non cancella più il testo illeggibile. Con `updateOn: 'blur'` il valore digitato arriva al controllo anche se il form riscrive i valori; il controllo è `touched` prima della rivalidazione. **Limite**: con `updateOn: 'submit'` un form che riscrive i valori in `valueChanges` perde quello digitato.
+6. **Log**: un test che cerca `.fmc-log-info` o il testo di `action` va cambiato. Il badge pieno chiede un tema con `--color-*-content` leggibili. Con `filterGrid` un sottotitolo che parla del filtro Codice va riscritto sulla ricerca libera. Perché i filtri dell'indirizzo aprano la barra, il sito li passa a `[initialFilters]`.
+7. **Ordinamento, con fmc-django 0.8.1**: `?ordering=` non dichiarato risponde 400. Ogni colonna `sortable`, anche quella di accesso di `fmc-users-page`, vuole la sua voce in `ordering_map` sul viewset del sito.
+
 ## 0.8.0 (2026-12-23)
 
 Dalle prove a mano di website_bartolomeo (regole U10, U31, U33-U42, L24, L25, L31). Nessun input rinominato e nessun valore dei controlli cambiato; cambiano il DOM dei campi e i testi. Si usa con fmc-django 0.8.0 (pagina dei log, righe annidate, autore e date); il resto funziona anche con la 0.7.3.
