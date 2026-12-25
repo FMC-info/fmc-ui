@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.8.2 (2026-12-25)
+
+Lavori rimasti dopo la 0.8.1 in website_bartolomeo. Nessun input rinominato e nessun valore cambiato: un sito sulla 0.8.1 compila senza modifiche, salvo i testi nuovi dei token. Si usa anche con fmc-django 0.8.1; i codici `file_type` e `file_type_mismatch` del log arrivano con la 0.8.2.
+
+**Novità nei campi**
+
+- **Più messaggi d'errore e annuncio**: `error` accetta un testo o un elenco di testi (`FmcFieldError`); il messaggio dato dal progetto è un `role="alert"`, quelli che il campo trova da sé no. Nuovi `fmc-field-messages`, l'input `announceError` dei campi e `announce` di `FmcFieldFrame`. **Il sito**: può passare l'elenco intero (es. le regole della password) al posto di una frase unica, con `[announceError]="false"` se l'elenco cambia mentre si scrive: se no verrebbe riletto ogni volta. Un campo proprio del sito che estende `FmcFieldBase` e usa `error()` o `fieldError()` come stringa ora riceve anche un elenco. Il riquadro dell'errore è un `div.fmc-field-error` e non più un `p`: un CSS o un test che cerca `p.fmc-field-error` va cambiato. Un test che cerca il primo `[role="alert"]` della pagina ora può trovare l'errore di un campo: cerca il messaggio generale (es. `.alert[role="alert"]`). Un campo disegnato dal sito accanto a `FmcFieldFrame` non cambia.
+- **`fmc-autocomplete-field` con le opzioni dal server**: output `typedChange`, input `loading` e `serverFiltered` (le opzioni come arrivano, senza filtro locale; `maxRows` vale sempre). Opzioni arrivate a elenco aperto rimettono l'evidenza sulla prima, e Invio la sceglie; Invio nell'attesa, senza righe o con `serverFiltered`, non fa niente, e con `serverFiltered` le righe del testo di prima non sono evidenziate; l'errore «non è fra le opzioni» sparisce se arriva l'opzione scritta per intero; una risposta senza l'opzione scelta non svuota il campo. **Il sito**: al posto di `(input)` sull'elemento ascolta `(typedChange)`, segna da sé il form come modificato, passa `serverFiltered` e `[loading]`, da accendere già in `typedChange`, non all'avvio della richiesta; il testo è `loading` di `FMC_SEARCH_FIELD_TEXTS`, già da fornire.
+- **Calendario con l'ora**: i pulsanti in fondo non coprono più ore e minuti; dove il pannello scorre restano insieme in fondo (schermi alti almeno 40rem) e scorrono solo i giorni. **Il sito**: niente; serve `form.css` aggiornato.
+- **`fmc-text-field` con suggerimenti**: input `suggestions` (`<datalist>`). **Il sito**: toglie i `<datalist>` scritti a mano dove usa `fmc-text-field`.
+- **`fmc-toast`** si sposta anche di lato: input `align` (`start`, `center`, `end`) e variabile `--fmc-toast-gutter`. **Il sito**: `align="center"` al posto delle regole proprie su `.fmc-toast`; le regole di prima continuano a valere.
+- **`FMC_TODAY`** sta in `@fmc/ui/texts` (riesportato da `@fmc/ui/form`, stesso token). **Il sito**: lo fornisce in `app.config.ts` importandolo da `@fmc/ui/texts`.
+
+**Form dai metadati, elenco e log**
+
+- **Controllo del progetto su un campo**: `FmcFormCell.check(value, values)`, anche sui campi di una riga (`rows.cells`, con i valori della riga), non sulla cella dell'elenco di righe; il messaggio sta sul campo e il form non invia. **Il sito**: facoltativo (es. «Valido da» nel passato); il backend resta la regola vera.
+- **Livello del titolo**: `titleLevel: 1 | 2` in `FmcCrudConfig` (default 1). **Il sito**: `titleLevel: 2` negli elenchi di una pagina che ha già il suo `h1`; un test o un CSS che cerca `h1` in quell'elenco va cambiato.
+- **Motivi di un rifiuto in parole** nel dettaglio del log: `reasonCodes` di `FMC_LOG_TEXTS` (i codici di DRF, dei campi modello e di `contrib.postgres` di Django e di fmc-django 0.8.2, `file_type` compreso); un codice sconosciuto resta com'è. Un codice noto è un `span.fmc-log-reason-code`, non più un `code`.
+
+### Cosa cambia un sito che adotta la 0.8.2
+
+1. **Testi**: finché mancano la compilazione si ferma, se il sito dà gli oggetti interi (G03). Un testo solo, `reasonCodes` di `FMC_LOG_TEXTS`: un oggetto con un testo per ogni codice di `FmcLogReasonCode`.
+2. **Test e CSS**: l'errore di un campo è un `div.fmc-field-error` (prima `p`) e, se dato con `error`, un `role="alert"`; il calendario ha il contenitore `.fmc-calendar-end`.
+3. **Niente altro di obbligatorio**: il resto sono input, output e opzioni facoltative.
+
 ## 0.8.1 (2026-12-24)
 
 Dalle prove a mano di website_bartolomeo del 24/12 (regole U09, U36, U37, S05, L10, L31). Nessun input rinominato; cambiano l'aspetto dei pulsanti, il DOM del campo importo e alcuni testi. Si usa con fmc-django 0.8.1 per i jolly sul codice nella ricerca libera del Log (servono con `filterGrid`, che toglie il campo Codice); tutto il resto funziona anche con la 0.8.0.

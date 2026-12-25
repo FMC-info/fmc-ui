@@ -4,7 +4,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { setDateField } from '@fmc/ui/testing';
 import { FMC_FORM_TEXTS_EN as T } from '@fmc/ui/texts';
 import { FmcDateRangeField, type FmcDateRange } from './date-range-field';
-import { FMC_TODAY } from './today';
+import { FMC_TODAY } from '@fmc/ui/texts';
 
 @Component({
   imports: [ReactiveFormsModule, FmcDateRangeField],

@@ -4,7 +4,7 @@ import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { FmcFormDialog } from '@fmc/ui/dialog';
 import { FMC_FORM_TEXTS_EN as T } from '@fmc/ui/texts';
 import { FmcDateField } from './date-field';
-import { FMC_TODAY } from './today';
+import { FMC_TODAY } from '@fmc/ui/texts';
 
 const TODAY = '2026-03-18';
 

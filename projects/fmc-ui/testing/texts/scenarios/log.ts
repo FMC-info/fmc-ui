@@ -1,4 +1,5 @@
 import { FmcLogDetail, FmcLogsPage, type FmcLogDetailData, type FmcLogRow } from '@fmc/ui/log';
+import { FMC_LOG_TEXTS_EN } from '@fmc/ui/texts';
 import type { Scenario } from '../scenario';
 import { must, mustAll } from './helpers';
 
@@ -39,6 +40,12 @@ const logDetail: Scenario = {
     fixture.componentRef.setInput('detail', REFUSED);
     fixture.componentRef.setInput('severity', 'W');
     await ctx.check('the reasons of a refusal');
+
+    // Every known code, whose meaning is a text of the token
+    fixture.componentRef.setInput('detail', {
+      reasons: Object.keys(FMC_LOG_TEXTS_EN.reasonCodes).map((code) => ({ code })),
+    });
+    await ctx.check('the meaning of every known code');
 
     fixture.componentRef.setInput('detail', { changes: FULL.changes });
     fixture.componentRef.setInput('severity', 'E');

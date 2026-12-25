@@ -28,6 +28,17 @@ function atRule(start: string): string {
 }
 
 describe('form.css', () => {
+  describe('the calendar with the time, in a panel that scrolls', () => {
+    it('keeps the time and the buttons together, so the buttons never cover the time', () => {
+      expect(rule(':where(.fmc-calendar-end:has(.fmc-time-spinners))')?.body).toContain(
+        'position: sticky',
+      );
+      expect(css).not.toMatch(/\.fmc-calendar-foot\)\s*\{[^}]*position:\s*sticky/);
+      // Not on a low screen, where the block would hide the days
+      expect(atRule('@media (min-height: 40rem)')).toContain('.fmc-calendar-end');
+    });
+  });
+
   describe('U34: a field in error', () => {
     const INPUT = ":where(.fmc-input[aria-invalid='true'])";
     const ADDON = ":where(.fmc-input-group .fmc-input[aria-invalid='true'] + .fmc-input-addon)";

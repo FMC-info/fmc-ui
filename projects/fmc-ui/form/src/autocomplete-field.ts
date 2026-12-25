@@ -1,10 +1,15 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  booleanAttribute,
   computed,
+  effect,
   input,
+  linkedSignal,
   numberAttribute,
+  output,
   signal,
+  untracked,
 } from '@angular/core';
 import type { ValidationErrors, Validator } from '@angular/forms';
 import { FmcComboboxBase, fmcFold } from './combobox-base';
@@ -17,8 +22,9 @@ import type { FmcOption } from './select-field';
 export const FMC_AUTOCOMPLETE_NO_MATCH = 'autocompleteNoMatch';
 
 /**
- * Chiave esterna (FK) con ricerca scrivibile al posto della tendina. Le opzioni sono tutte già in
- * pagina e si filtrano qui, senza accenti né maiuscole (quelle che iniziano col testo vengono prima).
+ * Chiave esterna (FK) con ricerca scrivibile al posto della tendina. Le opzioni in pagina si
+ * filtrano qui, senza accenti né maiuscole (quelle che iniziano col testo vengono prima); una
+ * pagina che le chiede al server ascolta `typedChange` e tiene `loading` acceso nell'attesa.
  * Il valore del controllo è quello dell'opzione scelta, con il suo tipo (un id numerico resta
  * numero), mai il testo scritto.
  *
@@ -48,6 +54,7 @@ export const FMC_AUTOCOMPLETE_NO_MATCH = 'autocompleteNoMatch';
       [required]="required()"
       [help]="helpBelow()"
       [error]="fieldError()"
+      [announce]="errorAnnounced()"
       [helpId]="helpId()"
       [errorId]="errorId()"
       [tooltip]="tipText()"
@@ -105,6 +112,12 @@ export class FmcAutocompleteField<V = string | number>
   readonly options = input<readonly FmcOption<V>[]>([]);
   /** Righe mostrate al massimo (default 10). */
   readonly maxRows = input(10, { transform: (value: unknown) => numberAttribute(value, 10) });
+  /** The options are being fetched: the list says `loading` of FMC_SEARCH_FIELD_TEXTS. */
+  readonly loading = input(false, { transform: booleanAttribute });
+  /** The text as the user writes it (also emptied), for a page that asks the server. */
+  readonly typedChange = output<string>();
+  /** The server has already searched: the options are shown as received, not filtered here. */
+  readonly serverFiltered = input(false, { transform: booleanAttribute });
 
   /** Testo scritto dall'utente e non ancora scelto; `null` = il campo mostra l'opzione del valore. */
   private readonly typed = signal<string | null>(null);
@@ -117,7 +130,7 @@ export class FmcAutocompleteField<V = string | number>
   private readonly matches = computed<FmcOption<V>[]>(() => {
     const query = fmcFold(this.typed() ?? '');
     const options = this.options();
-    if (!query) return [...options];
+    if (!query || this.serverFiltered()) return [...options];
     const folded = this.folded();
     const starts: FmcOption<V>[] = [];
     const inside: FmcOption<V>[] = [];
@@ -135,18 +148,40 @@ export class FmcAutocompleteField<V = string | number>
     this.shownOptions().map((o) => ({ label: o.label, disabled: o.disabled })),
   );
 
-  protected readonly popupMessage = computed(() =>
-    this.rows().length ? null : this.searchTexts.noResults,
-  );
+  // Rows that are other options, not only a new array of the same ones
+  private readonly shownValues = computed(() => this.shownOptions(), {
+    equal: (a, b) =>
+      a.length === b.length &&
+      a.every((o, i) => o.value === b[i].value && !o.disabled === !b[i].disabled),
+  });
 
-  protected readonly footer = computed(() =>
-    this.matches().length > this.shownOptions().length
+  // With `serverFiltered`, the options there were when the text changed: they answer an older one
+  private readonly answered = signal<readonly FmcOption<V>[] | null>(null);
+  private readonly outdated = computed(() => this.answered() === this.options());
+
+  // Options that arrive later (a server search) put the active row back on the first one;
+  // until they do, no row of an older text is active
+  protected override readonly active = linkedSignal({
+    source: () => [this.shownValues(), this.outdated()],
+    computation: () => untracked(() => (this.open() && !this.outdated() ? this.startIndex() : -1)),
+  });
+
+  protected readonly popupMessage = computed(() => {
+    if (this.rows().length) return null;
+    return this.loading() ? this.searchTexts.loading : this.searchTexts.noResults;
+  });
+
+  protected readonly footer = computed(() => {
+    // With rows on screen the wait is told under them
+    if (this.loading()) return this.rows().length ? this.searchTexts.loading : null;
+    return this.matches().length > this.shownOptions().length
       ? this.searchTexts.moreResults.replace('{count}', String(this.shownOptions().length))
-      : null,
-  );
+      : null;
+  });
 
   protected readonly status = computed(() => {
     if (!this.popupVisible()) return '';
+    if (this.loading()) return this.searchTexts.loading;
     return this.rows().length
       ? this.searchTexts.resultsAvailable.replace('{count}', String(this.matches().length))
       : this.searchTexts.noResults;
@@ -155,8 +190,30 @@ export class FmcAutocompleteField<V = string | number>
   /** Ciò che si vede nel campo: il testo scritto, altrimenti l'opzione del valore. */
   protected readonly text = computed(() => this.typed() ?? this.labelOf(this.value()));
 
+  // The label last seen for a value: a later answer of the server may not have its option
+  private known: FmcOption<V> | null = null;
+
   private labelOf(value: V | null): string {
-    return this.options().find((o) => o.value === value)?.label ?? '';
+    const option = this.options().find((o) => o.value === value);
+    if (option) this.known = option;
+    return option?.label ?? (this.known?.value === value ? this.known.label : '');
+  }
+
+  private exactOption(query: string): FmcOption<V> | undefined {
+    return this.options().find((o) => !o.disabled && fmcFold(o.label) === query);
+  }
+
+  constructor() {
+    super();
+    // An answer that comes after the field was left may hold the very text written
+    effect(() => {
+      this.options();
+      untracked(() => {
+        if (!this.unmatched() || this.inactive()) return;
+        const exact = this.exactOption(fmcFold(this.typed() ?? ''));
+        if (exact) this.select(exact);
+      });
+    });
   }
 
   validate(): ValidationErrors | null {
@@ -192,6 +249,18 @@ export class FmcAutocompleteField<V = string | number>
     return super.startIndex();
   }
 
+  protected override keydown(event: KeyboardEvent): void {
+    // Enter while the options are on their way: neither an error of the text nor a send of the
+    // form; with `serverFiltered` the rows still there are those of an older text
+    const waiting =
+      this.loading() && (!this.rows().length || this.serverFiltered()) && !this.inactive();
+    if (event.key === 'Enter' && waiting && !event.isComposing) {
+      event.preventDefault();
+      return;
+    }
+    super.keydown(event);
+  }
+
   protected typing(text: string): void {
     this.typed.set(text);
     if (this.unmatched()) {
@@ -199,9 +268,12 @@ export class FmcAutocompleteField<V = string | number>
       this.revalidate();
     }
     this.open.set(true);
-    this.active.set(this.firstEnabled());
+    const server = this.serverFiltered();
+    if (server) this.answered.set(this.options());
+    this.active.set(server ? -1 : this.firstEnabled());
     // Testo svuotato: nessuna scelta. Il valore non cambia finché c'è un testo da correggere
     if (!fmcFold(text) && this.value() !== null) this.updateValue(null);
+    this.typedChange.emit(text);
   }
 
   protected choose(index: number): void {
@@ -213,6 +285,7 @@ export class FmcAutocompleteField<V = string | number>
 
   private select(option: FmcOption<V>): void {
     const wasUnmatched = this.unmatched();
+    this.known = option;
     this.unmatched.set(false);
     this.typed.set(null);
     // Il campo mostra l'etichetta anche se il valore non cambia (testo scritto con altre maiuscole)
@@ -235,7 +308,7 @@ export class FmcAutocompleteField<V = string | number>
       this.typed.set(null);
       return;
     }
-    const exact = this.options().find((o) => !o.disabled && fmcFold(o.label) === query);
+    const exact = this.exactOption(query);
     if (exact) {
       this.select(exact);
       return;

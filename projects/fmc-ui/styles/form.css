@@ -256,6 +256,14 @@
     color: var(--brand-field-error);
   }
 
+  /* More than one message of the page: a bullet each, beside the icon */
+  :where(.fmc-field-error-list) {
+    margin: 0;
+    padding-inline-start: 1.1rem;
+    list-style: disc;
+    overflow-wrap: anywhere;
+  }
+
   :where(.fmc-field-counter) {
     align-self: flex-end;
     font-size: 0.8rem;
@@ -962,17 +970,20 @@
     width: calc(100% - 0.5rem);
   }
 
-  /* With the time the panel is taller and may scroll: the buttons stay at its bottom, and the
-     control that takes the focus is not scrolled under them */
-  :where(.fmc-time-spinners ~ .fmc-calendar-foot) {
-    position: sticky;
-    bottom: 0;
-    padding-bottom: 0.25rem;
-    background: var(--brand-field-bg);
-  }
+  /* With the time the panel is taller and may scroll: hours, minutes and buttons stay together at
+     its bottom, so the buttons never cover the time and only the days scroll under them. Not on a
+     low screen, where this block would take most of the panel: there everything just scrolls */
+  @media (min-height: 40rem) {
+    :where(.fmc-calendar-end:has(.fmc-time-spinners)) {
+      position: sticky;
+      bottom: 0;
+      padding-bottom: 0.25rem;
+      background: var(--brand-field-bg);
+    }
 
-  :where(.fmc-date-panel:has(.fmc-time-spinners)) {
-    scroll-padding-bottom: 3.5rem;
+    :where(.fmc-date-panel:has(.fmc-time-spinners)) {
+      scroll-padding-bottom: 8rem;
+    }
   }
 
   /* Time of the day, under the days: hours and minutes side by side, buttons of 44 px */

@@ -119,6 +119,16 @@ export interface FmcFormCell {
   hidden?: boolean;
   /** Of a list of rows (a nested serializer, U33). */
   rows?: FmcRowsConfig;
+  /**
+   * A rule of the project, asked before sending and, after a send that failed, at every change:
+   * the message (or messages) goes on the field and nothing is sent. `values` are those of the
+   * controls of the form, or of the row. Not asked of a field off or with an error of its own.
+   * Asked of the fields of a row (`rows.cells`), never of the cell of the list itself.
+   */
+  check?: (
+    value: unknown,
+    values: Readonly<Record<string, unknown>>,
+  ) => string | readonly string[] | null;
 }
 
 /** What the page says about the rows of a list; everything is optional. */

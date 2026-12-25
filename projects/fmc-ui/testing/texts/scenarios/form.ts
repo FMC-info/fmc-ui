@@ -812,6 +812,7 @@ export const formScenarios: readonly Scenario[] = [
 /** Components the fields mount by themselves: class name to the scenario that shows it. */
 export const formCoveredBy: Readonly<Record<string, string>> = {
   FmcFieldFrame: 'FmcTextField',
+  FmcFieldMessages: 'FmcTextField',
   FmcFieldTip: 'FmcTextField',
   FmcCalendar: 'FmcDateField',
   FmcMonthGrid: 'FmcDateField',

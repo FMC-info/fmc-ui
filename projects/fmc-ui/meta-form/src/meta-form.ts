@@ -46,6 +46,7 @@ import {
   FmcTextareaField,
   FmcTextField,
   FmcTimeField,
+  fmcFieldError,
   formatFileSize,
   type FmcAddressSuggestion,
   type FmcDateMode,
@@ -170,6 +171,8 @@ interface Conflict {
  * - **Errori** (U04): il `400` mette il testo sul campo che l'ha causato e porta il focus sul primo;
  *   `detail`, `non_field_errors` e i campi non disegnati vanno nel messaggio generale (`role="alert"`).
  *   Rete (stato 0) e 5xx dicono sempre «non si è potuto salvare»: il loro corpo non si mostra.
+ * - **Checks** of the project (`cells.<field>.check`): asked before sending, shown on the field;
+ *   one that gives a message stops the send.
  * - **Rows** (U33): a nested serializer with `many=True` is a `FormArray` of rows (meta-rows.ts),
  *   drawn on the same grid, sent with the record in one request; the messages of the server go on
  *   the field of the row and move with it. `cells.<list>.rows` and `ng-template fmcFormRows`.
@@ -304,6 +307,10 @@ export class FmcMetaForm {
   private readonly serverErrors = signal<Record<string, string>>({});
   /** Errori annidati del campo orari (giorno → testi): un oggetto nuovo a ogni `400`. */
   private readonly hoursErrors = signal<Record<string, FmcHoursServerErrors>>({});
+  /** Messages of the `check` of the project, by field (`checkKey`). */
+  private readonly checkErrors = signal<ReadonlyMap<string, string | readonly string[]>>(new Map());
+  // After a refused send the checks follow what is written
+  private refused = false;
   private readonly choicesByField = signal<Record<string, FmcFieldChoice[]>>({});
   private readonly dependencyState = signal<Record<string, DependencyState>>({});
   /** Segreti dopo un salvataggio: `true` se ora c'è un valore salvato. */
@@ -459,6 +466,8 @@ export class FmcMetaForm {
     this.serverErrors.set({});
     this.hoursErrors.set({});
     this.rowErrors.set(null);
+    this.checkErrors.set(new Map());
+    this.refused = false;
     this.choicesByField.set({});
     this.dependencyState.set({});
     this.secretOverride.set({});
@@ -483,7 +492,44 @@ export class FmcMetaForm {
     this.wireErrors(form, fields);
     this.wireDependencies(form);
     this.wireOwnPassword(form);
+    // After `wireErrors`: the message of a field is gone before its check is asked again
+    this.wiring.add(
+      form.valueChanges.subscribe(() => {
+        if (this.refused) this.runChecks(scope);
+      }),
+    );
     if (this.focusFirst()) this.focusFirstField();
+  }
+
+  // ── Checks of the project ───────────────────────────────────────────────────────
+
+  private checkKey(name: string, row: Row | null): string {
+    return row ? `${row.key}:${name}` : name;
+  }
+
+  /** Asks the checks of what is going to be sent; `true` when none has a message. */
+  private runChecks(scope: Scope): boolean {
+    const found = new Map<string, string | readonly string[]>();
+    const visit = (part: Scope, row: Row | null): void => {
+      const cells = row ? row.cells : this.cells();
+      const values = part.group.getRawValue() as Record<string, unknown>;
+      for (const { name } of part.fields) {
+        const list = part.lists.get(name);
+        if (list) {
+          for (const inner of list.rows()) if (inner.included) visit(inner, inner);
+          continue;
+        }
+        const check = cells[name]?.check;
+        const control = part.group.get(name);
+        // `VALID` only: off has nothing to check, and an invalid value has its own message
+        if (!check || control?.status !== 'VALID') continue;
+        const message = fmcFieldError(check(control.value, values));
+        if (message !== null) found.set(this.checkKey(name, row), message);
+      }
+    };
+    visit(scope, null);
+    this.checkErrors.set(found);
+    return !found.size;
   }
 
   // ── Password of who acts (AU13) ─────────────────────────────────────────────────
@@ -667,8 +713,13 @@ export class FmcMetaForm {
     return (row ? row.group : this.form()!).get(f.name) as FormControl;
   }
 
-  /** L'errore del server sul campo; se no, quello delle scelte di una cascata che non si sono caricate. */
-  protected fieldError(f: FmcFormField, row: Row | null): string | null {
+  /**
+   * Quello del `check` del progetto; se no l'errore del server sul campo, o quello delle scelte di
+   * una cascata che non si sono caricate.
+   */
+  protected fieldError(f: FmcFormField, row: Row | null): string | readonly string[] | null {
+    const checked = this.checkErrors().get(this.checkKey(f.name, row));
+    if (checked) return checked;
     if (row) return this.rowErrors()?.at(`${rowPath(row)}.${f.name}`) ?? null;
     if (f.name in this.serverErrors()) return this.serverErrors()[f.name];
     return this.dependencyState()[f.name] === 'error' ? this.texts.optionsLoadError : null;
@@ -1047,7 +1098,10 @@ export class FmcMetaForm {
     const ownPassword = this.ownPasswordControl.value;
     const missing = own !== null && !ownPassword;
     this.ownPasswordError.set(missing ? own.requiredText : '');
-    if (invalidScope(state) || missing) {
+    // Always asked: its messages show together with those of the validators
+    const checked = this.runChecks(state);
+    if (!checked || invalidScope(state) || missing) {
+      this.refused = true;
       touchScope(state);
       this.conflict.set(null);
       this.focusFirstError(() => {
@@ -1108,6 +1162,7 @@ export class FmcMetaForm {
 
   /** A list that `FormData` cannot carry: nothing is saved, rather than a part of it. */
   private refuseRows(names: readonly string[], fields: readonly FmcFormField[]): void {
+    this.refused = true;
     const messages = Object.fromEntries(
       fields
         .filter((f) => names.includes(f.name))
@@ -1135,6 +1190,7 @@ export class FmcMetaForm {
     const form = this.form();
     this.savingState.set(false);
     this.conflict.set(null);
+    this.refused = false;
     this.refreshSecrets(response, values, state.fields);
     const answer = response as Record<string, unknown> | null;
     if (stored) markSaved(sent);
@@ -1250,6 +1306,7 @@ export class FmcMetaForm {
       return;
     }
     this.conflict.set(null);
+    this.refused = true;
     // First: the first field with an error takes the focus after it
     this.giveFocusBack();
     const own = this.ownPassword();

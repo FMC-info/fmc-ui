@@ -211,13 +211,19 @@ describe('@fmc/ui/log', () => {
       [...li.children].map((child) => child.textContent),
     );
     expect(items).toEqual([
-      ['Contacts › #1 › Email', 'invalid'],
-      ['vat', 'This field is required.', 'required'],
-      ['Invoices', 'Linked records: 3', 'protected'],
+      ['Contacts › #1 › Email', 'Invalid value'],
+      ['vat', 'This field is required.', 'Missing required value'],
+      ['Invoices', 'Linked records: 3', 'Deletion blocked by linked records'],
       ['Other reasons not listed: 2'],
     ]);
     expect(host.querySelector('.fmc-log-title')?.textContent).toBe('Reasons');
     expect(hasFmcLogDetail(rejected)).toBe(true);
+  });
+
+  it('shows a code it does not know as it is, also one named like a property of objects', () => {
+    const host = render({ reasons: [{ code: 'my_project_rule' }, { code: 'constructor' }] });
+    const codes = [...host.querySelectorAll('code.fmc-log-reason-code')];
+    expect(codes.map((code) => code.textContent)).toEqual(['my_project_rule', 'constructor']);
   });
 
   it('writes a value that looks like HTML as text', () => {

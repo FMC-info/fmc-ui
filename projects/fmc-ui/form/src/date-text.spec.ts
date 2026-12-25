@@ -20,7 +20,7 @@ import {
   fmcWriteMonth,
 } from './date-text';
 import { fmcMonthRange, yearRange } from './date-parts';
-import { FMC_TODAY } from './today';
+import { FMC_TODAY } from '@fmc/ui/texts';
 
 const IT = fmcDatePattern('it');
 const US = fmcDatePattern('en-US');

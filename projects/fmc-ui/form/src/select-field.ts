@@ -69,6 +69,7 @@ const TYPEAHEAD_MS = 500;
       [required]="required()"
       [help]="helpBelow()"
       [error]="fieldError()"
+      [announce]="errorAnnounced()"
       [helpId]="helpId()"
       [errorId]="errorId()"
       [tooltip]="tipText()"

@@ -112,6 +112,7 @@ export function fileMatchesAccept(file: File, accept: string | null | undefined)
       [required]="required()"
       [help]="helpBelow()"
       [error]="fieldError()"
+      [announce]="errorAnnounced()"
       [helpId]="helpId()"
       [errorId]="errorId()"
       [tooltip]="tipText()"
@@ -326,9 +327,13 @@ export class FmcFileField extends FmcFieldBase<File | ''> implements Validator {
       case 'crop':
         return this.cropMessage();
       default:
-        return this.error() || this.autoError();
+        return this.givenError() ?? this.autoError();
     }
   });
+  // A file just refused is said by the field itself, over the error of the page
+  protected override readonly errorAnnounced = computed(
+    () => this.rejected() === null && this.announceError() && this.givenError() !== null,
+  );
 
   /** Ultimo indirizzo visto di `currentUrl` (null: nessun file salvato). */
   private lastUrl: string | null = null;

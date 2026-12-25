@@ -132,7 +132,9 @@ let nextId = 0;
                 @if (r.count) {
                   <span class="fmc-log-reason-count">{{ r.count }}</span>
                 }
-                @if (r.code) {
+                @if (r.meaning) {
+                  <span class="fmc-log-reason-code">{{ r.meaning }}</span>
+                } @else if (r.code) {
                   <code class="fmc-log-reason-code">{{ r.code }}</code>
                 }
               </li>
@@ -276,6 +278,7 @@ export class FmcLogDetail {
           message: '',
           count: this.texts.reasonMore.replace('{count}', String(count ?? '')),
           code: '',
+          meaning: '',
         };
       }
       return {
@@ -283,9 +286,16 @@ export class FmcLogDetail {
         message: reason.message ?? '',
         count: count === undefined ? '' : this.texts.reasonLinked.replace('{count}', String(count)),
         code: reason.code ?? '',
+        meaning: this.meaningOf(reason.code ?? ''),
       };
     }),
   );
+
+  // Own keys only: a code of a project may be «constructor»
+  private meaningOf(code: string): string {
+    const texts: Readonly<Record<string, string>> = this.texts.reasonCodes;
+    return Object.hasOwn(texts, code) ? texts[code] : '';
+  }
 
   // Vuoto e null diventano un trattino: una cella vuota sembrerebbe un dato mancante per errore
   private valueOf(value: unknown): Value {

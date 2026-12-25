@@ -96,6 +96,8 @@ export type FmcCrudTableOptions<T extends object = object> = Omit<
 
 export interface FmcCrudConfig<T extends object = object> {
   title: string;
+  /** Heading of the title: 2 where the page around already has its `h1` (two lists). Default 1. */
+  titleLevel?: 1 | 2;
   subtitle?: string;
   /** Risorsa come in `FmcCrudApi` (`clients/`, senza barra iniziale e con quella finale). */
   path: string;

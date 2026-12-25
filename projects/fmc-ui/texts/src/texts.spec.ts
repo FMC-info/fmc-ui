@@ -102,6 +102,14 @@ describe('@fmc/ui/texts', () => {
     });
   });
 
+  it('holds FMC_TODAY, the same token that form exports, with the local day by default', () => {
+    expect(form.FMC_TODAY).toBe(texts.FMC_TODAY);
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 0, 9, 0, 30));
+    expect(TestBed.inject(texts.FMC_TODAY)()).toBe('2026-01-09');
+    vi.useRealTimers();
+  });
+
   describe('the defaults', () => {
     it('are in English and each token gives its own default object', () => {
       const pairs: readonly [InjectionToken<unknown>, unknown][] = [
