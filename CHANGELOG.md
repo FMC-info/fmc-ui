@@ -2,7 +2,7 @@
 
 ## 0.8.2 (2026-12-25)
 
-Lavori rimasti dopo la 0.8.1 in website_bartolomeo. Nessun input rinominato e nessun valore cambiato: un sito sulla 0.8.1 compila senza modifiche, salvo i testi nuovi dei token.
+Lavori rimasti dopo la 0.8.1 in website_bartolomeo. Nessun input rinominato e nessun valore cambiato: un sito sulla 0.8.1 compila senza modifiche, salvo i testi nuovi dei token. Si usa anche con fmc-django 0.8.1; i codici `file_type` e `file_type_mismatch` del log arrivano con la 0.8.2.
 
 **Novità nei campi**
 
