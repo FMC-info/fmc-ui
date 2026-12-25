@@ -20,6 +20,8 @@ import type { FmcOption } from './select-field';
           [options]="options()"
           [maxRows]="maxRows()"
           [required]="required()"
+          [loading]="loading()"
+          (typedChange)="typed.push($event)"
           [formControl]="client"
         />
       </form>
@@ -37,6 +39,8 @@ class Host {
   ]);
   readonly maxRows = signal(10);
   readonly required = signal(false);
+  readonly loading = signal(false);
+  readonly typed: string[] = [];
   submitted = 0;
   outerEscapes = 0;
   outerEscape(): void {
@@ -339,6 +343,81 @@ describe('fmc-autocomplete-field', () => {
     await fixture.whenStable();
     await press('ArrowDown');
     expect(input().getAttribute('aria-activedescendant')).toBe('client-opt-1');
+  });
+
+  describe('options asked to a server', () => {
+    const activeRow = () => input().getAttribute('aria-activedescendant');
+    const answer = async (options: FmcOption<number>[]) => {
+      host.options.set(options);
+      host.loading.set(false);
+      await fixture.whenStable();
+    };
+
+    beforeEach(async () => {
+      host.options.set([]);
+      await fixture.whenStable();
+    });
+
+    it('gives the text as it is written, also emptied', async () => {
+      await typeText('Ro');
+      await typeText('');
+      expect(host.typed).toEqual(['Ro', '']);
+    });
+
+    it('does not give a text that the form or a choice writes', async () => {
+      await answer([{ value: 2, label: 'Rossi Anna' }]);
+      host.client.setValue(2);
+      await fixture.whenStable();
+      await press('ArrowDown');
+      await press('Enter');
+      expect(host.typed).toEqual([]);
+    });
+
+    it('says and announces the loading instead of «no results»', async () => {
+      host.loading.set(true);
+      await typeText('ross');
+      expect(el.querySelector('.fmc-combobox-message')!.textContent).toContain('Searching…');
+      expect(el.querySelector('[role="status"]')!.textContent).toBe('Searching…');
+    });
+
+    it('says the loading under the rows already there', async () => {
+      await answer([{ value: 2, label: 'Rossi Anna' }]);
+      host.loading.set(true);
+      await typeText('ross');
+      expect(rows()).toEqual(['Rossi Anna']);
+      expect(el.querySelector('.fmc-combobox-message')!.textContent).toContain('Searching…');
+    });
+
+    it('makes the first option active when it arrives, and Enter chooses it', async () => {
+      host.loading.set(true);
+      await typeText('ross');
+      expect(activeRow()).toBeNull();
+
+      await answer([
+        { value: 2, label: 'Rossi Anna' },
+        { value: 4, label: 'Annalisa Rossi' },
+      ]);
+      expect(activeRow()).toBe('client-opt-0');
+
+      const enter = await press('Enter');
+      expect(enter.defaultPrevented).toBe(true);
+      expect(host.client.value).toBe(2);
+    });
+
+    it('goes back to the first option with other options, not with the same ones again', async () => {
+      const two = () => [
+        { value: 2, label: 'Rossi Anna' },
+        { value: 4, label: 'Annalisa Rossi' },
+      ];
+      await typeText('ross');
+      await answer(two());
+      await press('ArrowDown');
+      await answer(two());
+      expect(activeRow()).toBe('client-opt-1');
+
+      await answer([{ value: 6, label: 'Rosso Bruno' }, ...two()]);
+      expect(activeRow()).toBe('client-opt-0');
+    });
   });
 
   it('uses the texts of the project from FMC_SEARCH_FIELD_TEXTS', async () => {

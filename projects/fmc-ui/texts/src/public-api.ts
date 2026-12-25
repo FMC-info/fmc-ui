@@ -1,4 +1,5 @@
 // G03: only tokens, types and defaults, importing only `@angular/core` (checked by check-texts-entry.mjs)
+// FMC_TODAY is the one token here that is not of texts: a site provides it at the application level
 
 export * from './auth-texts';
 export * from './crud-texts';
@@ -16,4 +17,5 @@ export * from './search-field-texts';
 export * from './settings-texts';
 export * from './table-texts';
 export * from './toast-texts';
+export * from './today';
 export * from './users-texts';

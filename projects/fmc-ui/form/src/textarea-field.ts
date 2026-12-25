@@ -16,6 +16,7 @@ import { FmcFieldFrame } from './field-frame';
       [required]="required()"
       [help]="helpBelow()"
       [error]="fieldError()"
+      [announce]="errorAnnounced()"
       [helpId]="helpId()"
       [errorId]="errorId()"
       [tooltip]="tipText()"

@@ -78,6 +78,50 @@ describe('fmcFloatingPosition', () => {
     expect(position).toMatchObject({ side: 'above', top: 210, maxHeight: 302 });
   });
 
+  // The calendar with the time (about 465 px) on a 1280 x 900 screen
+  describe('never covers its anchor', () => {
+    const screen = { top: 0, left: 0, right: 1280, bottom: 900 };
+    const calendar = { width: 326, height: 465 };
+    const at = (top: number) => {
+      const field = { top, left: 800, right: 1100, bottom: top + 44 };
+      const position = fmcFloatingPosition({
+        anchor: field,
+        area: screen,
+        panel: calendar,
+        align: 'end',
+        matchWidth: 'none',
+      });
+      const height = Math.min(calendar.height, position.maxHeight);
+      return { field, position, height };
+    };
+
+    it('opens above a field at the bottom, whole and ending before it', () => {
+      const { field, position, height } = at(830);
+      expect(position).toMatchObject({ side: 'above', top: 361 });
+      expect(height).toBe(465);
+      expect(position.top + height).toBe(field.top - 4);
+    });
+
+    it('takes the side with more room and a smaller height where neither side fits', () => {
+      const { field, position, height } = at(440);
+      expect(position).toMatchObject({ side: 'above', top: 8, maxHeight: 428 });
+      expect(position.top + height).toBeLessThanOrEqual(field.top - 4);
+    });
+
+    it('does so wherever the field stands on the screen', () => {
+      for (let top = 8; top <= 848; top += 4) {
+        const { field, position, height } = at(top);
+        const clear =
+          position.side === 'above'
+            ? position.top + height <= field.top
+            : position.top >= field.bottom;
+        expect(clear, `field at ${top}`).toBe(true);
+        expect(position.top, `field at ${top}`).toBeGreaterThanOrEqual(8);
+        expect(position.top + height, `field at ${top}`).toBeLessThanOrEqual(892);
+      }
+    });
+  });
+
   it('stays inside the area when the anchor has scrolled out of it', () => {
     const below = place({ anchor: { top: 1200, left: 20, right: 220, bottom: 1244 } });
     expect(below).toMatchObject({ side: 'above', top: 536, maxHeight: 828 });

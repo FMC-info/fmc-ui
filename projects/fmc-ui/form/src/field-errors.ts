@@ -2,6 +2,16 @@ import type { ValidationErrors } from '@angular/forms';
 import type { FmcFormTexts } from '@fmc/ui/texts';
 import { fmcDatePattern, fmcWriteDateTime, fmcWriteMonth } from './date-text';
 
+/** What `error` of a field takes: one message, several, or none. */
+export type FmcFieldError = string | readonly string[] | null | undefined;
+
+/** No empty messages: null for none, the text for one, the list for more. */
+export function fmcFieldError(error: FmcFieldError): string | readonly string[] | null {
+  const list = (typeof error === 'string' ? [error] : (error ?? [])).filter(Boolean);
+  if (list.length > 1) return list;
+  return list[0] ?? null;
+}
+
 /** Come scrive il campo i valori nei messaggi: numeri e date nella lingua della pagina. */
 export interface FmcErrorContext {
   /** Testo dell'obbligatorio proprio del campo (select, casella, file hanno il loro). */

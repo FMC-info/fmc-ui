@@ -1,10 +1,14 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  booleanAttribute,
   computed,
   input,
+  linkedSignal,
   numberAttribute,
+  output,
   signal,
+  untracked,
 } from '@angular/core';
 import type { ValidationErrors, Validator } from '@angular/forms';
 import { FmcComboboxBase, fmcFold } from './combobox-base';
@@ -17,8 +21,9 @@ import type { FmcOption } from './select-field';
 export const FMC_AUTOCOMPLETE_NO_MATCH = 'autocompleteNoMatch';
 
 /**
- * Chiave esterna (FK) con ricerca scrivibile al posto della tendina. Le opzioni sono tutte già in
- * pagina e si filtrano qui, senza accenti né maiuscole (quelle che iniziano col testo vengono prima).
+ * Chiave esterna (FK) con ricerca scrivibile al posto della tendina. Le opzioni in pagina si
+ * filtrano qui, senza accenti né maiuscole (quelle che iniziano col testo vengono prima); una
+ * pagina che le chiede al server ascolta `typedChange` e tiene `loading` acceso nell'attesa.
  * Il valore del controllo è quello dell'opzione scelta, con il suo tipo (un id numerico resta
  * numero), mai il testo scritto.
  *
@@ -48,6 +53,7 @@ export const FMC_AUTOCOMPLETE_NO_MATCH = 'autocompleteNoMatch';
       [required]="required()"
       [help]="helpBelow()"
       [error]="fieldError()"
+      [announce]="errorAnnounced()"
       [helpId]="helpId()"
       [errorId]="errorId()"
       [tooltip]="tipText()"
@@ -105,6 +111,10 @@ export class FmcAutocompleteField<V = string | number>
   readonly options = input<readonly FmcOption<V>[]>([]);
   /** Righe mostrate al massimo (default 10). */
   readonly maxRows = input(10, { transform: (value: unknown) => numberAttribute(value, 10) });
+  /** The options are being fetched: the list says `loading` of FMC_SEARCH_FIELD_TEXTS. */
+  readonly loading = input(false, { transform: booleanAttribute });
+  /** The text as the user writes it (also emptied), for a page that asks the server. */
+  readonly typedChange = output<string>();
 
   /** Testo scritto dall'utente e non ancora scelto; `null` = il campo mostra l'opzione del valore. */
   private readonly typed = signal<string | null>(null);
@@ -135,18 +145,35 @@ export class FmcAutocompleteField<V = string | number>
     this.shownOptions().map((o) => ({ label: o.label, disabled: o.disabled })),
   );
 
-  protected readonly popupMessage = computed(() =>
-    this.rows().length ? null : this.searchTexts.noResults,
-  );
+  // Rows that are other options, not only a new array of the same ones
+  private readonly shownValues = computed(() => this.shownOptions(), {
+    equal: (a, b) =>
+      a.length === b.length &&
+      a.every((o, i) => o.value === b[i].value && !o.disabled === !b[i].disabled),
+  });
 
-  protected readonly footer = computed(() =>
-    this.matches().length > this.shownOptions().length
+  // Options that arrive later (a server search) put the active row back on the first one
+  protected override readonly active = linkedSignal({
+    source: this.shownValues,
+    computation: () => untracked(() => (this.open() ? this.startIndex() : -1)),
+  });
+
+  protected readonly popupMessage = computed(() => {
+    if (this.rows().length) return null;
+    return this.loading() ? this.searchTexts.loading : this.searchTexts.noResults;
+  });
+
+  protected readonly footer = computed(() => {
+    // With rows on screen the wait is told under them
+    if (this.loading()) return this.rows().length ? this.searchTexts.loading : null;
+    return this.matches().length > this.shownOptions().length
       ? this.searchTexts.moreResults.replace('{count}', String(this.shownOptions().length))
-      : null,
-  );
+      : null;
+  });
 
   protected readonly status = computed(() => {
     if (!this.popupVisible()) return '';
+    if (this.loading()) return this.searchTexts.loading;
     return this.rows().length
       ? this.searchTexts.resultsAvailable.replace('{count}', String(this.matches().length))
       : this.searchTexts.noResults;
@@ -202,6 +229,7 @@ export class FmcAutocompleteField<V = string | number>
     this.active.set(this.firstEnabled());
     // Testo svuotato: nessuna scelta. Il valore non cambia finché c'è un testo da correggere
     if (!fmcFold(text) && this.value() !== null) this.updateValue(null);
+    this.typedChange.emit(text);
   }
 
   protected choose(index: number): void {

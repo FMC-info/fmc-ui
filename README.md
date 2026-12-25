@@ -173,7 +173,8 @@ Un componente per tipo di campo, per i form reattivi (`formControlName`). L'erro
 Errori:
 
 - Chiavi che il pacchetto conosce, in quest'ordine: `incomplete` (numero, data o ora scritti a metà: lo controlla il campo da sé), `required` (testo diverso per select, casella, gruppo di caselle e file), `email`, `minlength`, `maxlength`, `min`, `max`, `minDate` e `maxDate` (data fuori da `min` e `max` del campo: lo controlla il campo da sé). Limiti scritti nella lingua della pagina (`LOCALE_ID`; un mese come mese e anno; per un importo come importo, `1.000,00`). Il campo data ha in più `shortYear`, `noSuchDate` e `noSuchTime`, e il campo importo `tooManyDecimals` e `tooManyDigits`, che vengono prima di tutte; l'intervallo ha `dateRange`.
-- L'errore passato con `error` (es. quello del server sul campo) vince sempre.
+- L'errore passato con `error` (es. quello del server sul campo) vince sempre. È un testo o un elenco di testi (`FmcFieldError`: `string | readonly string[] | null`): con più messaggi il campo li mostra tutti, in elenco, e il controllo li riceve con `aria-describedby`. Stringhe ed elenchi vuoti valgono «nessun errore».
+- **Annuncio**: il messaggio dato con `error` è un `role="alert"`, letto dal lettore di schermo quando compare; quelli che il campo trova da sé mentre si scrive no. `[announceError]="false"` spegne l'annuncio (per un campo dentro un altro, che ne ripete il messaggio). Il riquadro è `fmc-field-messages` (`div.fmc-field-error`, prima un `p`), usabile nei campi propri; `FmcFieldFrame` lo annuncia con `[announce]="true"`.
 - Le chiavi proprie del progetto (es. i requisiti della password) restano al progetto, che le mostra con `error` o vicino al campo; una chiave sconosciuta non mostra niente, mai un messaggio generico.
 - Aiuto ed errore restano visibili insieme, tutti e due in `aria-describedby`.
 - Funzioni `fmcErrorMessage` (scelta del messaggio, senza DOM) e `formatIsoDate`; i limiti `minDate` e `maxDate` sono scritti come li scrive il campo (anno di quattro cifre, con l'ora se il limite ce l'ha). `fmc-date-field` e `fmc-date-range-field` ricontrollano il valore quando cambiano `min`, `max` o `years`.
@@ -199,6 +200,14 @@ Da sapere:
 ```ts
 providers: [{ provide: FMC_FORM_TEXTS, useValue: FORM_TEXTS_IT }],
 ```
+
+### Suggerimenti di testo
+
+```html
+<fmc-text-field label="Mansione" formControlName="job" [suggestions]="jobNames()" />
+```
+
+`suggestions` è un elenco di testi che il browser propone mentre si scrive (`<datalist>` collegato con `list`, id `<fieldId>-suggestions`): il valore resta il testo scritto, anche se non è fra le proposte. L'evento `input` del campo nativo arriva sull'elemento `fmc-text-field`. Senza elenco, o con un elenco vuoto, il campo è quello di sempre.
 
 ### Select
 
@@ -265,13 +274,14 @@ Lettura in italiano (`it`); nelle lingue col punto decimale vale lo stesso con `
 - **«Oggi»** è il giorno locale del browser. Un sito dà il suo (es. il giorno della sede, D07) con `FMC_TODAY`, una funzione letta a ogni apertura:
 
 ```ts
-import { FMC_TODAY } from '@fmc/ui/form';
+// app.config.ts: da `@fmc/ui/texts` il token non porta i campi nel pacchetto iniziale
+import { FMC_TODAY } from '@fmc/ui/texts'; // anche `@fmc/ui/form`, lo stesso token
 
 providers: [{ provide: FMC_TODAY, useValue: () => office.today() /* 'YYYY-MM-DD' */ }],
 ```
 
 - **Nel DOM** non ci sono `input type="date"` né `datetime-local`: un `input type="text"` con classi `fmc-input fmc-date-input` (l'id è `fieldId`), un `button.fmc-date-button` e, con `name`, un `input type="hidden"` con il valore ISO (l'invio nativo di un form resta in ISO). A pannello aperto, `[role="dialog"].fmc-calendar` con una `table[role="grid"]`, giorni `td[data-date]`, mesi `td[data-month]`. Un CSS o un test del progetto che cerca `input[type=date]` o `datetime-local` va cambiato: nei test `setDateField`. Vale anche per i campi `date` e `datetime` di `fmc-meta-form` e dei filtri di `fmc-crud-page`.
-- **CSS**: classi `fmc-date*`, `fmc-calendar*`, `fmc-months*`, `fmc-time-spinners` e `fmc-spin*` in `form.css`; celle e pulsanti di 44 px. Il calendario è largo 326 px e alto 387; dove non ci sta (con l'ora è più alto) il pannello scorre.
+- **CSS**: classi `fmc-date*`, `fmc-calendar*`, `fmc-months*`, `fmc-time-spinners` e `fmc-spin*` in `form.css`; celle e pulsanti di 44 px. Il calendario è largo 326 px e alto 387; dove non ci sta (con l'ora è più alto) il pannello scorre, dal lato con più spazio e senza coprire il campo. Con l'ora, su schermi alti almeno 40rem, ore, minuti e pulsanti restano insieme in fondo e scorrono solo i giorni (`.fmc-calendar-end`).
 - **Peso**: calendario, mesi e ore sono in file a parte, caricati alla prima apertura di un pannello.
 
 **Con l'ora** (`withTime`):
@@ -306,7 +316,7 @@ providers: [{ provide: FMC_TODAY, useValue: () => office.today() /* 'YYYY-MM-DD'
 
 Combobox ARIA: frecce per scorrere, **Invio sceglie senza inviare il form**, **Esc chiude l'elenco** e dentro una finestra non la chiude; il secondo Esc è della finestra.
 
-- `fmc-autocomplete-field`: chiave esterna con ricerca al posto della tendina (UI63). `[options]` come la select (`FmcOption`), `[maxRows]` (default 10). Filtra in locale senza accenti né maiuscole; il valore è quello dell'opzione, col suo tipo. Scrivere non cambia il valore: si sceglie con clic o Invio, o uscendo con un testo identico a un'opzione. Un altro testo all'uscita dà l'errore `autocompleteNoMatch` e il valore non cambia; svuotare il testo mette il valore a `null`.
+- `fmc-autocomplete-field`: chiave esterna con ricerca al posto della tendina (UI63). `[options]` come la select (`FmcOption`), `[maxRows]` (default 10). Filtra in locale senza accenti né maiuscole; il valore è quello dell'opzione, col suo tipo. Scrivere non cambia il valore: si sceglie con clic o Invio, o uscendo con un testo identico a un'opzione. Un altro testo all'uscita dà l'errore `autocompleteNoMatch` e il valore non cambia; svuotare il testo mette il valore a `null`. **Opzioni dal server**: `(typedChange)` dà il testo a ogni tasto (anche vuoto; l'attesa fra i tasti e l'annullo della richiesta precedente sono della pagina, A18), `[loading]` mostra e annuncia `loading` di `FMC_SEARCH_FIELD_TEXTS` finché le opzioni non arrivano. Opzioni nuove a elenco aperto rimettono l'evidenza sulla prima, e Invio la sceglie. Il filtro locale vale anche su di loro: l'etichetta di un'opzione deve contenere ciò che si è scritto.
 - `fmc-address-field`: campo «via» con suggerimenti di indirizzo (UI62, I07). Non dipende da `HttpClient`: `[suggest]` è una funzione del progetto, `(q) => Observable<FmcAddressSuggestion[]>`, che chiama l'endpoint dove gira `suggest()` di fmc-django. `(picked)` emette il suggerimento scelto (`label`, `street`, `street_number`, `city`, `postal_code`, `province_name`); il valore del controllo resta il testo scritto e lo cambia chi ospita il campo, riempiendo gli altri campi. Si cerca da 3 caratteri, 250 ms dopo l'ultimo tasto, annullando la richiesta precedente. Se il servizio non risponde, sotto il campo compare un avviso e il campo resta scrivibile.
 
 ```html
@@ -907,7 +917,7 @@ protected readonly message = new FmcMessageState(); // success(), error(), show(
 
 `clear()` si chiama quando comincia l'azione dopo, così le stesse parole dette due volte si annunciano due volte.
 
-**Toast**: senza PrimeNG. `fmc-toast` una volta nel layout (`top` per la distanza dall'alto; il nome della X da `FMC_TOAST_TEXTS`); gli scheletri chiamano `FmcToastService.add()` con la stessa forma di `MessageService` di PrimeNG:
+**Toast**: senza PrimeNG. `fmc-toast` una volta nel layout (`top` per la distanza dall'alto; `align`, `start`, `center` o `end` di default, per il lato; `--fmc-toast-gutter`, 16px, per la distanza dai lati, es. `fmc-toast { --fmc-toast-gutter: 4rem; }`; il nome della X da `FMC_TOAST_TEXTS`); gli scheletri chiamano `FmcToastService.add()` con la stessa forma di `MessageService` di PrimeNG:
 
 ```ts
 inject(FmcToastService).add({

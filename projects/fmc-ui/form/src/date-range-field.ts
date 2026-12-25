@@ -22,6 +22,7 @@ import {
 import { FmcDateField } from './date-field';
 import { fmcLimitError } from './date-text';
 import { FmcFieldBase, provideFieldAccessor, provideFieldValidator } from './field-base';
+import { FmcFieldMessages } from './field-messages';
 import { FmcFieldTip } from './field-tip';
 
 /** Two ends in ISO, as `fmc-date-field` gives them; one may be missing. */
@@ -55,7 +56,7 @@ function rangeOf(value: Partial<FmcDateRange> | null | undefined): FmcDateRange 
  */
 @Component({
   selector: 'fmc-date-range-field',
-  imports: [ReactiveFormsModule, FmcDateField, FmcFieldTip],
+  imports: [ReactiveFormsModule, FmcDateField, FmcFieldTip, FmcFieldMessages],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [
     provideFieldAccessor(() => FmcDateRangeField),
@@ -117,12 +118,11 @@ function rangeOf(value: Partial<FmcDateRange> | null | undefined): FmcDateRange 
     @if (helpBelow(); as text) {
       <p class="fmc-field-help" [id]="helpId()">{{ text }}</p>
     }
-    @if (fieldError(); as message) {
-      <p class="fmc-field-error" [id]="errorId()">
-        <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
-        <span>{{ message }}</span>
-      </p>
-    }
+    <fmc-field-messages
+      [error]="fieldError()"
+      [errorId]="errorId()"
+      [announce]="errorAnnounced()"
+    />
   `,
 })
 export class FmcDateRangeField extends FmcFieldBase<FmcDateRange> implements Validator, OnChanges {
@@ -231,7 +231,7 @@ export class FmcDateRangeField extends FmcFieldBase<FmcDateRange> implements Val
     if (!this.fieldError()) return false;
     const range = this.value();
     // The message of the page (`error`) is about the range as a whole
-    if (this.error() || (range?.from && range.to)) return true;
+    if (this.givenError() !== null || (range?.from && range.to)) return true;
     return !range?.[side];
   }
 

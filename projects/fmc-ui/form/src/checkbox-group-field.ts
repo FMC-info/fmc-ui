@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { FmcTip } from '@fmc/ui/tooltip';
 import { FmcFieldBase, provideFieldAccessor } from './field-base';
+import { FmcFieldMessages } from './field-messages';
 import { FmcFieldTip } from './field-tip';
 import { type FmcOption } from './select-field';
 
@@ -78,12 +79,11 @@ export interface FmcGroupOption<V = string | number> extends FmcOption<V> {
     @if (helpBelow(); as text) {
       <p class="fmc-field-help" [id]="helpId()">{{ text }}</p>
     }
-    @if (fieldError(); as message) {
-      <p class="fmc-field-error" [id]="errorId()">
-        <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
-        <span>{{ message }}</span>
-      </p>
-    }
+    <fmc-field-messages
+      [error]="fieldError()"
+      [errorId]="errorId()"
+      [announce]="errorAnnounced()"
+    />
 
     <ng-template #list let-options>
       <div class="fmc-check-list">
@@ -105,7 +105,7 @@ export interface FmcGroupOption<V = string | number> extends FmcOption<V> {
       </div>
     </ng-template>
   `,
-  imports: [NgTemplateOutlet, FmcFieldTip, FmcTip],
+  imports: [NgTemplateOutlet, FmcFieldTip, FmcFieldMessages, FmcTip],
 })
 export class FmcCheckboxGroupField<V = string | number> extends FmcFieldBase<V[]> {
   readonly options = input<readonly FmcGroupOption<V>[]>([]);

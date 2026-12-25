@@ -44,6 +44,9 @@ export interface FmcToastMessage {
   announce?: boolean;
 }
 
+/** Where the box stands across the page. */
+export type FmcToastAlign = 'start' | 'center' | 'end';
+
 export interface FmcToastItem extends FmcToastMessage {
   readonly id: number;
 }
@@ -116,11 +119,11 @@ const TOKENS: Record<FmcToastSeverity, string> = {
     .fmc-toast {
       position: fixed;
       inset: auto;
-      right: 16px;
+      right: var(--fmc-toast-gutter, 16px);
       z-index: 60;
       flex-direction: column;
       gap: 8px;
-      width: min(360px, calc(100vw - 32px));
+      width: min(360px, calc(100vw - 2 * var(--fmc-toast-gutter, 16px)));
       height: fit-content;
       margin: 0;
       border: 0;
@@ -128,6 +131,16 @@ const TOKENS: Record<FmcToastSeverity, string> = {
       overflow: visible;
       background: transparent;
       color: inherit;
+    }
+    .fmc-toast.fmc-toast-start {
+      right: auto;
+      left: var(--fmc-toast-gutter, 16px);
+    }
+    /* A fixed width between two equal sides: the automatic margins centre it */
+    .fmc-toast.fmc-toast-center {
+      right: var(--fmc-toast-gutter, 16px);
+      left: var(--fmc-toast-gutter, 16px);
+      margin-inline: auto;
     }
     /* Two rules: a browser that does not know the second selector keeps the first */
     .fmc-toast:not([popover]) {
@@ -185,6 +198,8 @@ const TOKENS: Record<FmcToastSeverity, string> = {
         #box
         class="fmc-toast"
         [class.fmc-toast-inline]="inline()"
+        [class.fmc-toast-start]="align() === 'start'"
+        [class.fmc-toast-center]="align() === 'center'"
         [style.top]="top()"
         (mouseenter)="hold('mouse', true)"
         (mouseleave)="hold('mouse', false)"
@@ -231,6 +246,8 @@ export class FmcToast {
 
   /** Distanza dall'alto (es. sotto una barra fissa). */
   readonly top = input('16px');
+  /** Across the page; the distance from the sides is `--fmc-toast-gutter` (16px). */
+  readonly align = input<FmcToastAlign>('end');
   readonly closeLabel = input(this.texts.close);
   /** Suggestion of the X (U41). */
   readonly closeTip = input(this.texts.closeTip);

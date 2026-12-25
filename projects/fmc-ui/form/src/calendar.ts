@@ -132,36 +132,39 @@ interface Day {
         }
       </tbody>
     </table>
-    <ng-content />
-    <div class="fmc-calendar-foot">
-      <button
-        type="button"
-        class="fmc-calendar-action fmc-calendar-today"
-        [disabled]="todayOff()"
-        [fmcTip]="texts.todayTip"
-        (click)="pick(today())"
-      >
-        {{ texts.today }}
-      </button>
-      <button
-        type="button"
-        class="fmc-calendar-action fmc-calendar-clear"
-        [disabled]="!clearable()"
-        [fmcTip]="texts.clearDateTip"
-        (click)="cleared.emit()"
-      >
-        {{ texts.clearDate }}
-      </button>
-      @if (doneButton()) {
+    <!-- One block: with the time it stays at the bottom of a panel that scrolls (form.css) -->
+    <div class="fmc-calendar-end">
+      <ng-content />
+      <div class="fmc-calendar-foot">
         <button
           type="button"
-          class="fmc-calendar-action fmc-calendar-done"
-          [fmcTip]="texts.doneTip"
-          (click)="done.emit()"
+          class="fmc-calendar-action fmc-calendar-today"
+          [disabled]="todayOff()"
+          [fmcTip]="texts.todayTip"
+          (click)="pick(today())"
         >
-          {{ texts.done }}
+          {{ texts.today }}
         </button>
-      }
+        <button
+          type="button"
+          class="fmc-calendar-action fmc-calendar-clear"
+          [disabled]="!clearable()"
+          [fmcTip]="texts.clearDateTip"
+          (click)="cleared.emit()"
+        >
+          {{ texts.clearDate }}
+        </button>
+        @if (doneButton()) {
+          <button
+            type="button"
+            class="fmc-calendar-action fmc-calendar-done"
+            [fmcTip]="texts.doneTip"
+            (click)="done.emit()"
+          >
+            {{ texts.done }}
+          </button>
+        }
+      </div>
     </div>
   `,
 })

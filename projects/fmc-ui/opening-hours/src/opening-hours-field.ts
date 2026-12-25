@@ -15,6 +15,7 @@ import {
 import type { ValidationErrors, Validator } from '@angular/forms';
 import {
   FmcFieldBase,
+  FmcFieldMessages,
   FmcFieldTip,
   provideFieldAccessor,
   provideFieldValidator,
@@ -91,7 +92,7 @@ interface DayView {
  */
 @Component({
   selector: 'fmc-opening-hours-field',
-  imports: [FmcFieldTip, FmcTip],
+  imports: [FmcFieldTip, FmcFieldMessages, FmcTip],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [
     provideFieldAccessor(() => FmcOpeningHoursField),
@@ -336,12 +337,11 @@ interface DayView {
     @if (helpBelow(); as text) {
       <p class="fmc-field-help" [id]="helpId()">{{ text }}</p>
     }
-    @if (fieldError(); as message) {
-      <p class="fmc-field-error" [id]="errorId()">
-        <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
-        <span>{{ message }}</span>
-      </p>
-    }
+    <fmc-field-messages
+      [error]="fieldError()"
+      [errorId]="errorId()"
+      [announce]="errorAnnounced()"
+    />
     <!-- Una sola regione per gli annunci (copia, intervallo tolto): l'elemento c'è sempre -->
     <div class="fmc-hours-live" role="status" aria-live="polite">{{ announcement() }}</div>
   `,

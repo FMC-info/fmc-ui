@@ -199,6 +199,7 @@ export const TECHNICAL_INPUTS: Readonly<Record<string, { value: string; why: str
   'FmcFormDialog.width': { value: 'min(960px, 96vw)', why: 'CSS width' },
   'FmcTip.fmcTipPlacement': { value: 'above', why: 'side of the button, a layout keyword' },
   'FmcToast.top': { value: '16px', why: 'CSS distance from the top' },
+  'FmcToast.align': { value: 'end', why: 'side of the page, a layout keyword' },
   'FmcMessage.severity': { value: 'info', why: 'severity keyword, a colour and an icon' },
   'FmcDateField.mode': { value: 'date', why: 'kind of control, not shown' },
   'FmcNumberField.step': { value: 'any', why: 'HTML step attribute' },

@@ -43,7 +43,7 @@ import { FmcMonthGrid } from './month-grid';
 import { fmcPickerPopup } from './picker-popup';
 import { FmcSelectField, type FmcOption } from './select-field';
 import { FmcTimeSpinners, type FmcClockTime } from './time-spinners';
-import { FMC_TODAY } from './today';
+import { FMC_TODAY } from '@fmc/ui/texts';
 
 /**
  * - `date` (default): "YYYY-MM-DD", testo nel formato della lingua e calendario (U31); con
@@ -101,6 +101,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
         [help]="help()"
         [tooltip]="tooltip()"
         [error]="fieldError()"
+        [announceError]="errorAnnounced()"
         [name]="name()"
         [options]="choices()"
         [formControl]="choice"
@@ -115,6 +116,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
         [required]="asRequired()"
         [help]="helpBelow()"
         [error]="fieldError()"
+        [announce]="errorAnnounced()"
         [helpId]="helpId()"
         [errorId]="errorId()"
         [tooltip]="tipText()"

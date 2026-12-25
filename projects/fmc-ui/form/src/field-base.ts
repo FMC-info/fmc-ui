@@ -24,7 +24,7 @@ import {
   type ValidationErrors,
 } from '@angular/forms';
 import { FMC_FORM_TEXTS } from '@fmc/ui/texts';
-import { fmcErrorMessage, formatIsoDate } from './field-errors';
+import { fmcErrorMessage, fmcFieldError, formatIsoDate, type FmcFieldError } from './field-errors';
 
 let nextId = 0;
 
@@ -63,7 +63,10 @@ export abstract class FmcFieldBase<T> implements ControlValueAccessor, AfterView
   readonly help = input<string | null | undefined>(null);
   /** Spiegazione più lunga, nel fumetto del pallino «?» accanto all'etichetta. */
   readonly tooltip = input<string | null | undefined>(null);
-  readonly error = input<string | null | undefined>(null);
+  /** Messages of the page (e.g. of the server): one or a list, announced to screen readers. */
+  readonly error = input<FmcFieldError>(null);
+  /** `false` when `error` carries the message of the field around this one: not to be announced. */
+  readonly announceError = input(true, { transform: booleanAttribute });
   readonly placeholder = input<string | null | undefined>(null);
   readonly autocomplete = input<string | null | undefined>(null);
   readonly name = input<string | null | undefined>(null);
@@ -123,8 +126,14 @@ export abstract class FmcFieldBase<T> implements ControlValueAccessor, AfterView
     });
   });
 
+  /** The messages of the page, without the empty ones. */
+  protected readonly givenError = computed(() => fmcFieldError(this.error()));
   /** Errore mostrato sotto il campo: quello del progetto, altrimenti quello del pacchetto. */
-  protected readonly fieldError = computed(() => this.error() || this.autoError());
+  protected readonly fieldError = computed(() => this.givenError() ?? this.autoError());
+  /** Only what the page gives is read aloud: the own errors of the field would be at every key. */
+  protected readonly errorAnnounced = computed(
+    () => this.announceError() && this.givenError() !== null,
+  );
 
   /**
    * Disabilitato solo dal form (control.disable()): niente input `disabled`, che con
@@ -179,7 +188,7 @@ export abstract class FmcFieldBase<T> implements ControlValueAccessor, AfterView
    * Aiuto sotto il campo, fumetto ed errore, nell'ordine in cui si vedono. Il fumetto sta nel DOM
    * anche chiuso: il lettore di schermo lo legge con il campo, aiuto lungo compreso.
    */
-  protected describe(error: string | null | undefined): string | null {
+  protected describe(error: FmcFieldError): string | null {
     const ids = [
       this.helpBelow() ? this.helpId() : '',
       this.tipText() ? this.tipId() : '',

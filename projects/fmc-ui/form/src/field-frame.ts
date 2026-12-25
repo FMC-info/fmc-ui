@@ -3,9 +3,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   booleanAttribute,
+  computed,
   input,
   type TemplateRef,
 } from '@angular/core';
+import { fmcFieldError, type FmcFieldError } from './field-errors';
+import { FmcFieldMessages } from './field-messages';
 import { FmcFieldTip } from './field-tip';
 
 /**
@@ -16,9 +19,9 @@ import { FmcFieldTip } from './field-tip';
  */
 @Component({
   selector: 'fmc-field-frame',
-  imports: [NgTemplateOutlet, FmcFieldTip],
+  imports: [NgTemplateOutlet, FmcFieldTip, FmcFieldMessages],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'fmc-field', '[class.fmc-field-invalid]': '!!error()' },
+  host: { class: 'fmc-field', '[class.fmc-field-invalid]': 'invalid()' },
   template: `
     <ng-template #labelTpl>
       <label
@@ -60,12 +63,7 @@ import { FmcFieldTip } from './field-tip';
     @if (help()) {
       <p class="fmc-field-help" [id]="helpId()">{{ help() }}</p>
     }
-    @if (error()) {
-      <p class="fmc-field-error" [id]="errorId()">
-        <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
-        <span>{{ error() }}</span>
-      </p>
-    }
+    <fmc-field-messages [error]="error()" [errorId]="errorId()" [announce]="announce()" />
   `,
 })
 export class FmcFieldFrame {
@@ -80,7 +78,10 @@ export class FmcFieldFrame {
   /** Etichetta solo per i lettori di schermo (campi in una tabella, col titolo in colonna). */
   readonly labelHidden = input(false, { transform: booleanAttribute });
   readonly help = input<string | null | undefined>(null);
-  readonly error = input<string | null | undefined>(null);
+  readonly error = input<FmcFieldError>(null);
+  /** `role="alert"` on the error: for one given by the page. */
+  readonly announce = input(false, { transform: booleanAttribute });
+  protected readonly invalid = computed(() => fmcFieldError(this.error()) !== null);
   readonly helpId = input.required<string>();
   readonly errorId = input.required<string>();
   /** Testo del pallino «?»; senza, niente pallino. */

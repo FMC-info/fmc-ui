@@ -129,6 +129,19 @@ describe('FmcToast', () => {
     expect(resume).toHaveBeenCalledTimes(1);
   });
 
+  it('stands at the end of the page, or at the start or centre with align', async () => {
+    const classes = () => el.querySelector('.fmc-toast')!.classList;
+    expect(classes()).not.toContain('fmc-toast-start');
+    expect(classes()).not.toContain('fmc-toast-center');
+    fixture.componentRef.setInput('align', 'center');
+    await fixture.whenStable();
+    expect(classes()).toContain('fmc-toast-center');
+    fixture.componentRef.setInput('align', 'start');
+    await fixture.whenStable();
+    expect(classes()).toContain('fmc-toast-start');
+    expect(classes()).not.toContain('fmc-toast-center');
+  });
+
   it('sits in the page with inline', async () => {
     fixture.componentRef.setInput('inline', true);
     await fixture.whenStable();

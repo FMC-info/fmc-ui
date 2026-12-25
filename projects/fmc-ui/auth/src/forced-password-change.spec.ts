@@ -93,7 +93,9 @@ describe('FmcForcedPasswordChange', () => {
   const input = (id: string): HTMLInputElement => host.querySelector<HTMLInputElement>(`#${id}`)!;
   const errorOf = (id: string): string | null =>
     host.querySelector(`#${id}-error`)?.textContent?.trim() ?? null;
-  const alertBox = (): HTMLElement | null => host.querySelector<HTMLElement>('[role="alert"]');
+  // The general message: the errors of the fields are alerts too
+  const alertBox = (): HTMLElement | null =>
+    host.querySelector<HTMLElement>('.alert[role="alert"]');
   const submitButton = (): HTMLButtonElement =>
     host.querySelector<HTMLButtonElement>('button[type="submit"]')!;
   const signOutButton = (): HTMLButtonElement => actionButtons()[0];

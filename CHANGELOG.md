@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.8.2 (2026-12-25)
+
+Lavori rimasti dopo la 0.8.1 in website_bartolomeo. Nessun input rinominato e nessun valore cambiato: un sito sulla 0.8.1 compila senza modifiche, salvo i testi nuovi dei token.
+
+**Novità nei campi**
+
+- **Più messaggi d'errore e annuncio**: `error` accetta un testo o un elenco di testi (`FmcFieldError`); il messaggio dato dal progetto è un `role="alert"`, quelli che il campo trova da sé no. Nuovi `fmc-field-messages`, l'input `announceError` dei campi e `announce` di `FmcFieldFrame`. **Il sito**: può passare l'elenco intero (es. le regole della password) al posto di una frase unica. Il riquadro dell'errore è un `div.fmc-field-error` e non più un `p`: un CSS o un test che cerca `p.fmc-field-error` va cambiato. Un test che cerca il primo `[role="alert"]` della pagina ora può trovare l'errore di un campo: cerca il messaggio generale (es. `.alert[role="alert"]`). Un campo disegnato dal sito accanto a `FmcFieldFrame` non cambia.
+- **`fmc-autocomplete-field` con le opzioni dal server**: output `typedChange` e input `loading`; opzioni arrivate a elenco aperto rimettono l'evidenza sulla prima, e Invio la sceglie. **Il sito**: al posto di `(input)` sull'elemento ascolta `(typedChange)`, segna da sé il form come modificato e passa `[loading]` mentre chiede; il testo è `loading` di `FMC_SEARCH_FIELD_TEXTS`, già da fornire.
+- **Calendario con l'ora**: i pulsanti in fondo non coprono più ore e minuti; dove il pannello scorre restano insieme in fondo (schermi alti almeno 40rem) e scorrono solo i giorni. **Il sito**: niente; serve `form.css` aggiornato.
+- **`fmc-text-field` con suggerimenti**: input `suggestions` (`<datalist>`). **Il sito**: toglie i `<datalist>` scritti a mano dove usa `fmc-text-field`.
+- **`fmc-toast`** si sposta anche di lato: input `align` (`start`, `center`, `end`) e variabile `--fmc-toast-gutter`. **Il sito**: `align="center"` al posto delle regole proprie su `.fmc-toast`; le regole di prima continuano a valere.
+- **`FMC_TODAY`** sta in `@fmc/ui/texts` (riesportato da `@fmc/ui/form`, stesso token). **Il sito**: lo fornisce in `app.config.ts` importandolo da `@fmc/ui/texts`.
+
 ## 0.8.1 (2026-12-24)
 
 Dalle prove a mano di website_bartolomeo del 24/12 (regole U09, U36, U37, S05, L10, L31). Nessun input rinominato; cambiano l'aspetto dei pulsanti, il DOM del campo importo e alcuni testi. Si usa con fmc-django 0.8.1 per i jolly sul codice nella ricerca libera del Log (servono con `filterGrid`, che toglie il campo Codice); tutto il resto funziona anche con la 0.8.0.
