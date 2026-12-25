@@ -42,6 +42,34 @@ export type FmcLogReasonCode =
   | 'invalid_ordering'
   | 'reorder_mismatch'
   | 'invalid_smtp_port'
+  | 'file_type'
+  | 'file_type_mismatch'
+  // Fields of fmc-django: duration, web address, lines of text
+  | 'format'
+  | 'minutes'
+  | 'scheme'
+  | 'too_many'
+  | 'too_long'
+  // Other codes of DRF and Django
+  | 'date'
+  | 'datetime'
+  | 'make_aware'
+  | 'overflow'
+  | 'max_string_length'
+  | 'no_name'
+  | 'incorrect_match'
+  | 'surrogate_characters_not_allowed'
+  | 'invalid_date'
+  | 'invalid_time'
+  | 'invalid_datetime'
+  | 'unique_for_date'
+  | 'limit_value'
+  // Fields and validators of django.contrib.postgres
+  | 'item_invalid'
+  | 'nested_array_mismatch'
+  | 'not_a_string'
+  | 'missing_keys'
+  | 'extra_keys'
   // Passwords
   | 'password_too_short'
   | 'password_too_similar'
@@ -182,6 +210,31 @@ export const FMC_LOG_TEXTS_EN: FmcLogTexts = {
     invalid_ordering: 'Sorting not allowed',
     reorder_mismatch: 'The list to reorder has changed',
     invalid_smtp_port: 'Mail server port not allowed',
+    file_type: 'File type not allowed',
+    file_type_mismatch: 'File content does not match its type',
+    format: 'Wrong format',
+    minutes: 'Minutes out of range',
+    scheme: 'Only http and https addresses are allowed',
+    too_many: 'Too many entries',
+    too_long: 'An entry is too long',
+    date: 'A date without the time, where both are expected',
+    datetime: 'A date with the time, where only the date is expected',
+    make_aware: 'Time not valid in the time zone',
+    overflow: 'Value out of range',
+    max_string_length: 'Number written too long',
+    no_name: 'File without a name',
+    incorrect_match: 'Link to the wrong record',
+    surrogate_characters_not_allowed: 'Characters not allowed',
+    invalid_date: 'Date that does not exist',
+    invalid_time: 'Time that does not exist',
+    invalid_datetime: 'Date and time that do not exist',
+    unique_for_date: 'Already exists for this date',
+    limit_value: 'Value beyond the limit',
+    item_invalid: 'An item of the list is not valid',
+    nested_array_mismatch: 'The lists have different lengths',
+    not_a_string: 'A value is not a text',
+    missing_keys: 'Some keys are missing',
+    extra_keys: 'Some keys are not expected',
     password_too_short: 'Password too short',
     password_too_similar: 'Password too similar to the user data',
     password_too_common: 'Password too common',

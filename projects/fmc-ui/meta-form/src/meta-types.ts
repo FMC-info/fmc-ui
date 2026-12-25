@@ -123,6 +123,7 @@ export interface FmcFormCell {
    * A rule of the project, asked before sending and, after a send that failed, at every change:
    * the message (or messages) goes on the field and nothing is sent. `values` are those of the
    * controls of the form, or of the row. Not asked of a field off or with an error of its own.
+   * Asked of the fields of a row (`rows.cells`), never of the cell of the list itself.
    */
   check?: (
     value: unknown,

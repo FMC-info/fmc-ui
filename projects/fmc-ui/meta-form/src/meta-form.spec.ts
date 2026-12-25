@@ -1117,10 +1117,26 @@ describe('FmcMetaForm', () => {
       expect(posts()).toHaveLength(1);
     });
 
-    it('works on the fields of a row, with the values of the row', async () => {
+    it('puts the focus on the field after a send it has stopped', async () => {
+      await open();
+      document.body.appendChild(el);
+      try {
+        await type('name', 'Rossi');
+        await type('kind', 'single');
+        await setDate('2025-05-01');
+        await submit();
+        expect(document.activeElement).toBe(control('valid_from'));
+      } finally {
+        el.remove();
+      }
+    });
+
+    it('works on the fields of a row, with its values, not on the cell of the list', async () => {
+      const ofList = vi.fn(() => 'Never shown.');
       await open((h) =>
         h.cells.set({
           contacts: {
+            check: ofList,
             rows: {
               cells: {
                 email: {
@@ -1142,6 +1158,7 @@ describe('FmcMetaForm', () => {
 
       await type('email', 'yes');
       expect(errorOf('email')).toBeNull();
+      expect(ofList).not.toHaveBeenCalled();
     });
   });
 

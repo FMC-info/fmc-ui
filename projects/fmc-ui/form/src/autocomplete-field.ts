@@ -3,6 +3,7 @@ import {
   Component,
   booleanAttribute,
   computed,
+  effect,
   input,
   linkedSignal,
   numberAttribute,
@@ -115,6 +116,8 @@ export class FmcAutocompleteField<V = string | number>
   readonly loading = input(false, { transform: booleanAttribute });
   /** The text as the user writes it (also emptied), for a page that asks the server. */
   readonly typedChange = output<string>();
+  /** The server has already searched: the options are shown as received, not filtered here. */
+  readonly serverFiltered = input(false, { transform: booleanAttribute });
 
   /** Testo scritto dall'utente e non ancora scelto; `null` = il campo mostra l'opzione del valore. */
   private readonly typed = signal<string | null>(null);
@@ -127,7 +130,7 @@ export class FmcAutocompleteField<V = string | number>
   private readonly matches = computed<FmcOption<V>[]>(() => {
     const query = fmcFold(this.typed() ?? '');
     const options = this.options();
-    if (!query) return [...options];
+    if (!query || this.serverFiltered()) return [...options];
     const folded = this.folded();
     const starts: FmcOption<V>[] = [];
     const inside: FmcOption<V>[] = [];
@@ -182,8 +185,30 @@ export class FmcAutocompleteField<V = string | number>
   /** Ciò che si vede nel campo: il testo scritto, altrimenti l'opzione del valore. */
   protected readonly text = computed(() => this.typed() ?? this.labelOf(this.value()));
 
+  // The label last seen for a value: a later answer of the server may not have its option
+  private known: FmcOption<V> | null = null;
+
   private labelOf(value: V | null): string {
-    return this.options().find((o) => o.value === value)?.label ?? '';
+    const option = this.options().find((o) => o.value === value);
+    if (option) this.known = option;
+    return option?.label ?? (this.known?.value === value ? this.known.label : '');
+  }
+
+  private exactOption(query: string): FmcOption<V> | undefined {
+    return this.options().find((o) => !o.disabled && fmcFold(o.label) === query);
+  }
+
+  constructor() {
+    super();
+    // An answer that comes after the field was left may hold the very text written
+    effect(() => {
+      this.options();
+      untracked(() => {
+        if (!this.unmatched() || this.inactive()) return;
+        const exact = this.exactOption(fmcFold(this.typed() ?? ''));
+        if (exact) this.select(exact);
+      });
+    });
   }
 
   validate(): ValidationErrors | null {
@@ -219,6 +244,16 @@ export class FmcAutocompleteField<V = string | number>
     return super.startIndex();
   }
 
+  protected override keydown(event: KeyboardEvent): void {
+    // Enter while the options are on their way: neither an error of the text nor a send of the form
+    const waiting = this.loading() && !this.rows().length && !this.inactive();
+    if (event.key === 'Enter' && waiting && !event.isComposing) {
+      event.preventDefault();
+      return;
+    }
+    super.keydown(event);
+  }
+
   protected typing(text: string): void {
     this.typed.set(text);
     if (this.unmatched()) {
@@ -241,6 +276,7 @@ export class FmcAutocompleteField<V = string | number>
 
   private select(option: FmcOption<V>): void {
     const wasUnmatched = this.unmatched();
+    this.known = option;
     this.unmatched.set(false);
     this.typed.set(null);
     // Il campo mostra l'etichetta anche se il valore non cambia (testo scritto con altre maiuscole)
@@ -263,7 +299,7 @@ export class FmcAutocompleteField<V = string | number>
       this.typed.set(null);
       return;
     }
-    const exact = this.options().find((o) => !o.disabled && fmcFold(o.label) === query);
+    const exact = this.exactOption(query);
     if (exact) {
       this.select(exact);
       return;

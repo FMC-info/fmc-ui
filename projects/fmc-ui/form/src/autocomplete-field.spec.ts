@@ -21,6 +21,7 @@ import type { FmcOption } from './select-field';
           [maxRows]="maxRows()"
           [required]="required()"
           [loading]="loading()"
+          [serverFiltered]="serverFiltered()"
           (typedChange)="typed.push($event)"
           [formControl]="client"
         />
@@ -40,6 +41,7 @@ class Host {
   readonly maxRows = signal(10);
   readonly required = signal(false);
   readonly loading = signal(false);
+  readonly serverFiltered = signal(false);
   readonly typed: string[] = [];
   submitted = 0;
   outerEscapes = 0;
@@ -402,6 +404,78 @@ describe('fmc-autocomplete-field', () => {
       const enter = await press('Enter');
       expect(enter.defaultPrevented).toBe(true);
       expect(host.client.value).toBe(2);
+    });
+
+    it('shows with serverFiltered every option in the order received', async () => {
+      // Found by the server on a field that is not in the label
+      const found = [
+        { value: 7, label: 'Neri Luca' },
+        { value: 2, label: 'Rossi Anna' },
+      ];
+      await typeText('via po');
+      await answer(found);
+      expect(rows()).toEqual([]);
+      host.serverFiltered.set(true);
+      await fixture.whenStable();
+      expect(rows()).toEqual(['Neri Luca', 'Rossi Anna']);
+      expect(activeRow()).toBe('client-opt-0');
+    });
+
+    it('keeps with serverFiltered the limit of maxRows', async () => {
+      host.serverFiltered.set(true);
+      host.maxRows.set(1);
+      await typeText('zzz');
+      await answer([
+        { value: 1, label: 'One' },
+        { value: 2, label: 'Two' },
+      ]);
+      expect(rows()).toEqual(['One']);
+      expect(el.querySelector('.fmc-combobox-message')!.textContent).toContain('Only the first 1');
+    });
+
+    it('only stops Enter while loading with no rows: no error and no send', async () => {
+      host.loading.set(true);
+      await typeText('ross');
+      const enter = await press('Enter');
+      expect(enter.defaultPrevented).toBe(true);
+      expect(host.client.errors).toBeNull();
+      expect(errorText()).toBeNull();
+    });
+
+    it('takes the option written in full when it arrives after the field was left', async () => {
+      host.loading.set(true);
+      await typeText('rossi anna');
+      await leave();
+      expect(host.client.errors).toEqual({ autocompleteNoMatch: true });
+
+      await answer([{ value: 2, label: 'Rossi Anna' }]);
+      expect(host.client.value).toBe(2);
+      expect(host.client.errors).toBeNull();
+      expect(errorText()).toBeNull();
+      expect(input().value).toBe('Rossi Anna');
+    });
+
+    it('keeps the error when what arrives does not have the text written', async () => {
+      host.loading.set(true);
+      await typeText('ross');
+      await leave();
+      await answer([{ value: 2, label: 'Rossi Anna' }]);
+      expect(host.client.value).toBeNull();
+      expect(host.client.errors).toEqual({ autocompleteNoMatch: true });
+    });
+
+    it('keeps the label of the value when a late answer has not its option', async () => {
+      await answer([{ value: 2, label: 'Rossi Anna' }]);
+      await typeText('ross');
+      await press('Enter');
+      await answer([{ value: 9, label: 'Bianchi Ugo' }]);
+      expect(host.client.value).toBe(2);
+      expect(input().value).toBe('Rossi Anna');
+
+      // Another value without an option has no label of the one before
+      host.client.setValue(5);
+      await fixture.whenStable();
+      expect(input().value).toBe('');
     });
 
     it('goes back to the first option with other options, not with the same ones again', async () => {
