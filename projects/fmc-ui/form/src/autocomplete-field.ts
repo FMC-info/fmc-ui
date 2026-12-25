@@ -155,10 +155,15 @@ export class FmcAutocompleteField<V = string | number>
       a.every((o, i) => o.value === b[i].value && !o.disabled === !b[i].disabled),
   });
 
-  // Options that arrive later (a server search) put the active row back on the first one
+  // With `serverFiltered`, the options there were when the text changed: they answer an older one
+  private readonly answered = signal<readonly FmcOption<V>[] | null>(null);
+  private readonly outdated = computed(() => this.answered() === this.options());
+
+  // Options that arrive later (a server search) put the active row back on the first one;
+  // until they do, no row of an older text is active
   protected override readonly active = linkedSignal({
-    source: this.shownValues,
-    computation: () => untracked(() => (this.open() ? this.startIndex() : -1)),
+    source: () => [this.shownValues(), this.outdated()],
+    computation: () => untracked(() => (this.open() && !this.outdated() ? this.startIndex() : -1)),
   });
 
   protected readonly popupMessage = computed(() => {
@@ -245,8 +250,10 @@ export class FmcAutocompleteField<V = string | number>
   }
 
   protected override keydown(event: KeyboardEvent): void {
-    // Enter while the options are on their way: neither an error of the text nor a send of the form
-    const waiting = this.loading() && !this.rows().length && !this.inactive();
+    // Enter while the options are on their way: neither an error of the text nor a send of the
+    // form; with `serverFiltered` the rows still there are those of an older text
+    const waiting =
+      this.loading() && (!this.rows().length || this.serverFiltered()) && !this.inactive();
     if (event.key === 'Enter' && waiting && !event.isComposing) {
       event.preventDefault();
       return;
@@ -261,7 +268,9 @@ export class FmcAutocompleteField<V = string | number>
       this.revalidate();
     }
     this.open.set(true);
-    this.active.set(this.firstEnabled());
+    const server = this.serverFiltered();
+    if (server) this.answered.set(this.options());
+    this.active.set(server ? -1 : this.firstEnabled());
     // Testo svuotato: nessuna scelta. Il valore non cambia finché c'è un testo da correggere
     if (!fmcFold(text) && this.value() !== null) this.updateValue(null);
     this.typedChange.emit(text);

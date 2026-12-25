@@ -433,6 +433,32 @@ describe('fmc-autocomplete-field', () => {
       expect(el.querySelector('.fmc-combobox-message')!.textContent).toContain('Only the first 1');
     });
 
+    it('has with serverFiltered no active row of an older text, until new options come', async () => {
+      const found = () => [{ value: 2, label: 'Rossi Anna' }];
+      host.serverFiltered.set(true);
+      await answer(found());
+      await typeText('ver');
+      expect(rows()).toEqual(['Rossi Anna']);
+      expect(activeRow()).toBeNull();
+
+      // Also when the new answer has the same options
+      await answer(found());
+      expect(activeRow()).toBe('client-opt-0');
+    });
+
+    it('only stops Enter with serverFiltered while loading, also with older rows', async () => {
+      host.serverFiltered.set(true);
+      await answer([{ value: 2, label: 'Rossi Anna' }]);
+      host.loading.set(true);
+      await typeText('verdi');
+      // Also on a row reached with the arrows
+      await press('ArrowDown');
+      const enter = await press('Enter');
+      expect(enter.defaultPrevented).toBe(true);
+      expect(host.client.value).toBeNull();
+      expect(host.client.errors).toBeNull();
+    });
+
     it('only stops Enter while loading with no rows: no error and no send', async () => {
       host.loading.set(true);
       await typeText('ross');
