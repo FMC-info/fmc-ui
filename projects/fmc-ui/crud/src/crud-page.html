@@ -11,7 +11,11 @@
 @if (!embedded()) {
   <header class="fmc-crud-head">
     <div class="fmc-crud-heading">
-      <h1 class="fmc-crud-title">{{ config().title }}</h1>
+      @if (config().titleLevel === 2) {
+        <h2 class="fmc-crud-title">{{ config().title }}</h2>
+      } @else {
+        <h1 class="fmc-crud-title">{{ config().title }}</h1>
+      }
       @if (config().subtitle) {
         <p class="fmc-crud-subtitle">{{ config().subtitle }}</p>
       }

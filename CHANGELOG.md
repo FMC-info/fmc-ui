@@ -13,6 +13,18 @@ Lavori rimasti dopo la 0.8.1 in website_bartolomeo. Nessun input rinominato e ne
 - **`fmc-toast`** si sposta anche di lato: input `align` (`start`, `center`, `end`) e variabile `--fmc-toast-gutter`. **Il sito**: `align="center"` al posto delle regole proprie su `.fmc-toast`; le regole di prima continuano a valere.
 - **`FMC_TODAY`** sta in `@fmc/ui/texts` (riesportato da `@fmc/ui/form`, stesso token). **Il sito**: lo fornisce in `app.config.ts` importandolo da `@fmc/ui/texts`.
 
+**Form dai metadati, elenco e log**
+
+- **Controllo del progetto su un campo**: `FmcFormCell.check(value, values)`, anche nelle celle delle righe; il messaggio sta sul campo e il form non invia. **Il sito**: facoltativo (es. «Valido da» nel passato); il backend resta la regola vera.
+- **Livello del titolo**: `titleLevel: 1 | 2` in `FmcCrudConfig` (default 1). **Il sito**: `titleLevel: 2` negli elenchi di una pagina che ha già il suo `h1`; un test o un CSS che cerca `h1` in quell'elenco va cambiato.
+- **Motivi di un rifiuto in parole** nel dettaglio del log: `reasonCodes` di `FMC_LOG_TEXTS`; un codice sconosciuto resta com'è. Un codice noto è un `span.fmc-log-reason-code`, non più un `code`.
+
+### Cosa cambia un sito che adotta la 0.8.2
+
+1. **Testi**: finché mancano la compilazione si ferma, se il sito dà gli oggetti interi (G03). Un testo solo, `reasonCodes` di `FMC_LOG_TEXTS`: un oggetto con un testo per ogni codice di `FmcLogReasonCode`.
+2. **Test e CSS**: l'errore di un campo è un `div.fmc-field-error` (prima `p`) e, se dato con `error`, un `role="alert"`; il calendario ha il contenitore `.fmc-calendar-end`.
+3. **Niente altro di obbligatorio**: il resto sono input, output e opzioni facoltative.
+
 ## 0.8.1 (2026-12-24)
 
 Dalle prove a mano di website_bartolomeo del 24/12 (regole U09, U36, U37, S05, L10, L31). Nessun input rinominato; cambiano l'aspetto dei pulsanti, il DOM del campo importo e alcuni testi. Si usa con fmc-django 0.8.1 per i jolly sul codice nella ricerca libera del Log (servono con `filterGrid`, che toglie il campo Codice); tutto il resto funziona anche con la 0.8.0.

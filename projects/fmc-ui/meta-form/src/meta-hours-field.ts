@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import type { FmcFieldError } from '@fmc/ui/form';
 import { FmcOpeningHoursField, type FmcHoursServerErrors } from '@fmc/ui/opening-hours';
 
 /**
@@ -30,6 +31,6 @@ export class FmcMetaHoursField {
   readonly help = input<string | null | undefined>(null);
   readonly tooltip = input<string | null | undefined>(null);
   /** Errore del server sul campo intero (testo) e per giorno (un oggetto nuovo a ogni `400`). */
-  readonly error = input<string | null>(null);
+  readonly error = input<FmcFieldError>(null);
   readonly serverErrors = input<FmcHoursServerErrors | null>(null);
 }

@@ -954,6 +954,18 @@ describe('FmcMetaForm', () => {
       expect(stamp()).toContain('Updated by bruno on');
     });
 
+    // The order of 0.8.1, guarded: what the page writes in a section stays above who and when
+    it('comes after what the page writes inside the sections', async () => {
+      await create((h) => {
+        h.recordId.set(5);
+        h.record.set(RECORD);
+      });
+      await answerOptions(actions(META.actions!.POST, GROUPS), 'api/clients/5/');
+      const extra = el.querySelector('#place-extra')!;
+      const record = el.querySelector('fmc-record-stamp')!;
+      expect(extra.compareDocumentPosition(record) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
     it('is not there on a creation, nor on a copy', async () => {
       await create((h) => h.prefill.set(RECORD));
       await answerOptions(META);
@@ -990,6 +1002,146 @@ describe('FmcMetaForm', () => {
       const meta = fixture.debugElement.query(By.directive(FmcMetaForm)).componentInstance;
       const stamped = (meta as unknown as { stamped: () => object }).stamped();
       expect(JSON.stringify(stamped)).not.toContain('Once-Only-42');
+    });
+  });
+
+  describe('checks of the project (cells.check)', () => {
+    const CHECKED = actions({
+      name: { type: 'string', required: true, label: 'Name' },
+      kind: { type: 'string', label: 'Kind' },
+      valid_from: { type: 'date', label: 'Valid from' },
+      contacts: {
+        type: 'field',
+        label: 'Contacts',
+        child: {
+          type: 'nested object',
+          children: {
+            id: { type: 'integer', read_only: true, label: 'ID' },
+            email: { type: 'string', label: 'Email' },
+          },
+        },
+      },
+    });
+    const PAST = 'Not a past date.';
+    const asked: unknown[] = [];
+    const cells: Record<string, FmcFormCell> = {
+      valid_from: {
+        check: (value, values) => {
+          asked.push(value);
+          return values['kind'] === 'single' && String(value) < '2026-01-01' ? PAST : null;
+        },
+      },
+      name: { check: (value) => (value === 'x' ? ['Too short.', 'Not a name.'] : null) },
+    };
+
+    const errorOf = (name: string) =>
+      el.querySelector(`[id$="-${name}-error"]`)?.textContent?.trim() ?? null;
+    const setDate = async (value: string) => {
+      setDateField(control('valid_from'), value);
+      await settle();
+    };
+    const posts = () => http.match({ method: 'POST', url: 'api/clients/' });
+
+    const open = async (init: (h: Host) => void = () => undefined) => {
+      await create((h) => {
+        h.cells.set(cells);
+        init(h);
+      });
+      await answerOptions(CHECKED);
+    };
+
+    beforeEach(() => (asked.length = 0));
+
+    it('stops the send and shows the message on the field, announced', async () => {
+      await open();
+      await type('name', 'Rossi');
+      await type('kind', 'single');
+      await setDate('2025-05-01');
+      expect(errorOf('valid_from')).toBeNull();
+      expect(asked).toEqual([]);
+
+      await submit();
+      expect(posts()).toHaveLength(0);
+      expect(errorOf('valid_from')).toBe(PAST);
+      expect(control('valid_from').getAttribute('aria-invalid')).toBe('true');
+      expect(el.querySelector('[id$="-valid_from-error"]')!.getAttribute('role')).toBe('alert');
+      expect(asked.at(-1)).toBe('2025-05-01');
+    });
+
+    it('follows the field, and the other ones, after a send that failed', async () => {
+      await open();
+      await type('name', 'Rossi');
+      await type('kind', 'single');
+      await setDate('2025-05-01');
+      await submit();
+
+      await setDate('2026-05-01');
+      expect(errorOf('valid_from')).toBeNull();
+      await setDate('2025-05-01');
+      expect(errorOf('valid_from')).toBe(PAST);
+      await type('kind', 'monthly');
+      expect(errorOf('valid_from')).toBeNull();
+
+      await submit();
+      expect(posts()).toHaveLength(1);
+    });
+
+    it('lists more messages, and leaves the field to its own validators', async () => {
+      await open();
+      await submit();
+      expect(errorOf('name')).toContain('required');
+      expect(posts()).toHaveLength(0);
+
+      await type('name', 'x');
+      expect(
+        [...el.querySelectorAll('[id$="-name-error"] li')].map((li) => li.textContent),
+      ).toEqual(['Too short.', 'Not a name.']);
+    });
+
+    it('is asked also when the send fails for another field', async () => {
+      await open();
+      await type('kind', 'single');
+      await setDate('2025-05-01');
+      await submit();
+      expect(errorOf('name')).toContain('required');
+      expect(errorOf('valid_from')).toBe(PAST);
+    });
+
+    it('is not asked of a field that is off', async () => {
+      await open((h) =>
+        h.cells.set({ ...cells, valid_from: { ...cells['valid_from'], enableWhen: 'kind' } }),
+      );
+      await type('name', 'Rossi');
+      await submit();
+      expect(asked).toEqual([]);
+      expect(posts()).toHaveLength(1);
+    });
+
+    it('works on the fields of a row, with the values of the row', async () => {
+      await open((h) =>
+        h.cells.set({
+          contacts: {
+            rows: {
+              cells: {
+                email: {
+                  check: (value, values) =>
+                    value === 'no' && values['email'] === 'no' ? 'Not this.' : null,
+                },
+              },
+            },
+          },
+        }),
+      );
+      await type('name', 'Rossi');
+      el.querySelector<HTMLButtonElement>('.fmc-meta-row-add')!.click();
+      await settle();
+      await type('email', 'no');
+      await submit();
+      expect(posts()).toHaveLength(0);
+      expect(errorOf('email')).toBe('Not this.');
+
+      await type('email', 'yes');
+      expect(errorOf('email')).toBeNull();
     });
   });
 

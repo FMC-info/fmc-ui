@@ -1,6 +1,82 @@
 import { InjectionToken } from '@angular/core';
 
 /**
+ * Codes of the reasons of a refusal (L32) that fmc-django writes in the log: those of DRF and
+ * Django, of the database constraints and its own. A code not listed here is shown as it is.
+ */
+export type FmcLogReasonCode =
+  // Values refused by a field
+  | 'required'
+  | 'null'
+  | 'blank'
+  | 'invalid'
+  | 'invalid_choice'
+  | 'choice'
+  | 'value'
+  | 'bool'
+  | 'max_length'
+  | 'min_length'
+  | 'max_value'
+  | 'min_value'
+  | 'max_digits'
+  | 'max_decimal_places'
+  | 'max_whole_digits'
+  | 'step_size'
+  | 'incorrect_type'
+  | 'does_not_exist'
+  | 'no_match'
+  | 'not_a_list'
+  | 'not_a_dict'
+  | 'empty'
+  | 'invalid_image'
+  | 'invalid_extension'
+  | 'file_too_large'
+  | 'aspect_ratio'
+  | 'null_characters_not_allowed'
+  | 'invalid_italian_phone'
+  | 'invalid_postal_code'
+  | 'invalid_partita_iva'
+  | 'partita_iva_check_digit'
+  | 'invalid_italian_province'
+  | 'date_in_future'
+  | 'invalid_ordering'
+  | 'reorder_mismatch'
+  | 'invalid_smtp_port'
+  // Passwords
+  | 'password_too_short'
+  | 'password_too_similar'
+  | 'password_too_common'
+  | 'password_entirely_numeric'
+  | 'password_no_special_characters'
+  | 'password_no_enough_uppercase'
+  | 'password_no_enough_lowercase'
+  | 'password_no_enough_numeric'
+  // Constraints of the database and blocked deletions
+  | 'unique'
+  | 'unique_together'
+  | 'check'
+  | 'not_null'
+  | 'foreign_key'
+  | 'exclusion'
+  | 'constraint'
+  | 'protected'
+  | 'restricted'
+  // Refused requests
+  | 'parse_error'
+  | 'not_authenticated'
+  | 'authentication_failed'
+  | 'permission_denied'
+  | 'password_change_required'
+  | 'not_found'
+  | 'method_not_allowed'
+  | 'not_acceptable'
+  | 'unsupported_media_type'
+  | 'throttled'
+  | 'user_has_traces'
+  | 'confirm_required'
+  | 'error';
+
+/**
  * Texts of @fmc/ui/log: the detail of a row (`fmc-log-detail`, whose label inputs win over this
  * token) and the page (`fmc-logs-page`). `{count}` is a number of records or of reasons.
  */
@@ -15,6 +91,8 @@ export interface FmcLogTexts {
   reasons: string;
   reasonLinked: string;
   reasonMore: string;
+  /** What the code of a reason means, shown in its place. */
+  reasonCodes: Readonly<Record<FmcLogReasonCode, string>>;
   yes: string;
   no: string;
   /** The action of a row on a record, shown by the detail; other actions show none. */
@@ -67,6 +145,74 @@ export const FMC_LOG_TEXTS_EN: FmcLogTexts = {
   reasons: 'Reasons',
   reasonLinked: 'Linked records: {count}',
   reasonMore: 'Other reasons not listed: {count}',
+  reasonCodes: {
+    required: 'Missing required value',
+    null: 'Empty value not allowed',
+    blank: 'Empty text not allowed',
+    invalid: 'Invalid value',
+    invalid_choice: 'Choice not allowed',
+    choice: 'Choice not allowed',
+    value: 'Invalid value',
+    bool: 'Value is not yes or no',
+    max_length: 'Too long',
+    min_length: 'Too short',
+    max_value: 'Too high',
+    min_value: 'Too low',
+    max_digits: 'Too many digits',
+    max_decimal_places: 'Too many decimal places',
+    max_whole_digits: 'Too many digits before the decimal point',
+    step_size: 'Value off the allowed steps',
+    incorrect_type: 'Wrong type of value',
+    does_not_exist: 'Linked record not found',
+    no_match: 'Linked record not found',
+    not_a_list: 'A list was expected',
+    not_a_dict: 'An object was expected',
+    empty: 'Empty list or file',
+    invalid_image: 'Not a readable image',
+    invalid_extension: 'File type not allowed',
+    file_too_large: 'File too large',
+    aspect_ratio: 'Wrong image proportions',
+    null_characters_not_allowed: 'Characters not allowed',
+    invalid_italian_phone: 'Invalid telephone number',
+    invalid_postal_code: 'Invalid postal code',
+    invalid_partita_iva: 'Invalid VAT number',
+    partita_iva_check_digit: 'Wrong check digit of the VAT number',
+    invalid_italian_province: 'Unknown province code',
+    date_in_future: 'Date in the future',
+    invalid_ordering: 'Sorting not allowed',
+    reorder_mismatch: 'The list to reorder has changed',
+    invalid_smtp_port: 'Mail server port not allowed',
+    password_too_short: 'Password too short',
+    password_too_similar: 'Password too similar to the user data',
+    password_too_common: 'Password too common',
+    password_entirely_numeric: 'Password made of digits only',
+    password_no_special_characters: 'Password without special characters',
+    password_no_enough_uppercase: 'Password with too few uppercase letters',
+    password_no_enough_lowercase: 'Password with too few lowercase letters',
+    password_no_enough_numeric: 'Password with too few digits',
+    unique: 'Already exists',
+    unique_together: 'This combination already exists',
+    check: 'A rule of the data is not met',
+    not_null: 'Missing value',
+    foreign_key: 'Link to another record not valid',
+    exclusion: 'Overlaps another record',
+    constraint: 'A constraint of the data is not met',
+    protected: 'Deletion blocked by linked records',
+    restricted: 'Deletion restricted by linked records',
+    parse_error: 'Request not readable',
+    not_authenticated: 'Not signed in',
+    authentication_failed: 'Sign-in failed',
+    permission_denied: 'Permission denied',
+    password_change_required: 'Password change required',
+    not_found: 'Not found',
+    method_not_allowed: 'Method not allowed',
+    not_acceptable: 'Response format not available',
+    unsupported_media_type: 'Content type not supported',
+    throttled: 'Too many requests',
+    user_has_traces: 'The user has left traces',
+    confirm_required: 'Confirmation required',
+    error: 'Error',
+  },
   yes: 'Yes',
   no: 'No',
   actionCreated: 'Created',

@@ -424,6 +424,20 @@ Eccezioni per nome di campo (`cells`) e select a cascata (`dependencies`):
 | `years`         | `{ before, after }`: anni di un campo `year-month` (default 2 e 2) o `year`          |
 | `suffix`        | unità dentro un campo importo (`€`, `h`): DRF non la dice                            |
 | `rows`          | di un elenco di righe, vedi sotto                                                    |
+| `check`         | controllo del progetto prima dell'invio, vedi «Controlli del progetto»               |
+
+### Controlli del progetto (`check`)
+
+```ts
+valid_from: {
+  check: (value, values) =>
+    values['frequency'] === 'single' && value && value < today()
+      ? $localize`:@@registry.validFrom.past:The date cannot be in the past.`
+      : null,
+},
+```
+
+`check(value, values)` riceve il valore del controllo del campo e quelli del form (o, in `rows.cells`, della riga), nella forma dei controlli (date ISO, scelte come testo), e dà un messaggio, un elenco di messaggi o `null`. Il form lo chiama prima dell'invio e, dopo un invio non riuscito (per i controlli o per il server), a ogni modifica: anche di un altro campo da cui dipende. Il messaggio sta sul campo, di ogni tipo, come un `error` (annunciato), e finché c'è non parte niente. Non si chiama per un campo disabilitato (bloccato, spento da `enableWhen`) né per uno che ha già un errore suo (obbligatorio vuoto, data a metà). Il backend resta la regola vera.
 
 ### Righe annidate (U33)
 
@@ -564,6 +578,7 @@ export const CLIENTS: FmcCrudConfig<Client> = {
 };
 ```
 
+- **Livello del titolo** (`titleLevel: 2`, default 1): il titolo è un `h2` in una pagina con due elenchi, che ha già il suo `h1`; l'aspetto viene dalla stessa classe `fmc-crud-title`.
 - **Ricerca libera** (`type: 'search'`, U27): `{ key: 'search', label: 'Cerca', type: 'search', placeholder: 'Cerca per nome o codice' }` è un campo `type="search"` che mostra solo il segnaposto, usato anche come nome accessibile; `label` nomina il filtro solo in un errore del server. Il filtro `text` resta con la sua etichetta visibile.
 - **Azioni non permesse su una riga**: `table.editDisabledReason(row)` e `table.deleteDisabledReason(row)` tengono il pulsante, spento, con il motivo (UI65). `form.lockedFieldsFor(record)` blocca campi secondo il record aperto (`null` in creazione), in più a `lockedFields`. `externalDelete` lascia l'eliminazione a chi ospita la pagina (`removeRequested`). `unsavedChanges` (segnale) dice se il form aperto ha modifiche non salvate, per `fmcTrackUnsavedChanges`. Chi esegue da sé un'azione di riga ricarica con `reload({ restoreFocus: true })` e, chiusa una sua finestra, chiama `restoreFocus()`.
 - **Elenco**: `FmcCrudApi.list` con `fmcListParams`; una richiesta nuova annulla la precedente (A18); cambiare filtri, ordinamento, righe per pagina o `externalFilters` riporta alla pagina 1. `fixedParams` vincono su `defaultFilters`, filtri propri ed `externalFilters`, non su `page`, `page_size` e `ordering` quando la pagina li imposta (elenco paginato, ordinamento attivo; altrimenti passa il valore fisso; `defaultOrdering` è l'ordinamento di partenza, non fisso); `defaultFilters` sono i valori di partenza, anche dopo «Reset» (spento, con il motivo, finché i filtri non cambiano: UI65). Filtri `text` (con attesa), `select` (`options` o `optionsPath` + `optionMap`), `date`, `date-range` e `datetime-range` (`key` e `keyTo`: un `fmc-date-range-field`, con le etichette `rangeFrom` e `rangeTo` di `FMC_CRUD_TEXTS`; senza `keyTo`, il solo inizio). Un intervallo sbagliato (il «dal» dopo l'«al», un estremo scritto a metà) non parte, nemmeno quando cambia un altro filtro: resta l'ultimo chiesto. Lo stesso vale per una data sola (`date`, intervallo senza `keyTo`) mentre la si corregge; svuotata, parte senza data. Una data lasciata a metà accende «Reset», che la svuota. Ordinamento: colonne `sortable`, parametro `ordering`, `defaultOrdering`.
@@ -717,7 +732,7 @@ Frase della riga, azione su `badge` di DaisyUI con il colore della gravità («C
 
 - `severity` (dalla 0.8.0); `type` è il vecchio nome e vale se `severity` manca.
 - `message` (facoltativo, dalla 0.5.0): il testo della riga (`message` di fmc-django 0.4.0 e dopo), in cima come testo semplice; senza, o vuoto, non compare niente. Non conta per `hasFmcLogDetail`.
-- `detail.reasons` (fmc-django 0.8.0): per ogni motivo campo (con la sua etichetta), messaggio, codice e numero dei record collegati. `detail.data_labels` dà i nomi leggibili della copia; oggetti ed elenchi si mostrano a elenco, mai come JSON; i vero e falso come «Yes» e «No».
+- `detail.reasons` (fmc-django 0.8.0): per ogni motivo campo (con la sua etichetta), messaggio, codice e numero dei record collegati. Il codice si legge con il testo di `reasonCodes` di `FMC_LOG_TEXTS` (`required` → «Missing required value»; i codici noti sono il tipo `FmcLogReasonCode`); un codice che non c'è resta com'è, in `code`. `detail.data_labels` dà i nomi leggibili della copia; oggetti ed elenchi si mostrano a elenco, mai come JSON; i vero e falso come «Yes» e «No».
 - I **campi automatici** (`created_by`, `created_at`, `updated_by`, `updated_at` e i `…_id` e `…_by_name`) non si mostrano né fra le modifiche né nella copia, neanche nelle righe vecchie (L31). L'id del record resta nella copia.
 - `changesLabel`, `fieldLabel`, `oldLabel`, `newLabel`: come prima, vincono sul token. Sul telefono ogni modifica sta in verticale.
 - `hasFmcLogDetail(detail)` dice se c'è qualcosa da aprire (modifiche, copia o motivi).

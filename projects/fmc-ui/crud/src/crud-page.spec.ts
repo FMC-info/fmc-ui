@@ -277,6 +277,13 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       expect(q('.fmc-table-scroll').getAttribute('aria-label')).toBe('Clients');
     });
 
+    it('writes the title as an h2 with titleLevel 2, so the page around keeps one h1', async () => {
+      await create((h) => h.config.set({ ...CONFIG, titleLevel: 2 }));
+      await answer();
+      expect(text('h2.fmc-crud-title')).toBe('Clients');
+      expect(root().querySelector('h1')).toBeNull();
+    });
+
     it('says the list is empty, not that it is loading, when there is nothing', async () => {
       await open([]);
       expect(q('.fmc-table-empty .loading')).toBeNull();
