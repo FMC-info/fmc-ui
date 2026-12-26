@@ -32,6 +32,8 @@ import { FmcTip } from '@fmc/ui/tooltip';
  * che è cambiato: così un campo non toccato non sovrascrive un valore modificato altrove. La
  * password non torna mai dal server (c'è solo `mail_password_set`): il campo parte vuoto e si
  * invia solo se compilato, perché vuoto significa «tieni quella salvata».
+ *
+ * A save is not cancelled with the page: once the page is left a toast says how it ended.
  */
 
 /** Come arrivano le impostazioni dall'API. */
@@ -75,6 +77,19 @@ const FIELDS: readonly FieldName[] = [
   'notify_recipients',
   'simulate_send',
 ];
+
+/** The text that labels each field: the reasons of a refusal name it so, never by its key. */
+const LABELS: Readonly<Record<FieldName, keyof FmcAppSettingsTexts>> = {
+  mail_host: 'host',
+  mail_port: 'port',
+  mail_username: 'username',
+  mail_password: 'password',
+  mail_use_tls: 'useTls',
+  mail_use_ssl: 'useSsl',
+  mail_from_email: 'fromEmail',
+  notify_recipients: 'recipients',
+  simulate_send: 'simulateSend',
+};
 
 function toValues(data: FmcAppSettingsData): FormValues {
   return {
@@ -360,23 +375,39 @@ export class FmcAppSettings {
     this.errors.set({});
     this.detail.set(null);
     this.saving.set(true);
-    this.http
-      .patch<FmcAppSettingsData>(this.url, body)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (data) => {
-          this.apply(data);
-          this.saving.set(false);
-          const summary = this.t().saved;
-          this.outcome.success(summary);
-          // The message announces it: the toast is only visual
-          this.toast.add({ severity: 'success', summary, announce: false });
-        },
-        error: (err: HttpErrorResponse) => {
-          this.saving.set(false);
-          this.showErrors(err);
-        },
-      });
+    const t = this.t();
+    this.http.patch<FmcAppSettingsData>(this.url, body).subscribe({
+      next: (data) => {
+        if (this.destroyRef.destroyed) {
+          this.toast.add({ severity: 'success', summary: t.saved });
+          return;
+        }
+        this.apply(data);
+        this.saving.set(false);
+        this.outcome.success(t.saved);
+        // The message announces it: the toast is only visual
+        this.toast.add({ severity: 'success', summary: t.saved, announce: false });
+      },
+      error: (err: HttpErrorResponse) => {
+        if (this.destroyRef.destroyed) {
+          this.tellRefusal(err, t);
+          return;
+        }
+        this.saving.set(false);
+        this.showErrors(err);
+      },
+    });
+  }
+
+  private tellRefusal(err: HttpErrorResponse, t: FmcAppSettingsTexts): void {
+    const { fields, general } = this.reasonsOf(err);
+    const named = FIELDS.filter((f) => fields[f]).map((f) => `${t[LABELS[f]]}: ${fields[f]}`);
+    this.toast.add({
+      severity: 'error',
+      summary: t.saveError,
+      detail: [...named, ...general].join(' ') || undefined,
+      life: 0,
+    });
   }
 
   protected closeOutcome(): void {
@@ -390,18 +421,27 @@ export class FmcAppSettings {
 
   /** Errori DRF: `{campo: [messaggi]}` sotto il campo, `detail` e il resto nell'alert. */
   private showErrors(err: HttpErrorResponse): void {
+    const { fields, general } = this.reasonsOf(err);
+    this.errors.set(fields);
+    if (general.length) this.detail.set(general.join(' '));
+    else if (!Object.keys(fields).length) this.detail.set(this.t().saveError);
+  }
+
+  /** The reasons of a `400`, by field and of no field; other statuses say nothing. */
+  private reasonsOf(err: HttpErrorResponse): {
+    fields: Partial<Record<FieldName, string>>;
+    general: string[];
+  } {
     const body: unknown = err.error;
-    const fieldErrors: Partial<Record<FieldName, string>> = {};
+    const fields: Partial<Record<FieldName, string>> = {};
     const general: string[] = [];
     if (err.status === 400 && body && typeof body === 'object') {
       for (const [key, value] of Object.entries(body as Record<string, unknown>)) {
         const text = Array.isArray(value) ? value.join(' ') : String(value);
-        if ((FIELDS as readonly string[]).includes(key)) fieldErrors[key as FieldName] = text;
+        if ((FIELDS as readonly string[]).includes(key)) fields[key as FieldName] = text;
         else general.push(text);
       }
     }
-    this.errors.set(fieldErrors);
-    if (general.length) this.detail.set(general.join(' '));
-    else if (!Object.keys(fieldErrors).length) this.detail.set(this.t().saveError);
+    return { fields, general };
   }
 }
