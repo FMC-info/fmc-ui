@@ -7,7 +7,7 @@ Libreria Angular `@fmc/ui` con le parti comuni dei progetti FMC-info (regole K03
 Dalla release, a versione fissata (K04), in `package.json`:
 
 ```
-"@fmc/ui": "https://github.com/FMC-info/fmc-ui/releases/download/v0.8.4/fmc-ui-0.8.4.tgz"
+"@fmc/ui": "https://github.com/FMC-info/fmc-ui/releases/download/v0.8.5/fmc-ui-0.8.5.tgz"
 ```
 
 L'hash lo scrive npm in `package-lock.json`. Una release pubblicata non si sostituisce mai: una correzione è una versione nuova.
@@ -55,6 +55,7 @@ export const appConfig: ApplicationConfig = { providers: [...FMC_TEXT_PROVIDERS]
 | `FMC_TABLE_TEXTS`, `FMC_CRUD_TEXTS`, `FMC_META_FORM_TEXTS`       | tabella, pagina di gestione (con il suo paginatore e le sue finestre), form dai metadati                        |
 | `FMC_OPENING_HOURS_TEXTS`, `FMC_REORDER_TEXTS`, `FMC_CROP_TEXTS` | orari, riordino, ritaglio                                                                                       |
 | `FMC_PERIOD_TEXTS`                                               | `fmc-period-picker`, con la griglia degli anni (dalla 0.8.3)                                                    |
+| `FMC_COPY_TEXTS`                                                 | `fmc-copy-value` (dalla 0.8.5)                                                                                  |
 
 ## Suggerimenti e pannelli flottanti (`@fmc/ui/tooltip`)
 
@@ -850,6 +851,7 @@ Frase della riga, azione su `badge` di DaisyUI con il colore della gravità («C
 - `message` (facoltativo, dalla 0.5.0): il testo della riga (`message` di fmc-django 0.4.0 e dopo), in cima come testo semplice; senza, o vuoto, non compare niente. Non conta per `hasFmcLogDetail`.
 - `detail.reasons` (fmc-django 0.8.0): per ogni motivo campo (con la sua etichetta), messaggio, codice e numero dei record collegati. Il codice si legge con il testo di `reasonCodes` di `FMC_LOG_TEXTS` (`required` → «Missing required value»; i codici noti sono il tipo `FmcLogReasonCode`); un codice che non c'è resta com'è, in `code`. `detail.data_labels` dà i nomi leggibili della copia; oggetti ed elenchi si mostrano a elenco, mai come JSON; i vero e falso come «Yes» e «No».
 - **Date** (dalla 0.8.3): un valore che è per intero una data o una data con ora in ISO (`2027-03-31`, `2026-12-25T10:00:00+01:00`) si scrive nel formato della pagina (`31/03/2027`, `25/12/2026 10:00`), con l'ora nel fuso del browser; il resto resta com'è.
+- **Decimali** (dalla 0.8.5): il segno decimale è quello della pagina (`LOCALE_ID`), senza separatore delle migliaia. Il log non dice il tipo dei campi, quindi cambiano solo i numeri con la virgola e i testi con esattamente due decimali e senza zeri iniziali (`1234.50` → `1234,50`); interi, codici, CAP, numeri di fattura e testi con un altro numero di decimali (coordinate) restano com'erano.
 - I **campi automatici** (`created_by`, `created_at`, `updated_by`, `updated_at` e i `…_id` e `…_by_name`) non si mostrano né fra le modifiche né nella copia, neanche nelle righe vecchie (L31). L'id del record resta nella copia.
 - `changesLabel`, `fieldLabel`, `oldLabel`, `newLabel`: come prima, vincono sul token. Sul telefono ogni modifica sta in verticale.
 - `hasFmcLogDetail(detail)` dice se c'è qualcosa da aprire (modifiche, copia o motivi).
@@ -1144,6 +1146,21 @@ Nella variante `lift` la scheda attiva ha fondo `--brand-primary`, testo `--bran
 
 Token: `--brand-bg`, `--brand-border`, `--brand-text`, `--brand-text-muted`, `--brand-primary`, `--brand-on-primary`, facoltativo `--brand-field-radius`. Il progetto fa leggere a Tailwind il codice del pacchetto, dove `tabs`, `tab`, `tabs-lift` e `tabs-border` sono scritti per intero: `@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-tabs.mjs';`, e **non mette `tab` e `tabs` nell'exclude di DaisyUI**. Un esempio per variante e modo d'uso sta nel catalogo.
 
+Nei test di un sito (TestBed) i pulsanti delle schede ci sono dalla 0.8.5: si clicca `[role="tab"]` e il pannello aperto è il `[role="tabpanel"]` senza `hidden`.
+
+## Valore da copiare (`@fmc/ui/clipboard`, dalla 0.8.5)
+
+```html
+<fmc-copy-value label="Server user" [value]="user()" placeholder="Not set" />
+```
+
+- `label` (obbligatoria), `value` (testo, `null` o vuoto), `placeholder` (ciò che si vede senza valore, di default `—`). Senza valore il pulsante è spento e descritto dal segnaposto.
+- Il testo si seleziona intero con un clic. Il pulsante a icona si chiama «Copy {label}», ha il suggerimento e col tocco è di 44 px; l'esito («Copied.», o l'invito a copiare a mano) si scrive sotto ed è annunciato (`role="status"`).
+- **Non è per i segreti**: il valore resta a schermo.
+- `fmcCopyText(testo)` mette un testo negli appunti e dice `false` se il browser rifiuta; non scrive in console.
+
+Testi: `FMC_COPY_TEXTS`. Stile: `@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-clipboard.mjs';` e `tooltip.css` (lo importa già `form.css`).
+
 ## Orari di apertura (`@fmc/ui/opening-hours`)
 
 Campo `fmc-opening-hours-field` per gli orari settimanali, come nelle schede di Google Business. Estende `FmcFieldBase` (`label`, `help`, `tooltip`, `required`, `readonly`, `error`, disabilitato dal form) e si usa con i form reattivi. Nessuna peer nuova.
@@ -1356,6 +1373,7 @@ if (fmcMustChangePassword(user)) return router.createUrlTree(['/change-password'
 ```
 
 - `fmc-forced-password-change`: password attuale, nuova e conferma, requisiti spuntati mentre si scrive (UI51), errori del server sul campo; unica altra azione «Sign out», che esegue il progetto (`[signingOut]` la spegne durante l'attesa). Dopo il cambio **il server chiude la sessione**: a `(changed)` il progetto pulisce la sessione locale e porta all'accesso. Nessuna password resta nella pagina. `[context]` passa un `HttpContext` per l'interceptor. Il 403 del cambio obbligato non va trattato come sessione scaduta.
+- **Rifiuto** (dalla 0.8.5): con errori di campo, del server o trovati prima di inviare, il focus va sul primo e in testa compare `checkFields` di `FMC_META_FORM_TEXTS`, come negli altri form (`role="alert"`), finché nessun campo è più in errore. Ogni rifiuto dà anche il toast solo visivo (serve `<fmc-toast>` fuori dal layout riservato per vederlo).
 - Requisiti: `fmcPasswordRules({ minLength, uppercase, lowercase, digit, special })`, di default quelli dei validatori di fmc-django (12 caratteri, maiuscola, minuscola, cifra, speciale). **Sono solo un'indicazione**: spuntano l'elenco e non fermano mai l'invio. Decide il backend con `AUTH_PASSWORD_VALIDATORS` (la lunghezza minima può venire dal `.env`), e il suo rifiuto esce sotto il campo. Un progetto con requisiti diversi li passa con `[rules]`, o l'elenco indica cose sbagliate. `fmc-password-checklist` (`value`, `rules`) serve anche alle pagine del progetto.
 - Campo di accesso: `fmcLoginField()` (in un contesto di iniezione) restituisce un `Signal<FmcLoginFieldView | null>` con `field`, `label`, `type`, `autocomplete`, `recoveryIntro` e `recoverySent`. Lo legge da `api/auth/config/` una volta sola per applicazione (`null` finché non arriva; se la richiesta fallisce vale l'email), o dal progetto senza richieste: `{ provide: FMC_LOGIN_FIELD, useValue: 'username' }`. Con il nome utente `recoverySent` è sempre lo stesso testo, che rimanda all'amministratore senza dire se l'utente esiste.
 
@@ -1414,6 +1432,8 @@ Il link resta nella pagina mentre si clicca (Firefox non scarica da un link stac
 
 `fmc-app-settings`: pagina dello staff su `api/manage/system/settings/` (GET e PATCH), con posta in uscita e destinatari delle notifiche dei contatti. Invia solo i campi cambiati; la password non si rilegge mai (`mail_password_set` dice se c'è) e lasciata vuota resta quella salvata. Errori sotto il campo, `detail` in cima, esito del salvataggio in cima (`fmc-message`) e in un toast. Dalla 0.8.4 un salvataggio non si annulla lasciando la pagina: a pagina lasciata l'esito arriva in un toast, con i motivi di un rifiuto sotto i nomi dei campi. Testi dal token `FMC_APP_SETTINGS_TEXTS_TOKEN`; l'input `texts` (parziale) vince voce per voce. I pulsanti hanno il suggerimento (U41): si importa `tooltip.css` (lo fa già `form.css`, che serve ai campi della pagina).
 
+**Durate del log** (fmc-django 0.8.4; tipi dalla 0.8.5): `FmcAppSettingsData` ha `log_retention_days`, `log_error_retention_days`, `log_system_retention_days` (interi, `null` = la durata del sito) e, in sola lettura, `log_retention_defaults`, `log_retention_minimums` e `can_edit_log_retention`. La pagina non li mostra e non li invia: il progetto li legge e li scrive in una scheda sua, con un `PATCH` delle sole durate cambiate (chi non è superuser riceve `403`).
+
 ## Pagina-catalogo (`@fmc/ui/catalog`)
 
 `fmc-catalog` mostra ogni componente del pacchetto in ogni stato con i token del sito (S11): ogni tipo di campo in sei stati (normale, compilato, obbligatorio con aiuto, errore, disabilitato, sola lettura), campi con ricerca (`fmc-autocomplete-field`, `fmc-address-field`), pulsanti, suggerimento e pannello flottante (`tooltip`), etichette, messaggi, tabella nativa, tabella dei dati (`table`: ogni tipo di colonna, azioni con il motivo, righe espandibili e scelte, attesa, tabella vuota, celle proprie, ordinamento, 360 px e schede), finestra con un form, finestre di conferma (`fmc-confirm-dialog`), form dai metadati (`meta-form`), pagina di gestione (`crud`: con filtri, con un filtro di partenza, vuota, incorporata), utenti (`users`), cambio obbligato della password (`auth`), domanda delle modifiche non salvate, paginatore, schede (`tabs`, le due varianti), riordino delle righe (`reorder`, sezione da proiettare), ritaglio delle immagini (`crop`, sezione da proiettare), messaggi in testa (le quattro gravità) e toast, bottoni uniti e selettore del periodo (`segmented`, `period`), chi e quando (`record`), schede numeriche, grafici (anche a barre orizzontali), durate (`format`) e log di audit (`log`: pagina e dettaglio). È una pagina per chi sviluppa: testi in inglese, mai servita ai visitatori.
@@ -1457,7 +1477,7 @@ Quando esce una versione nuova di Angular dentro l'intervallo, si aggiunge alla 
 ## Struttura
 
 - `projects/fmc-ui/src/`: punto di ingresso principale, quasi vuoto.
-- `projects/fmc-ui/<parte>/`: un punto di ingresso per parte (`format`, `form`, `meta-form`, `table`, `crud`, `dialog`, `paginator`, `segmented`, `period`, `period-memory`, `tabs`, `opening-hours`, `reorder`, `crop`, `feedback`, `record`, `dashboard`, `log`, `mfa`, `auth`, `users`, `settings`, `files`, `http`, `texts`, `tooltip`, `unsaved-changes`, `testing`, `catalog`), ognuno con `ng-package.json` e `src/public-api.ts`.
+- `projects/fmc-ui/<parte>/`: un punto di ingresso per parte (`format`, `form`, `meta-form`, `table`, `crud`, `dialog`, `paginator`, `segmented`, `period`, `period-memory`, `tabs`, `opening-hours`, `reorder`, `crop`, `feedback`, `record`, `dashboard`, `log`, `mfa`, `auth`, `users`, `settings`, `files`, `http`, `texts`, `tooltip`, `unsaved-changes`, `clipboard`, `testing`, `catalog`), ognuno con `ng-package.json` e `src/public-api.ts`.
 - Grafica solo con i token `--brand-*` e le classi `fmc-`. Testi solo dai token di `projects/fmc-ui/texts/`, con il default in inglese, senza `$localize`.
 - Un componente nuovo vuole uno scenario in `projects/fmc-ui/testing/texts/scenarios/` che lo mostri in ogni stato: senza, `texts-coverage.spec.ts` fallisce con il suo nome; con un testo scritto fisso, fallisce con il testo. `fixed-texts.spec.ts` controlla i sorgenti.
 
@@ -1467,9 +1487,12 @@ Quando esce una versione nuova di Angular dentro l'intervallo, si aggiunge alla 
 npm ci
 npm test
 npm run build
+npm run test:jit
 npm run check:texts
 npm run format:check
 ```
+
+`test:jit` prova il pacchetto costruito come lo caricano i test di un sito (dichiarazioni parziali compilate dal JIT): le query trovano le loro classi e le schede si disegnano.
 
 `check:texts`, dopo la build, controlla che `@fmc/ui/texts` importi solo `@angular/core`, `@fmc/ui/unsaved-changes` solo `@angular/core` e `@angular/common`, `@fmc/ui/period-memory` anche solo `@fmc/ui/texts`, senza componenti, e che nessun altro punto di ingresso crei un token di testi.
 
