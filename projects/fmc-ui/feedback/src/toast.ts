@@ -191,6 +191,21 @@ const TOKENS: Record<FmcToastSeverity, string> = {
       color: inherit;
       cursor: pointer;
     }
+    /* X03: on touch the X takes 44 px, with the button as it is */
+    @media (pointer: coarse) {
+      .fmc-toast-close {
+        position: relative;
+      }
+      .fmc-toast-close::after {
+        content: '';
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: max(100%, 44px);
+        height: max(100%, 44px);
+        transform: translate(-50%, -50%);
+      }
+    }
   `,
   template: `
     <div class="fmc-toast-region" role="status" aria-live="polite">

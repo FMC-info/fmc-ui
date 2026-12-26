@@ -161,6 +161,24 @@ describe('table.css', () => {
     });
   });
 
+  describe('X03: 44 px targets on touch screens', () => {
+    const touch = css.slice(
+      css.indexOf('@media (pointer: coarse)'),
+      css.indexOf('@layer utilities'),
+    );
+
+    it('keeps the targets of two buttons of a row apart: 32 px and 12 between them', () => {
+      expect(rule(':where(.fmc-row-actions)')?.body).toBe('gap: 0.125rem;');
+      expect(touch).toMatch(/:where\(\.fmc-row-actions\)\s*\{\s*gap: 0\.75rem;/);
+    });
+
+    it('makes the button that sorts 44 px tall itself, not only its pseudo-element', () => {
+      expect(touch).toMatch(/:where\(\.fmc-table-sort\)\s*\{\s*min-height: 2\.75rem;/);
+      // Without touch the button stays as tall as its text
+      expect(rule(':where(.fmc-table-sort)')?.body).not.toContain('height');
+    });
+  });
+
   describe('cards on the phone', () => {
     it('shows the label of each cell from data-label, under the small-screen breakpoint only', () => {
       const media = css.slice(css.indexOf('@media (max-width: 639.98px)'));

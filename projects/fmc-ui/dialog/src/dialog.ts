@@ -67,6 +67,21 @@ const FOCUSABLE =
     .fmc-dialog .fmc-dialog-close {
       color: inherit;
     }
+    /* X03: on touch the X takes 44 px, with the button as it is */
+    @media (pointer: coarse) {
+      .fmc-dialog .fmc-dialog-close {
+        position: relative;
+      }
+      .fmc-dialog .fmc-dialog-close::after {
+        content: '';
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: max(100%, 44px);
+        height: max(100%, 44px);
+        transform: translate(-50%, -50%);
+      }
+    }
     .fmc-dialog .fmc-dialog-body {
       padding: var(--fmc-dialog-body-padding, 16px 20px 20px);
     }

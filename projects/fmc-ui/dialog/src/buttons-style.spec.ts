@@ -58,3 +58,19 @@ describe('buttons.css', () => {
     }
   });
 });
+
+describe('X03: the X of windows and toasts on touch screens', () => {
+  for (const [file, close] of [
+    ['projects/fmc-ui/dialog/src/dialog.ts', '.fmc-dialog .fmc-dialog-close'],
+    ['projects/fmc-ui/feedback/src/toast.ts', '.fmc-toast-close'],
+  ]) {
+    it(`takes 44 px around ${close}, with the button as it is`, () => {
+      const source = readFileSync(file, 'utf8');
+      const touch = source.slice(source.indexOf('@media (pointer: coarse)'));
+      expect(source).toContain('@media (pointer: coarse)');
+      expect(touch).toContain(`${close}::after {`);
+      expect(touch).toContain('width: max(100%, 44px)');
+      expect(touch).toContain('height: max(100%, 44px)');
+    });
+  }
+});

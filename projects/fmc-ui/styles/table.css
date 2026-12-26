@@ -224,6 +224,11 @@
     justify-content: flex-start;
   }
 
+  /* I pulsanti di una riga: la distanza sta qui, non in una utility, perché sul tocco si allarga */
+  :where(.fmc-row-actions) {
+    gap: 0.125rem;
+  }
+
   /* Aiuto dell'intestazione: il pallino «?» con il suggerimento di DaisyUI */
   :where(.fmc-table-help) {
     margin-inline-start: 0.25rem;
@@ -313,6 +318,18 @@
       min-width: 2.75rem;
       min-height: 2.75rem;
       margin-block: -0.75rem;
+    }
+
+    /* 44 px fra i centri di due pulsanti di 32 px: le zone di tocco non si sovrappongono */
+    :where(.fmc-row-actions) {
+      gap: 0.75rem;
+    }
+
+    /* L'ordinamento è un pulsante alto 44 px davvero (lo pseudo-elemento, in cima alla regione che
+       scorre, verrebbe tagliato); il testo resta com'è e l'intestazione cresce fino a lui */
+    :where(.fmc-table-sort) {
+      min-height: 2.75rem;
+      margin-block: -0.5rem;
     }
   }
 }
