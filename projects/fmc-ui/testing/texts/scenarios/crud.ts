@@ -1,3 +1,4 @@
+import { DeferBlockState } from '@angular/core/testing';
 import { FmcCrudPage, type FmcCrudConfig } from '@fmc/ui/crud';
 import type { FmcFormMetadata } from '@fmc/ui/meta-form';
 import { chooseOption, optionLabels } from '@fmc/ui/testing';
@@ -92,6 +93,8 @@ function server(ctx: ScenarioContext) {
 
 const crudPage: Scenario = {
   component: 'FmcCrudPage',
+  // To show the period filter whose code does not arrive
+  manualDeferBlocks: true,
   async run(ctx) {
     const api = server(ctx);
 
@@ -117,6 +120,15 @@ const crudPage: Scenario = {
     fixture = await ctx.mount(FmcCrudPage, { config: CONFIG });
     await api.list([]);
     await ctx.check('an empty list');
+    fixture.destroy();
+
+    fixture = await ctx.mount(FmcCrudPage, {
+      config: { ...CONFIG, filters: [{ key: 'month', label: '‹Period›', type: 'period' }] },
+    });
+    await api.list([]);
+    const [picker] = await fixture.getDeferBlocks();
+    await picker.render(DeferBlockState.Error);
+    await ctx.check('the period filter could not be loaded');
     fixture.destroy();
 
     fixture = await ctx.mount(FmcCrudPage, { config: CONFIG });

@@ -4,7 +4,12 @@ import {
   provideHttpClientTesting,
   type TestRequest,
 } from '@angular/common/http/testing';
-import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import {
+  DeferBlockBehavior,
+  DeferBlockState,
+  TestBed,
+  type ComponentFixture,
+} from '@angular/core/testing';
 import { FMC_PERIOD_DEBOUNCE_MS } from '@fmc/ui/period';
 import { FmcPeriodMemory } from '@fmc/ui/period-memory';
 import { FMC_TODAY } from '@fmc/ui/texts';
@@ -88,10 +93,9 @@ describe('@fmc/ui/crud, the period filter', () => {
 
   let today: string;
 
-  beforeEach(() => {
-    sessionStorage.clear();
-    today = '2026-12-26';
+  function configure(deferBlockBehavior = DeferBlockBehavior.Playthrough): void {
     TestBed.configureTestingModule({
+      deferBlockBehavior,
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -99,6 +103,12 @@ describe('@fmc/ui/crud, the period filter', () => {
       ],
     });
     http = TestBed.inject(HttpTestingController);
+  }
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    today = '2026-12-26';
+    configure();
   });
 
   afterEach(() => {
@@ -280,6 +290,33 @@ describe('@fmc/ui/crud, the period filter', () => {
     expect(reset().disabled).toBe(false);
     await click(reset());
     expect(await sent()).toEqual({ year: '2027' });
+  });
+
+  it('keeps the room of the picker until its code arrives', async () => {
+    TestBed.resetTestingModule();
+    configure(DeferBlockBehavior.Manual);
+    await open();
+    await sent();
+    expect(q<HTMLElement>('.fmc-crud-filter-placeholder').getAttribute('aria-hidden')).toBe('true');
+    expect(q('fmc-period-picker')).toBeNull();
+  });
+
+  it('says the period filter did not load, and «Reset» still works without it', async () => {
+    TestBed.resetTestingModule();
+    configure(DeferBlockBehavior.Manual);
+    memory().set({ mode: 'month', year: 2025, month: 4 });
+    await open(null, { ...CONFIG, filters: [PERIOD] });
+    await sent();
+    const [picker] = await fixture.getDeferBlocks();
+    await picker.render(DeferBlockState.Error);
+    await settle();
+    expect(q<HTMLElement>('.fmc-crud-filter-period[role="alert"]').textContent!.trim()).toBe(
+      'The period filter could not be loaded. Reload the page.',
+    );
+    await click(reset());
+    expect(await sent()).toEqual({ year: '2026' });
+    // No control of the bar to take the focus: it goes to «New»
+    expect(document.activeElement).toBe(q('.fmc-crud-new'));
   });
 
   it('has no period in an embedded list', async () => {

@@ -139,13 +139,13 @@
             />
           } @placeholder {
             <span
-              class="fmc-crud-filter fmc-crud-filter-period"
+              class="fmc-crud-filter fmc-crud-filter-period fmc-crud-filter-placeholder"
               aria-hidden="true"
               [style.--fmc-span]="filterSpan(f)"
             ></span>
           } @error {
             <p class="fmc-crud-filter fmc-crud-filter-period" role="alert">
-              {{ formTexts.calendarLoadError }}
+              {{ periodTexts.filterLoadError }}
             </p>
           }
         }

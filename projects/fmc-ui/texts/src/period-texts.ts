@@ -42,6 +42,8 @@ export interface FmcPeriodTexts {
   firstReached: string;
   lastReached: string;
   todayUnavailable: string;
+  /** In place of the filter of a management page whose code did not arrive. */
+  filterLoadError: string;
 }
 
 export const FMC_PERIOD_TEXTS_EN: FmcPeriodTexts = {
@@ -76,6 +78,7 @@ export const FMC_PERIOD_TEXTS_EN: FmcPeriodTexts = {
   firstReached: 'No earlier period can be chosen.',
   lastReached: 'No later period can be chosen.',
   todayUnavailable: 'The current period cannot be chosen here.',
+  filterLoadError: 'The period filter could not be loaded. Reload the page.',
 };
 
 export const FMC_PERIOD_TEXTS = new InjectionToken<FmcPeriodTexts>('FMC_PERIOD_TEXTS', {

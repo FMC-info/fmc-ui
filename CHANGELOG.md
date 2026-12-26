@@ -18,10 +18,11 @@ Il selettore del periodo «Mese | Anno ‹ dicembre 2026 › Oggi» di website_b
 
 ### Cosa cambia un sito che adotta la 0.8.3
 
-1. **Testi**: un token nuovo, `FMC_PERIOD_TEXTS` (31 testi). **La compilazione non si ferma da sola**: ha il default inglese, quindi va aggiunto ai provider dei testi (G03) da chi usa il selettore o il filtro `period`. Nessun testo nuovo nei token di prima.
+1. **Testi**: un token nuovo, `FMC_PERIOD_TEXTS` (32 testi). **La compilazione non si ferma da sola**: ha il default inglese, quindi va aggiunto ai provider dei testi (G03) da chi usa il selettore o il filtro `period`. Nessun testo nuovo nei token di prima.
 2. **Fogli e `@source`**: `segmented.css`, `period.css` (dopo `form.css`), `fmc-ui-segmented.mjs` e `fmc-ui-period.mjs`, solo per chi usa i pezzi nuovi. `form.css` va riletto dalla versione nuova (celle degli anni).
 3. **Logout**: `FmcPeriodMemory.clear()`.
-4. **Niente altro di obbligatorio**. `@fmc/ui/crud` carica il selettore solo nelle pagine con un filtro `period`.
+4. **Test del sito**: il selettore del filtro `period` arriva dopo il primo disegno; un test che monta la pagina deve aspettare (`whenStable` o `waitFor`) prima di cercarlo.
+5. **Niente altro di obbligatorio**. `@fmc/ui/crud` carica il selettore solo nelle pagine con un filtro `period`.
 
 ## 0.8.2 (2026-12-25)
 

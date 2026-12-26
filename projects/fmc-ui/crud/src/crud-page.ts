@@ -61,7 +61,7 @@ import {
   type FmcDownloadEvent,
   type FmcRowActionEvent,
 } from '@fmc/ui/table';
-import { FMC_CRUD_TEXTS, FMC_FORM_TEXTS, FMC_TABLE_TEXTS, FMC_TODAY } from '@fmc/ui/texts';
+import { FMC_CRUD_TEXTS, FMC_PERIOD_TEXTS, FMC_TABLE_TEXTS, FMC_TODAY } from '@fmc/ui/texts';
 import { FmcTip } from '@fmc/ui/tooltip';
 import {
   catchError,
@@ -247,7 +247,7 @@ export class FmcCrudPage<T extends object = object> {
   private readonly tableFormats = inject(FMC_TABLE_FORMATS);
   private readonly tableTexts = inject(FMC_TABLE_TEXTS);
   protected readonly texts = inject(FMC_CRUD_TEXTS);
-  protected readonly formTexts = inject(FMC_FORM_TEXTS);
+  protected readonly periodTexts = inject(FMC_PERIOD_TEXTS);
   private readonly periodMemory = inject(FmcPeriodMemory);
   private readonly today = inject(FMC_TODAY);
   private readonly uid = `fmc-crud-${nextId++}`;
@@ -736,9 +736,15 @@ export class FmcCrudPage<T extends object = object> {
     const target = closed
       ? '.fmc-crud-filters-toggle'
       : '.fmc-crud-filters .fmc-input, .fmc-crud-filters fmc-period-picker button';
-    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(target)?.focus(), {
-      injector: this.injector,
-    });
+    afterNextRender(
+      () => {
+        const control = this.host.nativeElement.querySelector<HTMLElement>(target);
+        // No control to take it (a period picker that did not load): «New» or the table
+        if (control) control.focus();
+        else this.focusStart(true);
+      },
+      { injector: this.injector },
+    );
   }
 
   protected toggleFilters(): void {
