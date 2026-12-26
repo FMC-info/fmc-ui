@@ -6,6 +6,7 @@
     "build": "ng build @fmc/ui",
     "watch": "ng build @fmc/ui --watch --configuration development",
     "test": "ng test @fmc/ui --watch=false",
+    "test:jit": "vitest run --config scripts/jit/vitest.config.mjs",
     "pack": "npm pack ./dist/fmc/ui --pack-destination .",
     "check:version": "node scripts/check-version.mjs",
     "check:texts": "node scripts/check-texts-entry.mjs",
