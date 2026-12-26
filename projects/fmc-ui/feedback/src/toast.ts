@@ -55,6 +55,7 @@ const DEFAULT_LIFE = 4000;
 
 @Injectable({ providedIn: 'root' })
 export class FmcToastService {
+  private readonly texts = inject(FMC_TOAST_TEXTS);
   private readonly items = signal<readonly FmcToastItem[]>([]);
   readonly messages = this.items.asReadonly();
   private nextId = 0;
@@ -66,6 +67,20 @@ export class FmcToastService {
     const item: FmcToastItem = { ...message, id: this.nextId++ };
     this.items.update((list) => [...list, item]);
     if (!this.paused) this.schedule(item);
+  }
+
+  /**
+   * The outcome of something about a record, told where its page no longer is: the name goes before
+   * the `summary`. An error or a warning stays until closed, unless `life` says otherwise.
+   */
+  addForRecord(name: string, message: FmcToastMessage): void {
+    const summary = name
+      ? this.texts.recordOutcome.replace(/\{(name|outcome)\}/g, (_, key) =>
+          key === 'name' ? name : message.summary,
+        )
+      : message.summary;
+    const stays = message.severity === 'error' || message.severity === 'warn';
+    this.add({ ...message, summary, life: message.life ?? (stays ? 0 : undefined) });
   }
 
   /** Ferma le scadenze (mouse o focus sui messaggi). */
@@ -88,6 +103,7 @@ export class FmcToastService {
     this.items.update((list) => list.filter((m) => m.id !== id));
   }
 
+  /** Takes every message away: the site calls it at logout, a toast can name a record. */
   clear(): void {
     for (const timer of this.timers.values()) clearTimeout(timer);
     this.timers.clear();
@@ -190,6 +206,21 @@ const TOKENS: Record<FmcToastSeverity, string> = {
       background: none;
       color: inherit;
       cursor: pointer;
+    }
+    /* X03: on touch the X takes 44 px, with the button as it is */
+    @media (pointer: coarse) {
+      .fmc-toast-close {
+        position: relative;
+      }
+      .fmc-toast-close::after {
+        content: '';
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: max(100%, 44px);
+        height: max(100%, 44px);
+        transform: translate(-50%, -50%);
+      }
     }
   `,
   template: `

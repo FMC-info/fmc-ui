@@ -11,6 +11,8 @@ export class FmcUnsavedChanges {
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly view = inject(DOCUMENT).defaultView;
   private readonly trackers = new Set<() => boolean>();
+  // Writes on their way, one entry each
+  private readonly writes = new Set<object>();
   private readonly askingState = signal(false);
   private dialogs = 0;
   private question: Question | null = null;
@@ -19,15 +21,36 @@ export class FmcUnsavedChanges {
 
   readonly asking = this.askingState.asReadonly();
 
+  constructor() {
+    // The window outlives the application (a destroyed app, a test): the listener must not
+    inject(DestroyRef).onDestroy(() => {
+      this.trackers.clear();
+      this.writes.clear();
+      this.listen(false);
+    });
+  }
+
   /** Registers a dirty check and returns the function that removes it. */
   track(dirty: () => boolean): () => void {
     // A new function each time: the same one registered twice must count twice
-    const tracker = () => dirty();
-    // Listen to `beforeunload` only while needed: a page that listens can lose the back/forward cache
-    if (!this.trackers.size) this.listen(true);
-    this.trackers.add(tracker);
+    return this.hold(this.trackers, () => dirty());
+  }
+
+  /**
+   * A write is on its way: closing the tab, reloading or leaving the site would cancel it, so the
+   * browser warns. A change of route asks nothing, since it leaves the request alone. Returns the
+   * function that says the write has ended.
+   */
+  holdUnload(): () => void {
+    return this.hold(this.writes, {});
+  }
+
+  // Listen to `beforeunload` only while needed: a page that listens can lose the back/forward cache
+  private hold<T>(set: Set<T>, entry: T): () => void {
+    if (!this.trackers.size && !this.writes.size) this.listen(true);
+    set.add(entry);
     return () => {
-      if (this.trackers.delete(tracker) && !this.trackers.size) this.listen(false);
+      if (set.delete(entry) && !this.trackers.size && !this.writes.size) this.listen(false);
     };
   }
 
@@ -100,7 +123,7 @@ export class FmcUnsavedChanges {
 
   // Tab close or reload: the browser allows only its own warning here
   private readonly beforeUnload = (event: Event): void => {
-    if (!this.passing && this.hasChanges()) event.preventDefault();
+    if (!this.passing && (this.writes.size || this.hasChanges())) event.preventDefault();
   };
 }
 

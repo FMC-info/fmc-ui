@@ -39,6 +39,24 @@ export interface FmcColumn<T extends object = object> {
   align?: FmcAlign;
   /** Larghezza minima in px; senza, quella del tipo (`FMC_COLUMN_MIN_WIDTH`). */
   minWidth?: number;
+  /**
+   * As wide as its content: no minimum is reserved (`minWidth` still counts, if given) and no spare
+   * room is taken, which goes to the columns without `fit`. Cells stay on one line, the header wraps.
+   */
+  fit?: boolean;
+  /** With `fit` or `group`: the widest the content gets, in px; beyond it the text wraps. */
+  maxWidth?: number;
+  /**
+   * With `maxWidth`: one line cut with «…» in place of wrapping. Where it is really cut the cell
+   * takes the focus and shows in a bubble what it holds. On touch screens, which open no bubble,
+   * the text wraps instead.
+   */
+  truncate?: boolean;
+  /**
+   * Neighbouring columns with the same name stand as a small table of figures: close to each other,
+   * aligned right, digits of one width, a line at the two sides. It implies `fit`.
+   */
+  group?: string;
   /** `text`: chiave di un secondo testo, più piccolo e tenue, sotto il valore. */
   sub?: string;
   /** Testo a spaziatura fissa (codici). */
@@ -132,6 +150,8 @@ export interface FmcTableOptions<T extends object = object> {
   /** `single`: aprendone una si chiude l'altra (default). */
   expandMode?: 'single' | 'multiple';
   selectable?: boolean;
+  /** With `selectable`: a narrower column of the boxes, closer to the first one. */
+  compactSelection?: boolean;
   /** Righe che non si possono scegliere: niente casella e fuori da «seleziona tutte». */
   selectableRow?: (row: T) => boolean;
   /** Classi in più per una riga (es. `line-through` per un annullato). */
@@ -146,6 +166,12 @@ export interface FmcTableOptions<T extends object = object> {
   editDisabledReason?: (row: T) => string | null;
   deleteDisabledReason?: (row: T) => string | null;
   rowActions?: readonly FmcRowAction<T>[];
+  /**
+   * The column of the actions stays in view at the right while the table scrolls sideways. Under
+   * 640 px its buttons wrap in a narrow box. With `mobile: 'cards'` the cards have no sideways
+   * scroll, and nothing is fixed there.
+   */
+  stickyActions?: boolean;
   /** Testo della tabella vuota, al posto di quello di `FMC_TABLE_TEXTS`. */
   emptyText?: string;
   /** Nome (solo per i lettori di schermo) dell'intestazione della cella iniziale `fmcLeadingCell`. */

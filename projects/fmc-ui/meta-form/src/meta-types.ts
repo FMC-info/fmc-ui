@@ -164,6 +164,12 @@ export interface FmcRowData {
   id?: unknown;
 }
 
+/**
+ * Told a save that ends after the form is gone, with its response: `saved` cannot tell it any more.
+ * A text it returns is the second line of the message on screen, never a secret.
+ */
+export type FmcSavedAway = (response: unknown) => string | null | undefined | void;
+
 /** Password of who acts (AU13), asked under the fields only while `when` says so or after the server asked it. */
 export interface FmcFormOwnPassword {
   /** Key in the body and in the errors of the server (`current_password`). */

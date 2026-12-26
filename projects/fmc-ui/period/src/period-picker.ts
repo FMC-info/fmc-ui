@@ -44,7 +44,7 @@ let nextId = 0;
  * The page gives the value (from `FmcPeriodMemory`): the component reads no storage. With
  * `remember` every choice is also written there. `periodChange` follows the arrows after
  * `FMC_PERIOD_DEBOUNCE_MS`, once, and every other choice at once; never for the period the page
- * already has.
+ * already has. A «Reset» of the page calls `discardPending()` and `FmcPeriodMemory.resetTo()`.
  */
 @Component({
   selector: 'fmc-period-picker',
@@ -68,24 +68,36 @@ let nextId = 0;
     <!-- With «All» there is no period to move -->
     @if (shown().mode !== 'all') {
       <div class="fmc-period-move">
-        <!-- Off with aria-disabled: a focused arrow that reaches the limit keeps the focus -->
-        <button
-          type="button"
-          class="btn btn-ghost btn-sm btn-square fmc-period-previous"
-          [attr.aria-label]="monthly() ? texts.previousMonth : texts.previousYear"
-          [fmcTip]="
-            previous()
-              ? monthly()
-                ? texts.previousMonthTip
-                : texts.previousYearTip
-              : texts.firstReached
-          "
-          [attr.aria-disabled]="previous() ? null : true"
-          [attr.aria-describedby]="previous() ? null : uid + '-first'"
-          (click)="step(-1)"
+        <!-- Off with aria-disabled: a focused arrow that reaches the limit keeps the focus. DaisyUI
+             takes the pointer from such a button, so the box around it has the bubble of the reason
+             for the mouse (UI65). The bubbles are below: above they would cover the modes -->
+        <span
+          class="fmc-period-step"
+          [class.fmc-period-off]="!previous()"
+          [fmcTip]="previous() ? null : texts.firstReached"
+          fmcTipPlacement="below"
+          fmcTipSilent
+          (mousedown)="holdFocus($event, !previous())"
         >
-          <i class="bi bi-chevron-left" aria-hidden="true"></i>
-        </button>
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm btn-square fmc-period-previous"
+            [attr.aria-label]="monthly() ? texts.previousMonth : texts.previousYear"
+            [fmcTip]="
+              previous()
+                ? monthly()
+                  ? texts.previousMonthTip
+                  : texts.previousYearTip
+                : texts.firstReached
+            "
+            fmcTipPlacement="below"
+            [attr.aria-disabled]="previous() ? null : true"
+            [attr.aria-describedby]="previous() ? null : uid + '-first'"
+            (click)="step(-1)"
+          >
+            <i class="bi bi-chevron-left" aria-hidden="true"></i>
+          </button>
+        </span>
         <div #box class="fmc-period-value" (keydown)="popup.keydown($event)">
           <button
             #opener
@@ -95,6 +107,7 @@ let nextId = 0;
             [attr.aria-expanded]="popup.expanded()"
             [attr.aria-label]="chooseName()"
             [fmcTip]="monthly() ? texts.chooseMonthTip : texts.chooseYearTip"
+            fmcTipPlacement="below"
             (mousedown)="$event.preventDefault()"
             (click)="togglePanel(box, opener)"
             (blur)="popup.blur($event, box)"
@@ -124,31 +137,55 @@ let nextId = 0;
             </div>
           }
         </div>
-        <button
-          type="button"
-          class="btn btn-ghost btn-sm btn-square fmc-period-next"
-          [attr.aria-label]="monthly() ? texts.nextMonth : texts.nextYear"
-          [fmcTip]="
-            next() ? (monthly() ? texts.nextMonthTip : texts.nextYearTip) : texts.lastReached
-          "
-          [attr.aria-disabled]="next() ? null : true"
-          [attr.aria-describedby]="next() ? null : uid + '-last'"
-          (click)="step(1)"
+        <span
+          class="fmc-period-step"
+          [class.fmc-period-off]="!next()"
+          [fmcTip]="next() ? null : texts.lastReached"
+          fmcTipPlacement="below"
+          fmcTipSilent
+          (mousedown)="holdFocus($event, !next())"
         >
-          <i class="bi bi-chevron-right" aria-hidden="true"></i>
-        </button>
-        <button
-          type="button"
-          class="btn btn-outline btn-sm fmc-period-today"
-          [fmcTip]="
-            todayOff() ? texts.todayUnavailable : monthly() ? texts.thisMonthTip : texts.thisYearTip
-          "
-          [attr.aria-disabled]="todayOff() || null"
-          [attr.aria-describedby]="todayOff() ? uid + '-today' : null"
-          (click)="goToday()"
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm btn-square fmc-period-next"
+            [attr.aria-label]="monthly() ? texts.nextMonth : texts.nextYear"
+            [fmcTip]="
+              next() ? (monthly() ? texts.nextMonthTip : texts.nextYearTip) : texts.lastReached
+            "
+            fmcTipPlacement="below"
+            [attr.aria-disabled]="next() ? null : true"
+            [attr.aria-describedby]="next() ? null : uid + '-last'"
+            (click)="step(1)"
+          >
+            <i class="bi bi-chevron-right" aria-hidden="true"></i>
+          </button>
+        </span>
+        <span
+          class="fmc-period-step fmc-period-today-step"
+          [class.fmc-period-off]="todayOff()"
+          [fmcTip]="todayOff() ? texts.todayUnavailable : null"
+          fmcTipPlacement="below"
+          fmcTipSilent
+          (mousedown)="holdFocus($event, todayOff())"
         >
-          {{ texts.today }}
-        </button>
+          <button
+            type="button"
+            class="btn btn-outline btn-sm fmc-period-today"
+            [fmcTip]="
+              todayOff()
+                ? texts.todayUnavailable
+                : monthly()
+                  ? texts.thisMonthTip
+                  : texts.thisYearTip
+            "
+            fmcTipPlacement="below"
+            [attr.aria-disabled]="todayOff() || null"
+            [attr.aria-describedby]="todayOff() ? uid + '-today' : null"
+            (click)="goToday()"
+          >
+            {{ texts.today }}
+          </button>
+        </span>
         @if (!previous()) {
           <span class="sr-only" [id]="uid + '-first'">{{ texts.firstReached }}</span>
         }
@@ -220,6 +257,7 @@ export class FmcPeriodPicker implements OnChanges {
   );
 
   constructor() {
+    // An arrow not yet told is dropped, never emitted to a page that is going away
     inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
   }
 
@@ -251,6 +289,11 @@ export class FmcPeriodPicker implements OnChanges {
 
   protected todayOff(): boolean {
     return !fmcYearAllowed(this.years(), Number(this.today().slice(0, 4)));
+  }
+
+  // A press on a button that is off lands on its box: the focus stays where it is
+  protected holdFocus(event: Event, off: boolean): void {
+    if (off) event.preventDefault();
   }
 
   protected step(direction: -1 | 1): void {

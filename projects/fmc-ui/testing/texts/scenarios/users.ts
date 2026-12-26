@@ -231,6 +231,22 @@ const usersPage: Scenario = {
     fixture = await ctx.mount(FmcUsersPage, { currentUser: ME_STAFF });
     await api.list();
     await ctx.check('who is signed in is not a superuser: the actions off on a superuser');
+    fixture.destroy();
+
+    // The page is left while a reset is on its way: the toast names the user and what is lost
+    fixture = await ctx.mount(FmcUsersPage, { currentUser: ME_SUPERUSER });
+    await api.list();
+    const last = fixture.nativeElement as HTMLElement;
+    const row2 = mustAll(last, 'tbody tr.fmc-table-row')[2];
+    must<HTMLButtonElement>(row2, `button[aria-label="${users('actionResetPassword')}"]`).click();
+    await ctx.settle();
+    typeInto(must<HTMLInputElement>(last, 'dialog[open] .fmc-users-own-password input'), OWN);
+    must<HTMLButtonElement>(last, 'dialog[open] .fmc-confirm-dialog-confirm').click();
+    await ctx.settle();
+    const away = ctx.http.expectOne(reset(3));
+    fixture.destroy();
+    away.flush({ temporary_password: TEMP });
+    await ctx.check('left during a reset: a toast says that the password is lost');
   },
 };
 

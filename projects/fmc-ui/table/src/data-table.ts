@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
+  afterRenderEffect,
   booleanAttribute,
   ChangeDetectionStrategy,
   Component,
@@ -34,6 +35,7 @@ import {
 } from './cell-values';
 import { FmcCell, FmcCellContext, FmcLeadingCell, FmcRowDetail } from './table-templates';
 import {
+  FMC_ACTION_WIDTH,
   FmcActionState,
   fmcActionState,
   fmcIsRowToggleClick,
@@ -76,6 +78,9 @@ import type {
  * suggerimento sul contenitore (`tabindex="0"`) e in un testo `sr-only` collegato con
  * `aria-describedby`, oppure come testo visibile accanto (`reasonDisplay: 'text'`): mai solo `title`
  * (UI65). La barra di scorrimento orizzontale è una sola, gemella e incollata in fondo allo schermo.
+ *
+ * Wide tables: a column takes `fit` (with `maxWidth` and `truncate`) or a `group` of figures, the
+ * options `stickyActions` and `compactSelection` (table-types.ts). Without them nothing changes.
  *
  * Lo stile sta in `@fmc/ui/styles/table.css`; il progetto fa leggere a Tailwind il codice del
  * pacchetto (`@source` di `fmc-ui-table.mjs`) perché le classi di DaisyUI sono scritte lì.
@@ -151,6 +156,22 @@ interface ActionItem<T extends object> {
 
 // Un id per tabella: i testi nascosti (aiuti, motivi) di due tabelle nella stessa pagina non collidono
 let nextTableId = 0;
+
+const sameTexts = (a: ReadonlyMap<string, string>, b: ReadonlyMap<string, string>) =>
+  a.size === b.size && [...a].every(([key, text]) => b.get(key) === text);
+
+// The text is in the box itself or in a block inside it (a bold value)
+const isCut = (box: Element) =>
+  [box, ...box.children].some((element) => element.scrollWidth > element.clientWidth);
+
+// What the box shows, a line for each part: a badge, the `sub` under a value, a template of the page.
+// The comments of the template engine are not shown
+const shownText = (box: Element) =>
+  [...box.childNodes]
+    .filter((node) => node.nodeType !== Node.COMMENT_NODE)
+    .map((node) => node.textContent?.trim())
+    .filter(Boolean)
+    .join('\n');
 
 @Component({
   selector: 'fmc-data-table',
@@ -262,9 +283,41 @@ export class FmcDataTable<T extends object = object> {
       actions: this.actionItems().length,
       expander: this.expandable(),
       selectable: this.selectable(),
+      compactSelection: this.compactSelection(),
       leading: !!this.leading(),
     }),
   );
+  protected readonly compactSelection = computed(
+    () => this.selectable() && !!this.options().compactSelection,
+  );
+  protected readonly stickyActions = computed(
+    () => !!this.options().stickyActions && this.hasActions(),
+  );
+  // As drawn: on touch the buttons stand further apart, on a phone they wrap
+  private readonly actionsWidth = signal(0);
+  /** The room the fixed column takes at the right of the scrolling region. */
+  protected readonly fixedWidth = computed(() => {
+    if (!this.stickyActions()) return null;
+    return this.actionsWidth() || this.actionItems().length * FMC_ACTION_WIDTH + 16;
+  });
+  /** Classes of the columns as wide as their content and of the groups of figures. */
+  private readonly columnClasses = computed(() => {
+    const columns = this.columns();
+    return new Map(
+      columns.map((column, i) => {
+        const { fit, group } = column;
+        const classes = [
+          fit || group ? 'fmc-col-fit' : '',
+          group ? 'fmc-col-group' : '',
+          group && columns[i - 1]?.group !== group ? 'fmc-col-group-start' : '',
+          group && columns[i + 1]?.group !== group ? 'fmc-col-group-end' : '',
+        ];
+        return [column, classes.filter(Boolean).join(' ')];
+      }),
+    );
+  });
+  /** The cells of a `truncate` column whose text is really cut: `<row>:<key>` and what they show. */
+  protected readonly cut = signal<ReadonlyMap<string, string>>(new Map(), { equal: sameTexts });
 
   // --- Selezione -----------------------------------------------------------------------------
 
@@ -296,6 +349,23 @@ export class FmcDataTable<T extends object = object> {
       });
     });
 
+    // Only a text really cut gets the bubble and a Tab stop (A03: it runs in the browser only). The
+    // bubble says what the cell shows, whatever drew it
+    afterRenderEffect({
+      read: () => {
+        this.rows();
+        this.columns();
+        this.scrollWidth();
+        this.actionItems();
+        this.measureActions();
+        const boxes = this.scroller()?.nativeElement.querySelectorAll('.fmc-cell-clip') ?? [];
+        const cut = [...boxes]
+          .filter(isCut)
+          .map((box): [string, string] => [box.getAttribute('data-fmc-cell')!, shownText(box)]);
+        this.cut.set(new Map(cut));
+      },
+    });
+
     // La larghezza si misura dopo il disegno e a ogni cambio di dimensioni: le colonne dipendono
     // dai dati e dalla finestra, e una misura sola resterebbe vecchia al primo filtro (A03: solo
     // nel browser, e solo se c'è ResizeObserver)
@@ -306,6 +376,7 @@ export class FmcDataTable<T extends object = object> {
       const measure = () => {
         this.scrollWidth.set(host.scrollWidth);
         this.overflowing.set(host.scrollWidth > host.clientWidth + 1);
+        this.measureActions();
       };
       // Una misura c'è sempre; senza ResizeObserver non si aggiorna più
       measure();
@@ -330,6 +401,22 @@ export class FmcDataTable<T extends object = object> {
     if (!this.selected().size) return;
     this.selected.set(new Set());
     this.emitSelection();
+  }
+
+  private measureActions(): void {
+    const header = this.scroller()?.nativeElement.querySelector<HTMLElement>(
+      'thead .fmc-table-actions',
+    );
+    this.actionsWidth.set(header?.offsetWidth ?? 0);
+  }
+
+  // A cell can change with the same rows: it is read again as its bubble is about to open
+  protected readCut(id: string | null, box: EventTarget | null): void {
+    if (!id) return;
+    const cut = new Map(this.cut());
+    if (isCut(box as Element)) cut.set(id, shownText(box as Element));
+    else cut.delete(id);
+    this.cut.set(cut);
   }
 
   // --- Barra di scorrimento gemella ------------------------------------------------------------
@@ -494,11 +581,18 @@ export class FmcDataTable<T extends object = object> {
   // --- Celle ---------------------------------------------------------------------------------
 
   protected alignOf(column: FmcColumn<T>): FmcAlign {
-    return column.align ?? (column.type === 'number' || column.type === 'money' ? 'right' : 'left');
+    const figures = column.type === 'number' || column.type === 'money' || !!column.group;
+    return column.align ?? (figures ? 'right' : 'left');
   }
 
   protected headerClass(column: FmcColumn<T>): string {
-    return ALIGN_CLASS[this.alignOf(column)];
+    const own = this.columnClasses().get(column);
+    return `${ALIGN_CLASS[this.alignOf(column)]}${own ? ` ${own}` : ''}`;
+  }
+
+  /** `maxWidth` of a column as wide as its content. */
+  protected capOf(column: FmcColumn<T>): number | null {
+    return ((column.fit || column.group) && column.maxWidth) || null;
   }
 
   protected cellClass(column: FmcColumn<T>): string {
@@ -510,7 +604,7 @@ export class FmcDataTable<T extends object = object> {
       type === 'month' ||
       type === 'number' ||
       type === 'money';
-    return `${ALIGN_CLASS[this.alignOf(column)]}${nowrap ? ' whitespace-nowrap' : ''}`;
+    return `${this.headerClass(column)}${nowrap ? ' whitespace-nowrap' : ''}`;
   }
 
   protected selfClass(column: FmcColumn<T>): string {

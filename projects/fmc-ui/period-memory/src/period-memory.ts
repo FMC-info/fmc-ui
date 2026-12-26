@@ -31,7 +31,7 @@ const same = (a: FmcPeriod | null, b: FmcPeriod | null) =>
  * Precedence: the address of the page, then what is remembered, then the current month (which is
  * not written until someone chooses). `all` is never remembered.
  *
- * `use`, `set` and `clear` write signals: not from a `computed` or a template.
+ * `use`, `set`, `resetTo` and `clear` write signals: not from a `computed` or a template.
  */
 @Injectable({ providedIn: 'root' })
 export class FmcPeriodMemory {
@@ -86,6 +86,15 @@ export class FmcPeriodMemory {
     this.chosen.set(next);
     // A20: only the year and month chosen in the interface, no personal data
     this.storage((storage) => storage.setItem(this.key, JSON.stringify(next)));
+  }
+
+  /**
+   * For the «Reset» of a page, which shows its `start` again: the year and month of it are
+   * remembered, only over a choice already there, and never its mode, which the user chose for every
+   * page. A start with `all` writes nothing, as `set`.
+   */
+  resetTo(start: FmcPeriodValue): void {
+    if (this.chosen()) this.set(start, { keepMode: true });
   }
 
   /** Forgets the choice: the site calls it at logout. */

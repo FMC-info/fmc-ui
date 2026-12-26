@@ -58,6 +58,7 @@ import type { FmcHoursServerErrors } from '@fmc/ui/opening-hours';
 import { FmcRecordStamp, fmcStampFields } from '@fmc/ui/record';
 import { FMC_APP_SETTINGS_TEXTS_TOKEN, FMC_FORM_TEXTS, FMC_META_FORM_TEXTS } from '@fmc/ui/texts';
 import { FmcTip } from '@fmc/ui/tooltip';
+import { FmcUnsavedChanges } from '@fmc/ui/unsaved-changes';
 import {
   catchError,
   defaultIfEmpty,
@@ -121,6 +122,7 @@ import type {
   FmcFormField,
   FmcFormMetadata,
   FmcFormOwnPassword,
+  FmcSavedAway,
 } from './meta-types';
 
 let nextId = 0;
@@ -146,6 +148,13 @@ function firstControl(box: Element): HTMLElement | null {
   );
 }
 
+/** What the message of a save that outlives the form needs, read before the request. */
+interface Away {
+  name: string;
+  labels: Readonly<Record<string, string>>;
+  savedAway: FmcSavedAway | null;
+}
+
 /** Il `409` in attesa di conferma. */
 interface Conflict {
   detail: string;
@@ -165,6 +174,9 @@ interface Conflict {
  * - **Sezioni** solo da `form_groups` del backend (U23), con `fmc-field-group`; senza, una sezione
  *   sola. La nota di una sezione è in `groupNotes`; il contenuto proprio di una sezione con
  *   `ng-template [fmcFormSection]="'chiave'"`.
+ * - **After the fields**: content with the attribute `fmcAfterFields` (rows of the page that are not
+ *   of a section) is drawn after the fields and before who and when (U40). It is inside the
+ *   `<form>`: no `<form>` of its own in it, and buttons with their `type`.
  * - **Eccezioni** per nome di campo in `cells` (K02): larghezza su 12 colonne, `enableWhen`,
  *   `autocomplete`, `addressSearch`, `placeholder`, `options`, `hidden`. `dependencies` per le select
  *   a cascata. `lockedFields`: visibili, mai inviati.
@@ -172,7 +184,7 @@ interface Conflict {
  *   `detail`, `non_field_errors` e i campi non disegnati vanno nel messaggio generale (`role="alert"`).
  *   Rete (stato 0) e 5xx dicono sempre «non si è potuto salvare»: il loro corpo non si mostra.
  * - **Checks** of the project (`cells.<field>.check`): asked before sending, shown on the field;
- *   one that gives a message stops the send.
+ *   one that gives a message stops the send, told also at the head, as for a validator.
  * - **Rows** (U33): a nested serializer with `many=True` is a `FormArray` of rows (meta-rows.ts),
  *   drawn on the same grid, sent with the record in one request; the messages of the server go on
  *   the field of the row and move with it. `cells.<list>.rows` and `ng-template fmcFormRows`.
@@ -181,6 +193,11 @@ interface Conflict {
  *   corpo con `confirm: true`. La convenzione di `confirm` la deve seguire il backend del progetto.
  * - **Invio**: un solo invio alla volta, JSON o `FormData` se c'è un file (D13). Con `hideActions`
  *   i pulsanti non ci sono e il contenitore chiama `submit()`.
+ * - **Leaving while it saves**: the request is not cancelled, and `dirty` is false meanwhile.
+ *   Closing or reloading the page would cancel it, so then the browser warns (`holdUnload`). A form
+ *   destroyed by then changes nothing and emits nothing: a toast says the outcome with the name of
+ *   the record (`recordName`), also beside one of an interceptor, and `savedAway` is told of a
+ *   success.
  * - **Outcome** (U10): a save is told by `fmc-message` at the head and by a toast; a refusal by the
  *   general message and by a toast. The toast is only visual where the message announces the same,
  *   and is left out when the host or its interceptor has already sent one. `savedMessage` and
@@ -252,8 +269,15 @@ export class FmcMetaForm {
   readonly context = input<HttpContext | null>(null);
   /** The message of a save at the head of the form; off where the page around says it. */
   readonly savedMessage = input(true, { transform: booleanAttribute });
-  /** The toast of a save and of a refusal; off for who sends their own later. */
+  /**
+   * The toast of a save and of a refusal; off for who sends their own later. It does not turn off the
+   * message of a save that ends after the form is gone: the host is gone with it.
+   */
   readonly toast = input(true, { transform: booleanAttribute });
+  /** The record in the message of a save that ends after the form is gone; without, its first text. */
+  readonly recordName = input<string | null>(null);
+  /** Told a save that ends after the form is gone, in place of `saved`. */
+  readonly savedAway = input<FmcSavedAway | null>(null);
 
   /** Salvato: la risposta del server (o il corpo, senza `path`). */
   readonly saved = output<unknown>();
@@ -268,6 +292,7 @@ export class FmcMetaForm {
   private readonly appInjector = inject(EnvironmentInjector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly toasts = inject(FmcToastService);
+  private readonly unsaved = inject(FmcUnsavedChanges);
   private readonly locale = inject(LOCALE_ID);
   protected readonly texts = inject(FMC_META_FORM_TEXTS);
   private readonly formTexts = inject(FMC_FORM_TEXTS);
@@ -286,6 +311,8 @@ export class FmcMetaForm {
   protected readonly loadFailed = signal(false);
   private readonly savingState = signal(false);
   private readonly dirtyState = signal(false);
+  // What the user has changed, also while it is on its way
+  private edited = false;
   private readonly error = signal('');
   // The general message only says «check the fields»: it goes when they have all been changed
   private readonly onlyFields = signal(false);
@@ -311,6 +338,8 @@ export class FmcMetaForm {
   private readonly checkErrors = signal<ReadonlyMap<string, string | readonly string[]>>(new Map());
   // After a refused send the checks follow what is written
   private refused = false;
+  // Refused here, before any request: the message at the head goes when everything passes
+  private refusedBeforeSend = false;
   private readonly choicesByField = signal<Record<string, FmcFieldChoice[]>>({});
   private readonly dependencyState = signal<Record<string, DependencyState>>({});
   /** Segreti dopo un salvataggio: `true` se ora c'è un valore salvato. */
@@ -348,7 +377,10 @@ export class FmcMetaForm {
 
   /** Un invio in corso: i pulsanti sono spenti e un secondo invio non parte. */
   readonly saving = this.savingState.asReadonly();
-  /** Modifiche dell'utente non salvate. */
+  /**
+   * Modifiche dell'utente non salvate. False while they are being saved: the request goes on also
+   * if the form is left, so there is nothing to lose to ask about.
+   */
   readonly dirty = this.dirtyState.asReadonly();
 
   private readonly editId = computed<FmcId | null>(() => {
@@ -451,6 +483,7 @@ export class FmcMetaForm {
       this.ownPasswordError.set('');
       const own = this.ownPassword();
       if (own) this.corrected(own.name);
+      this.settleRefusal();
     });
     this.destroyRef.onDestroy(() => {
       this.wiring.unsubscribe();
@@ -468,6 +501,7 @@ export class FmcMetaForm {
     this.rowErrors.set(null);
     this.checkErrors.set(new Map());
     this.refused = false;
+    this.refusedBeforeSend = false;
     this.choicesByField.set({});
     this.dependencyState.set({});
     this.secretOverride.set({});
@@ -496,9 +530,19 @@ export class FmcMetaForm {
     this.wiring.add(
       form.valueChanges.subscribe(() => {
         if (this.refused) this.runChecks(scope);
+        this.settleRefusal();
       }),
     );
     if (this.focusFirst()) this.focusFirstField();
+  }
+
+  private settleRefusal(): void {
+    const state = this.state();
+    if (!this.refusedBeforeSend || !state) return;
+    const missing = this.askedPassword() !== null && !this.ownPasswordControl.value;
+    if (this.checkErrors().size || invalidScope(state) || missing) return;
+    this.refusedBeforeSend = false;
+    this.error.set('');
   }
 
   // ── Checks of the project ───────────────────────────────────────────────────────
@@ -579,9 +623,20 @@ export class FmcMetaForm {
   }
 
   private setDirty(value: boolean): void {
-    if (this.dirtyState() === value) return;
-    this.dirtyState.set(value);
-    this.dirtyChange.emit(value);
+    this.edited = value;
+    this.publishDirty();
+  }
+
+  private setSaving(value: boolean): void {
+    this.savingState.set(value);
+    this.publishDirty();
+  }
+
+  private publishDirty(): void {
+    const dirty = this.edited && !this.savingState();
+    if (this.dirtyState() === dirty) return;
+    this.dirtyState.set(dirty);
+    this.dirtyChange.emit(dirty);
   }
 
   private corrected(name: string): void {
@@ -979,6 +1034,11 @@ export class FmcMetaForm {
     return context;
   }
 
+  // The implicit send of the browser; buttons, text areas and comboboxes keep their Enter
+  protected keepEnter(event: Event): void {
+    if ((event.target as Element).tagName === 'INPUT') event.preventDefault();
+  }
+
   // ── Focus ───────────────────────────────────────────────────────────────────────
 
   private focused(): HTMLElement | null {
@@ -1032,18 +1092,15 @@ export class FmcMetaForm {
     );
   }
 
-  /**
-   * Il focus va sul primo campo con errore, nell'ordine della pagina (anche dentro i gruppi).
-   * `unseen`: nothing on screen shows why, as with an error of a field that is not drawn.
-   */
-  private focusFirstError(unseen?: () => void): void {
+  /** Il focus va sul primo campo con errore, nell'ordine della pagina (anche dentro i gruppi). */
+  private focusFirstError(): void {
     afterNextRender(
       () => {
         const host = this.host.nativeElement;
-        // Not in a row that is not sent: its errors do not stop the save
+        // Not in a row that is not sent, nor in the content of the page: they do not stop the save
         const shown = (selector: string) =>
           [...host.querySelectorAll<HTMLElement>(selector)].find(
-            (el) => !el.closest('[data-fmc-skipped]'),
+            (el) => !el.closest('[data-fmc-skipped], .fmc-meta-after'),
           );
         const invalid = shown('[aria-invalid="true"]');
         if (invalid) {
@@ -1053,7 +1110,6 @@ export class FmcMetaForm {
         // Errore su un giorno intero (orari): nessun campo è «invalido», il focus va al primo
         // controllo vicino al primo errore visibile
         const message = shown('.fmc-field-error');
-        if (!message) unseen?.();
         // The message of a row or of a list of rows: its first field, not the button above it
         const rows = message?.closest('[data-fmc-row], fieldset');
         if (rows?.matches('[data-fmc-row], .fmc-meta-rows')) {
@@ -1102,17 +1158,20 @@ export class FmcMetaForm {
     const checked = this.runChecks(state);
     if (!checked || invalidScope(state) || missing) {
       this.refused = true;
+      this.refusedBeforeSend = true;
       touchScope(state);
       this.conflict.set(null);
-      this.focusFirstError(() => {
-        this.error.set(this.texts.checkFields);
-        this.onlyFields.set(false);
-      });
+      // U10: an error on a field comes with the message at the head, as a refusal of the server
+      this.error.set(this.texts.checkFields);
+      this.onlyFields.set(false);
+      this.toastError();
+      this.focusFirstError();
       return;
     }
     // Not on a confirmation: the focus is then on a button of the window, about to close
     if (!confirm) this.held = this.focused();
-    this.savingState.set(true);
+    this.setSaving(true);
+    this.refusedBeforeSend = false;
     this.error.set('');
     this.onlyFields.set(false);
     this.serverErrors.set({});
@@ -1140,22 +1199,88 @@ export class FmcMetaForm {
       id !== null
         ? this.api.update<unknown>(path, id, body, context)
         : this.api.create<unknown>(path, body, context);
-    // Before `takeUntilDestroyed`: the end of a destroyed form is not an answer
-    request.pipe(defaultIfEmpty(NO_ANSWER), takeUntilDestroyed(this.destroyRef)).subscribe({
+    const away = this.awayOf(fields, values);
+    // Closing the page would still cancel it: the browser warns, also if the form is left meanwhile
+    const ended = this.unsaved.holdUnload();
+    // Never cancelled with the form: a write goes to its end, and a destroyed form only tells it
+    request.pipe(defaultIfEmpty(NO_ANSWER)).subscribe({
       next: (response) => {
-        if (response === NO_ANSWER) this.release();
+        // Before `saved`: a host may reload the page there
+        ended();
+        if (this.destroyRef.destroyed) {
+          if (response !== NO_ANSWER) this.savedElsewhere(response, away);
+        } else if (response === NO_ANSWER) this.release();
         else this.finish(response, values, state, sent, true);
       },
       error: (err: unknown) => {
-        this.savingState.set(false);
+        ended();
+        if (this.destroyRef.destroyed) {
+          this.failedElsewhere(err, away);
+          return;
+        }
+        this.setSaving(false);
         this.fail(err, fields, sent);
       },
     });
   }
 
+  // ── A save that ends after the form is gone ─────────────────────────────────────
+
+  private awayOf(fields: readonly FmcFormField[], values: Record<string, unknown>): Away {
+    const first = fields
+      .filter((f) => f.kind === 'text' && !f.hidden && f.secretSet === null)
+      .map((f) => values[f.name])
+      .find((value): value is string => typeof value === 'string' && !!value.trim());
+    // AU13: the password of who acts is no field of the metadata, and its refusal needs a name too
+    const own = this.ownPassword();
+    const labels = this.labelsOf(fields);
+    return {
+      name: this.recordName()?.trim() || first?.trim() || '',
+      labels: own ? { ...labels, [own.name]: own.label } : labels,
+      savedAway: this.savedAway(),
+    };
+  }
+
+  private savedElsewhere(response: unknown, away: Away): void {
+    let detail: string | undefined;
+    // The message also when the code of the site fails
+    try {
+      detail = away.savedAway?.(response) || undefined;
+    } catch (error) {
+      console.error(error);
+    }
+    this.toasts.addForRecord(away.name, {
+      severity: detail ? 'warn' : 'success',
+      summary: this.texts.saved,
+      detail,
+    });
+  }
+
+  /** No field to show the reasons on: they all go in the message. */
+  private failedElsewhere(err: unknown, away: Away): void {
+    const { status, error: data } = (err ?? {}) as { status?: number; error?: unknown };
+    const body = fmcServerErrorBody(status, data);
+    const reasons = new FmcServerErrors(body, { fields: [], labels: away.labels }).general;
+    this.toasts.addForRecord(away.name, {
+      severity: 'error',
+      summary: this.texts.saveError,
+      detail: reasons.join(' ') || undefined,
+    });
+  }
+
+  // Also of the fields that are not drawn (read only, nested): a general message names them
+  private labelsOf(fields: readonly FmcFormField[]): Record<string, string> {
+    const actions = this.meta()?.actions;
+    const described = (this.editing() ? actions?.PUT : null) ?? actions?.POST ?? {};
+    return Object.fromEntries([
+      ...Object.entries(described).map(([name, meta]) => [name, meta.label]),
+      ...fields.map((f) => [f.name, f.meta.label]),
+    ]);
+  }
+
   /** Nothing to say: who ended the request has told why. The form is usable again. */
   private release(): void {
-    this.savingState.set(false);
+    this.setSaving(false);
     this.conflict.set(null);
     this.giveFocusBack();
   }
@@ -1172,7 +1297,7 @@ export class FmcMetaForm {
       `fmc-meta-form: FormData cannot say that ${names.join(', ')} is emptied, nor send more ` +
         'than one value of a multiple choice in a row. Send the file with its own request.',
     );
-    this.savingState.set(false);
+    this.setSaving(false);
     this.conflict.set(null);
     this.rowErrors.set(new FmcServerErrors(messages, errorShape(fields.filter((f) => !f.hidden))));
     this.error.set(this.texts.saveError);
@@ -1188,7 +1313,6 @@ export class FmcMetaForm {
     stored: boolean,
   ): void {
     const form = this.form();
-    this.savingState.set(false);
     this.conflict.set(null);
     this.refused = false;
     this.refreshSecrets(response, values, state.fields);
@@ -1200,7 +1324,9 @@ export class FmcMetaForm {
     }
     this.forgetOwnPassword();
     form?.markAsPristine();
-    this.setDirty(false);
+    // Saved before the send ends, or `dirty` would be true for a moment
+    this.edited = false;
+    this.setSaving(false);
     if (stored) this.answered.set(fmcStampFields(response));
     // Before `saved`: a host may destroy the form there
     this.giveFocusBack();
@@ -1312,13 +1438,7 @@ export class FmcMetaForm {
     const own = this.ownPassword();
     const drawn = new Set(fields.filter((f) => !f.hidden).map((f) => f.name));
     if (own) drawn.add(own.name);
-    // Also of the fields that are not drawn (read only, nested): the general message names them
-    const actions = this.meta()?.actions;
-    const described = (this.editing() ? actions?.PUT : null) ?? actions?.POST ?? {};
-    const labels = Object.fromEntries([
-      ...Object.entries(described).map(([name, meta]) => [name, meta.label]),
-      ...fields.map((f) => [f.name, f.meta.label]),
-    ]);
+    const labels = this.labelsOf(fields);
     const hours = new Set(fields.filter((f) => f.kind === 'hours').map((f) => f.name));
     const lists = new Set(fields.filter((f) => f.rows && !f.hidden).map((f) => f.name));
     // The lists of rows keep their paths; the rest is split by field

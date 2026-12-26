@@ -12,7 +12,6 @@ import {
   viewChild,
   type Signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { fmcLoginField } from '@fmc/ui/auth';
 import {
   fmcErrorDetail,
@@ -21,6 +20,7 @@ import {
   type FmcCrudRowAction,
 } from '@fmc/ui/crud';
 import { FmcConfirmDialog } from '@fmc/ui/dialog';
+import { FmcToastService } from '@fmc/ui/feedback';
 import { FmcCrudApi } from '@fmc/ui/http';
 import { fmcTableFormat, type FmcRowActionEvent } from '@fmc/ui/table';
 import { FMC_USERS_TEXTS } from '@fmc/ui/texts';
@@ -189,6 +189,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
 
   private readonly api = inject(FmcCrudApi);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toasts = inject(FmcToastService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly texts = inject(FMC_USERS_TEXTS);
   private readonly login = fmcLoginField();
@@ -264,6 +265,23 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
       defaultOrdering: config.defaultOrdering,
       form: {
         ...config.form,
+        // A user created after the page was left has a password that nobody will see
+        savedAway: (response) => {
+          const { temporary_password: temporary, ...row } = (response ?? {}) as Record<
+            string,
+            unknown
+          >;
+          // The project is told as with `(saved)`: never with the password
+          let own: string | null | undefined | void;
+          try {
+            own = config.form?.savedAway?.(row);
+          } catch {
+            // That the password is lost is said all the same. Nothing is logged: these sources never
+            // write to the console (users-sources.spec.ts)
+          }
+          if (typeof temporary !== 'string' || !temporary) return own;
+          return own ? `${t.passwordLost} ${own}` : t.passwordLost;
+        },
         lockedFieldsFor: (record) => [
           ...fmcLockedUserFields(this.currentUser(), record, login.field),
           ...(config.form?.lockedFieldsFor?.(record) ?? []),
@@ -367,12 +385,47 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
     }
     this.busy.set(true);
     this.error.set('');
-    this.send(pending)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (response) => this.succeeded(pending, response),
-        error: (err: unknown) => this.failed(pending, err),
-      });
+    const name = this.nameOf(pending.row);
+    // A write is not cancelled with the page: once left, a toast says where it ended
+    this.send(pending).subscribe({
+      next: (response) => {
+        if (this.destroyRef.destroyed) this.doneElsewhere(pending, name, response);
+        else this.succeeded(pending, response);
+      },
+      error: (err: unknown) => {
+        if (this.destroyRef.destroyed) {
+          this.toasts.addForRecord(name, { severity: 'error', summary: this.reasonOf(err) });
+        } else this.failed(pending, err);
+      },
+    });
+  }
+
+  private doneElsewhere(pending: Pending<T>, name: string, response: unknown): void {
+    if (pending.kind !== 'reset') {
+      this.toasts.addForRecord(name, { severity: 'success', summary: this.doneText(pending) });
+      return;
+    }
+    // The password is shown in its window or nowhere: here only that it has to be reset again
+    const temporary = (response as { temporary_password?: unknown } | null)?.temporary_password;
+    const lost = typeof temporary === 'string' && !!temporary;
+    this.toasts.addForRecord(name, {
+      severity: lost ? 'warn' : 'error',
+      summary: lost ? this.texts.passwordLost : this.texts.genericError,
+    });
+  }
+
+  /** What the server says of a refusal, or the generic text. */
+  private reasonOf(err: unknown): string {
+    const { status, error } = (err ?? {}) as { status?: number; error?: unknown };
+    const body = (error && typeof error === 'object' ? error : {}) as Record<string, unknown>;
+    const detail = typeof body['detail'] === 'string' ? body['detail'].trim() : '';
+    // 429 of the limit of the password (D22): the server says how long to wait
+    const throttled = status === 429 ? detail : '';
+    return (
+      fieldMessage(body['current_password']) ||
+      throttled ||
+      (fmcErrorDetail(err) ?? this.texts.genericError)
+    );
   }
 
   private send(pending: Pending<T>): Observable<unknown> {

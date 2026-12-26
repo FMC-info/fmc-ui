@@ -10,6 +10,7 @@ import {
   type FmcYearLimits,
 } from '@fmc/ui/period-memory';
 import { FMC_PERIOD_TEXTS_EN as T, FMC_TODAY } from '@fmc/ui/texts';
+import { FMC_TIP_CLOSE_MS, FMC_TIP_OPEN_MS } from '@fmc/ui/tooltip';
 import { readFileSync } from 'node:fs';
 import { fmcStepPeriod } from './period-logic';
 import { FMC_PERIOD_DEBOUNCE_MS, FmcPeriodPicker } from './period-picker';
@@ -234,6 +235,75 @@ describe('fmc-period-picker', () => {
     expect(previous().getAttribute('aria-description')).toBe(T.firstReached);
   });
 
+  const bubble = () => document.querySelector<HTMLElement>('.fmc-tip');
+  const hover = async (element: Element) => {
+    element.dispatchEvent(
+      Object.assign(new Event('pointerenter'), { pointerType: 'mouse' }) as Event,
+    );
+    await vi.advanceTimersByTimeAsync(FMC_TIP_OPEN_MS);
+    await settle();
+  };
+  const leave = async (element: Element) => {
+    element.dispatchEvent(new Event('pointerleave'));
+    await vi.advanceTimersByTimeAsync(FMC_TIP_CLOSE_MS);
+  };
+
+  it('tells with the mouse why an arrow or «Today» is off, on the box around it', async () => {
+    await open((h) => {
+      h.years.set({ min: 2020, max: 2023 });
+      h.value.set({ mode: 'year', year: 2023, month: 1 });
+    });
+    // DaisyUI takes the pointer from an `aria-disabled` button: the box is what the mouse reaches
+    for (const [button, reason] of [
+      [next(), T.lastReached],
+      [todayButton(), T.todayUnavailable],
+    ] as const) {
+      const box = button.parentElement!;
+      expect(box.classList).toContain('fmc-period-step');
+      expect(box.classList).toContain('fmc-period-off');
+      expect(box.hasAttribute('aria-description')).toBe(false);
+      expect(button.getAttribute('aria-description')).toBe(reason);
+      await hover(box);
+      expect(bubble()!.textContent).toBe(reason);
+      await leave(box);
+    }
+    expect(previous().parentElement!.classList).not.toContain('fmc-period-off');
+    // With the button on, its box has nothing to say: the button has its own bubble
+    await hover(previous().parentElement!);
+    expect(bubble()).toBeNull();
+  });
+
+  it('keeps the focus where it is when the box of an arrow that is off is pressed', async () => {
+    await open((h) => {
+      h.years.set({ min: 2026, max: 2026 });
+    });
+    const press = (element: Element) => {
+      const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+      element.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(press(next().parentElement!)).toBe(true);
+    expect(press(previous().parentElement!)).toBe(false);
+  });
+
+  it('opens the bubbles below, so that they do not cover the modes', async () => {
+    await open();
+    for (const element of [previous(), current(), next(), todayButton()]) {
+      await hover(element);
+      expect(bubble()!.getAttribute('data-fmc-side')).toBe('below');
+      await leave(element);
+    }
+  });
+
+  it('drops an arrow not yet told when it is destroyed, with the choice remembered', async () => {
+    await open();
+    await click(next());
+    fixture.destroy();
+    await vi.advanceTimersByTimeAsync(FMC_PERIOD_DEBOUNCE_MS);
+    expect(host.changes).toEqual([]);
+    expect(memory().remembered()).toEqual({ mode: 'month', year: 2027, month: 1 });
+  });
+
   it('keeps a year outside the limits shown and chosen, with arrows towards them only', async () => {
     await open((h) => {
       h.years.set({ min: 2024, max: 2028 });
@@ -412,5 +482,15 @@ describe('period.css', () => {
     expect(css).not.toContain('overflow');
     expect(css).not.toContain('nowrap');
     expect(css).toMatch(/pointer: coarse[\s\S]*--size: 2\.75rem/);
+  });
+
+  it('has 44 px cells and buttons in the grids of months and years, with every pointer', () => {
+    const form = readFileSync('projects/fmc-ui/styles/form.css', 'utf8');
+    const body = (selector: string) =>
+      form.slice(form.indexOf(`${selector} {`)).match(/\{([^}]*)\}/)![1];
+    expect(body(':where(.fmc-calendar-grid td)')).toContain('height: 2.75rem');
+    expect(body(':where(.fmc-calendar-grid.fmc-months-grid td)')).toContain('height: 3rem');
+    expect(body(':where(.fmc-calendar-nav)')).toContain('height: 2.75rem');
+    expect(body(':where(.fmc-calendar-action)')).toContain('min-height: 2.75rem');
   });
 });

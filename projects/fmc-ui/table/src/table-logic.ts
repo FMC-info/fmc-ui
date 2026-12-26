@@ -38,6 +38,8 @@ export const FMC_COLUMN_DEFAULT_MIN_WIDTH = 150;
 export const FMC_ACTION_WIDTH = 40;
 export const FMC_EXPANDER_WIDTH = 44;
 export const FMC_SELECT_WIDTH = 44;
+/** With `compactSelection`. */
+export const FMC_COMPACT_SELECT_WIDTH = 32;
 export const FMC_LEADING_WIDTH = 64;
 
 export interface FmcTableExtras {
@@ -45,6 +47,7 @@ export interface FmcTableExtras {
   actions?: number;
   expander?: boolean;
   selectable?: boolean;
+  compactSelection?: boolean;
   leading?: boolean;
 }
 
@@ -53,19 +56,23 @@ export interface FmcTableExtras {
  * `width: 100%` la fa accartocciare all'infinito e la barra di scorrimento non compare mai.
  */
 export function fmcTableMinWidth(
-  columns: readonly Pick<FmcColumn, 'type' | 'minWidth'>[],
+  columns: readonly Pick<FmcColumn, 'type' | 'minWidth' | 'fit' | 'group'>[],
   extras: FmcTableExtras = {},
 ): number {
   let total = 0;
   for (const column of columns) {
-    total +=
-      column.minWidth ??
-      FMC_COLUMN_MIN_WIDTH[column.type ?? 'text'] ??
-      FMC_COLUMN_DEFAULT_MIN_WIDTH;
+    // A column as wide as its content reserves nothing: the content itself keeps it open
+    const own =
+      column.fit || column.group
+        ? 0
+        : (FMC_COLUMN_MIN_WIDTH[column.type ?? 'text'] ?? FMC_COLUMN_DEFAULT_MIN_WIDTH);
+    total += column.minWidth ?? own;
   }
   if (extras.actions) total += extras.actions * FMC_ACTION_WIDTH + 16;
   if (extras.expander) total += FMC_EXPANDER_WIDTH;
-  if (extras.selectable) total += FMC_SELECT_WIDTH;
+  if (extras.selectable) {
+    total += extras.compactSelection ? FMC_COMPACT_SELECT_WIDTH : FMC_SELECT_WIDTH;
+  }
   if (extras.leading) total += FMC_LEADING_WIDTH;
   return total;
 }

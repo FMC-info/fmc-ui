@@ -94,15 +94,23 @@
     display: inline-flex;
   }
 
-  /* The period picker has its own two parts, which wrap inside it */
+  /* The period picker has its own two parts, which wrap inside it. Its basis holds the modes and
+     the period on one line, so that «All», which hides the period, does not move the bar */
   :where(.fmc-crud-filter-period) {
-    flex: 1 1 22rem;
+    flex: 1 1 28rem;
     max-width: 40rem;
+  }
+
+  /* On a line of its own, as the label of a field */
+  :where(.fmc-crud-filter-label) {
+    display: block;
+    margin-bottom: 0.25rem;
   }
 
   /* The room of the picker while its code arrives, so that the table does not move down: one row
      of small buttons, two on a phone, taller with the 44 px of touch (period.css) */
   :where(.fmc-crud-filter-placeholder) {
+    display: block;
     min-height: 2rem;
   }
 

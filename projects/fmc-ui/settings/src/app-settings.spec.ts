@@ -106,6 +106,37 @@ describe('FmcAppSettings', () => {
     expect(el.querySelector('#fmc-settings-simulate-status')).toBeNull();
   });
 
+  describe('a page left while it saves', () => {
+    const messages = () =>
+      TestBed.inject(FmcToastService)
+        .messages()
+        .map((m) => [m.severity, m.summary, m.detail ?? null]);
+    const send = async () => {
+      await load();
+      await type('host', 'smtp.other.org');
+      saveButton().click();
+      const request = http.expectOne(URL_SETTINGS);
+      fixture.destroy();
+      expect(request.cancelled).toBe(false);
+      return request;
+    };
+
+    it('lets the save reach its end, and says it', async () => {
+      (await send()).flush({ ...DATA, mail_host: 'smtp.other.org' });
+      expect(messages()).toEqual([['success', 'Settings saved.', null]]);
+    });
+
+    it('says why it was refused, with the fields by their labels', async () => {
+      (await send()).flush(
+        { mail_host: ['Unknown server.'], detail: 'Try later.' },
+        { status: 400, statusText: 'x' },
+      );
+      expect(messages()).toEqual([
+        ['error', 'The settings could not be saved.', 'SMTP server: Unknown server. Try later.'],
+      ]);
+    });
+  });
+
   it('sends only the changed fields, without an empty password', async () => {
     await load();
     await type('host', 'smtp.other.org');

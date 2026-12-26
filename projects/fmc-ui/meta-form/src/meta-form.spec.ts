@@ -10,6 +10,7 @@ import { By } from '@angular/platform-browser';
 import { FmcToastService } from '@fmc/ui/feedback';
 import { FmcAddressField, FmcFileField, type FmcAddressSuggestion } from '@fmc/ui/form';
 import { chooseOption, optionLabels, setDateField } from '@fmc/ui/testing';
+import { FmcUnsavedChanges } from '@fmc/ui/unsaved-changes';
 import { of } from 'rxjs';
 import { FmcMetaForm } from './meta-form';
 import { FmcConflicts, FmcFormSection } from './meta-templates';
@@ -19,6 +20,7 @@ import type {
   FmcFormMetadata,
   FmcFormGroupMeta,
   FmcFormOwnPassword,
+  FmcSavedAway,
 } from './meta-types';
 
 @Component({
@@ -40,10 +42,16 @@ import type {
       [submitLabel]="submitLabel()"
       [ownPassword]="ownPassword()"
       [toast]="toast()"
+      [savedAway]="savedAway()"
       (saved)="saved.push($event)"
       (cancelled)="cancelledCount = cancelledCount + 1"
       (dirtyChange)="dirty.push($event)"
     >
+      @if (after()) {
+        <div fmcAfterFields id="after-rows">
+          <input id="after-input" type="text" />
+        </div>
+      }
       <ng-template fmcFormSection="place" let-form>
         <p id="place-extra">Own content, name: {{ form.get('name')?.value }}</p>
       </ng-template>
@@ -72,6 +80,8 @@ class Host {
   readonly submitLabel = signal<string | null>(null);
   readonly ownPassword = signal<FmcFormOwnPassword | null>(null);
   readonly toast = signal(true);
+  readonly after = signal(false);
+  readonly savedAway = signal<FmcSavedAway | null>(null);
   readonly form = viewChild.required(FmcMetaForm);
   readonly saved: unknown[] = [];
   readonly dirty: boolean[] = [];
@@ -928,6 +938,153 @@ describe('FmcMetaForm', () => {
     });
   });
 
+  describe('a form destroyed while it saves', () => {
+    // What the browser would do on closing or reloading the page
+    const unload = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const save = async () => {
+      await create();
+      await answerOptions(META);
+      await type('name', 'Rossi');
+      await submit();
+      return http.expectOne({ method: 'POST', url: 'api/clients/' });
+    };
+
+    it('lets the browser warn while the save is away, also once the form is gone', async () => {
+      const request = await save();
+      expect(unload()).toBe(true);
+      // A change of route asks nothing: the request goes on
+      expect(TestBed.inject(FmcUnsavedChanges).confirmLeave()).toBe(true);
+      fixture.destroy();
+      expect(unload()).toBe(true);
+      request.flush({ id: 9 });
+      expect(unload()).toBe(false);
+    });
+
+    it.each([
+      ['a refusal', 400],
+      ['a server error', 500],
+    ])('stops warning after %s', async (_name, status) => {
+      const request = await save();
+      request.flush({}, { status, statusText: 'x' });
+      await settle();
+      expect(unload()).toBe(false);
+    });
+
+    // `dirty` again, so that nobody leaves the changes behind without being asked
+    it.each<[string, (request: TestRequest) => void]>([
+      ['a 500', (req) => req.flush('boom', { status: 500, statusText: 'x' })],
+      ['a network error', (req) => req.error(new ProgressEvent('error'))],
+      ['a 409', (req) => req.flush({ detail: 'Sure?' }, { status: 409, statusText: 'x' })],
+    ])('has changes to lose again after %s', async (_name, fail) => {
+      const request = await save();
+      expect(host.form().dirty()).toBe(false);
+      fail(request);
+      await settle();
+      expect(host.form().dirty()).toBe(true);
+      expect(host.dirty).toEqual([true, false, true]);
+    });
+
+    it('has nothing to lose while it saves, and has again when the save is refused', async () => {
+      await create();
+      await answerOptions(META);
+      await type('name', 'Rossi');
+      const form = host.form();
+      expect(form.dirty()).toBe(true);
+      await submit();
+      expect(form.dirty()).toBe(false);
+      expect(host.dirty).toEqual([true, false]);
+      // As the guard of the routes asks it
+      const guard = TestBed.inject(FmcUnsavedChanges);
+      const stop = guard.track(() => form.dirty());
+      expect(guard.confirmLeave()).toBe(true);
+      stop();
+      http
+        .expectOne({ method: 'POST', url: 'api/clients/' })
+        .flush({ name: ['Already used.'] }, { status: 400, statusText: 'x' });
+      await settle();
+      expect(form.dirty()).toBe(true);
+      expect(host.dirty).toEqual([true, false, true]);
+    });
+
+    const messages = () =>
+      TestBed.inject(FmcToastService)
+        .messages()
+        .map((m) => [m.severity, m.summary, m.detail ?? null]);
+    const send = async (init: (h: Host) => void = () => undefined) => {
+      await create(init);
+      await answerOptions(META);
+      await type('name', 'Rossi');
+      await submit();
+      return http.expectOne({ method: 'POST', url: 'api/clients/' });
+    };
+
+    it('lets the save reach its end, and says it with the name, emitting nothing', async () => {
+      const request = await send();
+      const { saved } = host;
+      fixture.destroy();
+      expect(request.cancelled).toBe(false);
+      request.flush({ id: 9 });
+      expect(messages()).toEqual([['success', 'Rossi: Saved.', null]]);
+      expect(saved).toEqual([]);
+    });
+
+    it('says the outcome also when `savedAway` of the site fails', async () => {
+      const failure = new Error('site');
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const request = await send((h) =>
+        h.savedAway.set(() => {
+          throw failure;
+        }),
+      );
+      fixture.destroy();
+      request.flush({ id: 9 });
+      expect(messages()).toEqual([['success', 'Rossi: Saved.', null]]);
+      expect(error).toHaveBeenCalledWith(failure);
+      error.mockRestore();
+    });
+
+    it('says why a save was refused, field by field, also with the toast turned off', async () => {
+      const request = await send((h) => h.toast.set(false));
+      fixture.destroy();
+      request.flush({ name: ['Already used.'] }, { status: 400, statusText: 'x' });
+      expect(messages()).toEqual([
+        ['error', 'Rossi: The form could not be saved.', 'Name: Already used.'],
+      ]);
+    });
+
+    it('names the password of who acts by its label, never by its key', async () => {
+      await create((h) =>
+        h.ownPassword.set({
+          name: 'current_password',
+          label: 'Your password',
+          requiredText: 'Enter it.',
+          when: () => true,
+        }),
+      );
+      await answerOptions(META);
+      await type('name', 'Rossi');
+      await type('current_password', 'wrong');
+      await submit();
+      const request = http.expectOne({ method: 'POST', url: 'api/clients/' });
+      fixture.destroy();
+      request.flush({ current_password: ['Invalid.'] }, { status: 400, statusText: 'x' });
+      expect(messages()).toEqual([
+        ['error', 'Rossi: The form could not be saved.', 'Your password: Invalid.'],
+      ]);
+    });
+
+    it('never shows the body of a server error', async () => {
+      const request = await send();
+      fixture.destroy();
+      request.flush('<html>Traceback</html>', { status: 500, statusText: 'x' });
+      expect(messages()).toEqual([['error', 'Rossi: The form could not be saved.', null]]);
+    });
+  });
+
   describe('who and when (U40)', () => {
     const stamp = () =>
       (el.querySelector('fmc-record-stamp')?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -964,6 +1121,21 @@ describe('FmcMetaForm', () => {
       const extra = el.querySelector('#place-extra')!;
       const record = el.querySelector('fmc-record-stamp')!;
       expect(extra.compareDocumentPosition(record) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('comes after the rows the page puts after the fields, with no send from them', async () => {
+      await create((h) => {
+        h.recordId.set(5);
+        h.record.set(RECORD);
+        h.after.set(true);
+      });
+      await answerOptions(META, 'api/clients/5/');
+      const rows = el.querySelector('form.fmc-meta-form > .fmc-meta-after > #after-rows')!;
+      const record = el.querySelector('fmc-record-stamp')!;
+      expect(rows.compareDocumentPosition(record) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+      el.querySelector('#after-input')!.dispatchEvent(enter);
+      expect(enter.defaultPrevented).toBe(true);
     });
 
     it('is not there on a creation, nor on a copy', async () => {
@@ -1083,7 +1255,11 @@ describe('FmcMetaForm', () => {
       expect(errorOf('valid_from')).toBeNull();
 
       await submit();
-      expect(posts()).toHaveLength(1);
+      const sent = posts();
+      expect(sent).toHaveLength(1);
+      // Answered: a save left away keeps the browser warning on
+      sent[0].flush({});
+      await settle();
     });
 
     it('lists more messages, and leaves the field to its own validators', async () => {
@@ -1107,6 +1283,58 @@ describe('FmcMetaForm', () => {
       expect(errorOf('valid_from')).toBe(PAST);
     });
 
+    const toasts = () =>
+      TestBed.inject(FmcToastService)
+        .messages()
+        .map((m) => [m.severity, m.summary]);
+
+    it('says it at the head too, as for a refusal of the server, until everything passes', async () => {
+      await open();
+      await type('name', 'Rossi');
+      await type('kind', 'single');
+      await setDate('2025-05-01');
+      await submit();
+      expect(alertText()).toBe('Check the highlighted fields.');
+      expect(toasts()).toEqual([['error', 'Check the highlighted fields.']]);
+      // Another field changes: the one refused is still there
+      await type('name', 'Bianchi');
+      expect(alertText()).toBe('Check the highlighted fields.');
+      await type('kind', 'monthly');
+      expect(alertText()).toBeUndefined();
+    });
+
+    it('says at the head also a field that a validator refuses before the send', async () => {
+      await open();
+      await submit();
+      expect(errorOf('name')).toContain('required');
+      expect(alertText()).toBe('Check the highlighted fields.');
+      await type('name', 'Rossi');
+      expect(alertText()).toBeUndefined();
+    });
+
+    it('says at the head a 400 with only the errors of a row', async () => {
+      await open();
+      await type('name', 'Rossi');
+      el.querySelector<HTMLButtonElement>('.fmc-meta-row-add')!.click();
+      await settle();
+      await type('email', 'a@b.it');
+      await submit();
+      posts()[0].flush({ contacts: [{ email: ['Taken.'] }] }, { status: 400, statusText: 'x' });
+      await settle();
+      expect(errorOf('email')).toBe('Taken.');
+      expect(alertText()).toBe('Check the highlighted fields.');
+    });
+
+    it('says at the head a 400 with only the error of a field', async () => {
+      await open();
+      await type('name', 'Rossi');
+      await submit();
+      posts()[0].flush({ name: ['Taken.'] }, { status: 400, statusText: 'x' });
+      await settle();
+      expect(errorOf('name')).toBe('Taken.');
+      expect(alertText()).toBe('Check the highlighted fields.');
+    });
+
     it('is not asked of a field that is off', async () => {
       await open((h) =>
         h.cells.set({ ...cells, valid_from: { ...cells['valid_from'], enableWhen: 'kind' } }),
@@ -1114,7 +1342,10 @@ describe('FmcMetaForm', () => {
       await type('name', 'Rossi');
       await submit();
       expect(asked).toEqual([]);
-      expect(posts()).toHaveLength(1);
+      const sent = posts();
+      expect(sent).toHaveLength(1);
+      sent[0].flush({});
+      await settle();
     });
 
     it('puts the focus on the field after a send it has stopped', async () => {

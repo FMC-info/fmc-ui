@@ -130,13 +130,13 @@ describe('crud.css', () => {
                 'fmc-table-texts',
               ].includes(name),
           )
-          // `fmc-crud-<n>` è l'id generato; `fmc-disabled-reason` è di table.css e `fmc-input` di
-          // form.css; gli altri tre sono punti di aggancio senza stile (il focus dopo una
-          // chiusura, i test): il loro aspetto è quello di `btn`
+          // `fmc-crud-<n>` è l'id generato; `fmc-disabled-reason` è di table.css, `fmc-input` e
+          // `fmc-field-label` di form.css; gli altri tre sono punti di aggancio senza stile (il
+          // focus dopo una chiusura, i test): il loro aspetto è quello di `btn`
           .filter(
             (name) =>
               !/^fmc-crud-\d/.test(name) &&
-              !['fmc-disabled-reason', 'fmc-input'].includes(name) &&
+              !['fmc-disabled-reason', 'fmc-input', 'fmc-field-label'].includes(name) &&
               !['fmc-crud-new', 'fmc-crud-reset-button', 'fmc-crud-retry'].includes(name),
           ),
       );

@@ -61,6 +61,19 @@ describe('FmcToastService', () => {
     expect(service.messages()).toEqual([]);
   });
 
+  it('names the record before the outcome, and keeps an error until it is closed', () => {
+    service.addForRecord('Rossi $& {outcome}', { severity: 'success', summary: 'Deleted.' });
+    service.addForRecord('Verdi', { severity: 'error', summary: 'Not deleted.' });
+    service.addForRecord('', { severity: 'success', summary: 'Saved.' });
+    expect(service.messages().map((m) => m.summary)).toEqual([
+      'Rossi $& {outcome}: Deleted.',
+      'Verdi: Not deleted.',
+      'Saved.',
+    ]);
+    vi.advanceTimersByTime(60_000);
+    expect(service.messages().map((m) => m.summary)).toEqual(['Verdi: Not deleted.']);
+  });
+
   it('clears every message and its timer', () => {
     service.add({ severity: 'info', summary: 'Uno.' });
     service.add({ severity: 'info', summary: 'Due.' });

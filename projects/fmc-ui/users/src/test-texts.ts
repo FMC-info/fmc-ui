@@ -57,7 +57,9 @@ export function holdsSecret(
     }
     if (!value || typeof value !== 'object' || depth > 12 || seen.has(value)) return false;
     seen.add(value);
-    if (value instanceof Node || value instanceof Window || value instanceof Event) return false;
+    // Under Vitest `defaultView` is the global of Node, which holds the sources of the tests
+    if (value === globalThis || value instanceof Node) return false;
+    if (value instanceof Window || value instanceof Event) return false;
     if (value instanceof AbstractControl) return visit(value.getRawValue(), depth + 1);
     if (Array.isArray(value)) return value.some((item) => visit(item, depth + 1));
     if (value instanceof Map || value instanceof Set) {
