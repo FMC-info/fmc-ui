@@ -161,6 +161,8 @@ let nextId = 0;
  *   `rowAction`.
  * - **Download**: colonne `download` e `downloads`, con `FmcCrudApi.download` e il nome dato dal
  *   backend (D50).
+ * - **Leaving**: reads are cancelled, writes are not: a save, a deletion or an action that ends
+ *   after the page is gone is told by a toast with the name of the record.
  * - **Eccezioni** (K02): i modelli `fmcCell` e `fmcRowDetail` della tabella e `fmcFormSection`,
  *   `fmcFormRows` e `fmcConflicts` del form si scrivono dentro `<fmc-crud-page>` e la pagina li inoltra.
  * - `reload()` ricarica l'elenco; con `embedded` la pagina non ha intestazione né filtri propri.
@@ -415,6 +417,10 @@ export class FmcCrudPage<T extends object = object> {
     const own = form?.lockedFields ?? [];
     const state = this.formState();
     return form?.lockedFieldsFor && state ? [...own, ...form.lockedFieldsFor(state.record)] : own;
+  });
+  protected readonly formRecordName = computed(() => {
+    const record = this.formState()?.record;
+    return record ? this.recordName(record as T) || null : null;
   });
   protected readonly formTitle = computed(() => {
     const config = this.config();
@@ -836,6 +842,13 @@ export class FmcCrudPage<T extends object = object> {
     this.saved.emit(response);
   }
 
+  /** A save that ends after its window was closed: with the page still there, the list follows it. */
+  protected readonly savedAway = (response: unknown): string | null | undefined | void => {
+    if (this.destroyRef.destroyed) return this.config().form?.savedAway?.(response);
+    this.reload();
+    this.saved.emit(response);
+  };
+
   /**
    * Chiusa la finestra il focus torna a chi l'ha aperta (lo fa la finestra); se non c'è più (la riga
    * si è ridisegnata o eliminata), a «Nuovo» o, senza, alla tabella: mai al corpo della pagina.
@@ -941,28 +954,35 @@ export class FmcCrudPage<T extends object = object> {
       pending.kind === 'delete'
         ? this.api.remove(path, id, context)
         : this.api.action<unknown>(path, id, pending.action.action ?? '', {}, context);
-    call.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const name = this.recordName(pending.row);
+    const done =
+      pending.kind === 'delete'
+        ? this.texts.deleted
+        : (pending.action.doneMessage ?? this.texts.actionDone);
+    const failed = pending.kind === 'delete' ? this.texts.deleteError : this.texts.actionError;
+    // A write is not cancelled with the page: once left, a toast says where it ended
+    call.subscribe({
       next: () => {
+        if (this.destroyRef.destroyed) {
+          this.toasts.addForRecord(name, { severity: 'success', summary: done });
+          return;
+        }
         this.busy.set(false);
         this.pending.set(null);
-        this.showOutcome({
-          severity: 'success',
-          summary:
-            pending.kind === 'delete'
-              ? this.texts.deleted
-              : (pending.action.doneMessage ?? this.texts.actionDone),
-        });
+        this.showOutcome({ severity: 'success', summary: done });
         this.focusAfterLoad = 'restore';
         this.reload();
         if (pending.kind === 'delete') this.removed.emit(pending.row);
       },
       error: (err: unknown) => {
+        const reason = fmcErrorDetail(err) ?? failed;
+        if (this.destroyRef.destroyed) {
+          this.toasts.addForRecord(name, { severity: 'error', summary: reason });
+          return;
+        }
         this.busy.set(false);
-        this.confirmError.set(
-          fmcErrorDetail(err) ??
-            (pending.kind === 'delete' ? this.texts.deleteError : this.texts.actionError),
-        );
-        this.toastError(this.confirmError());
+        this.confirmError.set(reason);
+        this.toastError(reason);
       },
     });
   }
@@ -976,25 +996,29 @@ export class FmcCrudPage<T extends object = object> {
       return;
     }
     this.actionRunning.set(true);
+    const name = this.recordName(row);
+    const done = action.doneMessage ?? this.texts.actionDone;
     this.api
       .action<unknown>(this.config().path, id, action.action ?? '', {}, this.context() ?? undefined)
-      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
+          if (this.destroyRef.destroyed) {
+            this.toasts.addForRecord(name, { severity: 'success', summary: done });
+            return;
+          }
           this.actionRunning.set(false);
-          this.showOutcome({
-            severity: 'success',
-            summary: action.doneMessage ?? this.texts.actionDone,
-          });
+          this.showOutcome({ severity: 'success', summary: done });
           this.focusAfterLoad = 'restore';
           this.reload();
         },
         error: (err: unknown) => {
+          const reason = fmcErrorDetail(err) ?? this.texts.actionError;
+          if (this.destroyRef.destroyed) {
+            this.toasts.addForRecord(name, { severity: 'error', summary: reason });
+            return;
+          }
           this.actionRunning.set(false);
-          this.showOutcome({
-            severity: 'error',
-            summary: fmcErrorDetail(err) ?? this.texts.actionError,
-          });
+          this.showOutcome({ severity: 'error', summary: reason });
         },
       });
   }

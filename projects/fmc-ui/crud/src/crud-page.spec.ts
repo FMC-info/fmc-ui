@@ -1650,6 +1650,103 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
     });
   });
 
+  describe('leaving while a write is on its way', () => {
+    const optionsRequest = (url = 'api/clients/1/') => http.expectOne({ method: 'OPTIONS', url });
+    const messages = () =>
+      TestBed.inject(FmcToastService)
+        .messages()
+        .map((m) => [m.severity, m.summary]);
+    const confirm = () => q<HTMLButtonElement>('.fmc-confirm-dialog-confirm');
+    // Only the page goes: what it asked stays on its way
+    const leave = () => fixture.destroy();
+
+    it('lets a deletion reach its end, and says it with the name of the record', async () => {
+      await open();
+      await click(button('Delete', bodyRows()[0]));
+      await click(confirm());
+      const request = http.expectOne({ method: 'DELETE', url: 'api/clients/1/' });
+      leave();
+      expect(request.cancelled).toBe(false);
+      request.flush(null, { status: 204, statusText: 'No content' });
+      expect(messages()).toEqual([['success', 'Rossi: Deleted.']]);
+      expect(host.events.removed).toEqual([]);
+      expect(lists()).toEqual([]);
+    });
+
+    it('says a refused deletion with the reason of the server', async () => {
+      await open();
+      await click(button('Delete', bodyRows()[1]));
+      await click(confirm());
+      const request = http.expectOne({ method: 'DELETE', url: 'api/clients/2/' });
+      leave();
+      request.flush({ detail: 'Linked records.' }, { status: 400, statusText: 'x' });
+      expect(messages()).toEqual([['error', 'Bianchi: Linked records.']]);
+    });
+
+    it('says the end of a row action, confirmed or not', async () => {
+      await open();
+      await click(button('Reset access', bodyRows()[0]));
+      await click(confirm());
+      await click(button('Ping', bodyRows()[1]));
+      const reset = http.expectOne({ method: 'POST', url: 'api/clients/1/mfa-reset/' });
+      const ping = http.expectOne({ method: 'POST', url: 'api/clients/2/ping/' });
+      leave();
+      expect(reset.cancelled || ping.cancelled).toBe(false);
+      reset.flush({});
+      ping.flush('boom', { status: 500, statusText: 'x' });
+      expect(messages()).toEqual([
+        ['success', 'Rossi: Access reset.'],
+        ['error', 'Bianchi: The operation could not be completed.'],
+      ]);
+    });
+
+    it('cancels what only reads: the list and a download', async () => {
+      await open();
+      await click(q('tbody .fmc-cell-download'));
+      const download = http.expectOne({ method: 'GET', url: 'api/clients/1/download/' });
+      await choose(statusSelect(), 'Closed');
+      const list = listRequest();
+      leave();
+      expect([download.cancelled, list.cancelled]).toEqual([true, true]);
+    });
+
+    it('lets a save reach its end, with the name of the record and nothing more', async () => {
+      await open();
+      await click(button('Edit', bodyRows()[0]));
+      optionsRequest().flush(META);
+      await settle();
+      await typeInto(q<HTMLInputElement>('fmc-meta-form [id$="-name"]'), 'Rossi SRL');
+      await click(q('.fmc-meta-submit'));
+      const request = http.expectOne({ method: 'PATCH', url: 'api/clients/1/' });
+      leave();
+      expect(request.cancelled).toBe(false);
+      request.flush({ id: 1 });
+      expect(messages()).toEqual([['success', 'Rossi: Saved.']]);
+      expect(host.events.saved).toEqual([]);
+    });
+
+    it('reloads and tells the host when only the window was closed while it saved', async () => {
+      await open();
+      await click(q('.fmc-crud-new'));
+      optionsRequest('api/clients/').flush(META);
+      await settle();
+      await typeInto(q<HTMLInputElement>('fmc-meta-form [id$="-name"]'), 'Verdi');
+      await click(q('.fmc-meta-submit'));
+      const request = http.expectOne({ method: 'POST', url: 'api/clients/' });
+      // Closed with Esc, the changes thrown away
+      escape(q('fmc-meta-form input'));
+      await settle();
+      await click(q('.fmc-form-dialog-discard'));
+      expect(q('fmc-meta-form')).toBeNull();
+      expect(request.cancelled).toBe(false);
+      request.flush({ id: 9 });
+      await settle();
+      expect(messages()).toEqual([['success', 'Verdi: Saved.']]);
+      expect(host.events.saved).toEqual([{ id: 9 }]);
+      await answer();
+    });
+  });
+
   describe('details of a row (canView)', () => {
     it('opens a read-only window with the columns as the table writes them', async () => {
       await create((h) => h.config.set({ ...CONFIG, canView: true }));

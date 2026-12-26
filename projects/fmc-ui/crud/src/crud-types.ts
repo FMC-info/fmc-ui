@@ -2,7 +2,12 @@
 // niente, e un tipo fisso farebbe fallire la funzione scritta nella configurazione del progetto.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { FmcOption } from '@fmc/ui/form';
-import type { FmcFieldDependency, FmcFormCell, FmcFormOwnPassword } from '@fmc/ui/meta-form';
+import type {
+  FmcFieldDependency,
+  FmcFormCell,
+  FmcFormOwnPassword,
+  FmcSavedAway,
+} from '@fmc/ui/meta-form';
 import type { FmcPeriodChoice, FmcYearLimits } from '@fmc/ui/period-memory';
 import type {
   FmcColumn,
@@ -94,6 +99,8 @@ export interface FmcCrudFormOptions {
   lockedFieldsFor?: (record: Readonly<Record<string, unknown>> | null) => readonly string[];
   /** Password of who acts, asked in the form only for the edits its rule names (AU13). */
   ownPassword?: FmcFormOwnPassword;
+  /** Told a save that ends after the page is left, when `(saved)` cannot (`FmcSavedAway`). */
+  savedAway?: FmcSavedAway;
   /** Larghezza della finestra (CSS); senza, `min(960px, 96vw)`. */
   width?: string;
 }

@@ -349,6 +349,8 @@
       [context]="context()"
       [focusFirst]="true"
       [savedMessage]="false"
+      [recordName]="formRecordName()"
+      [savedAway]="savedAway"
       (saved)="formSaved($event)"
       (cancelled)="formDialog.requestClose('cancel-button')"
       (dirtyChange)="formDirty.set($event)"

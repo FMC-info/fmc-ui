@@ -121,6 +121,7 @@ import type {
   FmcFormField,
   FmcFormMetadata,
   FmcFormOwnPassword,
+  FmcSavedAway,
 } from './meta-types';
 
 let nextId = 0;
@@ -144,6 +145,13 @@ function firstControl(box: Element): HTMLElement | null {
       `input${free}, select${free}, textarea${free}, [role="combobox"]${free}`,
     ) ?? box.querySelector<HTMLElement>(`button${free}`)
   );
+}
+
+/** What the message of a save that outlives the form needs, read before the request. */
+interface Away {
+  name: string;
+  labels: Readonly<Record<string, string>>;
+  savedAway: FmcSavedAway | null;
 }
 
 /** Il `409` in attesa di conferma. */
@@ -184,6 +192,9 @@ interface Conflict {
  *   corpo con `confirm: true`. La convenzione di `confirm` la deve seguire il backend del progetto.
  * - **Invio**: un solo invio alla volta, JSON o `FormData` se c'è un file (D13). Con `hideActions`
  *   i pulsanti non ci sono e il contenitore chiama `submit()`.
+ * - **Leaving while it saves**: the request is not cancelled. A form destroyed by then changes
+ *   nothing and emits nothing: a toast says the outcome with the name of the record (`recordName`),
+ *   and `savedAway` is told of a success.
  * - **Outcome** (U10): a save is told by `fmc-message` at the head and by a toast; a refusal by the
  *   general message and by a toast. The toast is only visual where the message announces the same,
  *   and is left out when the host or its interceptor has already sent one. `savedMessage` and
@@ -257,6 +268,10 @@ export class FmcMetaForm {
   readonly savedMessage = input(true, { transform: booleanAttribute });
   /** The toast of a save and of a refusal; off for who sends their own later. */
   readonly toast = input(true, { transform: booleanAttribute });
+  /** The record in the message of a save that ends after the form is gone; without, its first text. */
+  readonly recordName = input<string | null>(null);
+  /** Told a save that ends after the form is gone, in place of `saved`. */
+  readonly savedAway = input<FmcSavedAway | null>(null);
 
   /** Salvato: la risposta del server (o il corpo, senza `path`). */
   readonly saved = output<unknown>();
@@ -1161,17 +1176,69 @@ export class FmcMetaForm {
       id !== null
         ? this.api.update<unknown>(path, id, body, context)
         : this.api.create<unknown>(path, body, context);
-    // Before `takeUntilDestroyed`: the end of a destroyed form is not an answer
-    request.pipe(defaultIfEmpty(NO_ANSWER), takeUntilDestroyed(this.destroyRef)).subscribe({
+    const away = this.awayOf(fields, values);
+    // Never cancelled with the form: a write goes to its end, and a destroyed form only tells it
+    request.pipe(defaultIfEmpty(NO_ANSWER)).subscribe({
       next: (response) => {
-        if (response === NO_ANSWER) this.release();
+        if (this.destroyRef.destroyed) {
+          if (response !== NO_ANSWER) this.savedElsewhere(response, away);
+        } else if (response === NO_ANSWER) this.release();
         else this.finish(response, values, state, sent, true);
       },
       error: (err: unknown) => {
+        if (this.destroyRef.destroyed) {
+          this.failedElsewhere(err, away);
+          return;
+        }
         this.savingState.set(false);
         this.fail(err, fields, sent);
       },
     });
+  }
+
+  // ── A save that ends after the form is gone ─────────────────────────────────────
+
+  private awayOf(fields: readonly FmcFormField[], values: Record<string, unknown>): Away {
+    const first = fields
+      .filter((f) => f.kind === 'text' && !f.hidden && f.secretSet === null)
+      .map((f) => values[f.name])
+      .find((value): value is string => typeof value === 'string' && !!value.trim());
+    return {
+      name: this.recordName()?.trim() || first?.trim() || '',
+      labels: this.labelsOf(fields),
+      savedAway: this.savedAway(),
+    };
+  }
+
+  private savedElsewhere(response: unknown, away: Away): void {
+    const detail = away.savedAway?.(response) || undefined;
+    this.toasts.addForRecord(away.name, {
+      severity: detail ? 'warn' : 'success',
+      summary: this.texts.saved,
+      detail,
+    });
+  }
+
+  /** No field to show the reasons on: they all go in the message. */
+  private failedElsewhere(err: unknown, away: Away): void {
+    const { status, error: data } = (err ?? {}) as { status?: number; error?: unknown };
+    const body = fmcServerErrorBody(status, data);
+    const reasons = new FmcServerErrors(body, { fields: [], labels: away.labels }).general;
+    this.toasts.addForRecord(away.name, {
+      severity: 'error',
+      summary: this.texts.saveError,
+      detail: reasons.join(' ') || undefined,
+    });
+  }
+
+  // Also of the fields that are not drawn (read only, nested): a general message names them
+  private labelsOf(fields: readonly FmcFormField[]): Record<string, string> {
+    const actions = this.meta()?.actions;
+    const described = (this.editing() ? actions?.PUT : null) ?? actions?.POST ?? {};
+    return Object.fromEntries([
+      ...Object.entries(described).map(([name, meta]) => [name, meta.label]),
+      ...fields.map((f) => [f.name, f.meta.label]),
+    ]);
   }
 
   /** Nothing to say: who ended the request has told why. The form is usable again. */
@@ -1333,13 +1400,7 @@ export class FmcMetaForm {
     const own = this.ownPassword();
     const drawn = new Set(fields.filter((f) => !f.hidden).map((f) => f.name));
     if (own) drawn.add(own.name);
-    // Also of the fields that are not drawn (read only, nested): the general message names them
-    const actions = this.meta()?.actions;
-    const described = (this.editing() ? actions?.PUT : null) ?? actions?.POST ?? {};
-    const labels = Object.fromEntries([
-      ...Object.entries(described).map(([name, meta]) => [name, meta.label]),
-      ...fields.map((f) => [f.name, f.meta.label]),
-    ]);
+    const labels = this.labelsOf(fields);
     const hours = new Set(fields.filter((f) => f.kind === 'hours').map((f) => f.name));
     const lists = new Set(fields.filter((f) => f.rows && !f.hidden).map((f) => f.name));
     // The lists of rows keep their paths; the rest is split by field

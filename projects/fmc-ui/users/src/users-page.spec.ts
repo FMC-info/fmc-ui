@@ -251,6 +251,10 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
     TestBed.inject(FmcToastService)
       .messages()
       .map((m) => m.summary);
+  const outcomes = () =>
+    TestBed.inject(FmcToastService)
+      .messages()
+      .map((m) => [m.severity, m.summary, m.detail].filter(Boolean).join(' '));
 
   const ownPasswordField = () =>
     q<HTMLInputElement>(
@@ -2159,11 +2163,13 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       await click(confirmButton());
       const request = http.expectOne({ method: 'PATCH', url: 'api/users/2/' });
       await destroyPage();
-      if (!request.cancelled) request.flush({ ...ROSSI, is_active: false });
+      expect(request.cancelled).toBe(false);
+      request.flush({ ...ROSSI, is_active: false });
       await wait(0);
       expect(openDialogs()).toHaveLength(0);
       expect(consoleCalls).toEqual([]);
       http.expectNone(isList);
+      expect(outcomes()).toEqual(['success rossi: «disableDone»']);
     });
 
     it('during a reset: no window, no password anywhere, no errors', async () => {
@@ -2173,12 +2179,15 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       const request = http.expectOne({ method: 'POST', url: 'api/users/2/reset-password/' });
       const instances = watched();
       await destroyPage();
-      if (!request.cancelled) request.flush({ temporary_password: TEMP });
+      expect(request.cancelled).toBe(false);
+      request.flush({ temporary_password: TEMP });
       await wait(0);
       expect(passwordDialog()).toBeNull();
       expect(openDialogs()).toHaveLength(0);
       expect(consoleCalls).toEqual([]);
       expectNoTrace(TEMP, instances);
+      // The password nobody can see any more: the toast stays and says to reset again
+      expect(outcomes()).toEqual(['warn rossi: «passwordLost»']);
     });
 
     it('during a creation: no window, no password anywhere, no errors', async () => {
@@ -2189,12 +2198,28 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       await submitForm();
       const request = http.expectOne({ method: 'POST', url: 'api/users/' });
       await destroyPage();
-      if (!request.cancelled) request.flush({ ...CREATED, temporary_password: TEMP });
+      expect(request.cancelled).toBe(false);
+      request.flush({ ...CREATED, temporary_password: TEMP });
       await wait(0);
       expect(passwordDialog()).toBeNull();
       expect(openDialogs()).toHaveLength(0);
       expect(consoleCalls).toEqual([]);
       expectNoTrace(TEMP, instances);
+      expect(outcomes()).toHaveLength(1);
+      expect(outcomes()[0]).toContain('warn nuovo: ');
+      expect(outcomes()[0]).toContain('«passwordLost»');
+    });
+
+    it('during a deletion refused by the server: the toast says the reason', async () => {
+      await open();
+      // Delete asks the password of who acts
+      await ask('rossi', 'Delete');
+      await click(confirmButton());
+      const request = http.expectOne({ method: 'DELETE', url: 'api/users/2/' });
+      await destroyPage();
+      request.flush({ detail: 'It has traces.' }, { status: 409, statusText: 'x' });
+      await wait(0);
+      expect(outcomes()).toEqual(['error rossi: It has traces.']);
     });
 
     it('while the window of the password is open: nothing of it is left anywhere', async () => {

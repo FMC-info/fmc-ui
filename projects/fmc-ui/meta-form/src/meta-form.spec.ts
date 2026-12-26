@@ -934,6 +934,46 @@ describe('FmcMetaForm', () => {
     });
   });
 
+  describe('a form destroyed while it saves', () => {
+    const messages = () =>
+      TestBed.inject(FmcToastService)
+        .messages()
+        .map((m) => [m.severity, m.summary, m.detail ?? null]);
+    const send = async (init: (h: Host) => void = () => undefined) => {
+      await create(init);
+      await answerOptions(META);
+      await type('name', 'Rossi');
+      await submit();
+      return http.expectOne({ method: 'POST', url: 'api/clients/' });
+    };
+
+    it('lets the save reach its end, and says it with the name, emitting nothing', async () => {
+      const request = await send();
+      const { saved } = host;
+      fixture.destroy();
+      expect(request.cancelled).toBe(false);
+      request.flush({ id: 9 });
+      expect(messages()).toEqual([['success', 'Rossi: Saved.', null]]);
+      expect(saved).toEqual([]);
+    });
+
+    it('says why a save was refused, field by field, also with the toast turned off', async () => {
+      const request = await send((h) => h.toast.set(false));
+      fixture.destroy();
+      request.flush({ name: ['Already used.'] }, { status: 400, statusText: 'x' });
+      expect(messages()).toEqual([
+        ['error', 'Rossi: The form could not be saved.', 'Name: Already used.'],
+      ]);
+    });
+
+    it('never shows the body of a server error', async () => {
+      const request = await send();
+      fixture.destroy();
+      request.flush('<html>Traceback</html>', { status: 500, statusText: 'x' });
+      expect(messages()).toEqual([['error', 'Rossi: The form could not be saved.', null]]);
+    });
+  });
+
   describe('who and when (U40)', () => {
     const stamp = () =>
       (el.querySelector('fmc-record-stamp')?.textContent ?? '').replace(/\s+/g, ' ').trim();

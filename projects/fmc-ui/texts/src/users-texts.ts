@@ -90,6 +90,8 @@ export interface FmcUsersTexts {
   copied: string;
   /** The password stays readable and selectable. */
   copyFailed: string;
+  /** In a toast, when the page was left before the temporary password came back. */
+  passwordLost: string;
   close: string;
 
   // Suggestions of the buttons (U41): what each one does, never its name again
@@ -186,6 +188,8 @@ export const FMC_USERS_TEXTS_EN: FmcUsersTexts = {
   copy: 'Copy',
   copied: 'Copied to the clipboard.',
   copyFailed: 'The password could not be copied. Select it and copy it by hand.',
+  passwordLost:
+    'The temporary password could not be shown because the page was left: reset the password again.',
   close: 'Close',
   newTip: 'Opens an empty form to create an account.',
   actionDisableTip: 'Stops this account from signing in, after a confirmation.',

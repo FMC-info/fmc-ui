@@ -55,6 +55,7 @@ const DEFAULT_LIFE = 4000;
 
 @Injectable({ providedIn: 'root' })
 export class FmcToastService {
+  private readonly texts = inject(FMC_TOAST_TEXTS);
   private readonly items = signal<readonly FmcToastItem[]>([]);
   readonly messages = this.items.asReadonly();
   private nextId = 0;
@@ -66,6 +67,20 @@ export class FmcToastService {
     const item: FmcToastItem = { ...message, id: this.nextId++ };
     this.items.update((list) => [...list, item]);
     if (!this.paused) this.schedule(item);
+  }
+
+  /**
+   * The outcome of something about a record, told where its page no longer is: the name goes before
+   * the `summary`. An error or a warning stays until closed, unless `life` says otherwise.
+   */
+  addForRecord(name: string, message: FmcToastMessage): void {
+    const summary = name
+      ? this.texts.recordOutcome.replace(/\{(name|outcome)\}/g, (_, key) =>
+          key === 'name' ? name : message.summary,
+        )
+      : message.summary;
+    const stays = message.severity === 'error' || message.severity === 'warn';
+    this.add({ ...message, summary, life: message.life ?? (stays ? 0 : undefined) });
   }
 
   /** Ferma le scadenze (mouse o focus sui messaggi). */
