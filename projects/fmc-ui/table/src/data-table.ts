@@ -157,12 +157,21 @@ interface ActionItem<T extends object> {
 // Un id per tabella: i testi nascosti (aiuti, motivi) di due tabelle nella stessa pagina non collidono
 let nextTableId = 0;
 
-const sameKeys = (a: ReadonlySet<string>, b: ReadonlySet<string>) =>
-  a.size === b.size && [...a].every((key) => b.has(key));
+const sameTexts = (a: ReadonlyMap<string, string>, b: ReadonlyMap<string, string>) =>
+  a.size === b.size && [...a].every(([key, text]) => b.get(key) === text);
 
 // The text is in the box itself or in a block inside it (a bold value)
 const isCut = (box: Element) =>
   [box, ...box.children].some((element) => element.scrollWidth > element.clientWidth);
+
+// What the box shows, a line for each part: a badge, the `sub` under a value, a template of the page.
+// The comments of the template engine are not shown
+const shownText = (box: Element) =>
+  [...box.childNodes]
+    .filter((node) => node.nodeType !== Node.COMMENT_NODE)
+    .map((node) => node.textContent?.trim())
+    .filter(Boolean)
+    .join('\n');
 
 @Component({
   selector: 'fmc-data-table',
@@ -304,8 +313,8 @@ export class FmcDataTable<T extends object = object> {
       }),
     );
   });
-  /** The cells of a `truncate` column whose text is really cut, as `<row>:<key>`. */
-  protected readonly cut = signal<ReadonlySet<string>>(new Set(), { equal: sameKeys });
+  /** The cells of a `truncate` column whose text is really cut: `<row>:<key>` and what they show. */
+  protected readonly cut = signal<ReadonlyMap<string, string>>(new Map(), { equal: sameTexts });
 
   // --- Selezione -----------------------------------------------------------------------------
 
@@ -337,15 +346,18 @@ export class FmcDataTable<T extends object = object> {
       });
     });
 
-    // Only a text really cut gets the bubble and a Tab stop (A03: it runs in the browser only)
+    // Only a text really cut gets the bubble and a Tab stop (A03: it runs in the browser only). The
+    // bubble says what the cell shows, whatever drew it
     afterRenderEffect({
       read: () => {
         this.rows();
         this.columns();
         this.scrollWidth();
         const boxes = this.scroller()?.nativeElement.querySelectorAll('.fmc-cell-clip') ?? [];
-        const cut = [...boxes].filter(isCut).map((box) => box.getAttribute('data-fmc-cell')!);
-        this.cut.set(new Set(cut));
+        const cut = [...boxes]
+          .filter(isCut)
+          .map((box): [string, string] => [box.getAttribute('data-fmc-cell')!, shownText(box)]);
+        this.cut.set(new Map(cut));
       },
     });
 
@@ -559,12 +571,6 @@ export class FmcDataTable<T extends object = object> {
   /** `maxWidth` of a column as wide as its content. */
   protected capOf(column: FmcColumn<T>): number | null {
     return ((column.fit || column.group) && column.maxWidth) || null;
-  }
-
-  /** What a cut cell shows in its bubble. */
-  protected fullText(column: FmcColumn<T>, row: T): string {
-    const value = this.text(column, row);
-    return value ? `${value}${column.suffix ?? ''}` : '';
   }
 
   protected cellClass(column: FmcColumn<T>): string {

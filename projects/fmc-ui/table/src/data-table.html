@@ -141,7 +141,7 @@
               <td [class]="cellClass(c)" [attr.data-label]="c.label">
                 @if (capOf(c); as cap) {
                   @let id = c.truncate ? i + ':' + c.key : null;
-                  @let full = id && cut().has(id) ? fullText(c, row) : null;
+                  @let full = id ? (cut().get(id) ?? null) : null;
                   <div
                     class="fmc-cell-cap"
                     [class.fmc-cell-clip]="c.truncate"

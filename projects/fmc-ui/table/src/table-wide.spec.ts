@@ -148,6 +148,36 @@ describe('fmc-data-table, wide tables', () => {
     expect(document.querySelector('.fmc-tip')!.textContent).toBe('A long note about the job!');
   });
 
+  it('says in the bubble what the cut cell shows: its `sub`, a badge, a template', async () => {
+    const columns: FmcColumn<Row>[] = [
+      { ...PLAIN[0], fit: true, maxWidth: 40, truncate: true, sub: 'note' },
+      {
+        key: 'net',
+        label: 'State',
+        type: 'state',
+        fit: true,
+        maxWidth: 40,
+        truncate: true,
+        format: () => 'raw',
+      },
+      { ...PLAIN[2], fit: true, maxWidth: 40, truncate: true },
+    ];
+    measured(300, 40);
+    await create((h) => {
+      h.custom.set(true);
+      h.columns.set(columns);
+    });
+    const boxes = [...el.querySelectorAll<HTMLElement>('td > .fmc-cell-clip')];
+    const bubbles: string[] = [];
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    for (const box of boxes) {
+      box.dispatchEvent(Object.assign(new Event('pointerenter'), { pointerType: 'mouse' }));
+      await vi.advanceTimersByTimeAsync(FMC_TIP_OPEN_MS);
+      bubbles.push(document.querySelector('.fmc-tip')!.textContent!);
+    }
+    expect(bubbles).toEqual(['Rossi\nA long note about the job', '1.200,00', '264,00']);
+  });
+
   it('draws neighbouring columns of a `group` as one, right aligned and with no minimum', async () => {
     await create((h) =>
       h.columns.set([
@@ -220,6 +250,13 @@ describe('fmc-data-table, wide tables', () => {
       expect(phone).toContain('max-width: 8.5rem');
       expect(css).toMatch(
         /\.fmc-table-cards > tbody > tr > \.fmc-table-actions\) \{\s*position: static;/,
+      );
+    });
+
+    it('wraps a cut text on touch screens, where no bubble opens', () => {
+      const touch = css.slice(css.indexOf('@media (pointer: coarse)'));
+      expect(touch).toMatch(
+        /:where\(\.fmc-cell-clip, \.fmc-cell-clip > \*\) \{\s*overflow: visible;\s*text-overflow: clip;\s*white-space: normal;/,
       );
     });
 

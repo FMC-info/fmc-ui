@@ -133,6 +133,15 @@
     outline-offset: 2px;
   }
 
+  /* Col tocco il fumetto non si apre: il testo non si taglia, va a capo entro il suo tetto */
+  @media (pointer: coarse) {
+    :where(.fmc-cell-clip, .fmc-cell-clip > *) {
+      overflow: visible;
+      text-overflow: clip;
+      white-space: normal;
+    }
+  }
+
   /* Righe: alternate, al passaggio, aperta, scelta. Ogni regola dopo la precedente: a parità di
      specificità (zero) vince l'ultima, e la scelta vince sul passaggio */
   :where(.fmc-table tbody tr.fmc-row-striped > td) {

@@ -48,7 +48,8 @@ export interface FmcColumn<T extends object = object> {
   maxWidth?: number;
   /**
    * With `maxWidth`: one line cut with «…» in place of wrapping. Where it is really cut the cell
-   * takes the focus and shows the whole text in a bubble.
+   * takes the focus and shows in a bubble what it holds. On touch screens, which open no bubble,
+   * the text wraps instead.
    */
   truncate?: boolean;
   /**
