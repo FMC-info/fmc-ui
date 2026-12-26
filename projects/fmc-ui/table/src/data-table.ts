@@ -410,6 +410,15 @@ export class FmcDataTable<T extends object = object> {
     this.actionsWidth.set(header?.offsetWidth ?? 0);
   }
 
+  // A cell can change with the same rows: it is read again as its bubble is about to open
+  protected readCut(id: string | null, box: EventTarget | null): void {
+    if (!id) return;
+    const cut = new Map(this.cut());
+    if (isCut(box as Element)) cut.set(id, shownText(box as Element));
+    else cut.delete(id);
+    this.cut.set(cut);
+  }
+
   // --- Barra di scorrimento gemella ------------------------------------------------------------
 
   protected syncFromTable(): void {

@@ -39,7 +39,7 @@ const NEW_CLASSES =
     <fmc-data-table [columns]="columns()" [rows]="rows()" [options]="options()">
       @if (custom()) {
         <ng-template fmcCell="vat" let-value="value">
-          <b class="own">{{ value }}</b>
+          <b class="own">{{ value }}{{ extra() }}</b>
         </ng-template>
       }
     </fmc-data-table>
@@ -50,6 +50,7 @@ class Host {
   readonly rows = signal<Row[]>(ROWS);
   readonly options = signal<FmcTableOptions<Row>>({ selectable: true, canEdit: true });
   readonly custom = signal(false);
+  readonly extra = signal('');
 }
 
 describe('fmc-data-table, wide tables', () => {
@@ -183,6 +184,23 @@ describe('fmc-data-table, wide tables', () => {
       bubbles.push(document.querySelector('.fmc-tip')!.textContent!);
     }
     expect(bubbles).toEqual(['Rossi\nA long note about the job', '1.200,00', '264,00']);
+  });
+
+  it('reads the cell again as the bubble opens: what it shows may have changed', async () => {
+    measured(300, 40);
+    await create((h) => {
+      h.custom.set(true);
+      h.columns.set([{ ...PLAIN[2], fit: true, maxWidth: 40, truncate: true }]);
+    });
+    const box = q('td > .fmc-cell-clip');
+    // Only the template of the page changes: no new rows, no new columns
+    host.extra.set(' more');
+    await settle();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    box.dispatchEvent(Object.assign(new Event('pointerenter'), { pointerType: 'mouse' }));
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(FMC_TIP_OPEN_MS);
+    expect(document.querySelector('.fmc-tip')!.textContent).toBe('264,00 more');
   });
 
   it('draws neighbouring columns of a `group` as one, right aligned and with no minimum', async () => {

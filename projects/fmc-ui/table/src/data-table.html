@@ -150,6 +150,8 @@
                     [attr.tabindex]="full ? 0 : null"
                     [fmcTip]="full"
                     fmcTipSilent
+                    (pointerenter)="readCut(id, $event.currentTarget)"
+                    (focusin)="readCut(id, $event.currentTarget)"
                   >
                     <ng-container
                       [ngTemplateOutlet]="cellBody"
