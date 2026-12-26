@@ -11,6 +11,7 @@ import {
   type FmcTableTexts,
 } from '@fmc/ui/table';
 import type { FmcDateRange, FmcOption } from '@fmc/ui/form';
+import { fmcYearKey } from './crud-period';
 import type { FmcCrudConfig, FmcCrudFilter } from './crud-types';
 
 /**
@@ -102,13 +103,16 @@ export function fmcIsRangeFilter(filter: Pick<FmcCrudFilter, 'type' | 'keyTo'>):
   return (filter.type === 'date-range' || filter.type === 'datetime-range') && !!filter.keyTo;
 }
 
-/** How many filters of the bar have a value; a range counts once. */
+/** How many filters of the bar have a value; a range and a period count once. */
 export function fmcActiveFilters(
-  filters: readonly Pick<FmcCrudFilter, 'key' | 'keyTo' | 'type'>[],
+  filters: readonly Pick<FmcCrudFilter, 'key' | 'keyTo' | 'yearKey' | 'type'>[],
   values: Readonly<Record<string, string>>,
 ): number {
   return filters.filter(
-    (filter) => !!values[filter.key] || (fmcIsRangeFilter(filter) && !!values[filter.keyTo!]),
+    (filter) =>
+      !!values[filter.key] ||
+      (fmcIsRangeFilter(filter) && !!values[filter.keyTo!]) ||
+      (filter.type === 'period' && !!values[fmcYearKey(filter)]),
   ).length;
 }
 
@@ -237,7 +241,7 @@ export function fmcErrorDetail(err: unknown): string | null {
  */
 export function fmcListErrorText(
   err: unknown,
-  filters: readonly Pick<FmcCrudFilter, 'key' | 'keyTo' | 'label'>[],
+  filters: readonly Pick<FmcCrudFilter, 'key' | 'keyTo' | 'yearKey' | 'type' | 'label'>[],
   fallback: string,
 ): string {
   const { status, error } = (err ?? {}) as { status?: number; error?: unknown };
@@ -254,7 +258,10 @@ export function fmcListErrorText(
       parts.push(messages.join(' '));
       continue;
     }
-    const label = filters.find((f) => f.key === key || f.keyTo === key)?.label ?? key;
+    const label =
+      filters.find(
+        (f) => f.key === key || f.keyTo === key || (f.type === 'period' && fmcYearKey(f) === key),
+      )?.label ?? key;
     parts.push(`${label}: ${messages.join(' ')}`);
   }
   return parts.join(' ') || fallback;

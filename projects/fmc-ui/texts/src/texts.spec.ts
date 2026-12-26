@@ -11,6 +11,7 @@ import * as metaForm from '@fmc/ui/meta-form';
 import * as mfa from '@fmc/ui/mfa';
 import * as openingHours from '@fmc/ui/opening-hours';
 import * as paginator from '@fmc/ui/paginator';
+import * as period from '@fmc/ui/period';
 import * as record from '@fmc/ui/record';
 import * as reorder from '@fmc/ui/reorder';
 import * as settings from '@fmc/ui/settings';
@@ -58,6 +59,7 @@ const RE_EXPORTS: readonly { entryPoint: string; module: Exports; names: readonl
     module: paginator,
     names: ['FMC_PAGINATOR_TEXTS', 'FMC_PAGINATOR_TEXTS_EN'],
   },
+  { entryPoint: 'period', module: period, names: ['FMC_PERIOD_TEXTS', 'FMC_PERIOD_TEXTS_EN'] },
   { entryPoint: 'record', module: record, names: ['FMC_RECORD_TEXTS', 'FMC_RECORD_TEXTS_EN'] },
   { entryPoint: 'reorder', module: reorder, names: ['FMC_REORDER_TEXTS', 'FMC_REORDER_TEXTS_EN'] },
   {
@@ -122,6 +124,7 @@ describe('@fmc/ui/texts', () => {
         [texts.FMC_META_FORM_TEXTS, texts.FMC_META_FORM_TEXTS_EN],
         [texts.FMC_MFA_TEXTS_TOKEN, texts.FMC_MFA_TEXTS_EN],
         [texts.FMC_PAGINATOR_TEXTS, texts.FMC_PAGINATOR_TEXTS_EN],
+        [texts.FMC_PERIOD_TEXTS, texts.FMC_PERIOD_TEXTS_EN],
         [texts.FMC_REORDER_TEXTS, texts.FMC_REORDER_TEXTS_EN],
         [texts.FMC_SEARCH_FIELD_TEXTS, texts.FMC_SEARCH_FIELD_TEXTS_EN],
         [texts.FMC_APP_SETTINGS_TEXTS_TOKEN, texts.FMC_APP_SETTINGS_TEXTS_EN],

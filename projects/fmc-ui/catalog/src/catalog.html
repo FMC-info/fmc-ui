@@ -1261,6 +1261,25 @@
     <fmc-paginator [page]="2" [pageSize]="50" [total]="86" [pageSizeOptions]="[50]" />
   </section>
 
+  <section aria-labelledby="fmc-catalog-period">
+    <h2 id="fmc-catalog-period">Period (&#64;fmc/ui/period and &#64;fmc/ui/segmented)</h2>
+    <h3>Joined buttons, with icons and one disabled with its reason</h3>
+    <fmc-segmented label="View" [options]="views" value="list" />
+    <h3>A month</h3>
+    <fmc-period-picker label="Month example" [value]="periodMonth" />
+    <h3>A year, with «All»</h3>
+    <fmc-period-picker label="Year example" [modes]="periodModes" [value]="periodYear" />
+    <h3>«All», no period to move</h3>
+    <fmc-period-picker label="All example" [modes]="periodModes" [value]="periodAll" />
+    <h3>Months only, at the limits of the years</h3>
+    <fmc-period-picker
+      label="Limits example"
+      [modes]="periodMonthsOnly"
+      [years]="periodLimits"
+      [value]="periodLimit"
+    />
+  </section>
+
   <section aria-labelledby="fmc-catalog-tabs">
     <h2 id="fmc-catalog-tabs">Tabs (&#64;fmc/ui/tabs)</h2>
     @for (variant of tabVariants; track variant) {

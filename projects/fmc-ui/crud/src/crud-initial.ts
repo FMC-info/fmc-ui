@@ -1,4 +1,6 @@
+import { fmcPeriodFromParams } from '@fmc/ui/period-memory';
 import { fmcIsRangeFilter } from './crud-logic';
+import { fmcYearKey } from './crud-period';
 import type { FmcCrudFilter } from './crud-types';
 
 /**
@@ -15,6 +17,7 @@ function byKey(filters: readonly FmcCrudFilter[]): Map<string, FmcCrudFilter> {
   for (const filter of filters) {
     map.set(filter.key, filter);
     if (fmcIsRangeFilter(filter)) map.set(filter.keyTo!, filter);
+    if (filter.type === 'period') map.set(fmcYearKey(filter), filter);
   }
   return map;
 }
@@ -31,7 +34,7 @@ const isText = (value: unknown): value is string | number | boolean =>
 
 /**
  * The filters in an object of parameters (`ActivatedRoute.snapshot.queryParams`), by the keys of
- * the declared filters, both of a range; the other parameters are not looked at.
+ * the declared filters, both of a range and of a period; the other parameters are not looked at.
  */
 export function fmcFiltersFromParams(
   params: Params | null | undefined,
@@ -106,6 +109,19 @@ export function fmcCleanFilters(
       delete values[key];
       delete values[keyTo!];
       rejected.push(key, keyTo!);
+    }
+  }
+  // The two parameters of a period are one value, read by the rule of fmcPeriodFromParams
+  for (const filter of filters.filter((f) => f.type === 'period')) {
+    const keys = [filter.key, fmcYearKey(filter)];
+    const [month, year] = keys.map((key) => single(given?.[key]));
+    const period = fmcPeriodFromParams({ year, month });
+    for (const key of keys) delete values[key];
+    if (period) {
+      values[keys[1]] = String(period.year);
+      if (period.month) values[keys[0]] = String(period.month);
+    } else {
+      rejected.push(...keys.filter((key) => present(given?.[key]) && !rejected.includes(key)));
     }
   }
   return { values, rejected };

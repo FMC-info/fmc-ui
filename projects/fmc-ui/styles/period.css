@@ -1,0 +1,65 @@
+/*
+ * Look of @fmc/ui/period. The project imports it in its global sheet after form.css (the panel is the
+ * calendar of the fields) and segmented.css:
+ *   @import '@fmc/ui/styles/period.css';
+ *
+ * - The buttons are `btn` of DaisyUI: the project lets Tailwind read the code of the package (@source
+ *   of fmc-ui-period.mjs and fmc-ui-segmented.mjs).
+ * - At 390 px the modes and the period stand on two rows, never with a horizontal scroll.
+ * - Only layout; colours from the theme of the site and the tokens --brand-*.
+ */
+
+@import './tooltip.css';
+
+@layer components {
+  :where(.fmc-period) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  /* Arrows, period and «Today» stay on one row: the period is what gives way */
+  :where(.fmc-period-move) {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  :where(.fmc-period-value) {
+    position: relative;
+    flex: 0 1 11rem;
+    min-width: 0;
+  }
+}
+
+/* Written in `utilities`: they win over the sub-layers of DaisyUI, where `btn` is */
+@layer utilities {
+  :where(.fmc-period-current) {
+    width: 100%;
+    height: auto;
+    min-height: var(--size);
+    line-height: 1.2;
+    color: var(--brand-text);
+  }
+
+  :where(.fmc-period-today) {
+    margin-inline-start: 0.5rem;
+  }
+
+  :where(.fmc-period-move > .btn[aria-disabled='true']) {
+    cursor: not-allowed;
+    opacity: 0.4;
+  }
+
+  /* X03: 44 px targets on touch screens */
+  @media (pointer: coarse) {
+    :where(.fmc-period .btn) {
+      --size: 2.75rem;
+    }
+  }
+}

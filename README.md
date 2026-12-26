@@ -7,7 +7,7 @@ Libreria Angular `@fmc/ui` con le parti comuni dei progetti FMC-info (regole K03
 Dalla release, a versione fissata (K04), in `package.json`:
 
 ```
-"@fmc/ui": "https://github.com/FMC-info/fmc-ui/releases/download/v0.8.2/fmc-ui-0.8.2.tgz"
+"@fmc/ui": "https://github.com/FMC-info/fmc-ui/releases/download/v0.8.3/fmc-ui-0.8.3.tgz"
 ```
 
 L'hash lo scrive npm in `package-lock.json`. Una release pubblicata non si sostituisce mai: una correzione è una versione nuova.
@@ -54,6 +54,7 @@ export const appConfig: ApplicationConfig = { providers: [...FMC_TEXT_PROVIDERS]
 | `FMC_FORM_TEXTS`, `FMC_SEARCH_FIELD_TEXTS`                       | campi dei form, campi con ricerca                                                                               |
 | `FMC_TABLE_TEXTS`, `FMC_CRUD_TEXTS`, `FMC_META_FORM_TEXTS`       | tabella, pagina di gestione (con il suo paginatore e le sue finestre), form dai metadati                        |
 | `FMC_OPENING_HOURS_TEXTS`, `FMC_REORDER_TEXTS`, `FMC_CROP_TEXTS` | orari, riordino, ritaglio                                                                                       |
+| `FMC_PERIOD_TEXTS`                                               | `fmc-period-picker`, con la griglia degli anni (dalla 0.8.3)                                                    |
 
 ## Suggerimenti e pannelli flottanti (`@fmc/ui/tooltip`)
 
@@ -515,6 +516,100 @@ this.errors.set(errors.removeRow('contacts', 2)); // tolta una riga
 
 Si passa solo il corpo di un `400`. Nessun errore si perde: un percorso non elencato in `fields` va in `general`.
 
+## Periodo (`@fmc/ui/period`, `@fmc/ui/period-memory`, `@fmc/ui/segmented`)
+
+`[ Mese | Anno ]  ‹ dicembre 2026 ›  Oggi` (dalla 0.8.3).
+
+```ts
+import { FmcPeriodPicker } from '@fmc/ui/period';
+import {
+  fmcPeriodFromParams,
+  fmcPeriodParams,
+  FmcPeriodMemory,
+  type FmcPeriodValue,
+} from '@fmc/ui/period-memory';
+
+// Nella pagina: gli anni ammessi e il valore di apertura, una volta sola (non in un computed:
+// `use` scrive)
+protected readonly years = { min: 2024, max: 2028 };
+protected readonly period = signal<FmcPeriodValue>(
+  inject(FmcPeriodMemory).use(
+    fmcPeriodFromParams(inject(ActivatedRoute).snapshot.queryParams),
+    { years: this.years },
+  ),
+);
+
+protected load(period: FmcPeriodValue): void {
+  this.period.set(period);
+  this.api.list(fmcPeriodParams(period)); // { year, month }, { year } o {}
+}
+```
+
+```html
+<fmc-period-picker remember [value]="period()" [years]="years" (periodChange)="load($event)" />
+```
+
+**Precedenza:** periodo nell'indirizzo della pagina (che diventa quello ricordato), poi `sessionStorage`, poi il mese corrente di `FMC_TODAY` (che non si scrive finché nessuno sceglie). La memoria dura quanto la scheda del browser; **il sito chiama `FmcPeriodMemory.clear()` al logout**. «Tutto» non si ricorda mai.
+
+**Anni della pagina** (`years`). La memoria è una per tutto il sito: con un periodo ricordato (o un mese corrente) fuori dagli anni di una pagina, `use(address, { years })` dà quello ammesso più vicino **senza cambiare il ricordato** (per un anno futuro non ammesso, l'anno e il mese correnti). Un periodo che arriva dall'**indirizzo** resta invece com'è, visibile e scelto. La pagina passa quindi gli stessi `years` a `use` e al selettore.
+
+**Selettore** `fmc-period-picker`:
+
+| Ingresso o uscita  | Tipo                    | Default             | Cosa fa                                                                                                  |
+| ------------------ | ----------------------- | ------------------- | -------------------------------------------------------------------------------------------------------- |
+| `value`            | `FmcPeriodValue`        | richiesto           | `{ mode: 'month' \| 'year' \| 'all', year, month }`; con `all`, anno e mese sono quelli a cui si torna   |
+| `modes`            | `FmcPeriodChoice[]`     | `['month', 'year']` | con un solo modo i bottoni di modalità non si mostrano; va dato come costante                            |
+| `years`            | `FmcYearLimits \| null` | nessun limite       | `{ min, max }` (ognuno facoltativo) o un elenco (vuoto = nessun limite): frecce, griglie e «Oggi»        |
+| `remember`         | booleano                | `false`             | ogni scelta, subito, anche in `FmcPeriodMemory`                                                          |
+| `label`            | `string \| null`        | `group` dei testi   | nome accessibile del gruppo                                                                              |
+| `(periodChange)`   | `FmcPeriodValue`        |                     | dalle frecce dopo 300 ms (`FMC_PERIOD_DEBOUNCE_MS`), una volta sola; dal resto subito; mai per lo stesso |
+| `discardPending()` | metodo                  |                     | scarta una scelta delle frecce non ancora detta (un «Reset» della pagina)                                |
+
+- Il componente non legge lo storage: il valore glielo dà la pagina.
+- Il periodo al centro è un pulsante: in «Mese» apre i dodici mesi con l'anno in alto (la griglia di «Valido da»), in «Anno» solo gli anni, dodici per pagina. Esc e il clic fuori chiudono. Le griglie si caricano alla prima apertura.
+- Il mese al centro si scrive come lo dà `Intl`, in italiano minuscolo («dicembre 2026»); il titolo del calendario resta con la maiuscola.
+- Una freccia al limite ha `aria-disabled` (il focus resta) e dice il motivo; un anno fuori da `years` arrivato con `value` resta visibile e scelto, e le frecce portano solo verso l'intervallo. «Oggi» è spento se l'anno corrente non si può scegliere.
+- Un selettore tolto dalla pagina entro 300 ms da una freccia non emette più l'evento: con `remember` la scelta è già in memoria, e la pagina nuova la legge da lì.
+- **Pagina di solo mese** (`[modes]="['month']"`): apre con `memory.month(address, { years })`, che con un anno ricordato dà il mese ricordato di quell'anno e non cambia mai la modalità ricordata, neanche con un indirizzo. Lo stesso fa il selettore.
+
+**`FmcPeriodMemory`** (senza componenti: il logout la può importare nel codice iniziale):
+
+| Metodo                                 | Cosa fa                                                          |
+| -------------------------------------- | ---------------------------------------------------------------- |
+| `use(address?, { years?, keepMode? })` | il periodo di apertura, con la precedenza qui sopra              |
+| `month(address?, { years? })`          | come `use`, ma come mese; la modalità ricordata non cambia       |
+| `period()`                             | il ricordato, o il mese corrente                                 |
+| `remembered()`                         | il ricordato, o `null`                                           |
+| `set(period, { keepMode })`            | ricorda una scelta; `all` e ciò che non è un periodo si ignorano |
+| `clear()`                              | dimentica (logout)                                               |
+
+`fmcPeriodFromParams(params)` legge `year` e `month` di un indirizzo (`month=0` o assente con `year` = anno intero; senza anno di quattro cifre, o con un mese che non è un mese, `null`); `fmcPeriodParams(period)` dà `{ year, month }`, `{ year }` o `{}`; `fmcNearestPeriod(period, years, today)` è la regola degli anni della pagina. La chiave di `sessionStorage` è `fmc-period` (token `FMC_PERIOD_KEY`). Il tipo `FmcYearLimits` è `{ min?, max? }` o un elenco di anni.
+
+**Bottoni uniti** `fmc-segmented`, per una scelta fra poche («Elenco | Calendario», «Giorno | Settimana | Mese»):
+
+```html
+<fmc-segmented label="Vista" [options]="views" [(value)]="view" />
+```
+
+```ts
+protected readonly views: FmcSegmentedOption<'list' | 'calendar'>[] = [
+  { value: 'list', label: 'Elenco', tip: 'Mostra una riga per intervento.', icon: 'list-ul' },
+  { value: 'calendar', label: 'Calendario', tip: 'Li mostra nei loro giorni.', disabledReason: null },
+];
+```
+
+`role="group"` con `aria-pressed`, frecce sinistra e destra fra le opzioni; con `disabledReason` il pulsante è spento e il motivo sta nel suggerimento e, per i lettori di schermo, in `aria-describedby` (UI65).
+
+**Fogli**, dopo i token (i `join` di DaisyUI non servono; `btn` e `tooltip` non vanno nell'exclude):
+
+```css
+@import '@fmc/ui/styles/form.css'; /* il pannello dei mesi e degli anni */
+@import '@fmc/ui/styles/segmented.css';
+@import '@fmc/ui/styles/period.css';
+@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-segmented.mjs';
+@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-period.mjs';
+```
+
 ## Tabella (`@fmc/ui/table`)
 
 Scheletro della tabella guidato da una configurazione (U03, UI65), su `table`, `badge`, `tooltip`, `btn`, `checkbox`, `loading` e `link` di DaisyUI e con icone di Bootstrap Icons (`bi bi-*`). Nessuna peer nuova (niente CDK) e nessun dominio dei progetti.
@@ -577,6 +672,13 @@ export const CLIENTS: FmcCrudConfig<Client> = {
   paginated: true,
 };
 ```
+
+- **Periodo** (`type: 'period'`, dalla 0.8.3): il selettore del periodo nella barra, con la memoria (vedi «Periodo»). `key` è il parametro del mese, `yearKey` quello dell'anno (default `year`); in «Anno» parte solo l'anno, con «Tutto» niente. `modes` (default mese e anno), `startMode` (default `month`), `years`. Si apre con il periodo di `initialFilters`, se c'è (e diventa il ricordato, anche fuori da `years`); se l'indirizzo filtra per altro e il filtro ha `all`, con «Tutto»; altrimenti con il ricordato (o quello ammesso più vicino, senza cambiarlo), o con `startMode` di oggi. «Reset» torna a `startMode` di oggi, e lo scrive in memoria solo se qualcuno aveva già scelto. Un filtro di un solo modo non cambia la modalità ricordata. Un filtro `period` non prende `defaultFilters`; con `embedded` non c'è. Il selettore si carica solo nelle pagine con questo filtro, dopo il primo disegno (nel frattempo il suo posto resta occupato; un test del sito aspetta con `whenStable` o `waitFor`); se non arriva, al suo posto c'è `filterLoadError` di `FMC_PERIOD_TEXTS`. Servono anche `form.css`, `segmented.css` e `period.css` con i loro `@source`.
+
+  ```ts
+  { key: 'month', yearKey: 'year', label: 'Periodo', type: 'period',
+    modes: ['month', 'year', 'all'], startMode: 'year', years: { min: 2024, max: 2027 } }
+  ```
 
 - **Livello del titolo** (`titleLevel: 2`, default 1): il titolo è un `h2` in una pagina con due elenchi, che ha già il suo `h1`; l'aspetto viene dalla stessa classe `fmc-crud-title`.
 - **Ricerca libera** (`type: 'search'`, U27): `{ key: 'search', label: 'Cerca', type: 'search', placeholder: 'Cerca per nome o codice' }` è un campo `type="search"` che mostra solo il segnaposto, usato anche come nome accessibile; `label` nomina il filtro solo in un errore del server. Il filtro `text` resta con la sua etichetta visibile.
@@ -733,6 +835,7 @@ Frase della riga, azione su `badge` di DaisyUI con il colore della gravità («C
 - `severity` (dalla 0.8.0); `type` è il vecchio nome e vale se `severity` manca.
 - `message` (facoltativo, dalla 0.5.0): il testo della riga (`message` di fmc-django 0.4.0 e dopo), in cima come testo semplice; senza, o vuoto, non compare niente. Non conta per `hasFmcLogDetail`.
 - `detail.reasons` (fmc-django 0.8.0): per ogni motivo campo (con la sua etichetta), messaggio, codice e numero dei record collegati. Il codice si legge con il testo di `reasonCodes` di `FMC_LOG_TEXTS` (`required` → «Missing required value»; i codici noti sono il tipo `FmcLogReasonCode`); un codice che non c'è resta com'è, in `code`. `detail.data_labels` dà i nomi leggibili della copia; oggetti ed elenchi si mostrano a elenco, mai come JSON; i vero e falso come «Yes» e «No».
+- **Date** (dalla 0.8.3): un valore che è per intero una data o una data con ora in ISO (`2027-03-31`, `2026-12-25T10:00:00+01:00`) si scrive nel formato della pagina (`31/03/2027`, `25/12/2026 10:00`), con l'ora nel fuso del browser; il resto resta com'è.
 - I **campi automatici** (`created_by`, `created_at`, `updated_by`, `updated_at` e i `…_id` e `…_by_name`) non si mostrano né fra le modifiche né nella copia, neanche nelle righe vecchie (L31). L'id del record resta nella copia.
 - `changesLabel`, `fieldLabel`, `oldLabel`, `newLabel`: come prima, vincono sul token. Sul telefono ogni modifica sta in verticale.
 - `hasFmcLogDetail(detail)` dice se c'è qualcosa da aprire (modifiche, copia o motivi).
@@ -1294,7 +1397,7 @@ Il link resta nella pagina mentre si clicca (Firefox non scarica da un link stac
 
 ## Pagina-catalogo (`@fmc/ui/catalog`)
 
-`fmc-catalog` mostra ogni componente del pacchetto in ogni stato con i token del sito (S11): ogni tipo di campo in sei stati (normale, compilato, obbligatorio con aiuto, errore, disabilitato, sola lettura), campi con ricerca (`fmc-autocomplete-field`, `fmc-address-field`), pulsanti, suggerimento e pannello flottante (`tooltip`), etichette, messaggi, tabella nativa, tabella dei dati (`table`: ogni tipo di colonna, azioni con il motivo, righe espandibili e scelte, attesa, tabella vuota, celle proprie, ordinamento, 360 px e schede), finestra con un form, finestre di conferma (`fmc-confirm-dialog`), form dai metadati (`meta-form`), pagina di gestione (`crud`: con filtri, con un filtro di partenza, vuota, incorporata), utenti (`users`), cambio obbligato della password (`auth`), domanda delle modifiche non salvate, paginatore, schede (`tabs`, le due varianti), riordino delle righe (`reorder`, sezione da proiettare), ritaglio delle immagini (`crop`, sezione da proiettare), messaggi in testa (le quattro gravità) e toast, chi e quando (`record`), schede numeriche, grafici (anche a barre orizzontali), durate (`format`) e log di audit (`log`: pagina e dettaglio). È una pagina per chi sviluppa: testi in inglese, mai servita ai visitatori.
+`fmc-catalog` mostra ogni componente del pacchetto in ogni stato con i token del sito (S11): ogni tipo di campo in sei stati (normale, compilato, obbligatorio con aiuto, errore, disabilitato, sola lettura), campi con ricerca (`fmc-autocomplete-field`, `fmc-address-field`), pulsanti, suggerimento e pannello flottante (`tooltip`), etichette, messaggi, tabella nativa, tabella dei dati (`table`: ogni tipo di colonna, azioni con il motivo, righe espandibili e scelte, attesa, tabella vuota, celle proprie, ordinamento, 360 px e schede), finestra con un form, finestre di conferma (`fmc-confirm-dialog`), form dai metadati (`meta-form`), pagina di gestione (`crud`: con filtri, con un filtro di partenza, vuota, incorporata), utenti (`users`), cambio obbligato della password (`auth`), domanda delle modifiche non salvate, paginatore, schede (`tabs`, le due varianti), riordino delle righe (`reorder`, sezione da proiettare), ritaglio delle immagini (`crop`, sezione da proiettare), messaggi in testa (le quattro gravità) e toast, bottoni uniti e selettore del periodo (`segmented`, `period`), chi e quando (`record`), schede numeriche, grafici (anche a barre orizzontali), durate (`format`) e log di audit (`log`: pagina e dettaglio). È una pagina per chi sviluppa: testi in inglese, mai servita ai visitatori.
 
 Il form dai metadati, la pagina di gestione e la pagina dei log leggono da un `FmcCrudApi` finto che il catalogo fornisce da sé (`providers` del componente): risponde subito con cinque righe inventate, quindi il progetto che monta il catalogo non ha bisogno di `provideHttpClient` e la pagina non fa nessuna richiesta vera. Nell'app filtri, ordinamento, pagine e il form di «New customer» si provano; nel file statico (senza JavaScript) le righe sono già nella pagina ma le liste dei campi con ricerca, le righe aperte e le finestre restano chiuse.
 
@@ -1335,7 +1438,7 @@ Quando esce una versione nuova di Angular dentro l'intervallo, si aggiunge alla 
 ## Struttura
 
 - `projects/fmc-ui/src/`: punto di ingresso principale, quasi vuoto.
-- `projects/fmc-ui/<parte>/`: un punto di ingresso per parte (`format`, `form`, `meta-form`, `table`, `crud`, `dialog`, `paginator`, `tabs`, `opening-hours`, `reorder`, `crop`, `feedback`, `record`, `dashboard`, `log`, `mfa`, `auth`, `users`, `settings`, `files`, `http`, `texts`, `tooltip`, `unsaved-changes`, `testing`, `catalog`), ognuno con `ng-package.json` e `src/public-api.ts`.
+- `projects/fmc-ui/<parte>/`: un punto di ingresso per parte (`format`, `form`, `meta-form`, `table`, `crud`, `dialog`, `paginator`, `segmented`, `period`, `period-memory`, `tabs`, `opening-hours`, `reorder`, `crop`, `feedback`, `record`, `dashboard`, `log`, `mfa`, `auth`, `users`, `settings`, `files`, `http`, `texts`, `tooltip`, `unsaved-changes`, `testing`, `catalog`), ognuno con `ng-package.json` e `src/public-api.ts`.
 - Grafica solo con i token `--brand-*` e le classi `fmc-`. Testi solo dai token di `projects/fmc-ui/texts/`, con il default in inglese, senza `$localize`.
 - Un componente nuovo vuole uno scenario in `projects/fmc-ui/testing/texts/scenarios/` che lo mostri in ogni stato: senza, `texts-coverage.spec.ts` fallisce con il suo nome; con un testo scritto fisso, fallisce con il testo. `fixed-texts.spec.ts` controlla i sorgenti.
 
@@ -1349,7 +1452,7 @@ npm run check:texts
 npm run format:check
 ```
 
-`check:texts`, dopo la build, controlla che `@fmc/ui/texts` importi solo `@angular/core` e `@fmc/ui/unsaved-changes` solo `@angular/core` e `@angular/common`, senza componenti, e che nessun altro punto di ingresso crei un token di testi.
+`check:texts`, dopo la build, controlla che `@fmc/ui/texts` importi solo `@angular/core`, `@fmc/ui/unsaved-changes` solo `@angular/core` e `@angular/common`, `@fmc/ui/period-memory` anche solo `@fmc/ui/texts`, senza componenti, e che nessun altro punto di ingresso crei un token di testi.
 
 ## Rilascio
 

@@ -1,0 +1,78 @@
+/*
+ * Look of @fmc/ui/segmented. The project imports it in its global sheet, after the tokens:
+ *   @import '@fmc/ui/styles/segmented.css';
+ *
+ * - The buttons are `btn` of DaisyUI, the reason of a disabled one its `tooltip`: the project does not
+ *   exclude them and lets Tailwind read the code of the package (@source of fmc-ui-segmented.mjs).
+ * - Only what joins them; colours from the theme of the site and the tokens --brand-*.
+ */
+
+@import './tooltip.css';
+
+@layer components {
+  :where(.fmc-segmented) {
+    display: inline-flex;
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  :where(.fmc-segmented-item) {
+    display: inline-flex;
+  }
+
+  /* One border between two buttons, not two */
+  :where(.fmc-segmented-item + .fmc-segmented-item) {
+    margin-inline-start: -1px;
+  }
+
+  :where(.fmc-segmented-item.tooltip) {
+    cursor: not-allowed;
+  }
+
+  :where(.fmc-segmented-item:focus-visible) {
+    outline: 2px solid var(--brand-text);
+    outline-offset: 2px;
+  }
+}
+
+/* Written in `utilities`: they win over the sub-layers of DaisyUI, where `btn` is */
+@layer utilities {
+  :where(.fmc-segmented-item:not(:first-child) > .fmc-segmented-button) {
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+  }
+
+  :where(.fmc-segmented-item:not(:last-of-type) > .fmc-segmented-button) {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  /* The ring of the focus and the border of the pressed one are not covered by the next button */
+  :where(.fmc-segmented-button:focus-visible, .fmc-segmented-button[aria-pressed='true']) {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* The reason of a disabled option: at most 9rem, and open also with the focus on its box, which is
+     what takes the Tab (as the reason of a row action in table.css) */
+  :where(.fmc-segmented-item.fmc-disabled-reason.tooltip[data-tip])::before {
+    max-width: 9rem;
+  }
+
+  :where(
+    .fmc-segmented-item.fmc-disabled-reason.tooltip[data-tip]:not([data-tip='']):focus
+  )::before,
+  :where(
+    .fmc-segmented-item.fmc-disabled-reason.tooltip[data-tip]:not([data-tip='']):focus
+  )::after {
+    opacity: 1;
+    --tt-pos: 0rem;
+  }
+
+  /* X03: 44 px targets on touch screens */
+  @media (pointer: coarse) {
+    :where(.fmc-segmented-button) {
+      --size: 2.75rem;
+    }
+  }
+}

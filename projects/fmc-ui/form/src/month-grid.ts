@@ -1,4 +1,5 @@
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -6,6 +7,7 @@ import {
   linkedSignal,
   output,
 } from '@angular/core';
+import { fmcYearAllowed, fmcYearBounds, type FmcYearLimits } from '@fmc/ui/period-memory';
 import { FmcTip } from '@fmc/ui/tooltip';
 import { monthNames } from './date-parts';
 import { fmcAddMonths, fmcClampDay } from './date-text';
@@ -14,8 +16,8 @@ import { FmcGridPanel } from './grid-panel';
 const COLUMNS = 3;
 
 /**
- * Internal: the twelve months of a year (U35), loaded with `@defer` like the calendar. A month is
- * «YYYY-MM».
+ * Internal: the twelve months of a year (U35), in the date field and in the period picker, loaded
+ * with `@defer` like the calendar. A month is «YYYY-MM».
  *
  * Grid: arrows move by month and row, Home and End to the ends of the row, PageUp and PageDown by
  * year; Enter and Space choose. A month kept by the field outside its range (a value saved long
@@ -90,20 +92,22 @@ const COLUMNS = 3;
         type="button"
         class="fmc-calendar-action fmc-calendar-today"
         [disabled]="todayOff()"
-        [fmcTip]="texts.thisMonthTip"
+        [fmcTip]="todayTip() ?? texts.thisMonthTip"
         (click)="pick(today())"
       >
         {{ texts.thisMonth }}
       </button>
-      <button
-        type="button"
-        class="fmc-calendar-action fmc-calendar-clear"
-        [disabled]="!clearable()"
-        [fmcTip]="texts.clearDateTip"
-        (click)="cleared.emit()"
-      >
-        {{ texts.clearDate }}
-      </button>
+      @if (!hideClear()) {
+        <button
+          type="button"
+          class="fmc-calendar-action fmc-calendar-clear"
+          [disabled]="!clearable()"
+          [fmcTip]="texts.clearDateTip"
+          (click)="cleared.emit()"
+        >
+          {{ texts.clearDate }}
+        </button>
+      }
     </div>
   `,
 })
@@ -113,12 +117,18 @@ export class FmcMonthGrid extends FmcGridPanel {
   readonly titleId = input.required<string>();
   readonly value = input<string | null>(null);
   readonly today = input.required<string>();
-  /** First and last month of the range. */
-  readonly min = input.required<string>();
-  readonly max = input.required<string>();
+  /** First and last month of the range; without, those of `years`. */
+  readonly min = input<string | null>(null);
+  readonly max = input<string | null>(null);
+  /** Years that can be chosen, on top of `min` and `max`. */
+  readonly years = input<FmcYearLimits | null>(null);
   /** The month the form holds, also outside the range. */
   readonly kept = input<string | null>(null);
   readonly clearable = input(false);
+  /** No «Clear» button: for a month that cannot be empty. */
+  readonly hideClear = input(false, { transform: booleanAttribute });
+  /** Suggestion of «This month» where there is no field to fill. */
+  readonly todayTip = input<string | null>(null);
   readonly picked = output<string>();
   readonly cleared = output<void>();
 
@@ -126,14 +136,16 @@ export class FmcMonthGrid extends FmcGridPanel {
   private readonly shortNames = monthNames(this.locale, 'short');
   protected readonly cellAttribute = 'data-month';
 
+  private readonly from = computed(() => this.min() ?? `${fmcYearBounds(this.years()).min}-01`);
+  private readonly to = computed(() => this.max() ?? `${fmcYearBounds(this.years()).max}-12`);
   // How far the arrows go: the range, stretched to the month kept
   private readonly first = computed(() => {
     const kept = this.kept();
-    return kept && kept < this.min() ? kept : this.min();
+    return kept && kept < this.from() ? kept : this.from();
   });
   private readonly last = computed(() => {
     const kept = this.kept();
-    return kept && kept > this.max() ? kept : this.max();
+    return kept && kept > this.to() ? kept : this.to();
   });
 
   protected readonly current = linkedSignal(() => this.clamp(this.value() ?? this.today()));
@@ -183,6 +195,8 @@ export class FmcMonthGrid extends FmcGridPanel {
   }
 
   private isOff(month: string): boolean {
-    return month !== this.kept() && (month < this.min() || month > this.max());
+    if (month === this.kept()) return false;
+    const year = Number(month.slice(0, 4));
+    return month < this.from() || month > this.to() || !fmcYearAllowed(this.years(), year);
   }
 }

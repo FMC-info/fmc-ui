@@ -11,8 +11,10 @@ import { metaFormCoveredBy, metaFormScenarios } from './meta-form';
 import { mfaScenarios } from './mfa';
 import { openingHoursScenarios } from './opening-hours';
 import { paginatorScenarios } from './paginator';
+import { periodCoveredBy, periodScenarios } from './period';
 import { recordScenarios } from './record';
 import { reorderScenarios } from './reorder';
+import { segmentedScenarios } from './segmented';
 import { settingsScenarios } from './settings';
 import { tableScenarios } from './table';
 import { tabsCoveredBy, tabsScenarios } from './tabs';
@@ -32,8 +34,10 @@ export const SCENARIOS: readonly Scenario[] = [
   ...mfaScenarios,
   ...openingHoursScenarios,
   ...paginatorScenarios,
+  ...periodScenarios,
   ...recordScenarios,
   ...reorderScenarios,
+  ...segmentedScenarios,
   ...settingsScenarios,
   ...tableScenarios,
   ...tabsScenarios,
@@ -44,6 +48,7 @@ export const SCENARIOS: readonly Scenario[] = [
 export const COVERED_BY: Readonly<Record<string, string>> = {
   ...formCoveredBy,
   ...metaFormCoveredBy,
+  ...periodCoveredBy,
   ...tabsCoveredBy,
 };
 

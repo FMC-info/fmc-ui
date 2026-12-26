@@ -3,6 +3,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { FmcOption } from '@fmc/ui/form';
 import type { FmcFieldDependency, FmcFormCell, FmcFormOwnPassword } from '@fmc/ui/meta-form';
+import type { FmcPeriodChoice, FmcYearLimits } from '@fmc/ui/period-memory';
 import type {
   FmcColumn,
   FmcDownloadEvent,
@@ -20,9 +21,10 @@ import type {
 /**
  * `search`: free search of the list (U27), like `text` but with no visible label. `date-range` and
  * `datetime-range`: two ends, of days or of days with their time, sent as `key` and `keyTo`.
+ * `period`: the period picker, a month and a year sent as `key` and `yearKey`.
  */
 export type FmcCrudFilterType =
-  'text' | 'search' | 'select' | 'date' | 'date-range' | 'datetime-range';
+  'text' | 'search' | 'select' | 'date' | 'date-range' | 'datetime-range' | 'period';
 
 /** Un filtro della barra: diventa un parametro di query con il valore scritto o scelto. */
 export interface FmcCrudFilter {
@@ -43,6 +45,14 @@ export interface FmcCrudFilter {
   emptyLabel?: string;
   /** `date-range` e `datetime-range`: il parametro dell'estremo finale (`date_to`). */
   keyTo?: string;
+  /** `period`: the parameter of the year (default `year`); `key` is that of the month. */
+  yearKey?: string;
+  /** `period`: the modes of the picker; default `month` and `year`. */
+  modes?: readonly FmcPeriodChoice[];
+  /** `period`: the mode while nothing is remembered, and of «Reset»; default `month`. */
+  startMode?: FmcPeriodChoice;
+  /** `period`: the years that can be chosen. */
+  years?: FmcYearLimits;
   /** Columns out of twelve on the wide grid; with one filter giving it, the bar is a grid. */
   span?: number;
   /** Empty columns left before the filter, on the wide grid only; it also turns the grid on. */

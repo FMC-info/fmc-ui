@@ -123,6 +123,32 @@
             (ngModelChange)="setFilter(f.key, $event, true)"
           />
         }
+        @case ('period') {
+          <!-- Loaded only by a page with this filter -->
+          @defer (on immediate) {
+            <fmc-period-picker
+              #periodPicker
+              class="fmc-crud-filter fmc-crud-filter-period"
+              [style.--fmc-span]="filterSpan(f)"
+              remember
+              [label]="f.label"
+              [modes]="periodModes(f)"
+              [years]="f.years ?? null"
+              [value]="periods()[f.key]"
+              (periodChange)="setPeriod(f, $event)"
+            />
+          } @placeholder {
+            <span
+              class="fmc-crud-filter fmc-crud-filter-period fmc-crud-filter-placeholder"
+              aria-hidden="true"
+              [style.--fmc-span]="filterSpan(f)"
+            ></span>
+          } @error {
+            <p class="fmc-crud-filter fmc-crud-filter-period" role="alert">
+              {{ periodTexts.filterLoadError }}
+            </p>
+          }
+        }
         @case ('search') {
           <!-- U27: only the placeholder shows; the hidden label has the same text and names the field -->
           <fmc-text-field

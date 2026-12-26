@@ -39,6 +39,18 @@ describe('form.css', () => {
     });
   });
 
+  describe('the cells of the grids', () => {
+    it('of days, months and years take the pointer and the hover', () => {
+      for (const cell of ['td[data-date]', 'td[data-month]', 'td[data-year]']) {
+        const pointer = rules.find(
+          (r) => r.selector.includes(cell) && r.body === 'cursor: pointer;',
+        );
+        expect(pointer, cell).toBeDefined();
+        expect(css).toContain(`${cell}:not([aria-disabled='true']):hover > .fmc-calendar-day`);
+      }
+    });
+  });
+
   describe('U34: a field in error', () => {
     const INPUT = ":where(.fmc-input[aria-invalid='true'])";
     const ADDON = ":where(.fmc-input-group .fmc-input[aria-invalid='true'] + .fmc-input-addon)";
