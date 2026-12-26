@@ -155,7 +155,7 @@ describe('@fmc/ui/crud, the period filter', () => {
     expect(await sent()).toEqual({ year: '2026', month: '12' });
   });
 
-  it('goes back to the start with «Reset», which is remembered', async () => {
+  it('goes back to the start with «Reset», and leaves the remembered mode as it is', async () => {
     await open();
     await sent();
     await click(mode('Month'));
@@ -163,8 +163,39 @@ describe('@fmc/ui/crud, the period filter', () => {
     await click(reset());
     expect(await sent()).toEqual({ year: '2026' });
     expect(shown()).toBe('2026');
-    expect(memory().remembered()).toEqual({ mode: 'year', year: 2026, month: 12 });
+    expect(memory().remembered()).toEqual({ mode: 'month', year: 2026, month: 12 });
     expect(reset().disabled).toBe(true);
+  });
+
+  it('keeps the other pages in their mode after the «Reset» of a page that starts in «year»', async () => {
+    const byMonth: FmcCrudConfig<Row> = { ...CONFIG, filters: [{ ...PERIOD, startMode: 'month' }] };
+    memory().set({ mode: 'month', year: 2025, month: 4 });
+    await open();
+    await sent();
+    await click(reset());
+    expect(await sent()).toEqual({ year: '2026' });
+    fixture.destroy();
+    root.remove();
+    await open(null, byMonth);
+    expect(await sent()).toEqual({ year: '2026', month: '12' });
+    expect(mode('Month').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('shows the label of the filter above the picker, or the default name without one', async () => {
+    await open();
+    await sent();
+    const label = () => q<HTMLElement>('.fmc-crud-filter-period > .fmc-field-label');
+    expect(label().textContent!.trim()).toBe('Visit period');
+    // Seen only: the group of the picker already has the name
+    expect(label().getAttribute('aria-hidden')).toBe('true');
+    fixture.componentRef.setInput('config', {
+      ...CONFIG,
+      filters: [{ ...PERIOD, label: '' }],
+    });
+    // The same parameters: the list is not asked again
+    await settle();
+    expect(label().textContent!.trim()).toBe('Period');
+    expect(q<HTMLElement>('fmc-period-picker').getAttribute('aria-label')).toBe('Period');
   });
 
   it('gives the focus back to the first control of a bar with the period alone', async () => {
@@ -310,7 +341,7 @@ describe('@fmc/ui/crud, the period filter', () => {
     const [picker] = await fixture.getDeferBlocks();
     await picker.render(DeferBlockState.Error);
     await settle();
-    expect(q<HTMLElement>('.fmc-crud-filter-period[role="alert"]').textContent!.trim()).toBe(
+    expect(q<HTMLElement>('.fmc-crud-filter-period [role="alert"]').textContent!.trim()).toBe(
       'The period filter could not be loaded. Reload the page.',
     );
     await click(reset());

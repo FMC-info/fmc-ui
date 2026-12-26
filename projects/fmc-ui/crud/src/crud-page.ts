@@ -142,8 +142,9 @@ let nextId = 0;
  * - **From the address** (U42): `initialFilters` opens the list already filtered, with one request;
  *   it takes the place of `defaultFilters`, «Reset» goes back to them, and it is applied again when
  *   its content changes.
- * - **Period** (`type: 'period'`): `fmc-period-picker` with `FmcPeriodMemory`. Opens with the period
- *   of the address, else the remembered one, else `startMode` of today, where «Reset» goes.
+ * - **Period** (`type: 'period'`): `fmc-period-picker` with `FmcPeriodMemory`, under the label of
+ *   the filter. Opens with the period of the address, else the remembered one, else `startMode` of
+ *   today, where «Reset» goes without changing the remembered mode.
  * - **Filter bar**: optional `collapsibleFilters` and per filter `span`/`offset` (see the types).
  * - **Nuovo e modifica**: `fmc-meta-form` dentro `fmc-form-dialog` (U05): con modifiche non salvate
  *   Esc, la X e «Annulla» chiedono prima conferma. Dopo il salvataggio la finestra si chiude, l'esito
@@ -722,12 +723,8 @@ export class FmcCrudPage<T extends object = object> {
     this.periodPickers().forEach((picker) => picker.discardPending());
     const { values: start, periods } = this.startOfFilters();
     this.periods.set(periods);
-    // Only over a choice already there: a start nobody chose is not remembered
-    if (this.periodMemory.remembered()) {
-      for (const filter of this.periodFilters()) {
-        this.periodMemory.set(periods[filter.key], { keepMode: this.keepsMode(filter) });
-      }
-    }
+    // The mode shown goes back to `startMode` here only: the other pages keep the chosen one
+    for (const filter of this.periodFilters()) this.periodMemory.resetTo(periods[filter.key]);
     this.filterValues.set(start);
     this.appliedFilters.set({ ...start });
     this.ranges.set(fmcRangeValues(this.filters(), start));

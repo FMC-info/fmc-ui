@@ -124,30 +124,28 @@
           />
         }
         @case ('period') {
-          <!-- Loaded only by a page with this filter -->
-          @defer (on immediate) {
-            <fmc-period-picker
-              #periodPicker
-              class="fmc-crud-filter fmc-crud-filter-period"
-              [style.--fmc-span]="filterSpan(f)"
-              remember
-              [label]="f.label"
-              [modes]="periodModes(f)"
-              [years]="f.years ?? null"
-              [value]="periods()[f.key]"
-              (periodChange)="setPeriod(f, $event)"
-            />
-          } @placeholder {
-            <span
-              class="fmc-crud-filter fmc-crud-filter-period fmc-crud-filter-placeholder"
-              aria-hidden="true"
-              [style.--fmc-span]="filterSpan(f)"
-            ></span>
-          } @error {
-            <p class="fmc-crud-filter fmc-crud-filter-period" role="alert">
-              {{ periodTexts.filterLoadError }}
-            </p>
-          }
+          <div class="fmc-crud-filter fmc-crud-filter-period" [style.--fmc-span]="filterSpan(f)">
+            <!-- Seen only: the picker gives the same name to its group -->
+            <span class="fmc-field-label fmc-crud-filter-label" aria-hidden="true">{{
+              f.label || periodTexts.group
+            }}</span>
+            <!-- Loaded only by a page with this filter -->
+            @defer (on immediate) {
+              <fmc-period-picker
+                #periodPicker
+                remember
+                [label]="f.label || null"
+                [modes]="periodModes(f)"
+                [years]="f.years ?? null"
+                [value]="periods()[f.key]"
+                (periodChange)="setPeriod(f, $event)"
+              />
+            } @placeholder {
+              <span class="fmc-crud-filter-placeholder" aria-hidden="true"></span>
+            } @error {
+              <p role="alert">{{ periodTexts.filterLoadError }}</p>
+            }
+          </div>
         }
         @case ('search') {
           <!-- U27: only the placeholder shows; the hidden label has the same text and names the field -->

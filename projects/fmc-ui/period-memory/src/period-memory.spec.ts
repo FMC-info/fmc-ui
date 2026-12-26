@@ -65,6 +65,18 @@ describe('FmcPeriodMemory', () => {
     expect(service.remembered()).toEqual({ mode: 'year', year: 2024, month: 5 });
   });
 
+  it('takes the year and month of a «Reset», never its mode, and only over a choice', () => {
+    const service = memory();
+    service.resetTo({ mode: 'year', year: 2026, month: 12 });
+    expect(service.remembered()).toBeNull();
+    expect(stored()).toBeNull();
+    service.set({ mode: 'month', year: 2025, month: 3 });
+    service.resetTo({ mode: 'year', year: 2026, month: 12 });
+    expect(service.remembered()).toEqual({ mode: 'month', year: 2026, month: 12 });
+    service.resetTo({ mode: 'all', year: 2020, month: 1 });
+    expect(service.remembered()).toEqual({ mode: 'month', year: 2026, month: 12 });
+  });
+
   it('keeps the remembered year when a page of months takes a month from its address', () => {
     const service = memory();
     service.set({ mode: 'year', year: 2025, month: 3 });
