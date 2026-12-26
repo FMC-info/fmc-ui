@@ -25,14 +25,17 @@ Correzioni dalle prove di website_bartolomeo (selettore del periodo, tocco, form
 
 **Scritture che non si annullano più lasciando la pagina**
 
-- Il salvataggio di `fmc-meta-form`, l'eliminazione e le azioni di `fmc-crud-page` e di `fmc-users-page` arrivano in fondo. Se il componente non c'è più, non tocca il suo stato e non emette niente: un toast dice il nome del record e l'esito (un errore resta finché non si chiude). Le letture, download compreso, si annullano come prima.
+- Il salvataggio di `fmc-meta-form`, l'eliminazione e le azioni di `fmc-crud-page` e di `fmc-users-page` e il salvataggio di `fmc-app-settings` arrivano in fondo. Se il componente non c'è più, non tocca il suo stato e non emette niente: un toast dice il nome del record e l'esito (un errore resta finché non si chiude), anche accanto a un toast di un interceptor e con `[toast]="false"`. Le letture, download compreso, si annullano come prima.
+- **Niente più «le modifiche andranno perse» mentre si salva**: `dirty` e `dirtyChange` di `fmc-meta-form` dicono falso finché la richiesta è in viaggio (e di nuovo vero se è rifiutata), quindi la finestra si chiude e la guardia di uscita lascia andare. Anche la chiusura della scheda del browser in quel momento non avvisa.
 - `fmc-meta-form`: input `recordName` (senza, il primo testo del form) e `savedAway`, chiamato con la risposta di un salvataggio finito dopo il form (tipo `FmcSavedAway`; un testo che restituisce è la seconda riga del toast, mai un segreto). `FmcCrudConfig.form.savedAway` fa lo stesso nella pagina di gestione; se è stata chiusa solo la finestra, la pagina ricarica l'elenco ed emette `(saved)`.
+- `FmcCrudConfig.removedAway(row)`: un'eliminazione riuscita a pagina lasciata, quando `(removed)` non può scattare. Le azioni di riga con `action` non hanno un output neanche a pagina aperta.
 - `FmcToastService.addForRecord(name, message)`: il toast di qualcosa che riguarda un record, anche per le scritture proprie del sito.
-- Utenti: se la password provvisoria arriva a pagina lasciata non si mostra, e il toast dice di reimpostarla.
+- Utenti: se la password provvisoria arriva a pagina lasciata non si mostra, e il toast dice di reimpostarla; `form.savedAway` del sito riceve la risposta senza la password.
+- Restano com'erano: la doppia chiave (le sue scritture non si annullavano già, ma a pagina lasciata non le dice un toast proprio, e i codici di riserva non letti si rigenerano) e il cambio obbligato della password, legato alla sessione.
 
 **Tabelle** (tutte opzioni nuove: una tabella che non le usa è disegnata come prima)
 
-- Colonna `fit`: larga quanto il contenuto, senza larghezza minima (`minWidth`, se c'è, conta); le celle su una riga, l'intestazione va a capo. Con `maxWidth` (px) va a capo oltre il tetto; con `truncate` si taglia con «…» e, dove è tagliata davvero, ha il fuoco e il testo intero nel fumetto.
+- Colonna `fit`: larga quanto il contenuto, senza larghezza minima (`minWidth`, se c'è, conta); le celle su una riga, l'intestazione va a capo. Con `maxWidth` (px) va a capo oltre il tetto; con `truncate` si taglia con «…» e, dove è tagliata davvero, ha il fuoco e nel fumetto ciò che la cella contiene. Col tocco, senza fumetto, il testo va a capo.
 - Colonna `group: 'nome'`: colonne vicine con lo stesso nome come una sotto-tabella di cifre (implica `fit`, a destra, cifre tabulari, un filo ai due lati).
 - Opzione `stickyActions`: le azioni restano a destra mentre la tabella scorre di lato. Sotto i 640 px i pulsanti vanno a capo in un riquadro di 8,5rem (4 per riga col mouse, 3 col tocco); con `mobile: 'cards'` non si fissa niente. Con molte azioni sul telefono restano meglio le schede: con 7 azioni una riga fissa è alta tre pulsanti.
 - Opzione `compactSelection`: colonna delle caselle più stretta.
@@ -44,7 +47,9 @@ Correzioni dalle prove di website_bartolomeo (selettore del periodo, tocco, form
 3. **Rimedi del sito da togliere**: la regola che toglie `pointer-events` ai fumetti sopra il selettore del periodo; la larghezza (`flex-basis`) data al filtro `period`; un'etichetta scritta a mano sopra quel filtro; la lettura dell'`<input>` interno di `fmc-amount-field` (ora `typedText()`).
 4. **«Reset» delle pagine che usano il selettore da sole**: `discardPending()` sul selettore e `periodMemory.resetTo(start)` al posto di `set(start)`.
 5. **Righe di una pagina sotto `fmc-meta-form`** (facoltativo): dentro `<fmc-meta-form>` in un elemento con `fmcAfterFields`; compaiono con il form, a metadati arrivati.
-6. **Test del sito**: una scrittura non risulta più `cancelled` dopo `destroy()` e va soddisfatta; un invio rifiutato dal `check` dà anche messaggio in testa e toast; dopo «Reset» la modalità ricordata è quella di prima. DOM: le frecce e «Oggi» sono in `span.fmc-period-step`; la classe `fmc-crud-filter-period` sta su un `div` che contiene etichetta e selettore (il `role="alert"` del mancato caricamento è dentro); le azioni di riga sono in `.fmc-row-actions`, senza `gap-0.5`.
+6. **Ciò che il sito fa dopo un salvataggio o un'eliminazione**: a pagina lasciata `(saved)` e `(removed)` non scattano. Un sito che in `(saved)` fa una **seconda richiesta** (allegati, righe a parte) la fa anche in `savedAway` (input di `fmc-meta-form`, o `form.savedAway` della configurazione), o non parte; lo stesso per `(removed)` con `removedAway`. Il callback gira a componente distrutto: niente stato della pagina, solo servizi.
+7. **Logout**: il sito chiama `inject(FmcToastService).clear()`, perché un errore rimasto a schermo nomina un record. Chi non vuole un doppio toast a pagina lasciata passa il `context` che fa tacere il suo interceptor.
+8. **Test del sito**: una scrittura non risulta più `cancelled` dopo `destroy()` e va soddisfatta; un invio rifiutato dal `check` dà anche messaggio in testa e toast; `dirty` è falso mentre si salva; dopo «Reset» la modalità ricordata è quella di prima. DOM: le frecce e «Oggi» sono in `span.fmc-period-step`; la classe `fmc-crud-filter-period` sta su un `div` che contiene etichetta e selettore (il `role="alert"` del mancato caricamento è dentro); le azioni di riga sono in `.fmc-row-actions`, senza `gap-0.5`.
 
 ## 0.8.3 (2026-12-26)
 

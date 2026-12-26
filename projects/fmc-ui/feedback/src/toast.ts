@@ -103,6 +103,7 @@ export class FmcToastService {
     this.items.update((list) => list.filter((m) => m.id !== id));
   }
 
+  /** Takes every message away: the site calls it at logout, a toast can name a record. */
   clear(): void {
     for (const timer of this.timers.values()) clearTimeout(timer);
     this.timers.clear();

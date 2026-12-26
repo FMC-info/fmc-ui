@@ -192,9 +192,10 @@ interface Conflict {
  *   corpo con `confirm: true`. La convenzione di `confirm` la deve seguire il backend del progetto.
  * - **Invio**: un solo invio alla volta, JSON o `FormData` se c'è un file (D13). Con `hideActions`
  *   i pulsanti non ci sono e il contenitore chiama `submit()`.
- * - **Leaving while it saves**: the request is not cancelled. A form destroyed by then changes
- *   nothing and emits nothing: a toast says the outcome with the name of the record (`recordName`),
- *   and `savedAway` is told of a success.
+ * - **Leaving while it saves**: the request is not cancelled, and `dirty` is false meanwhile. A
+ *   form destroyed by then changes nothing and emits nothing: a toast says the outcome with the name
+ *   of the record (`recordName`), also beside one of an interceptor, and `savedAway` is told of a
+ *   success.
  * - **Outcome** (U10): a save is told by `fmc-message` at the head and by a toast; a refusal by the
  *   general message and by a toast. The toast is only visual where the message announces the same,
  *   and is left out when the host or its interceptor has already sent one. `savedMessage` and
@@ -266,7 +267,10 @@ export class FmcMetaForm {
   readonly context = input<HttpContext | null>(null);
   /** The message of a save at the head of the form; off where the page around says it. */
   readonly savedMessage = input(true, { transform: booleanAttribute });
-  /** The toast of a save and of a refusal; off for who sends their own later. */
+  /**
+   * The toast of a save and of a refusal; off for who sends their own later. It does not turn off the
+   * message of a save that ends after the form is gone: the host is gone with it.
+   */
   readonly toast = input(true, { transform: booleanAttribute });
   /** The record in the message of a save that ends after the form is gone; without, its first text. */
   readonly recordName = input<string | null>(null);
