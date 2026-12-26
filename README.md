@@ -567,7 +567,7 @@ protected load(period: FmcPeriodValue): void {
 
 - Il componente non legge lo storage: il valore glielo dà la pagina.
 - Il periodo al centro è un pulsante: in «Mese» apre i dodici mesi con l'anno in alto (la griglia di «Valido da»), in «Anno» solo gli anni, dodici per pagina. Esc e il clic fuori chiudono. Le griglie si caricano alla prima apertura.
-- Il mese si scrive come nel titolo del calendario («Dicembre 2026»).
+- Il mese al centro si scrive come lo dà `Intl`, in italiano minuscolo («dicembre 2026»); il titolo del calendario resta con la maiuscola.
 - Una freccia al limite ha `aria-disabled` (il focus resta) e dice il motivo; un anno fuori da `years` arrivato con `value` resta visibile e scelto, e le frecce portano solo verso l'intervallo. «Oggi» è spento se l'anno corrente non si può scegliere.
 - Un selettore tolto dalla pagina entro 300 ms da una freccia non emette più l'evento: con `remember` la scelta è già in memoria, e la pagina nuova la legge da lì.
 - **Pagina di solo mese** (`[modes]="['month']"`): apre con `memory.month(address, { years })`, che con un anno ricordato dà il mese ricordato di quell'anno e non cambia mai la modalità ricordata, neanche con un indirizzo. Lo stesso fa il selettore.

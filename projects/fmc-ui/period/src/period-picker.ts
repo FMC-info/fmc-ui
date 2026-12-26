@@ -14,7 +14,7 @@ import {
   type OnChanges,
   type SimpleChanges,
 } from '@angular/core';
-import { ɵfmcMonthTitle, ɵFmcPeriodPanel, ɵfmcPickerPopup } from '@fmc/ui/form';
+import { ɵFmcPeriodPanel, ɵfmcPickerPopup } from '@fmc/ui/form';
 import {
   fmcFitPeriod,
   FmcPeriodMemory,
@@ -205,11 +205,15 @@ export class FmcPeriodPicker implements OnChanges {
     const { year, month } = this.shown();
     return `${year}-${String(month).padStart(2, '0')}`;
   });
-  // A month as the title of the calendar writes it
+  // As `Intl` writes it, in lower case where the language does so («dicembre 2026»): not a title
   protected readonly periodText = computed(() => {
-    const { mode, year } = this.shown();
+    const { mode, year, month } = this.shown();
     if (mode === 'year') return String(year);
-    return ɵfmcMonthTitle(this.locale, `${this.monthValue()}-01`);
+    return new Intl.DateTimeFormat(this.locale, {
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }).format(Date.UTC(year, month - 1, 1));
   });
   protected readonly chooseName = computed(() =>
     this.texts.choose.replace('{period}', this.periodText()),
