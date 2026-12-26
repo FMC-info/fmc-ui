@@ -172,7 +172,7 @@ interface Conflict {
  *   `detail`, `non_field_errors` e i campi non disegnati vanno nel messaggio generale (`role="alert"`).
  *   Rete (stato 0) e 5xx dicono sempre «non si è potuto salvare»: il loro corpo non si mostra.
  * - **Checks** of the project (`cells.<field>.check`): asked before sending, shown on the field;
- *   one that gives a message stops the send.
+ *   one that gives a message stops the send, told also at the head, as for a validator.
  * - **Rows** (U33): a nested serializer with `many=True` is a `FormArray` of rows (meta-rows.ts),
  *   drawn on the same grid, sent with the record in one request; the messages of the server go on
  *   the field of the row and move with it. `cells.<list>.rows` and `ng-template fmcFormRows`.
@@ -311,6 +311,8 @@ export class FmcMetaForm {
   private readonly checkErrors = signal<ReadonlyMap<string, string | readonly string[]>>(new Map());
   // After a refused send the checks follow what is written
   private refused = false;
+  // Refused here, before any request: the message at the head goes when everything passes
+  private refusedBeforeSend = false;
   private readonly choicesByField = signal<Record<string, FmcFieldChoice[]>>({});
   private readonly dependencyState = signal<Record<string, DependencyState>>({});
   /** Segreti dopo un salvataggio: `true` se ora c'è un valore salvato. */
@@ -451,6 +453,7 @@ export class FmcMetaForm {
       this.ownPasswordError.set('');
       const own = this.ownPassword();
       if (own) this.corrected(own.name);
+      this.settleRefusal();
     });
     this.destroyRef.onDestroy(() => {
       this.wiring.unsubscribe();
@@ -468,6 +471,7 @@ export class FmcMetaForm {
     this.rowErrors.set(null);
     this.checkErrors.set(new Map());
     this.refused = false;
+    this.refusedBeforeSend = false;
     this.choicesByField.set({});
     this.dependencyState.set({});
     this.secretOverride.set({});
@@ -496,9 +500,19 @@ export class FmcMetaForm {
     this.wiring.add(
       form.valueChanges.subscribe(() => {
         if (this.refused) this.runChecks(scope);
+        this.settleRefusal();
       }),
     );
     if (this.focusFirst()) this.focusFirstField();
+  }
+
+  private settleRefusal(): void {
+    const state = this.state();
+    if (!this.refusedBeforeSend || !state) return;
+    const missing = this.askedPassword() !== null && !this.ownPasswordControl.value;
+    if (this.checkErrors().size || invalidScope(state) || missing) return;
+    this.refusedBeforeSend = false;
+    this.error.set('');
   }
 
   // ── Checks of the project ───────────────────────────────────────────────────────
@@ -1032,11 +1046,8 @@ export class FmcMetaForm {
     );
   }
 
-  /**
-   * Il focus va sul primo campo con errore, nell'ordine della pagina (anche dentro i gruppi).
-   * `unseen`: nothing on screen shows why, as with an error of a field that is not drawn.
-   */
-  private focusFirstError(unseen?: () => void): void {
+  /** Il focus va sul primo campo con errore, nell'ordine della pagina (anche dentro i gruppi). */
+  private focusFirstError(): void {
     afterNextRender(
       () => {
         const host = this.host.nativeElement;
@@ -1053,7 +1064,6 @@ export class FmcMetaForm {
         // Errore su un giorno intero (orari): nessun campo è «invalido», il focus va al primo
         // controllo vicino al primo errore visibile
         const message = shown('.fmc-field-error');
-        if (!message) unseen?.();
         // The message of a row or of a list of rows: its first field, not the button above it
         const rows = message?.closest('[data-fmc-row], fieldset');
         if (rows?.matches('[data-fmc-row], .fmc-meta-rows')) {
@@ -1102,17 +1112,20 @@ export class FmcMetaForm {
     const checked = this.runChecks(state);
     if (!checked || invalidScope(state) || missing) {
       this.refused = true;
+      this.refusedBeforeSend = true;
       touchScope(state);
       this.conflict.set(null);
-      this.focusFirstError(() => {
-        this.error.set(this.texts.checkFields);
-        this.onlyFields.set(false);
-      });
+      // U10: an error on a field comes with the message at the head, as a refusal of the server
+      this.error.set(this.texts.checkFields);
+      this.onlyFields.set(false);
+      this.toastError();
+      this.focusFirstError();
       return;
     }
     // Not on a confirmation: the focus is then on a button of the window, about to close
     if (!confirm) this.held = this.focused();
     this.savingState.set(true);
+    this.refusedBeforeSend = false;
     this.error.set('');
     this.onlyFields.set(false);
     this.serverErrors.set({});

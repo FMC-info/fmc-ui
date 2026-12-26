@@ -1107,6 +1107,58 @@ describe('FmcMetaForm', () => {
       expect(errorOf('valid_from')).toBe(PAST);
     });
 
+    const toasts = () =>
+      TestBed.inject(FmcToastService)
+        .messages()
+        .map((m) => [m.severity, m.summary]);
+
+    it('says it at the head too, as for a refusal of the server, until everything passes', async () => {
+      await open();
+      await type('name', 'Rossi');
+      await type('kind', 'single');
+      await setDate('2025-05-01');
+      await submit();
+      expect(alertText()).toBe('Check the highlighted fields.');
+      expect(toasts()).toEqual([['error', 'Check the highlighted fields.']]);
+      // Another field changes: the one refused is still there
+      await type('name', 'Bianchi');
+      expect(alertText()).toBe('Check the highlighted fields.');
+      await type('kind', 'monthly');
+      expect(alertText()).toBeUndefined();
+    });
+
+    it('says at the head also a field that a validator refuses before the send', async () => {
+      await open();
+      await submit();
+      expect(errorOf('name')).toContain('required');
+      expect(alertText()).toBe('Check the highlighted fields.');
+      await type('name', 'Rossi');
+      expect(alertText()).toBeUndefined();
+    });
+
+    it('says at the head a 400 with only the errors of a row', async () => {
+      await open();
+      await type('name', 'Rossi');
+      el.querySelector<HTMLButtonElement>('.fmc-meta-row-add')!.click();
+      await settle();
+      await type('email', 'a@b.it');
+      await submit();
+      posts()[0].flush({ contacts: [{ email: ['Taken.'] }] }, { status: 400, statusText: 'x' });
+      await settle();
+      expect(errorOf('email')).toBe('Taken.');
+      expect(alertText()).toBe('Check the highlighted fields.');
+    });
+
+    it('says at the head a 400 with only the error of a field', async () => {
+      await open();
+      await type('name', 'Rossi');
+      await submit();
+      posts()[0].flush({ name: ['Taken.'] }, { status: 400, statusText: 'x' });
+      await settle();
+      expect(errorOf('name')).toBe('Taken.');
+      expect(alertText()).toBe('Check the highlighted fields.');
+    });
+
     it('is not asked of a field that is off', async () => {
       await open((h) =>
         h.cells.set({ ...cells, valid_from: { ...cells['valid_from'], enableWhen: 'kind' } }),
