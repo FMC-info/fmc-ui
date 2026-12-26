@@ -293,10 +293,13 @@ export class FmcDataTable<T extends object = object> {
   protected readonly stickyActions = computed(
     () => !!this.options().stickyActions && this.hasActions(),
   );
+  // As drawn: on touch the buttons stand further apart, on a phone they wrap
+  private readonly actionsWidth = signal(0);
   /** The room the fixed column takes at the right of the scrolling region. */
-  protected readonly fixedWidth = computed(() =>
-    this.stickyActions() ? this.actionItems().length * FMC_ACTION_WIDTH + 16 : null,
-  );
+  protected readonly fixedWidth = computed(() => {
+    if (!this.stickyActions()) return null;
+    return this.actionsWidth() || this.actionItems().length * FMC_ACTION_WIDTH + 16;
+  });
   /** Classes of the columns as wide as their content and of the groups of figures. */
   private readonly columnClasses = computed(() => {
     const columns = this.columns();
@@ -353,6 +356,8 @@ export class FmcDataTable<T extends object = object> {
         this.rows();
         this.columns();
         this.scrollWidth();
+        this.actionItems();
+        this.measureActions();
         const boxes = this.scroller()?.nativeElement.querySelectorAll('.fmc-cell-clip') ?? [];
         const cut = [...boxes]
           .filter(isCut)
@@ -371,6 +376,7 @@ export class FmcDataTable<T extends object = object> {
       const measure = () => {
         this.scrollWidth.set(host.scrollWidth);
         this.overflowing.set(host.scrollWidth > host.clientWidth + 1);
+        this.measureActions();
       };
       // Una misura c'è sempre; senza ResizeObserver non si aggiorna più
       measure();
@@ -395,6 +401,13 @@ export class FmcDataTable<T extends object = object> {
     if (!this.selected().size) return;
     this.selected.set(new Set());
     this.emitSelection();
+  }
+
+  private measureActions(): void {
+    const header = this.scroller()?.nativeElement.querySelector<HTMLElement>(
+      'thead .fmc-table-actions',
+    );
+    this.actionsWidth.set(header?.offsetWidth ?? 0);
   }
 
   // --- Barra di scorrimento gemella ------------------------------------------------------------

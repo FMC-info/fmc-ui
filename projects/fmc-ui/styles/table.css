@@ -79,14 +79,30 @@
     height: 1px;
   }
 
-  /* `stickyActions`: le azioni restano a destra mentre la tabella scorre. Lo sfondo pieno sta prima
-     delle regole delle righe, che lo ridanno; sopra le altre celle, e la riga in uso sopra le altre
-     (il suo suggerimento esce dalla cella) */
+  /* `stickyActions`: le azioni restano a destra mentre la tabella scorre, sopra le altre celle, e la
+     riga in uso sopra le altre (il suo suggerimento esce dalla cella). La cella prende il colore del
+     suo `tr` (`rowClass`); le regole degli stati delle righe, più sotto, danno il loro */
   :where(.fmc-table-sticky-actions > * > tr > .fmc-table-actions) {
     position: sticky;
     right: 0;
     z-index: 1;
+    background: inherit;
+  }
+
+  /* Opaca anche con un colore di riga trasparente: sotto il fondo della tabella, sopra di nuovo il
+     colore della cella */
+  :where(.fmc-table-sticky-actions > * > tr > .fmc-table-actions)::before,
+  :where(.fmc-table-sticky-actions > * > tr > .fmc-table-actions)::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -2;
     background: var(--brand-bg);
+  }
+
+  :where(.fmc-table-sticky-actions > * > tr > .fmc-table-actions)::after {
+    z-index: -1;
+    background: inherit;
   }
 
   :where(.fmc-table-sticky-actions > * > tr > .fmc-table-actions:is(:hover, :focus-within)) {
@@ -613,6 +629,12 @@
     :where(.fmc-table-cards > tbody > tr > .fmc-table-actions) {
       position: static;
       box-shadow: none;
+    }
+
+    /* Senza `position: sticky` gli strati della cella coprirebbero la tabella */
+    :where(.fmc-table-cards > tbody > tr > .fmc-table-actions)::before,
+    :where(.fmc-table-cards > tbody > tr > .fmc-table-actions)::after {
+      content: none;
     }
   }
 }

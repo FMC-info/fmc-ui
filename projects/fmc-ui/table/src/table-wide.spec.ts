@@ -87,6 +87,7 @@ describe('fmc-data-table, wide tables', () => {
   afterEach(() => {
     Reflect.deleteProperty(HTMLElement.prototype, 'scrollWidth');
     Reflect.deleteProperty(HTMLElement.prototype, 'clientWidth');
+    Reflect.deleteProperty(HTMLElement.prototype, 'offsetWidth');
     vi.useRealTimers();
     el.remove();
   });
@@ -217,6 +218,15 @@ describe('fmc-data-table, wide tables', () => {
     expect(el.innerHTML).not.toMatch(NEW_CLASSES);
   });
 
+  it('leaves under the scrolled region the room the fixed column really takes', async () => {
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
+      configurable: true,
+      get: () => 332,
+    });
+    await create((h) => h.options.set({ canEdit: true, canDelete: true, stickyActions: true }));
+    expect(q('.fmc-table-scroll').style.getPropertyValue('scroll-padding-right')).toBe('332px');
+  });
+
   it('narrows the column of the boxes with `compactSelection`', async () => {
     await create((h) => h.options.set({ selectable: true, compactSelection: true }));
     expect(q('table').classList).toContain('fmc-table-compact-select');
@@ -238,9 +248,28 @@ describe('fmc-data-table, wide tables', () => {
       )![1];
       expect(fixed).toContain('position: sticky');
       expect(fixed).toContain('right: 0');
-      expect(fixed).toContain('background: var(--brand-bg)');
+      // The colour of the `tr`, then that of the state of the row, which comes after
+      expect(fixed).toContain('background: inherit');
       expect(css.indexOf('.fmc-table-sticky-actions')).toBeLessThan(
         css.indexOf('tr.fmc-row-striped'),
+      );
+    });
+
+    it('keeps the fixed cell opaque under a row colour that lets through', () => {
+      // The bodies of the rules of the fixed cell that name the pseudo-element, in their order
+      const layer = (pseudo: string) =>
+        [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+          .filter(([, selector]) => selector.includes('.fmc-table-sticky-actions'))
+          .filter(([, selector]) => selector.includes(`::${pseudo}`))
+          .map(([, , body]) => body)
+          .join(' ');
+      // The opaque page colour under, the colour of the cell again over it
+      expect(layer('before')).toContain('z-index: -2');
+      expect(layer('before')).toContain('background: var(--brand-bg)');
+      expect(layer('after')).toContain('z-index: -1');
+      expect(layer('after')).toContain('background: inherit');
+      expect(css).toMatch(
+        /\.fmc-table-cards > tbody > tr > \.fmc-table-actions\)::after \{\s*content: none;/,
       );
     });
 
