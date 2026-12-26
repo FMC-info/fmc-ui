@@ -7,7 +7,7 @@ Libreria Angular `@fmc/ui` con le parti comuni dei progetti FMC-info (regole K03
 Dalla release, a versione fissata (K04), in `package.json`:
 
 ```
-"@fmc/ui": "https://github.com/FMC-info/fmc-ui/releases/download/v0.8.2/fmc-ui-0.8.2.tgz"
+"@fmc/ui": "https://github.com/FMC-info/fmc-ui/releases/download/v0.8.3/fmc-ui-0.8.3.tgz"
 ```
 
 L'hash lo scrive npm in `package-lock.json`. Una release pubblicata non si sostituisce mai: una correzione è una versione nuova.

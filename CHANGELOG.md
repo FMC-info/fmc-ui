@@ -2,7 +2,7 @@
 
 ## 0.8.3 (2026-12-26)
 
-Il selettore del periodo «Mese | Anno ‹ dicembre 2026 › Oggi» di website_bartolomeo, con i suoi pezzi. Nessun input rinominato e nessun valore cambiato: un sito sulla 0.8.2 compila senza modifiche.
+Il selettore del periodo «Mese | Anno ‹ dicembre 2026 › Oggi» di website_bartolomeo, con i suoi pezzi. Nessun input rinominato e nessun valore cambiato: un sito sulla 0.8.2 compila senza modifiche. Si usa con le stesse versioni di fmc-django della 0.8.2.
 
 **Pezzi nuovi**
 
