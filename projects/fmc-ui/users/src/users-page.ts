@@ -267,11 +267,14 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
         ...config.form,
         // A user created after the page was left has a password that nobody will see
         savedAway: (response) => {
-          const temporary = (response as { temporary_password?: unknown } | null)
-            ?.temporary_password;
-          return typeof temporary === 'string' && temporary
-            ? t.passwordLost
-            : config.form?.savedAway?.(response);
+          const { temporary_password: temporary, ...row } = (response ?? {}) as Record<
+            string,
+            unknown
+          >;
+          // The project is told as with `(saved)`: never with the password
+          const own = config.form?.savedAway?.(row);
+          if (typeof temporary !== 'string' || !temporary) return own;
+          return own ? `${t.passwordLost} ${own}` : t.passwordLost;
         },
         lockedFieldsFor: (record) => [
           ...fmcLockedUserFields(this.currentUser(), record, login.field),

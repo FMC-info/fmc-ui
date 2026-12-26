@@ -2248,6 +2248,44 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
     });
   });
 
+  describe('a creation that outlives its window or its page', () => {
+    const send = async () => {
+      await openForm(null);
+      await typeInto(control('username'), 'nuovo');
+      await submitForm();
+      return http.expectOne({ method: 'POST', url: 'api/users/' });
+    };
+
+    it('shows the temporary password when only the window was closed, the page alive', async () => {
+      await open();
+      const request = await send();
+      // Nothing to lose: no question, and the creation goes on
+      escape(control('username'));
+      await settle();
+      expect(formDialogOpen()).toBe(false);
+      expect(request.cancelled).toBe(false);
+      request.flush({ ...CREATED, temporary_password: TEMP });
+      await settle();
+      expect(passwordDialog()).not.toBeNull();
+      expect(text(passwordValue())).toBe(TEMP);
+      await drainLists();
+    });
+
+    it('tells the project after the page is left, without the password', async () => {
+      const heard: unknown[] = [];
+      await open({
+        config: { form: { savedAway: (response) => (heard.push(response), 'More.') } },
+      });
+      const request = await send();
+      await destroyPage();
+      request.flush({ ...CREATED, temporary_password: TEMP });
+      await wait(0);
+      expect(heard).toEqual([CREATED]);
+      expect(JSON.stringify(heard)).not.toContain(TEMP);
+      expect(TestBed.inject(FmcToastService).messages()[0].detail).toBe('«passwordLost» More.');
+    });
+  });
+
   describe('the page does not know the password after a window is replaced', () => {
     it('shows the second password only, after the first window is closed with the page still alive', async () => {
       await open();
