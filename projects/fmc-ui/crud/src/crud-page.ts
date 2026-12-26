@@ -43,6 +43,8 @@ import {
 import { FmcCrudApi, fmcPathSegment, type FmcId } from '@fmc/ui/http';
 import { FmcConflicts, FmcFormRows, FmcFormSection, FmcMetaForm } from '@fmc/ui/meta-form';
 import { FmcPaginator, type FmcPageChange } from '@fmc/ui/paginator';
+import { FmcPeriodPicker } from '@fmc/ui/period';
+import { fmcPeriodFromParams, FmcPeriodMemory, type FmcPeriodValue } from '@fmc/ui/period-memory';
 import { FmcRecordStamp, fmcStampKeys } from '@fmc/ui/record';
 import {
   FMC_TABLE_FORMATS,
@@ -54,7 +56,7 @@ import {
   type FmcDownloadEvent,
   type FmcRowActionEvent,
 } from '@fmc/ui/table';
-import { FMC_CRUD_TEXTS, FMC_TABLE_TEXTS } from '@fmc/ui/texts';
+import { FMC_CRUD_TEXTS, FMC_TABLE_TEXTS, FMC_TODAY } from '@fmc/ui/texts';
 import { FmcTip } from '@fmc/ui/tooltip';
 import {
   catchError,
@@ -90,6 +92,13 @@ import {
   type FmcCrudParamValue,
 } from './crud-logic';
 import { fmcCleanFilters, fmcOpeningFilters } from './crud-initial';
+import {
+  fmcOpeningPeriod,
+  fmcPeriodFilterValues,
+  fmcPeriodModes,
+  fmcStartPeriod,
+  fmcYearKey,
+} from './crud-period';
 import type { FmcCrudConfig, FmcCrudFilter, FmcCrudRowAction } from './crud-types';
 
 /** Righe per richiesta quando si caricano le scelte di un filtro: si scorrono tutte le pagine. */
@@ -98,6 +107,8 @@ const FORM_WIDTH = 'min(960px, 96vw)';
 const TOAST_LIFE = 4000;
 /** Columns of a filter with no `span` when the bar is a grid: four in a row. */
 const FILTER_SPAN = 3;
+/** The period picker is as wide as two filters. */
+const PERIOD_SPAN = 6;
 
 type Pending<T extends object> =
   { kind: 'delete'; row: T } | { kind: 'action'; row: T; action: FmcCrudRowAction<T> };
@@ -126,6 +137,8 @@ let nextId = 0;
  * - **From the address** (U42): `initialFilters` opens the list already filtered, with one request;
  *   it takes the place of `defaultFilters`, «Reset» goes back to them, and it is applied again when
  *   its content changes.
+ * - **Period** (`type: 'period'`): `fmc-period-picker` with `FmcPeriodMemory`. Opens with the period
+ *   of the address, else the remembered one, else `startMode` of today, where «Reset» goes.
  * - **Filter bar**: optional `collapsibleFilters` and per filter `span`/`offset` (see the types).
  * - **Nuovo e modifica**: `fmc-meta-form` dentro `fmc-form-dialog` (U05): con modifiche non salvate
  *   Esc, la X e «Annulla» chiedono prima conferma. Dopo il salvataggio la finestra si chiude, l'esito
@@ -168,6 +181,7 @@ let nextId = 0;
     FmcMessage,
     FmcMetaForm,
     FmcPaginator,
+    FmcPeriodPicker,
     FmcRecordStamp,
     FmcRowDetail,
     FmcSelectField,
@@ -216,6 +230,7 @@ export class FmcCrudPage<T extends object = object> {
   // The date filters, for what they hold written and not yet a value
   private readonly dateFields = viewChildren(FmcDateField);
   private readonly rangeFields = viewChildren(FmcDateRangeField);
+  private readonly periodPickers = viewChildren(FmcPeriodPicker);
 
   private readonly api = inject(FmcCrudApi);
   private readonly toasts = inject(FmcToastService);
@@ -226,6 +241,8 @@ export class FmcCrudPage<T extends object = object> {
   private readonly tableFormats = inject(FMC_TABLE_FORMATS);
   private readonly tableTexts = inject(FMC_TABLE_TEXTS);
   protected readonly texts = inject(FMC_CRUD_TEXTS);
+  private readonly periodMemory = inject(FmcPeriodMemory);
+  private readonly today = inject(FMC_TODAY);
   private readonly uid = `fmc-crud-${nextId++}`;
   protected readonly resetReasonId = `${this.uid}-reset-reason`;
   protected readonly formWidth = FORM_WIDTH;
@@ -238,21 +255,39 @@ export class FmcCrudPage<T extends object = object> {
   // Compared by content: the same values in a new object do not undo what the user changed
   private readonly initial = computed(() => this.cleaned().values, { equal: fmcSameParams });
   private readonly rejected = computed(() => this.cleaned().rejected.join(', '));
+  // An embedded list has no filters of its own, so no period either
+  private readonly periodFilters = computed(() => {
+    const { filters, embedded } = this.config();
+    return embedded ? [] : (filters ?? []).filter((filter) => filter.type === 'period');
+  });
   private readonly opening = computed(() => {
     const { filters, defaultFilters } = this.config();
-    return fmcOpeningFilters(filters ?? [], defaultFilters, this.initial());
+    const initial = this.initial();
+    const values = fmcOpeningFilters(filters ?? [], defaultFilters, initial);
+    const periods: Record<string, FmcPeriodValue> = {};
+    // Untracked: what is chosen later does not open the list again
+    const remembered = untracked(() => this.periodMemory.remembered());
+    for (const filter of this.periodFilters()) {
+      periods[filter.key] = fmcOpeningPeriod(filter, initial, remembered, this.today());
+      Object.assign(values, fmcPeriodFilterValues(filter, periods[filter.key]));
+    }
+    return { values, periods };
   });
 
   /** Ciò che si vede nei campi dei filtri; quello che si chiede al server è `appliedFilters`. */
   protected readonly filterValues = linkedSignal<Record<string, string>>(() => ({
-    ...this.opening(),
+    ...this.opening().values,
   }));
   private readonly appliedFilters = linkedSignal<Record<string, string>>(() => ({
-    ...this.opening(),
+    ...this.opening().values,
+  }));
+  /** What each period picker holds, also the month behind a year or «All». */
+  protected readonly periods = linkedSignal<Record<string, FmcPeriodValue>>(() => ({
+    ...this.opening().periods,
   }));
   // What the range fields hold: the object each one gave, so that ngModel does not write it back
   protected readonly ranges = linkedSignal<Record<string, FmcDateRange | null>>(() =>
-    fmcRangeValues(this.config().filters ?? [], this.opening()),
+    fmcRangeValues(this.config().filters ?? [], this.opening().values),
   );
   protected readonly ordering = linkedSignal(() => this.config().defaultOrdering ?? '');
   protected readonly pageSize = linkedSignal(() => this.config().pageSize ?? FMC_CRUD_PAGE_SIZE);
@@ -333,10 +368,11 @@ export class FmcCrudPage<T extends object = object> {
   // A date left half written counts: Reset is the way to empty it
   protected readonly filtersChanged = computed(
     () =>
-      fmcFiltersChanged(this.filterValues(), this.config().defaultFilters) ||
+      fmcFiltersChanged(this.filterValues(), this.start().values) ||
       this.dateFields().some((field) => field.halfWritten()) ||
       this.rangeFields().some((field) => field.halfWritten()),
   );
+  private readonly start = computed(() => this.startOfFilters());
 
   // --- Scelte dei filtri da un endpoint ------------------------------------------------------
 
@@ -486,6 +522,20 @@ export class FmcCrudPage<T extends object = object> {
       this.initial();
       untracked(() => this.discardHalfWrittenDates());
     });
+    // A period that comes with the address becomes the remembered one
+    effect(() => {
+      const initial = this.initial();
+      const filters = this.periodFilters();
+      untracked(() => {
+        for (const filter of filters) {
+          const address = fmcPeriodFromParams({
+            year: initial[fmcYearKey(filter)],
+            month: initial[filter.key],
+          });
+          if (address) this.periodMemory.use(address);
+        }
+      });
+    });
     effect(() => {
       const names = this.rejected();
       if (names && isDevMode()) {
@@ -588,6 +638,33 @@ export class FmcCrudPage<T extends object = object> {
     this.applyFilters();
   }
 
+  protected readonly periodModes = fmcPeriodModes;
+
+  /** The picker writes the memory itself (`remember`). */
+  protected setPeriod(filter: FmcCrudFilter, period: FmcPeriodValue): void {
+    this.periods.update((all) => ({ ...all, [filter.key]: period }));
+    this.filterValues.update((values) => ({
+      ...values,
+      ...fmcPeriodFilterValues(filter, period),
+    }));
+    clearTimeout(this.filterTimer);
+    this.applyFilters();
+  }
+
+  /** The values «Reset» goes back to: `defaultFilters` and `startMode` of each period. */
+  private startOfFilters(): {
+    values: Record<string, string>;
+    periods: Record<string, FmcPeriodValue>;
+  } {
+    const values: Record<string, string> = { ...this.config().defaultFilters };
+    const periods: Record<string, FmcPeriodValue> = {};
+    for (const filter of this.periodFilters()) {
+      periods[filter.key] = fmcStartPeriod(filter, this.today());
+      Object.assign(values, fmcPeriodFilterValues(filter, periods[filter.key]));
+    }
+    return { values, periods };
+  }
+
   private applyFilters(): void {
     const wrong = this.filters().filter((filter) =>
       fmcIsRangeFilter(filter) ? this.wrongRange(filter) : this.halfDate(filter),
@@ -622,13 +699,22 @@ export class FmcCrudPage<T extends object = object> {
   protected resetFilters(): void {
     clearTimeout(this.filterTimer);
     this.discardHalfWrittenDates();
-    const start = { ...this.config().defaultFilters };
+    this.periodPickers().forEach((picker) => picker.discardPending());
+    const { values: start, periods } = this.startOfFilters();
+    this.periods.set(periods);
+    for (const filter of this.periodFilters()) {
+      const modes = fmcPeriodModes(filter);
+      const keepMode = !(modes.includes('month') && modes.includes('year'));
+      this.periodMemory.set(periods[filter.key], { keepMode });
+    }
     this.filterValues.set(start);
     this.appliedFilters.set({ ...start });
     this.ranges.set(fmcRangeValues(this.filters(), start));
     // Il pulsante si spegne: il focus torna al primo filtro invece di perdersi
     const closed = this.collapsible() && !this.filtersOpen();
-    const target = closed ? '.fmc-crud-filters-toggle' : '.fmc-crud-filters .fmc-input';
+    const target = closed
+      ? '.fmc-crud-filters-toggle'
+      : '.fmc-crud-filters .fmc-input, .fmc-crud-filters fmc-period-picker button';
     afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(target)?.focus(), {
       injector: this.injector,
     });
@@ -640,7 +726,8 @@ export class FmcCrudPage<T extends object = object> {
 
   /** The columns of a filter on the grid; no style without a grid. */
   protected filterSpan(filter: FmcCrudFilter): number | null {
-    return this.grid() ? (filter.span ?? FILTER_SPAN) : null;
+    const span = filter.type === 'period' ? PERIOD_SPAN : FILTER_SPAN;
+    return this.grid() ? (filter.span ?? span) : null;
   }
 
   private loadFilterOptions(filters: readonly FmcCrudFilter[]): void {

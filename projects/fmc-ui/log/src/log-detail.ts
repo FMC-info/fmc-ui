@@ -1,6 +1,15 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  LOCALE_ID,
+} from '@angular/core';
+import { fmcDatePattern } from '@fmc/ui/form';
 import { FMC_LOG_TEXTS } from '@fmc/ui/texts';
+import { logDateText } from './log-values';
 
 /** Una modifica di campo; `label` manca nelle righe vecchie copiate. */
 export interface FmcLogChange {
@@ -99,6 +108,7 @@ let nextId = 0;
  * modifiche (prima e dopo) e copia dei dati. Solo presentazione: la pagina della
  * lista è `fmc-logs-page`. I valori arrivano già oscurati dal backend (`[REDACTED]`): qui non si
  * oscura niente; si tolgono solo i campi automatici (L31), che le righe vecchie hanno ancora.
+ * Dates and dates with time in ISO are written in the format of the page.
  */
 @Component({
   selector: 'fmc-log-detail',
@@ -231,6 +241,7 @@ export class FmcLogDetail {
   // G03: default texts from the token; declared before the inputs that read it
   protected readonly texts = inject(FMC_LOG_TEXTS);
   protected readonly uid = `fmc-log-${nextId++}`;
+  private readonly datePattern = fmcDatePattern(inject(LOCALE_ID));
 
   readonly detail = input.required<FmcLogDetailData>();
   /** Gravità della riga (I, W, E, S, F; C nelle righe vecchie): colore dell'azione. */
@@ -301,6 +312,7 @@ export class FmcLogDetail {
   private valueOf(value: unknown): Value {
     if (value === null || value === undefined || value === '') return { text: '—' };
     if (typeof value === 'boolean') return { text: value ? this.texts.yes : this.texts.no };
+    if (typeof value === 'string') return { text: logDateText(value, this.datePattern) };
     if (typeof value !== 'object') return { text: String(value) };
     if (Array.isArray(value)) {
       const items = value.map((item) => this.valueOf(item));

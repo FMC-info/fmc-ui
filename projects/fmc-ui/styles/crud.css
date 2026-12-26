@@ -6,6 +6,8 @@
  *
  * - Qui solo ciò che la pagina aggiunge: intestazione, barra dei filtri, riquadro d'errore,
  *   paginatore e dettaglio in sola lettura. Tabella, form e finestre hanno i loro fogli.
+ * - A `period` filter also needs form.css, segmented.css and period.css (and the @source of
+ *   fmc-ui-period.mjs and fmc-ui-segmented.mjs).
  * - Classi `fmc-` nuove in @layer components, a specificità zero con :where(). I pulsanti sono `btn`
  *   di DaisyUI, l'errore un `alert`, il motivo del «Reset» un `tooltip`: il progetto non li mette
  *   nell'exclude di DaisyUI e fa leggere a Tailwind il codice del pacchetto (@source di
@@ -92,6 +94,12 @@
     display: inline-flex;
   }
 
+  /* The period picker has its own two parts, which wrap inside it */
+  :where(.fmc-crud-filter-period) {
+    flex: 1 1 22rem;
+    max-width: 40rem;
+  }
+
   /* Sul telefono ogni filtro prende la riga: nessun campo più largo dello schermo */
   @media (max-width: 40rem) {
     :where(.fmc-crud-filter) {
@@ -142,7 +150,7 @@
       grid-column: span 6;
     }
 
-    :where(.fmc-crud-filters-grid > .fmc-crud-filter-range) {
+    :where(.fmc-crud-filters-grid > :is(.fmc-crud-filter-range, .fmc-crud-filter-period)) {
       grid-column: 1 / -1;
     }
   }

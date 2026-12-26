@@ -41,6 +41,19 @@ describe('@fmc/ui/catalog', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
+  it(
+    'shows the joined buttons and the period picker in its states, with no panel open',
+    async () => {
+      const page = await render();
+      const host = page.querySelector('[aria-labelledby="fmc-catalog-period"]')!;
+      expect(host.querySelectorAll('fmc-period-picker')).toHaveLength(4);
+      expect(host.querySelector('.fmc-segmented-item.fmc-disabled-reason')).not.toBeNull();
+      expect(host.querySelectorAll('.fmc-period-move')).toHaveLength(3);
+      expect(host.querySelector('[role="dialog"]')).toBeNull();
+    },
+    HEAVY_MS,
+  );
+
   // Il prerender aspetta che la pagina sia stabile: un valore nuovo a ogni controllo (un array
   // creato di nuovo) fa ripartire ngModel all'infinito e la build del progetto non finisce mai.
   // Nel TestBed il ciclo non si vede, quindi si controlla che ogni valore resti lo stesso oggetto.

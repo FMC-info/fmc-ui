@@ -123,6 +123,18 @@
             (ngModelChange)="setFilter(f.key, $event, true)"
           />
         }
+        @case ('period') {
+          <fmc-period-picker
+            class="fmc-crud-filter fmc-crud-filter-period"
+            [style.--fmc-span]="filterSpan(f)"
+            remember
+            [label]="f.label"
+            [modes]="periodModes(f)"
+            [years]="f.years ?? null"
+            [value]="periods()[f.key]"
+            (periodChange)="setPeriod(f, $event)"
+          />
+        }
         @case ('search') {
           <!-- U27: only the placeholder shows; the hidden label has the same text and names the field -->
           <fmc-text-field

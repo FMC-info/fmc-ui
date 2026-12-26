@@ -31,7 +31,10 @@ import { formatDuration, formatHours, parseDuration } from '@fmc/ui/format';
 import { FmcCrudApi } from '@fmc/ui/http';
 import { FmcFormSection, FmcMetaForm } from '@fmc/ui/meta-form';
 import { FmcPaginator } from '@fmc/ui/paginator';
+import { FmcPeriodPicker } from '@fmc/ui/period';
+import type { FmcPeriodChoice, FmcPeriodValue } from '@fmc/ui/period-memory';
 import { FmcRecordStamp } from '@fmc/ui/record';
+import { FmcSegmented, type FmcSegmentedOption } from '@fmc/ui/segmented';
 import { FmcTab, FmcTabGroup, FmcTabLink, FmcTabs, FmcTabsPanel } from '@fmc/ui/tabs';
 import { FmcCell, FmcDataTable, FmcLeadingCell, FmcRowDetail, type FmcColumn } from '@fmc/ui/table';
 import { FmcFloatingPanel, FmcTip } from '@fmc/ui/tooltip';
@@ -186,7 +189,9 @@ function hoursWeek(days: Record<string, unknown>): FmcWeeklyHours {
     FmcMessage,
     FmcToast,
     FmcPaginator,
+    FmcPeriodPicker,
     FmcRecordStamp,
+    FmcSegmented,
     FmcTab,
     FmcTabGroup,
     FmcTabLink,
@@ -239,6 +244,20 @@ function hoursWeek(days: Record<string, unknown>): FmcWeeklyHours {
   styleUrl: './catalog.css',
 })
 export class FmcCatalog {
+  protected readonly views: FmcSegmentedOption<string>[] = [
+    { value: 'list', label: 'List', tip: 'Shows one row each.', icon: 'list-ul' },
+    { value: 'calendar', label: 'Calendar', tip: 'Shows them on their days.', icon: 'calendar3' },
+    { value: 'map', label: 'Map', tip: 'Shows them on a map.', disabledReason: 'No address yet.' },
+  ];
+  // Constants: a new object at each render would be a new value for the picker
+  protected readonly periodModes: readonly FmcPeriodChoice[] = ['month', 'year', 'all'];
+  protected readonly periodMonthsOnly: readonly FmcPeriodChoice[] = ['month'];
+  protected readonly periodMonth: FmcPeriodValue = { mode: 'month', year: 2026, month: 12 };
+  protected readonly periodYear: FmcPeriodValue = { mode: 'year', year: 2026, month: 12 };
+  protected readonly periodAll: FmcPeriodValue = { mode: 'all', year: 2026, month: 12 };
+  protected readonly periodLimits = { min: 2024, max: 2026 };
+  protected readonly periodLimit: FmcPeriodValue = { mode: 'month', year: 2026, month: 12 };
+
   constructor() {
     // Un toast per gravità, senza scadenza: nel file statico restano visibili
     const toasts = inject(FmcToastService);

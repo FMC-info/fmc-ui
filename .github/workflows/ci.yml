@@ -28,13 +28,27 @@ jobs:
       - run: npm run check:version
       - run: npm test
       - run: npm run build
-      # @fmc/ui/texts and @fmc/ui/unsaved-changes have no component: a project imports them in its initial bundle
+      # @fmc/ui/texts, unsaved-changes and period-memory have no component: a project imports them in its initial bundle
       - run: npm run check:texts
       - run: npm run pack
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package
           path: '*.tgz'
+
+  # Tests and build on Windows too, where the projects are developed. `.gitattributes` keeps LF
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - run: npm install -g npm@11
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm run check:texts
 
   compat:
     needs: library
@@ -135,6 +149,10 @@ jobs:
           sed -i "1i import { FmcCrudPage } from '@fmc/ui/crud';\nexport const FMC_CRUD_CHECK = FmcCrudPage;" "$app"
           sed -i "1i import { FmcForcedPasswordChange } from '@fmc/ui/auth';\nexport const FMC_AUTH_CHECK = FmcForcedPasswordChange;" "$app"
           sed -i "1i import { FmcUsersPage } from '@fmc/ui/users';\nexport const FMC_USERS_CHECK = FmcUsersPage;" "$app"
+          sed -i "1i import { FmcSegmented } from '@fmc/ui/segmented';\nexport const FMC_SEGMENTED_CHECK = FmcSegmented;" "$app"
+          sed -i "1i import { FmcPeriodMemory } from '@fmc/ui/period-memory';\nexport const FMC_PERIOD_MEMORY_CHECK = FmcPeriodMemory;" "$app"
+          sed -i "1i import { FmcPeriodPicker } from '@fmc/ui/period';\nexport const FMC_PERIOD_CHECK = FmcPeriodPicker;" "$app"
+          sed -i "1i import { FmcMonthGrid, FmcYearGrid } from '@fmc/ui/form';\nexport const FMC_GRIDS_CHECK = [FmcMonthGrid, FmcYearGrid];" "$app"
           # The guard has no router in the package: the router of the app must accept its type, from
           # @fmc/ui/dialog too, where it was before 0.7.2
           sed -i "1i import type { CanDeactivateFn } from '@angular/router';\nimport { fmcUnsavedChangesGuard } from '@fmc/ui/dialog';\nexport const FMC_GUARD_CHECK: CanDeactivateFn<unknown> = fmcUnsavedChangesGuard;" "$app"
@@ -149,6 +167,8 @@ jobs:
           echo "@import '@fmc/ui/styles/table.css';" >> src/styles.css
           echo "@import '@fmc/ui/styles/meta-form.css';" >> src/styles.css
           echo "@import '@fmc/ui/styles/crud.css';" >> src/styles.css
+          echo "@import '@fmc/ui/styles/segmented.css';" >> src/styles.css
+          echo "@import '@fmc/ui/styles/period.css';" >> src/styles.css
       - name: Build the app without Angular CDK and without ngx-image-cropper
         working-directory: compat
         # @angular/cdk is an optional peer, needed only by @fmc/ui/reorder, and ngx-image-cropper

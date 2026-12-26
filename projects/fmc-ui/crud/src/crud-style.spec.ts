@@ -122,6 +122,7 @@ describe('crud.css', () => {
                 'fmc-date-range-field',
                 'fmc-text-field',
                 'fmc-paginator',
+                'fmc-period-picker',
                 'fmc-dialog',
                 'fmc-message',
                 'fmc-record-stamp',

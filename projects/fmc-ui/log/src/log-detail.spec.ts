@@ -1,3 +1,4 @@
+import { LOCALE_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FmcLogDetail, FmcLogDetailData, hasFmcLogDetail } from './log-detail';
 
@@ -241,6 +242,55 @@ describe('@fmc/ui/log', () => {
     expect(badge({ severity: 'E' })).toContain('badge-error');
     expect(badge({ type: 'W' })).toContain('badge-warning');
     expect(badge({ severity: 'E', type: 'W' })).toContain('badge-error');
+  });
+
+  it('writes dates and dates with time in ISO in the format of the page', () => {
+    // Without a zone the time is the one written; with a zone it is read in that of the machine
+    const zoned = new Date('2026-12-25T10:00:00+01:00');
+    const two = (n: number) => String(n).padStart(2, '0');
+    const local =
+      `${two(zoned.getMonth() + 1)}/${two(zoned.getDate())}/${zoned.getFullYear()} ` +
+      `${two(zoned.getHours())}:${two(zoned.getMinutes())}`;
+    const host = render({
+      changes: [
+        { field: 'due', old: '2027-03-31', new: '2026-12-25T10:00:00+01:00' },
+        { field: 'at', old: '2026-12-25T23:05:59.123456', new: '2026-12-25 08:30' },
+      ],
+      data: { days: ['2027-01-02', '2027-02-03'], nested: { day: '2027-03-31' } },
+    });
+    const cells = [...host.querySelectorAll('tbody td')].map((td) => td.textContent?.trim());
+    // No locale in the test: the American order
+    expect(cells).toEqual(['03/31/2027', local, '12/25/2026 23:05', '12/25/2026 08:30']);
+    const copied = [...host.querySelectorAll('.fmc-log-data-row > dd')].map((dd) => dd.textContent);
+    expect(copied[0]?.trim()).toBe('01/02/2027, 02/03/2027');
+    expect(host.querySelector('.fmc-log-object dd')?.textContent?.trim()).toBe('03/31/2027');
+  });
+
+  it('writes them day first in an Italian page', () => {
+    TestBed.configureTestingModule({ providers: [{ provide: LOCALE_ID, useValue: 'it' }] });
+    const host = render({ data: { valid_from: '2027-03-31', at: '2026-12-25T10:00' } });
+    const values = [...host.querySelectorAll('.fmc-log-data-row > dd')].map((dd) =>
+      dd.textContent?.trim(),
+    );
+    expect(values).toEqual(['31/03/2027', '25/12/2026 10:00']);
+  });
+
+  it('leaves as it is what is not a date', () => {
+    const texts = [
+      '2026-02-31',
+      '2026-13-01T10:00',
+      '2026-12-25T25:00',
+      '2026-12',
+      '25/12/2026',
+      'Visit of 2026-12-25',
+      '2026-12-25T10:00:00 and more',
+      '20261225',
+    ];
+    const host = render({ data: Object.fromEntries(texts.map((text, i) => [`k${i}`, text])) });
+    const values = [...host.querySelectorAll('.fmc-log-data-row > dd')].map((dd) =>
+      dd.textContent?.trim(),
+    );
+    expect(values).toEqual(texts);
   });
 
   it('says whether there is something to open', () => {
