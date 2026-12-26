@@ -77,17 +77,23 @@ describe('fmc-data-table, wide tables', () => {
   }
 
   // jsdom lays nothing out: every element is as wide as these say
-  const measured = (scroll: number, client: number) => {
-    const sizes = { scrollWidth: scroll, clientWidth: client };
-    for (const [name, value] of Object.entries(sizes)) {
+  const sizes = (values: Record<string, number>) => {
+    for (const [name, value] of Object.entries(values)) {
       Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get: () => value });
     }
   };
+  const measured = (scroll: number, client: number) =>
+    sizes({ scrollWidth: scroll, clientWidth: client });
+  // Put back as they were: other spec files run in the same page
+  const originals = ['scrollWidth', 'clientWidth', 'offsetWidth'].map(
+    (name) => [name, Object.getOwnPropertyDescriptor(HTMLElement.prototype, name)] as const,
+  );
 
   afterEach(() => {
-    Reflect.deleteProperty(HTMLElement.prototype, 'scrollWidth');
-    Reflect.deleteProperty(HTMLElement.prototype, 'clientWidth');
-    Reflect.deleteProperty(HTMLElement.prototype, 'offsetWidth');
+    for (const [name, original] of originals) {
+      if (original) Object.defineProperty(HTMLElement.prototype, name, original);
+      else Reflect.deleteProperty(HTMLElement.prototype, name);
+    }
     vi.useRealTimers();
     el.remove();
   });
@@ -219,10 +225,7 @@ describe('fmc-data-table, wide tables', () => {
   });
 
   it('leaves under the scrolled region the room the fixed column really takes', async () => {
-    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
-      configurable: true,
-      get: () => 332,
-    });
+    sizes({ offsetWidth: 332 });
     await create((h) => h.options.set({ canEdit: true, canDelete: true, stickyActions: true }));
     expect(q('.fmc-table-scroll').style.getPropertyValue('scroll-padding-right')).toBe('332px');
   });
