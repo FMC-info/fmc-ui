@@ -7,6 +7,8 @@ const TEXTS_FILE = 'fmc-ui-texts.mjs';
 const LIGHT = {
   [TEXTS_FILE]: ['@angular/core'],
   'fmc-ui-unsaved-changes.mjs': ['@angular/core', '@angular/common'],
+  // A20: the logout of a site clears the remembered period
+  'fmc-ui-period-memory.mjs': ['@angular/core', '@angular/common', '@fmc/ui/texts'],
 };
 const errors = [];
 

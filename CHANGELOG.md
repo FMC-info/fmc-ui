@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.3 (2026-12-26)
+
+Il selettore del periodo «Mese | Anno ‹ dicembre 2026 › Oggi» di website_bartolomeo, con i suoi pezzi. Nessun input rinominato e nessun valore cambiato: un sito sulla 0.8.2 compila senza modifiche, salvo i testi nuovi dei token.
+
+**Pezzi nuovi**
+
+- **`@fmc/ui/segmented`** (nuovo): `fmc-segmented`, bottoni uniti per una scelta fra poche («Mese | Anno», «Elenco | Calendario», «Giorno | Settimana | Mese»): `aria-pressed`, opzione disabilitata con il motivo (UI65), frecce sinistra e destra fra le opzioni. Foglio `segmented.css`. **Il sito**: facoltativo; chi lo usa importa il foglio e aggiunge `@source` di `fmc-ui-segmented.mjs`.
+- **`@fmc/ui/period-memory`** (nuovo, senza componenti né testi): `FmcPeriodMemory` ricorda modalità, anno e mese in `sessionStorage` (chiave `fmc-period`, token `FMC_PERIOD_KEY`), con `fmcPeriodFromParams` e `fmcPeriodParams` per gli indirizzi. Precedenza: indirizzo, poi ricordato, poi mese corrente. **Il sito**: chiama `clear()` al logout.
+
 ## 0.8.2 (2026-12-25)
 
 Lavori rimasti dopo la 0.8.1 in website_bartolomeo. Nessun input rinominato e nessun valore cambiato: un sito sulla 0.8.1 compila senza modifiche, salvo i testi nuovi dei token. Si usa anche con fmc-django 0.8.1; i codici `file_type` e `file_type_mismatch` del log arrivano con la 0.8.2.

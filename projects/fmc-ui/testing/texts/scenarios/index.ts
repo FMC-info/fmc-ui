@@ -13,6 +13,7 @@ import { openingHoursScenarios } from './opening-hours';
 import { paginatorScenarios } from './paginator';
 import { recordScenarios } from './record';
 import { reorderScenarios } from './reorder';
+import { segmentedScenarios } from './segmented';
 import { settingsScenarios } from './settings';
 import { tableScenarios } from './table';
 import { tabsCoveredBy, tabsScenarios } from './tabs';
@@ -34,6 +35,7 @@ export const SCENARIOS: readonly Scenario[] = [
   ...paginatorScenarios,
   ...recordScenarios,
   ...reorderScenarios,
+  ...segmentedScenarios,
   ...settingsScenarios,
   ...tableScenarios,
   ...tabsScenarios,
