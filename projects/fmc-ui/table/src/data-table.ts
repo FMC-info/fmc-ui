@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
+  afterRenderEffect,
   booleanAttribute,
   ChangeDetectionStrategy,
   Component,
@@ -34,6 +35,7 @@ import {
 } from './cell-values';
 import { FmcCell, FmcCellContext, FmcLeadingCell, FmcRowDetail } from './table-templates';
 import {
+  FMC_ACTION_WIDTH,
   FmcActionState,
   fmcActionState,
   fmcIsRowToggleClick,
@@ -76,6 +78,9 @@ import type {
  * suggerimento sul contenitore (`tabindex="0"`) e in un testo `sr-only` collegato con
  * `aria-describedby`, oppure come testo visibile accanto (`reasonDisplay: 'text'`): mai solo `title`
  * (UI65). La barra di scorrimento orizzontale è una sola, gemella e incollata in fondo allo schermo.
+ *
+ * Wide tables: a column takes `fit` (with `maxWidth` and `truncate`) or a `group` of figures, the
+ * options `stickyActions` and `compactSelection` (table-types.ts). Without them nothing changes.
  *
  * Lo stile sta in `@fmc/ui/styles/table.css`; il progetto fa leggere a Tailwind il codice del
  * pacchetto (`@source` di `fmc-ui-table.mjs`) perché le classi di DaisyUI sono scritte lì.
@@ -151,6 +156,13 @@ interface ActionItem<T extends object> {
 
 // Un id per tabella: i testi nascosti (aiuti, motivi) di due tabelle nella stessa pagina non collidono
 let nextTableId = 0;
+
+const sameKeys = (a: ReadonlySet<string>, b: ReadonlySet<string>) =>
+  a.size === b.size && [...a].every((key) => b.has(key));
+
+// The text is in the box itself or in a block inside it (a bold value)
+const isCut = (box: Element) =>
+  [box, ...box.children].some((element) => element.scrollWidth > element.clientWidth);
 
 @Component({
   selector: 'fmc-data-table',
@@ -262,9 +274,38 @@ export class FmcDataTable<T extends object = object> {
       actions: this.actionItems().length,
       expander: this.expandable(),
       selectable: this.selectable(),
+      compactSelection: this.compactSelection(),
       leading: !!this.leading(),
     }),
   );
+  protected readonly compactSelection = computed(
+    () => this.selectable() && !!this.options().compactSelection,
+  );
+  protected readonly stickyActions = computed(
+    () => !!this.options().stickyActions && this.hasActions(),
+  );
+  /** The room the fixed column takes at the right of the scrolling region. */
+  protected readonly fixedWidth = computed(() =>
+    this.stickyActions() ? this.actionItems().length * FMC_ACTION_WIDTH + 16 : null,
+  );
+  /** Classes of the columns as wide as their content and of the groups of figures. */
+  private readonly columnClasses = computed(() => {
+    const columns = this.columns();
+    return new Map(
+      columns.map((column, i) => {
+        const { fit, group } = column;
+        const classes = [
+          fit || group ? 'fmc-col-fit' : '',
+          group ? 'fmc-col-group' : '',
+          group && columns[i - 1]?.group !== group ? 'fmc-col-group-start' : '',
+          group && columns[i + 1]?.group !== group ? 'fmc-col-group-end' : '',
+        ];
+        return [column, classes.filter(Boolean).join(' ')];
+      }),
+    );
+  });
+  /** The cells of a `truncate` column whose text is really cut, as `<row>:<key>`. */
+  protected readonly cut = signal<ReadonlySet<string>>(new Set(), { equal: sameKeys });
 
   // --- Selezione -----------------------------------------------------------------------------
 
@@ -294,6 +335,18 @@ export class FmcDataTable<T extends object = object> {
         const stillOpen = [...open].filter((key) => present.has(key));
         if (stillOpen.length !== open.size) this.expanded.set(new Set(stillOpen));
       });
+    });
+
+    // Only a text really cut gets the bubble and a Tab stop (A03: it runs in the browser only)
+    afterRenderEffect({
+      read: () => {
+        this.rows();
+        this.columns();
+        this.scrollWidth();
+        const boxes = this.scroller()?.nativeElement.querySelectorAll('.fmc-cell-clip') ?? [];
+        const cut = [...boxes].filter(isCut).map((box) => box.getAttribute('data-fmc-cell')!);
+        this.cut.set(new Set(cut));
+      },
     });
 
     // La larghezza si misura dopo il disegno e a ogni cambio di dimensioni: le colonne dipendono
@@ -494,11 +547,24 @@ export class FmcDataTable<T extends object = object> {
   // --- Celle ---------------------------------------------------------------------------------
 
   protected alignOf(column: FmcColumn<T>): FmcAlign {
-    return column.align ?? (column.type === 'number' || column.type === 'money' ? 'right' : 'left');
+    const figures = column.type === 'number' || column.type === 'money' || !!column.group;
+    return column.align ?? (figures ? 'right' : 'left');
   }
 
   protected headerClass(column: FmcColumn<T>): string {
-    return ALIGN_CLASS[this.alignOf(column)];
+    const own = this.columnClasses().get(column);
+    return `${ALIGN_CLASS[this.alignOf(column)]}${own ? ` ${own}` : ''}`;
+  }
+
+  /** `maxWidth` of a column as wide as its content. */
+  protected capOf(column: FmcColumn<T>): number | null {
+    return ((column.fit || column.group) && column.maxWidth) || null;
+  }
+
+  /** What a cut cell shows in its bubble. */
+  protected fullText(column: FmcColumn<T>, row: T): string {
+    const value = this.text(column, row);
+    return value ? `${value}${column.suffix ?? ''}` : '';
   }
 
   protected cellClass(column: FmcColumn<T>): string {
@@ -510,7 +576,7 @@ export class FmcDataTable<T extends object = object> {
       type === 'month' ||
       type === 'number' ||
       type === 'money';
-    return `${ALIGN_CLASS[this.alignOf(column)]}${nowrap ? ' whitespace-nowrap' : ''}`;
+    return `${this.headerClass(column)}${nowrap ? ' whitespace-nowrap' : ''}`;
   }
 
   protected selfClass(column: FmcColumn<T>): string {

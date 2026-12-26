@@ -5,6 +5,7 @@
        si annuncerebbero due volte («Clienti, regione» e «Clienti, tabella»). La regione è nel Tab
        (tabindex 0) solo se c'è davvero da scorrere (WCAG 2.1.1); altrimenti -1: non è una sosta
        in più per chi usa la tastiera, ma il focus ci può arrivare da codice (`focus()`) -->
+  <!-- The padding keeps what takes the focus from stopping under the fixed column of the actions -->
   <div
     #scroller
     class="fmc-table-scroll"
@@ -12,11 +13,15 @@
     [attr.tabindex]="overflowing() ? 0 : -1"
     [attr.aria-label]="tableLabel()"
     [attr.aria-busy]="loading() ? 'true' : null"
+    [style.scroll-padding-right.px]="fixedWidth()"
     (scroll)="syncFromTable()"
   >
     <table
       class="table table-sm fmc-table"
       [class.fmc-table-cards]="cards()"
+      [class.fmc-table-sticky-actions]="stickyActions()"
+      [class.fmc-table-scrolls]="stickyActions() && overflowing()"
+      [class.fmc-table-compact-select]="compactSelection()"
       [style.--fmc-table-min]="minWidth() + 'px'"
     >
       <thead>
@@ -134,21 +139,27 @@
             }
             @for (c of columns(); track c) {
               <td [class]="cellClass(c)" [attr.data-label]="c.label">
-                @if (customCell(c.key); as custom) {
-                  <ng-container
-                    [ngTemplateOutlet]="custom"
-                    [ngTemplateOutletContext]="{
-                      $implicit: row,
-                      row: row,
-                      column: c,
-                      value: valueOf(row, c),
-                      index: i,
-                    }"
-                  />
+                @if (capOf(c); as cap) {
+                  @let id = c.truncate ? i + ':' + c.key : null;
+                  @let full = id && cut().has(id) ? fullText(c, row) : null;
+                  <div
+                    class="fmc-cell-cap"
+                    [class.fmc-cell-clip]="c.truncate"
+                    [style.max-width.px]="cap"
+                    [attr.data-fmc-cell]="id"
+                    [attr.tabindex]="full ? 0 : null"
+                    [fmcTip]="full"
+                    fmcTipSilent
+                  >
+                    <ng-container
+                      [ngTemplateOutlet]="cellBody"
+                      [ngTemplateOutletContext]="{ $implicit: row, col: c, index: i }"
+                    />
+                  </div>
                 } @else {
                   <ng-container
-                    [ngTemplateOutlet]="cellContent"
-                    [ngTemplateOutletContext]="{ $implicit: row, col: c }"
+                    [ngTemplateOutlet]="cellBody"
+                    [ngTemplateOutletContext]="{ $implicit: row, col: c, index: i }"
                   />
                 }
               </td>
@@ -280,6 +291,27 @@
   >
     <i class="bi" [class]="iconClass(item.icon)" aria-hidden="true"></i>
   </button>
+</ng-template>
+
+<!-- The template of the project for the column, or the content of its type -->
+<ng-template #cellBody let-row let-c="col" let-i="index">
+  @if (customCell(c.key); as custom) {
+    <ng-container
+      [ngTemplateOutlet]="custom"
+      [ngTemplateOutletContext]="{
+        $implicit: row,
+        row: row,
+        column: c,
+        value: valueOf(row, c),
+        index: i,
+      }"
+    />
+  } @else {
+    <ng-container
+      [ngTemplateOutlet]="cellContent"
+      [ngTemplateOutletContext]="{ $implicit: row, col: c }"
+    />
+  }
 </ng-template>
 
 <!-- Il contenuto di una cella, per tipo di colonna -->

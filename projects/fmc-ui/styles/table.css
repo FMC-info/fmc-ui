@@ -79,6 +79,60 @@
     height: 1px;
   }
 
+  /* `stickyActions`: le azioni restano a destra mentre la tabella scorre. Lo sfondo pieno sta prima
+     delle regole delle righe, che lo ridanno; sopra le altre celle, e la riga in uso sopra le altre
+     (il suo suggerimento esce dalla cella) */
+  :where(.fmc-table-sticky-actions > * > tr > .fmc-table-actions) {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    background: var(--brand-bg);
+  }
+
+  :where(.fmc-table-sticky-actions > * > tr > .fmc-table-actions:is(:hover, :focus-within)) {
+    z-index: 2;
+  }
+
+  /* Il filo a sinistra c'è solo se sotto quella colonna scorre qualcosa */
+  :where(.fmc-table-scrolls > * > tr > .fmc-table-actions) {
+    box-shadow: -1px 0 0 var(--brand-border);
+  }
+
+  /* `fit` e `group`: larga quanto il contenuto, l'1% lascia lo spazio alle altre. Le celle su una
+     riga, l'intestazione va a capo */
+  :where(.fmc-table > * > tr > .fmc-col-fit) {
+    width: 1%;
+  }
+
+  :where(.fmc-table > tbody > tr > td.fmc-col-fit) {
+    white-space: nowrap;
+  }
+
+  /* `maxWidth`: la scatola prende il contenuto fino al tetto, e segue l'allineamento della cella */
+  :where(.fmc-cell-cap) {
+    display: inline-block;
+    width: max-content;
+    vertical-align: middle;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  :where(.fmc-cell-clip) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :where(.fmc-cell-clip > *) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  :where(.fmc-cell-clip:focus-visible) {
+    outline: 2px solid var(--brand-text);
+    outline-offset: 2px;
+  }
+
   /* Righe: alternate, al passaggio, aperta, scelta. Ogni regola dopo la precedente: a parità di
      specificità (zero) vince l'ultima, e la scelta vince sul passaggio */
   :where(.fmc-table tbody tr.fmc-row-striped > td) {
@@ -420,6 +474,62 @@
     --tt-pos: 0rem;
   }
 
+  /* `fit` e `group`: DaisyUI tiene tutta l'intestazione su una riga, che qui allargherebbe la colonna */
+  :where(.fmc-table > thead > tr > th.fmc-col-fit) {
+    white-space: normal;
+  }
+
+  /* `group`: colonne di cifre vicine come in una sotto-tabella, con un filo ai due lati */
+  :where(.fmc-table > * > tr > .fmc-col-group) {
+    padding-inline: 0.375rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  :where(.fmc-table > * > tr > .fmc-col-group-start) {
+    padding-inline-start: 0.75rem;
+    border-inline-start: 1px solid var(--brand-border);
+  }
+
+  :where(.fmc-table > * > tr > .fmc-col-group-end) {
+    padding-inline-end: 0.75rem;
+    border-inline-end: 1px solid var(--brand-border);
+  }
+
+  /* `compactSelection`: la casella vicina alla prima colonna */
+  :where(.fmc-table-compact-select > * > tr > .fmc-table-select) {
+    padding-inline: 0.75rem 0;
+  }
+
+  :where(.fmc-table-compact-select > * > tr > .fmc-table-select + *) {
+    padding-inline-start: 0.5rem;
+  }
+
+  /* Il riquadro di tocco di 44 px ha già spazio ai lati della casella */
+  @media (pointer: coarse) {
+    :where(.fmc-table-compact-select > * > tr > .fmc-table-select) {
+      padding-inline-start: 0.25rem;
+    }
+
+    :where(.fmc-table-compact-select > * > tr > .fmc-table-select + *) {
+      padding-inline-start: 0;
+    }
+  }
+
+  /* Sul telefono le azioni fisse vanno a capo in poco spazio, per non coprire la riga */
+  @media (max-width: 639.98px) {
+    :where(
+      .fmc-table-sticky-actions:not(.fmc-table-cards)
+        > tbody
+        > tr
+        > .fmc-table-actions
+        > .fmc-row-actions
+    ) {
+      flex-wrap: wrap;
+      width: max-content;
+      max-width: 8.5rem;
+    }
+  }
+
   /* Su telefono con `mobile: 'cards'`: ogni riga è una scheda e ogni cella una riga «etichetta:
      valore» (l'etichetta è il `data-label` della cella). L'intestazione si nasconde del tutto,
      con `visibility: hidden`: il solo ritaglio la lascerebbe nel Tab (i pulsanti di ordinamento e
@@ -478,6 +588,22 @@
 
     :where(.fmc-table-cards > tbody > tr > td:not([data-label])) {
       justify-content: flex-end;
+    }
+
+    /* Nelle schede niente colonne: via i fili dei gruppi, la casella stretta e le azioni fisse */
+    :where(.fmc-table-cards > tbody > tr > td.fmc-col-group) {
+      padding-inline: 0.75rem;
+      border-inline-width: 0;
+    }
+
+    :where(.fmc-table-cards > tbody > tr > .fmc-table-select),
+    :where(.fmc-table-cards > tbody > tr > .fmc-table-select + *) {
+      padding-inline: 0.75rem;
+    }
+
+    :where(.fmc-table-cards > tbody > tr > .fmc-table-actions) {
+      position: static;
+      box-shadow: none;
     }
   }
 }
