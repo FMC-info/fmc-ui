@@ -44,6 +44,16 @@ export function fmcReadPeriod(value: unknown): FmcPeriod | null {
   return isYear(year) && isMonth(month) ? { mode, year, month } : null;
 }
 
+/** The value in a mode the page has: «month» before «year» when its own mode is not one. */
+export function fmcFitPeriod(
+  value: FmcPeriodValue,
+  modes: readonly FmcPeriodChoice[],
+): FmcPeriodValue {
+  if (modes.includes(value.mode)) return value;
+  const order: readonly FmcPeriodChoice[] = ['month', 'year', 'all'];
+  return { ...value, mode: order.find((mode) => modes.includes(mode)) ?? 'month' };
+}
+
 // Of a repeated parameter the last value, as the backend reads it
 function parameter(params: Readonly<Record<string, unknown>>, name: string): string {
   if (!Object.hasOwn(params, name)) return '';
