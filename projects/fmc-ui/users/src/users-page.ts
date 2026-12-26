@@ -272,7 +272,13 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
             unknown
           >;
           // The project is told as with `(saved)`: never with the password
-          const own = config.form?.savedAway?.(row);
+          let own: string | null | undefined | void;
+          try {
+            own = config.form?.savedAway?.(row);
+          } catch {
+            // That the password is lost is said all the same. Nothing is logged: these sources never
+            // write to the console (users-sources.spec.ts)
+          }
           if (typeof temporary !== 'string' || !temporary) return own;
           return own ? `${t.passwordLost} ${own}` : t.passwordLost;
         },

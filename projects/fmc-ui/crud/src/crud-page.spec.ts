@@ -1693,6 +1693,24 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       expect(heard).toEqual([ROWS[1]]);
     });
 
+    it('says the deletion also when `removedAway` of the site fails', async () => {
+      const failure = new Error('site');
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const removedAway = () => {
+        throw failure;
+      };
+      await create((h) => h.config.set({ ...CONFIG, removedAway }));
+      await answer();
+      await click(button('Delete', bodyRows()[0]));
+      await click(confirm());
+      const request = http.expectOne({ method: 'DELETE', url: 'api/clients/1/' });
+      leave();
+      request.flush(null, { status: 204, statusText: 'No content' });
+      expect(messages()).toEqual([['success', 'Rossi: Deleted.']]);
+      expect(error).toHaveBeenCalledWith(failure);
+      error.mockRestore();
+    });
+
     it('says a refused deletion with the reason of the server', async () => {
       await open();
       await click(button('Delete', bodyRows()[1]));

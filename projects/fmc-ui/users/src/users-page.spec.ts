@@ -2284,6 +2284,19 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       expect(JSON.stringify(heard)).not.toContain(TEMP);
       expect(TestBed.inject(FmcToastService).messages()[0].detail).toBe('«passwordLost» More.');
     });
+
+    it('says that the password is lost also when `savedAway` of the project fails', async () => {
+      const savedAway = () => {
+        throw new Error('site');
+      };
+      await open({ config: { form: { savedAway } } });
+      const request = await send();
+      await destroyPage();
+      request.flush({ ...CREATED, temporary_password: TEMP });
+      await wait(0);
+      expect(TestBed.inject(FmcToastService).messages()[0].detail).toBe('«passwordLost»');
+      expect(consoleCalls).toEqual([]);
+    });
   });
 
   describe('the page does not know the password after a window is replaced', () => {

@@ -1242,7 +1242,13 @@ export class FmcMetaForm {
   }
 
   private savedElsewhere(response: unknown, away: Away): void {
-    const detail = away.savedAway?.(response) || undefined;
+    let detail: string | undefined;
+    // The message also when the code of the site fails
+    try {
+      detail = away.savedAway?.(response) || undefined;
+    } catch (error) {
+      console.error(error);
+    }
     this.toasts.addForRecord(away.name, {
       severity: detail ? 'warn' : 'success',
       summary: this.texts.saved,

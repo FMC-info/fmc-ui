@@ -966,7 +966,11 @@ export class FmcCrudPage<T extends object = object> {
       next: () => {
         if (this.destroyRef.destroyed) {
           this.toasts.addForRecord(name, { severity: 'success', summary: done });
-          removedAway?.(pending.row);
+          try {
+            removedAway?.(pending.row);
+          } catch (error) {
+            console.error(error);
+          }
           return;
         }
         this.busy.set(false);

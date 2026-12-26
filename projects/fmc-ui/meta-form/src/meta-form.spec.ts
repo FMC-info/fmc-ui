@@ -20,6 +20,7 @@ import type {
   FmcFormMetadata,
   FmcFormGroupMeta,
   FmcFormOwnPassword,
+  FmcSavedAway,
 } from './meta-types';
 
 @Component({
@@ -41,6 +42,7 @@ import type {
       [submitLabel]="submitLabel()"
       [ownPassword]="ownPassword()"
       [toast]="toast()"
+      [savedAway]="savedAway()"
       (saved)="saved.push($event)"
       (cancelled)="cancelledCount = cancelledCount + 1"
       (dirtyChange)="dirty.push($event)"
@@ -79,6 +81,7 @@ class Host {
   readonly ownPassword = signal<FmcFormOwnPassword | null>(null);
   readonly toast = signal(true);
   readonly after = signal(false);
+  readonly savedAway = signal<FmcSavedAway | null>(null);
   readonly form = viewChild.required(FmcMetaForm);
   readonly saved: unknown[] = [];
   readonly dirty: boolean[] = [];
@@ -1027,6 +1030,21 @@ describe('FmcMetaForm', () => {
       request.flush({ id: 9 });
       expect(messages()).toEqual([['success', 'Rossi: Saved.', null]]);
       expect(saved).toEqual([]);
+    });
+
+    it('says the outcome also when `savedAway` of the site fails', async () => {
+      const failure = new Error('site');
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const request = await send((h) =>
+        h.savedAway.set(() => {
+          throw failure;
+        }),
+      );
+      fixture.destroy();
+      request.flush({ id: 9 });
+      expect(messages()).toEqual([['success', 'Rossi: Saved.', null]]);
+      expect(error).toHaveBeenCalledWith(failure);
+      error.mockRestore();
     });
 
     it('says why a save was refused, field by field, also with the toast turned off', async () => {
