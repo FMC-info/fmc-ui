@@ -1,6 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import {
   AfterContentChecked,
+  booleanAttribute,
   DestroyRef,
   Directive,
   ElementRef,
@@ -34,6 +35,10 @@ function focusIsVisible(target: Element): boolean {
  * Screen readers get the text from `aria-description` on the host, always, unless it repeats the
  * `aria-label`; the bubble is hidden from them. The bubble exists only while open.
  * Sheet: `@fmc/ui/styles/tooltip.css`.
+ *
+ * `fmcTipSilent`: the bubble only, with no description, where the text is told already: on the box
+ * around a button that is off with `aria-disabled` (DaisyUI takes its pointer away), or on a text
+ * that is cut to the eye and whole in the page.
  */
 @Directive({
   selector: '[fmcTip]',
@@ -54,6 +59,8 @@ export class FmcTip implements AfterContentChecked {
    * bubble goes to the other side by itself when there is no room.
    */
   readonly fmcTipPlacement = input<'above' | 'below'>('above');
+  /** No `aria-description` on the host: who reads the page has the text already. */
+  readonly fmcTipSilent = input(false, { transform: booleanAttribute });
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly doc = inject(DOCUMENT);
@@ -77,7 +84,7 @@ export class FmcTip implements AfterContentChecked {
   // After the template of the parent: an `[attr.aria-label]` of this check is already there
   ngAfterContentChecked(): void {
     const text = this.text();
-    if (text && text !== this.host.getAttribute('aria-label')) {
+    if (text && !this.fmcTipSilent() && text !== this.host.getAttribute('aria-label')) {
       this.host.setAttribute('aria-description', text);
       this.described = true;
     } else if (this.described) {

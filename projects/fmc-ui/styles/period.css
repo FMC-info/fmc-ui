@@ -35,6 +35,20 @@
     flex: 0 1 11rem;
     min-width: 0;
   }
+
+  /* The box of an arrow or of «Today»: it holds the bubble, also while its button is off */
+  :where(.fmc-period-step) {
+    display: inline-flex;
+    flex: none;
+  }
+
+  :where(.fmc-period-today-step) {
+    margin-inline-start: 0.5rem;
+  }
+
+  :where(.fmc-period-off) {
+    cursor: not-allowed;
+  }
 }
 
 /* Written in `utilities`: they win over the sub-layers of DaisyUI, where `btn` is */
@@ -47,16 +61,12 @@
     color: var(--brand-text);
   }
 
-  :where(.fmc-period-today) {
-    margin-inline-start: 0.5rem;
-  }
-
-  :where(.fmc-period-move > .btn[aria-disabled='true']) {
-    cursor: not-allowed;
+  :where(.fmc-period-move .btn[aria-disabled='true']) {
     opacity: 0.4;
   }
 
-  /* X03: 44 px targets on touch screens */
+  /* X03: 44 px targets on touch screens, as in crud.css; the cells of the grids of months and years
+     and their buttons are 44 px with every pointer (form.css) */
   @media (pointer: coarse) {
     :where(.fmc-period .btn) {
       --size: 2.75rem;
