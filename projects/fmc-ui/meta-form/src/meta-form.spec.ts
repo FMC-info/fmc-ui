@@ -10,6 +10,7 @@ import { By } from '@angular/platform-browser';
 import { FmcToastService } from '@fmc/ui/feedback';
 import { FmcAddressField, FmcFileField, type FmcAddressSuggestion } from '@fmc/ui/form';
 import { chooseOption, optionLabels, setDateField } from '@fmc/ui/testing';
+import { FmcUnsavedChanges } from '@fmc/ui/unsaved-changes';
 import { of } from 'rxjs';
 import { FmcMetaForm } from './meta-form';
 import { FmcConflicts, FmcFormSection } from './meta-templates';
@@ -935,6 +936,28 @@ describe('FmcMetaForm', () => {
   });
 
   describe('a form destroyed while it saves', () => {
+    it('has nothing to lose while it saves, and has again when the save is refused', async () => {
+      await create();
+      await answerOptions(META);
+      await type('name', 'Rossi');
+      const form = host.form();
+      expect(form.dirty()).toBe(true);
+      await submit();
+      expect(form.dirty()).toBe(false);
+      expect(host.dirty).toEqual([true, false]);
+      // As the guard of the routes asks it
+      const guard = TestBed.inject(FmcUnsavedChanges);
+      const stop = guard.track(() => form.dirty());
+      expect(guard.confirmLeave()).toBe(true);
+      stop();
+      http
+        .expectOne({ method: 'POST', url: 'api/clients/' })
+        .flush({ name: ['Already used.'] }, { status: 400, statusText: 'x' });
+      await settle();
+      expect(form.dirty()).toBe(true);
+      expect(host.dirty).toEqual([true, false, true]);
+    });
+
     const messages = () =>
       TestBed.inject(FmcToastService)
         .messages()

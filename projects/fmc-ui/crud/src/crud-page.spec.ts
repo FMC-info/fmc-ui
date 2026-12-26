@@ -1733,10 +1733,10 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       await typeInto(q<HTMLInputElement>('fmc-meta-form [id$="-name"]'), 'Verdi');
       await click(q('.fmc-meta-submit'));
       const request = http.expectOne({ method: 'POST', url: 'api/clients/' });
-      // Closed with Esc, the changes thrown away
+      // Nothing to lose: the save goes on, so Esc closes with no question
       escape(q('fmc-meta-form input'));
       await settle();
-      await click(q('.fmc-form-dialog-discard'));
+      expect(q('.fmc-form-dialog-confirm dialog[open]')).toBeNull();
       expect(q('fmc-meta-form')).toBeNull();
       expect(request.cancelled).toBe(false);
       request.flush({ id: 9 });

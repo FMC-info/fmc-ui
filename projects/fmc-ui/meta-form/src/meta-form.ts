@@ -304,6 +304,8 @@ export class FmcMetaForm {
   protected readonly loadFailed = signal(false);
   private readonly savingState = signal(false);
   private readonly dirtyState = signal(false);
+  // What the user has changed, also while it is on its way
+  private edited = false;
   private readonly error = signal('');
   // The general message only says «check the fields»: it goes when they have all been changed
   private readonly onlyFields = signal(false);
@@ -368,7 +370,10 @@ export class FmcMetaForm {
 
   /** Un invio in corso: i pulsanti sono spenti e un secondo invio non parte. */
   readonly saving = this.savingState.asReadonly();
-  /** Modifiche dell'utente non salvate. */
+  /**
+   * Modifiche dell'utente non salvate. False while they are being saved: the request goes on also
+   * if the form is left, so there is nothing to lose to ask about.
+   */
   readonly dirty = this.dirtyState.asReadonly();
 
   private readonly editId = computed<FmcId | null>(() => {
@@ -611,9 +616,20 @@ export class FmcMetaForm {
   }
 
   private setDirty(value: boolean): void {
-    if (this.dirtyState() === value) return;
-    this.dirtyState.set(value);
-    this.dirtyChange.emit(value);
+    this.edited = value;
+    this.publishDirty();
+  }
+
+  private setSaving(value: boolean): void {
+    this.savingState.set(value);
+    this.publishDirty();
+  }
+
+  private publishDirty(): void {
+    const dirty = this.edited && !this.savingState();
+    if (this.dirtyState() === dirty) return;
+    this.dirtyState.set(dirty);
+    this.dirtyChange.emit(dirty);
   }
 
   private corrected(name: string): void {
@@ -1147,7 +1163,7 @@ export class FmcMetaForm {
     }
     // Not on a confirmation: the focus is then on a button of the window, about to close
     if (!confirm) this.held = this.focused();
-    this.savingState.set(true);
+    this.setSaving(true);
     this.refusedBeforeSend = false;
     this.error.set('');
     this.onlyFields.set(false);
@@ -1190,7 +1206,7 @@ export class FmcMetaForm {
           this.failedElsewhere(err, away);
           return;
         }
-        this.savingState.set(false);
+        this.setSaving(false);
         this.fail(err, fields, sent);
       },
     });
@@ -1243,7 +1259,7 @@ export class FmcMetaForm {
 
   /** Nothing to say: who ended the request has told why. The form is usable again. */
   private release(): void {
-    this.savingState.set(false);
+    this.setSaving(false);
     this.conflict.set(null);
     this.giveFocusBack();
   }
@@ -1260,7 +1276,7 @@ export class FmcMetaForm {
       `fmc-meta-form: FormData cannot say that ${names.join(', ')} is emptied, nor send more ` +
         'than one value of a multiple choice in a row. Send the file with its own request.',
     );
-    this.savingState.set(false);
+    this.setSaving(false);
     this.conflict.set(null);
     this.rowErrors.set(new FmcServerErrors(messages, errorShape(fields.filter((f) => !f.hidden))));
     this.error.set(this.texts.saveError);
@@ -1276,7 +1292,6 @@ export class FmcMetaForm {
     stored: boolean,
   ): void {
     const form = this.form();
-    this.savingState.set(false);
     this.conflict.set(null);
     this.refused = false;
     this.refreshSecrets(response, values, state.fields);
@@ -1288,7 +1303,9 @@ export class FmcMetaForm {
     }
     this.forgetOwnPassword();
     form?.markAsPristine();
-    this.setDirty(false);
+    // Saved before the send ends, or `dirty` would be true for a moment
+    this.edited = false;
+    this.setSaving(false);
     if (stored) this.answered.set(fmcStampFields(response));
     // Before `saved`: a host may destroy the form there
     this.giveFocusBack();
