@@ -58,6 +58,7 @@ import type { FmcHoursServerErrors } from '@fmc/ui/opening-hours';
 import { FmcRecordStamp, fmcStampFields } from '@fmc/ui/record';
 import { FMC_APP_SETTINGS_TEXTS_TOKEN, FMC_FORM_TEXTS, FMC_META_FORM_TEXTS } from '@fmc/ui/texts';
 import { FmcTip } from '@fmc/ui/tooltip';
+import { FmcUnsavedChanges } from '@fmc/ui/unsaved-changes';
 import {
   catchError,
   defaultIfEmpty,
@@ -192,9 +193,10 @@ interface Conflict {
  *   corpo con `confirm: true`. La convenzione di `confirm` la deve seguire il backend del progetto.
  * - **Invio**: un solo invio alla volta, JSON o `FormData` se c'è un file (D13). Con `hideActions`
  *   i pulsanti non ci sono e il contenitore chiama `submit()`.
- * - **Leaving while it saves**: the request is not cancelled, and `dirty` is false meanwhile. A
- *   form destroyed by then changes nothing and emits nothing: a toast says the outcome with the name
- *   of the record (`recordName`), also beside one of an interceptor, and `savedAway` is told of a
+ * - **Leaving while it saves**: the request is not cancelled, and `dirty` is false meanwhile.
+ *   Closing or reloading the page would cancel it, so then the browser warns (`holdUnload`). A form
+ *   destroyed by then changes nothing and emits nothing: a toast says the outcome with the name of
+ *   the record (`recordName`), also beside one of an interceptor, and `savedAway` is told of a
  *   success.
  * - **Outcome** (U10): a save is told by `fmc-message` at the head and by a toast; a refusal by the
  *   general message and by a toast. The toast is only visual where the message announces the same,
@@ -290,6 +292,7 @@ export class FmcMetaForm {
   private readonly appInjector = inject(EnvironmentInjector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly toasts = inject(FmcToastService);
+  private readonly unsaved = inject(FmcUnsavedChanges);
   private readonly locale = inject(LOCALE_ID);
   protected readonly texts = inject(FMC_META_FORM_TEXTS);
   private readonly formTexts = inject(FMC_FORM_TEXTS);
@@ -1197,15 +1200,20 @@ export class FmcMetaForm {
         ? this.api.update<unknown>(path, id, body, context)
         : this.api.create<unknown>(path, body, context);
     const away = this.awayOf(fields, values);
+    // Closing the page would still cancel it: the browser warns, also if the form is left meanwhile
+    const ended = this.unsaved.holdUnload();
     // Never cancelled with the form: a write goes to its end, and a destroyed form only tells it
     request.pipe(defaultIfEmpty(NO_ANSWER)).subscribe({
       next: (response) => {
+        // Before `saved`: a host may reload the page there
+        ended();
         if (this.destroyRef.destroyed) {
           if (response !== NO_ANSWER) this.savedElsewhere(response, away);
         } else if (response === NO_ANSWER) this.release();
         else this.finish(response, values, state, sent, true);
       },
       error: (err: unknown) => {
+        ended();
         if (this.destroyRef.destroyed) {
           this.failedElsewhere(err, away);
           return;

@@ -936,6 +936,55 @@ describe('FmcMetaForm', () => {
   });
 
   describe('a form destroyed while it saves', () => {
+    // What the browser would do on closing or reloading the page
+    const unload = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const save = async () => {
+      await create();
+      await answerOptions(META);
+      await type('name', 'Rossi');
+      await submit();
+      return http.expectOne({ method: 'POST', url: 'api/clients/' });
+    };
+
+    it('lets the browser warn while the save is away, also once the form is gone', async () => {
+      const request = await save();
+      expect(unload()).toBe(true);
+      // A change of route asks nothing: the request goes on
+      expect(TestBed.inject(FmcUnsavedChanges).confirmLeave()).toBe(true);
+      fixture.destroy();
+      expect(unload()).toBe(true);
+      request.flush({ id: 9 });
+      expect(unload()).toBe(false);
+    });
+
+    it.each([
+      ['a refusal', 400],
+      ['a server error', 500],
+    ])('stops warning after %s', async (_name, status) => {
+      const request = await save();
+      request.flush({}, { status, statusText: 'x' });
+      await settle();
+      expect(unload()).toBe(false);
+    });
+
+    // `dirty` again, so that nobody leaves the changes behind without being asked
+    it.each<[string, (request: TestRequest) => void]>([
+      ['a 500', (req) => req.flush('boom', { status: 500, statusText: 'x' })],
+      ['a network error', (req) => req.error(new ProgressEvent('error'))],
+      ['a 409', (req) => req.flush({ detail: 'Sure?' }, { status: 409, statusText: 'x' })],
+    ])('has changes to lose again after %s', async (_name, fail) => {
+      const request = await save();
+      expect(host.form().dirty()).toBe(false);
+      fail(request);
+      await settle();
+      expect(host.form().dirty()).toBe(true);
+      expect(host.dirty).toEqual([true, false, true]);
+    });
+
     it('has nothing to lose while it saves, and has again when the save is refused', async () => {
       await create();
       await answerOptions(META);
