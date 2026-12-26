@@ -6,6 +6,25 @@ const ISO =
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
+// The log has no field types. A number with a fraction is a number; of the texts, only the shape
+// Django writes for two decimal places (amounts, rates), with no leading zero: codes stay
+const FRACTION = /^-?\d+\.\d+$/;
+const AMOUNT = /^-?(0|[1-9]\d*)\.\d{2}$/;
+
+/** The decimal mark of a locale. */
+export function logDecimalMark(locale: string): string {
+  const parts = new Intl.NumberFormat(locale).formatToParts(1.5);
+  return parts.find((part) => part.type === 'decimal')?.value ?? '.';
+}
+
+/** A decimal of the log with the mark of the page, no separator of the thousands; else as it is. */
+export function logNumberText(value: number | string, mark: string): string {
+  const text = String(value);
+  return (typeof value === 'number' ? FRACTION : AMOUNT).test(text)
+    ? text.replace('.', mark)
+    : text;
+}
+
 /**
  * A text of the log as the date fields write it: a date stays that day, a time with a zone is read
  * in that of the browser. Any other text stays as it is.

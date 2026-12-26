@@ -293,6 +293,53 @@ describe('@fmc/ui/log', () => {
     expect(values).toEqual(texts);
   });
 
+  const copiedValues = (data: Record<string, unknown>) =>
+    [...render({ data }).querySelectorAll('.fmc-log-data-row > dd')].map((dd) =>
+      dd.textContent?.trim(),
+    );
+
+  it('writes decimals with the mark of the page: numbers, and texts of two decimals', () => {
+    TestBed.configureTestingModule({ providers: [{ provide: LOCALE_ID, useValue: 'it' }] });
+    const host = render({
+      changes: [
+        { field: 'amount', old: '1234.50', new: '-0.05' },
+        { field: 'rate', old: 22.5, new: 4 },
+      ],
+      data: { rows: ['1.00', 2.25], nested: { vat: '22.00' } },
+    });
+    const cells = [...host.querySelectorAll('tbody td')].map((td) => td.textContent?.trim());
+    expect(cells).toEqual(['1234,50', '-0,05', '22,5', '4']);
+    expect(host.querySelector('.fmc-log-data-row > dd')?.textContent?.trim()).toBe('1,00, 2,25');
+    expect(host.querySelector('.fmc-log-object dd')?.textContent?.trim()).toBe('22,00');
+  });
+
+  it('leaves as they are integers and texts that may not be amounts', () => {
+    TestBed.configureTestingModule({ providers: [{ provide: LOCALE_ID, useValue: 'it' }] });
+    // Codes, postcodes, invoice numbers, versions, addresses of a machine, sentences
+    const texts = [
+      '00100',
+      '007.50',
+      '00.50',
+      '001/2026',
+      '2026.1',
+      '3.1',
+      '1.234',
+      '45.1234567',
+      '62.01.00',
+      '192.168.10.12',
+      '1234.50 EUR',
+      '.50',
+      '1.50\n',
+    ];
+    const data = Object.fromEntries(texts.map((text, i) => [`k${i}`, text]));
+    expect(copiedValues(data)).toEqual(texts.map((text) => text.trim()));
+    expect(copiedValues({ id: 1234567, year: 2026 })).toEqual(['1234567', '2026']);
+  });
+
+  it('keeps the point in a page that writes it', () => {
+    expect(copiedValues({ amount: '1234.50', rate: 22.5 })).toEqual(['1234.50', '22.5']);
+  });
+
   it('says whether there is something to open', () => {
     expect(hasFmcLogDetail(null)).toBe(false);
     expect(hasFmcLogDetail({ action: 'login', info: 'ok' })).toBe(false);

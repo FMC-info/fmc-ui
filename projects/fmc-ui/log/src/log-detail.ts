@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { fmcDatePattern } from '@fmc/ui/form';
 import { FMC_LOG_TEXTS } from '@fmc/ui/texts';
-import { logDateText } from './log-values';
+import { logDateText, logDecimalMark, logNumberText } from './log-values';
 
 /** Una modifica di campo; `label` manca nelle righe vecchie copiate. */
 export interface FmcLogChange {
@@ -109,6 +109,7 @@ let nextId = 0;
  * lista è `fmc-logs-page`. I valori arrivano già oscurati dal backend (`[REDACTED]`): qui non si
  * oscura niente; si tolgono solo i campi automatici (L31), che le righe vecchie hanno ancora.
  * Dates and dates with time in ISO are written in the format of the page.
+ * Decimals take the mark of the page: numbers with a fraction, and texts of two decimals.
  */
 @Component({
   selector: 'fmc-log-detail',
@@ -241,7 +242,9 @@ export class FmcLogDetail {
   // G03: default texts from the token; declared before the inputs that read it
   protected readonly texts = inject(FMC_LOG_TEXTS);
   protected readonly uid = `fmc-log-${nextId++}`;
-  private readonly datePattern = fmcDatePattern(inject(LOCALE_ID));
+  private readonly locale = inject(LOCALE_ID);
+  private readonly datePattern = fmcDatePattern(this.locale);
+  private readonly decimalMark = logDecimalMark(this.locale);
 
   readonly detail = input.required<FmcLogDetailData>();
   /** Gravità della riga (I, W, E, S, F; C nelle righe vecchie): colore dell'azione. */
@@ -312,7 +315,10 @@ export class FmcLogDetail {
   private valueOf(value: unknown): Value {
     if (value === null || value === undefined || value === '') return { text: '—' };
     if (typeof value === 'boolean') return { text: value ? this.texts.yes : this.texts.no };
-    if (typeof value === 'string') return { text: logDateText(value, this.datePattern) };
+    if (typeof value === 'string') {
+      return { text: logNumberText(logDateText(value, this.datePattern), this.decimalMark) };
+    }
+    if (typeof value === 'number') return { text: logNumberText(value, this.decimalMark) };
     if (typeof value !== 'object') return { text: String(value) };
     if (Array.isArray(value)) {
       const items = value.map((item) => this.valueOf(item));
