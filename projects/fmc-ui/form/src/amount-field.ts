@@ -27,7 +27,11 @@ function decimalsOf(value: number): number {
   return Math.max(0, fraction - Number(exponent));
 }
 
-/** An amount (U36), never rounded; empty and unreadable are both null, told apart by `unreadable`. */
+/**
+ * An amount (U36), never rounded; empty and unreadable are both null, told apart by `unreadable`.
+ * What is written, also when it is no amount, is in `typedText`: `<fmc-amount-field #price />` and
+ * `price.typedText()`, or `inject(FmcAmountField)` in a directive on the field.
+ */
 @Component({
   selector: 'fmc-amount-field',
   imports: [FmcFieldFrame],
@@ -91,6 +95,8 @@ export class FmcAmountField extends FmcFieldBase<number> implements Validator, O
   readonly max = input<number | null | undefined>(null);
 
   protected readonly typed = signal('');
+  /** The text of the field as it is shown: current when `ngModelChange` or `valueChanges` fire. */
+  readonly typedText = this.typed.asReadonly();
   private readonly read = computed<FmcAmountText>(() =>
     fmcParseAmount(this.typed(), { locale: this.locale, decimals: this.decimals() }),
   );

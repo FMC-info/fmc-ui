@@ -4,6 +4,7 @@ import localeIt from '@angular/common/locales/it';
 import { ChangeDetectionStrategy, Component, LOCALE_ID, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { By } from '@angular/platform-browser';
 import { fmcFormatAmount } from '@fmc/ui/format';
 import { FmcAmountField } from './amount-field';
 import { FmcTextField } from './text-field';
@@ -169,6 +170,23 @@ describe('FmcAmountField', () => {
       expect(control().hasError('unreadable')).toBe(false);
       await type('abc');
       expect(control().hasError('unreadable')).toBe(true);
+    });
+
+    it('gives the page the text written, also while it is no amount', async () => {
+      const field = fixture.debugElement.query(By.directive(FmcAmountField))
+        .componentInstance as FmcAmountField;
+      const heard: string[] = [];
+      control().valueChanges.subscribe(() => heard.push(field.typedText()));
+      await type('abc');
+      expect(field.typedText()).toBe('abc');
+      expect(heard).toContain('abc');
+      // Still unreadable: the value does not change, the text does
+      await type('abcd');
+      expect(field.typedText()).toBe('abcd');
+      await write(5);
+      expect(field.typedText()).toBe('5,00');
+      await type('');
+      expect(field.typedText()).toBe('');
     });
 
     it('does not call unreadable a written number with too many decimals', async () => {
