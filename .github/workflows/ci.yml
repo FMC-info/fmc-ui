@@ -152,7 +152,6 @@ jobs:
           sed -i "1i import { FmcSegmented } from '@fmc/ui/segmented';\nexport const FMC_SEGMENTED_CHECK = FmcSegmented;" "$app"
           sed -i "1i import { FmcPeriodMemory } from '@fmc/ui/period-memory';\nexport const FMC_PERIOD_MEMORY_CHECK = FmcPeriodMemory;" "$app"
           sed -i "1i import { FmcPeriodPicker } from '@fmc/ui/period';\nexport const FMC_PERIOD_CHECK = FmcPeriodPicker;" "$app"
-          sed -i "1i import { FmcMonthGrid, FmcYearGrid } from '@fmc/ui/form';\nexport const FMC_GRIDS_CHECK = [FmcMonthGrid, FmcYearGrid];" "$app"
           # The guard has no router in the package: the router of the app must accept its type, from
           # @fmc/ui/dialog too, where it was before 0.7.2
           sed -i "1i import type { CanDeactivateFn } from '@angular/router';\nimport { fmcUnsavedChangesGuard } from '@fmc/ui/dialog';\nexport const FMC_GUARD_CHECK: CanDeactivateFn<unknown> = fmcUnsavedChangesGuard;" "$app"

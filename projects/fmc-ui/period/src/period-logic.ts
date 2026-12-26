@@ -1,5 +1,9 @@
-import { fmcNextYear, fmcYearAllowed, type FmcYearLimits } from '@fmc/ui/form';
-import type { FmcPeriodValue } from '@fmc/ui/period-memory';
+import {
+  fmcNextYear,
+  fmcYearAllowed,
+  type FmcPeriodValue,
+  type FmcYearLimits,
+} from '@fmc/ui/period-memory';
 
 /** The same period for who reads a list: the month of a year does not count. */
 export function samePeriod(a: FmcPeriodValue, b: FmcPeriodValue): boolean {

@@ -2,11 +2,20 @@ import { isPlatformBrowser } from '@angular/common';
 import { inject, Injectable, InjectionToken, PLATFORM_ID, signal } from '@angular/core';
 import { FMC_TODAY } from '@fmc/ui/texts';
 import {
+  fmcNearestPeriod,
   fmcReadPeriod,
   type FmcPeriod,
   type FmcPeriodAddress,
   type FmcPeriodValue,
 } from './period';
+import type { FmcYearLimits } from './year-limits';
+
+export interface FmcPeriodUse {
+  /** The page has one mode only: year and month change, not the remembered mode. */
+  keepMode?: boolean;
+  /** The years the page takes. */
+  years?: FmcYearLimits | null;
+}
 
 /** Key of `sessionStorage`: one for the whole site. */
 export const FMC_PERIOD_KEY = new InjectionToken<string>('FMC_PERIOD_KEY', {
@@ -42,18 +51,27 @@ export class FmcPeriodMemory {
     return this.chosen() ?? this.currentMonth();
   }
 
-  /** The period a page opens with; one from its address becomes the remembered one. */
-  use(address?: FmcPeriodAddress | null): FmcPeriod {
-    if (address) this.set({ ...address, month: address.month ?? this.period().month });
-    return this.period();
+  /**
+   * The period a page opens with. One from its address becomes the remembered one and stays as it
+   * is; a remembered one outside `years` gives the nearest allowed, and stays remembered.
+   */
+  use(address?: FmcPeriodAddress | null, options: FmcPeriodUse = {}): FmcPeriod {
+    if (!address) return fmcNearestPeriod(this.period(), options.years, this.today());
+    const period = { ...address, month: address.month ?? this.period().month };
+    this.set(period, options);
+    return options.keepMode ? { ...this.period(), mode: address.mode } : this.period();
   }
 
   /**
    * For a page that takes only a month: with a year remembered it gets the remembered month of that
-   * year, and the remembered mode stays «year».
+   * year, and the remembered mode stays «year», also with an address.
    */
-  month(address?: FmcPeriodAddress | null): FmcPeriod {
-    return { ...this.use(address), mode: 'month' };
+  month(address?: FmcPeriodAddress | null, options: Pick<FmcPeriodUse, 'years'> = {}): FmcPeriod {
+    const period = this.use(address && { ...address, mode: 'month' }, {
+      ...options,
+      keepMode: true,
+    });
+    return { ...period, mode: 'month' };
   }
 
   /**

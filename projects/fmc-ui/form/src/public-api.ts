@@ -34,11 +34,10 @@ export { fmcDatePattern, fmcWriteDate, fmcWriteDateTime, type FmcDatePattern } f
 export { FMC_TODAY } from '@fmc/ui/texts';
 export * from './date-field';
 export * from './date-range-field';
-export * from './year-limits';
-export { FmcMonthGrid } from './month-grid';
-export { FmcYearGrid } from './year-grid';
-// Private, for @fmc/ui/period: open, close and focus of a panel
+// Private, for @fmc/ui/period. The grids stay out: a static export would undo the `@defer` of them
+export { FmcPeriodPanel as ɵFmcPeriodPanel } from './period-panel';
 export { fmcPickerPopup as ɵfmcPickerPopup } from './picker-popup';
+export { fmcMonthTitle as ɵfmcMonthTitle } from './date-text';
 export * from './select-field';
 export * from './autocomplete-field';
 export { fmcFold } from './combobox-base';

@@ -124,16 +124,30 @@
           />
         }
         @case ('period') {
-          <fmc-period-picker
-            class="fmc-crud-filter fmc-crud-filter-period"
-            [style.--fmc-span]="filterSpan(f)"
-            remember
-            [label]="f.label"
-            [modes]="periodModes(f)"
-            [years]="f.years ?? null"
-            [value]="periods()[f.key]"
-            (periodChange)="setPeriod(f, $event)"
-          />
+          <!-- Loaded only by a page with this filter -->
+          @defer (on immediate) {
+            <fmc-period-picker
+              #periodPicker
+              class="fmc-crud-filter fmc-crud-filter-period"
+              [style.--fmc-span]="filterSpan(f)"
+              remember
+              [label]="f.label"
+              [modes]="periodModes(f)"
+              [years]="f.years ?? null"
+              [value]="periods()[f.key]"
+              (periodChange)="setPeriod(f, $event)"
+            />
+          } @placeholder {
+            <span
+              class="fmc-crud-filter fmc-crud-filter-period"
+              aria-hidden="true"
+              [style.--fmc-span]="filterSpan(f)"
+            ></span>
+          } @error {
+            <p class="fmc-crud-filter fmc-crud-filter-period" role="alert">
+              {{ formTexts.calendarLoadError }}
+            </p>
+          }
         }
         @case ('search') {
           <!-- U27: only the placeholder shows; the hidden label has the same text and names the field -->

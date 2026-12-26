@@ -102,6 +102,14 @@ describe('segmented.css', () => {
     '',
   );
 
+  it('shows the reason also with the focus on the box of a disabled option', () => {
+    const flat = css.replace(/\s+/g, ' ').replaceAll('( ', '(').replaceAll(' )', ')');
+    const focused =
+      ".fmc-segmented-item.fmc-disabled-reason.tooltip[data-tip]:not([data-tip='']):focus";
+    expect(flat).toContain(`:where(${focused})::before, :where(${focused})::after { opacity: 1;`);
+    expect(flat).toContain('.fmc-disabled-reason.tooltip[data-tip])::before { max-width: 9rem;');
+  });
+
   it('grows the buttons to 44 px on touch and never gives the pointer back to a disabled one', () => {
     expect(css).toMatch(/pointer: coarse[\s\S]*--size: 2\.75rem/);
     expect(css).not.toContain('pointer-events');

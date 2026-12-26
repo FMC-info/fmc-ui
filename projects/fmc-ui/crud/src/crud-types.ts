@@ -1,9 +1,9 @@
 // Eccezione A11: le righe delle liste a scelta (`optionMap`) sono oggetti di cui la pagina non sa
 // niente, e un tipo fisso farebbe fallire la funzione scritta nella configurazione del progetto.
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import type { FmcOption, FmcYearLimits } from '@fmc/ui/form';
+import type { FmcOption } from '@fmc/ui/form';
 import type { FmcFieldDependency, FmcFormCell, FmcFormOwnPassword } from '@fmc/ui/meta-form';
-import type { FmcPeriodChoice } from '@fmc/ui/period-memory';
+import type { FmcPeriodChoice, FmcYearLimits } from '@fmc/ui/period-memory';
 import type {
   FmcColumn,
   FmcDownloadEvent,

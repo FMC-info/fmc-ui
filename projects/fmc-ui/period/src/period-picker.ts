@@ -14,18 +14,14 @@ import {
   type OnChanges,
   type SimpleChanges,
 } from '@angular/core';
-import {
-  FmcMonthGrid,
-  fmcYearAllowed,
-  FmcYearGrid,
-  ɵfmcPickerPopup,
-  type FmcYearLimits,
-} from '@fmc/ui/form';
+import { ɵfmcMonthTitle, ɵFmcPeriodPanel, ɵfmcPickerPopup } from '@fmc/ui/form';
 import {
   fmcFitPeriod,
   FmcPeriodMemory,
+  fmcYearAllowed,
   type FmcPeriodChoice,
   type FmcPeriodValue,
+  type FmcYearLimits,
 } from '@fmc/ui/period-memory';
 import { FmcSegmented, type FmcSegmentedOption } from '@fmc/ui/segmented';
 import { FMC_PERIOD_TEXTS, FMC_TODAY } from '@fmc/ui/texts';
@@ -52,7 +48,7 @@ let nextId = 0;
  */
 @Component({
   selector: 'fmc-period-picker',
-  imports: [FmcFloatingPanel, FmcMonthGrid, FmcSegmented, FmcTip, FmcYearGrid],
+  imports: [FmcFloatingPanel, ɵFmcPeriodPanel, FmcSegmented, FmcTip],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'fmc-period',
@@ -113,31 +109,18 @@ let nextId = 0;
               [anchor]="box"
               (mousedown)="keepFocus($event)"
               (click)="takeFocus($event)"
+              (focusout)="popup.blur($event, box)"
             >
-              @if (monthly()) {
-                <fmc-month-grid
-                  hideClear
-                  [todayTip]="texts.thisMonthTip"
-                  [heading]="texts.monthPanel"
-                  [titleId]="uid + '-title'"
-                  [value]="monthValue()"
-                  [kept]="monthValue()"
-                  [today]="currentMonth()"
-                  [years]="years()"
-                  (picked)="pickMonth($event)"
-                  (focusout)="popup.blur($event, box)"
-                />
-              } @else {
-                <fmc-year-grid
-                  [heading]="texts.yearPanel"
-                  [titleId]="uid + '-title'"
-                  [value]="shown().year"
-                  [today]="currentYear()"
-                  [years]="years()"
-                  (picked)="pickYear($event)"
-                  (focusout)="popup.blur($event, box)"
-                />
-              }
+              <fmc-period-panel
+                [monthly]="monthly()"
+                [titleId]="uid + '-title'"
+                [month]="monthValue()"
+                [year]="shown().year"
+                [today]="currentDay()"
+                [years]="years()"
+                (pickedMonth)="pickMonth($event)"
+                (pickedYear)="pickYear($event)"
+              />
             </div>
           }
         </div>
@@ -222,14 +205,11 @@ export class FmcPeriodPicker implements OnChanges {
     const { year, month } = this.shown();
     return `${year}-${String(month).padStart(2, '0')}`;
   });
+  // A month as the title of the calendar writes it
   protected readonly periodText = computed(() => {
-    const { mode, year, month } = this.shown();
+    const { mode, year } = this.shown();
     if (mode === 'year') return String(year);
-    return new Intl.DateTimeFormat(this.locale, {
-      month: 'long',
-      year: 'numeric',
-      timeZone: 'UTC',
-    }).format(Date.UTC(year, month - 1, 1));
+    return ɵfmcMonthTitle(this.locale, `${this.monthValue()}-01`);
   });
   protected readonly chooseName = computed(() =>
     this.texts.choose.replace('{period}', this.periodText()),
@@ -261,16 +241,12 @@ export class FmcPeriodPicker implements OnChanges {
   }
 
   // Read from the template at each render: a tab left open past midnight stays right
-  protected currentMonth(): string {
-    return this.today().slice(0, 7);
-  }
-
-  protected currentYear(): number {
-    return Number(this.today().slice(0, 4));
+  protected currentDay(): string {
+    return this.today();
   }
 
   protected todayOff(): boolean {
-    return !fmcYearAllowed(this.years(), this.currentYear());
+    return !fmcYearAllowed(this.years(), Number(this.today().slice(0, 4)));
   }
 
   protected step(direction: -1 | 1): void {
@@ -285,8 +261,7 @@ export class FmcPeriodPicker implements OnChanges {
 
   protected goToday(): void {
     if (this.todayOff()) return;
-    const year = this.currentYear();
-    const month = Number(this.currentMonth().slice(5));
+    const [year, month] = this.today().split('-').map(Number);
     const value = this.shown();
     this.choose(this.monthly() ? { ...value, year, month } : { ...value, year });
   }

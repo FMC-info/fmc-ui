@@ -53,6 +53,22 @@
     z-index: 1;
   }
 
+  /* The reason of a disabled option: at most 9rem, and open also with the focus on its box, which is
+     what takes the Tab (as the reason of a row action in table.css) */
+  :where(.fmc-segmented-item.fmc-disabled-reason.tooltip[data-tip])::before {
+    max-width: 9rem;
+  }
+
+  :where(
+    .fmc-segmented-item.fmc-disabled-reason.tooltip[data-tip]:not([data-tip='']):focus
+  )::before,
+  :where(
+    .fmc-segmented-item.fmc-disabled-reason.tooltip[data-tip]:not([data-tip='']):focus
+  )::after {
+    opacity: 1;
+    --tt-pos: 0rem;
+  }
+
   /* X03: 44 px targets on touch screens */
   @media (pointer: coarse) {
     :where(.fmc-segmented-button) {

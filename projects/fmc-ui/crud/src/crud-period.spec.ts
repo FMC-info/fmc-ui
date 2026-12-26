@@ -86,13 +86,16 @@ describe('@fmc/ui/crud, the period filter', () => {
     await settle();
   }
 
+  let today: string;
+
   beforeEach(() => {
     sessionStorage.clear();
+    today = '2026-12-26';
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: FMC_TODAY, useValue: () => '2026-12-26' },
+        { provide: FMC_TODAY, useValue: () => today },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -201,6 +204,82 @@ describe('@fmc/ui/crud, the period filter', () => {
     await click(reset().disabled ? q('.fmc-period-today') : reset());
     await sent();
     expect(memory().remembered()).toEqual({ mode: 'year', year: 2026, month: 12 });
+  });
+
+  const MONTHS: FmcCrudConfig<Row> = {
+    ...CONFIG,
+    filters: [{ ...PERIOD, modes: ['month'], startMode: 'month' }],
+  };
+
+  it('keeps the remembered year with a month in the address of a list of months', async () => {
+    memory().set({ mode: 'year', year: 2025, month: 4 });
+    await open({ year: '2024', month: '3' }, MONTHS);
+    expect(await sent()).toEqual({ year: '2024', month: '3' });
+    expect(memory().remembered()).toEqual({ mode: 'year', year: 2024, month: 3 });
+  });
+
+  it('keeps the remembered month with a year in the address of a list of months', async () => {
+    memory().set({ mode: 'month', year: 2025, month: 4 });
+    await open({ year: '2024' }, MONTHS);
+    expect(await sent()).toEqual({ year: '2024', month: '4' });
+    expect(memory().remembered()).toEqual({ mode: 'month', year: 2024, month: 4 });
+  });
+
+  it('writes nothing in the memory with «Reset» when nobody has chosen a period', async () => {
+    await open({ status: 'late' });
+    await sent();
+    await click(reset());
+    expect(await sent()).toEqual({ year: '2026' });
+    expect(memory().remembered()).toBeNull();
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  const UNTIL_NOW: FmcCrudConfig<Row> = {
+    ...CONFIG,
+    filters: [{ ...PERIOD, years: { min: 2024, max: 2026 } }],
+  };
+
+  it('opens with the nearest allowed period for a remembered one outside `years`', async () => {
+    memory().set({ mode: 'month', year: 2027, month: 4 });
+    await open(null, UNTIL_NOW);
+    expect(await sent()).toEqual({ year: '2026', month: '12' });
+    expect(memory().remembered()).toEqual({ mode: 'month', year: 2027, month: 4 });
+  });
+
+  it('keeps a period of the address outside `years` shown and asked', async () => {
+    await open({ year: '2030', month: '2' }, UNTIL_NOW);
+    expect(await sent()).toEqual({ year: '2030', month: '2' });
+    expect(shown()).toContain('2030');
+    expect(memory().remembered()).toEqual({ mode: 'month', year: 2030, month: 2 });
+  });
+
+  it('starts in the nearest allowed period when the current year is not one', async () => {
+    const filters: FmcCrudFilter[] = [{ ...PERIOD, years: [2021, 2022] }];
+    await open(null, { ...CONFIG, filters });
+    expect(await sent()).toEqual({ year: '2022' });
+    expect(reset().disabled).toBe(true);
+  });
+
+  it('takes a month that is none as an address with no period', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await open({ year: '2025', month: '13' });
+    expect(await sent()).toEqual({ year: '2026' });
+    expect(memory().remembered()).toBeNull();
+    expect(warn.mock.calls[0][0]).toContain('month, year');
+    warn.mockRestore();
+  });
+
+  it('follows «today» for «Reset» in a tab left open over the new year', async () => {
+    await open();
+    await sent();
+    expect(reset().disabled).toBe(true);
+    today = '2027-01-02';
+    // Any new render reads today again; this one asks nothing
+    fixture.componentRef.setInput('externalFilters', {});
+    await settle();
+    expect(reset().disabled).toBe(false);
+    await click(reset());
+    expect(await sent()).toEqual({ year: '2027' });
   });
 
   it('has no period in an embedded list', async () => {

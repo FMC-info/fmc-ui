@@ -54,7 +54,7 @@ export const appConfig: ApplicationConfig = { providers: [...FMC_TEXT_PROVIDERS]
 | `FMC_FORM_TEXTS`, `FMC_SEARCH_FIELD_TEXTS`                       | campi dei form, campi con ricerca                                                                               |
 | `FMC_TABLE_TEXTS`, `FMC_CRUD_TEXTS`, `FMC_META_FORM_TEXTS`       | tabella, pagina di gestione (con il suo paginatore e le sue finestre), form dai metadati                        |
 | `FMC_OPENING_HOURS_TEXTS`, `FMC_REORDER_TEXTS`, `FMC_CROP_TEXTS` | orari, riordino, ritaglio                                                                                       |
-| `FMC_PERIOD_TEXTS`                                               | `fmc-period-picker` e `FmcYearGrid` (dalla 0.8.3)                                                               |
+| `FMC_PERIOD_TEXTS`                                               | `fmc-period-picker`, con la griglia degli anni (dalla 0.8.3)                                                    |
 
 ## Suggerimenti e pannelli flottanti (`@fmc/ui/tooltip`)
 
@@ -529,10 +529,13 @@ import {
   type FmcPeriodValue,
 } from '@fmc/ui/period-memory';
 
-// Nella pagina: il valore di apertura, una volta sola (non in un computed: `use` scrive)
+// Nella pagina: gli anni ammessi e il valore di apertura, una volta sola (non in un computed:
+// `use` scrive)
+protected readonly years = { min: 2024, max: 2028 };
 protected readonly period = signal<FmcPeriodValue>(
   inject(FmcPeriodMemory).use(
     fmcPeriodFromParams(inject(ActivatedRoute).snapshot.queryParams),
+    { years: this.years },
   ),
 );
 
@@ -543,15 +546,12 @@ protected load(period: FmcPeriodValue): void {
 ```
 
 ```html
-<fmc-period-picker
-  remember
-  [value]="period()"
-  [years]="{ min: 2024, max: 2028 }"
-  (periodChange)="load($event)"
-/>
+<fmc-period-picker remember [value]="period()" [years]="years" (periodChange)="load($event)" />
 ```
 
 **Precedenza:** periodo nell'indirizzo della pagina (che diventa quello ricordato), poi `sessionStorage`, poi il mese corrente di `FMC_TODAY` (che non si scrive finché nessuno sceglie). La memoria dura quanto la scheda del browser; **il sito chiama `FmcPeriodMemory.clear()` al logout**. «Tutto» non si ricorda mai.
+
+**Anni della pagina** (`years`). La memoria è una per tutto il sito: con un periodo ricordato (o un mese corrente) fuori dagli anni di una pagina, `use(address, { years })` dà quello ammesso più vicino **senza cambiare il ricordato** (per un anno futuro non ammesso, l'anno e il mese correnti). Un periodo che arriva dall'**indirizzo** resta invece com'è, visibile e scelto. La pagina passa quindi gli stessi `years` a `use` e al selettore.
 
 **Selettore** `fmc-period-picker`:
 
@@ -566,22 +566,24 @@ protected load(period: FmcPeriodValue): void {
 | `discardPending()` | metodo                  |                     | scarta una scelta delle frecce non ancora detta (un «Reset» della pagina)                                |
 
 - Il componente non legge lo storage: il valore glielo dà la pagina.
-- Il periodo al centro è un pulsante: in «Mese» apre i dodici mesi con l'anno in alto (la griglia di «Valido da»), in «Anno» solo gli anni, dodici per pagina. Esc e il clic fuori chiudono.
+- Il periodo al centro è un pulsante: in «Mese» apre i dodici mesi con l'anno in alto (la griglia di «Valido da»), in «Anno» solo gli anni, dodici per pagina. Esc e il clic fuori chiudono. Le griglie si caricano alla prima apertura.
+- Il mese si scrive come nel titolo del calendario («Dicembre 2026»).
 - Una freccia al limite ha `aria-disabled` (il focus resta) e dice il motivo; un anno fuori da `years` arrivato con `value` resta visibile e scelto, e le frecce portano solo verso l'intervallo. «Oggi» è spento se l'anno corrente non si può scegliere.
-- **Pagina di solo mese** (`[modes]="['month']"`): apre con `memory.month(address)`, che con un anno ricordato dà il mese ricordato di quell'anno. Il selettore cambia anno e mese senza cambiare la modalità ricordata.
+- Un selettore tolto dalla pagina entro 300 ms da una freccia non emette più l'evento: con `remember` la scelta è già in memoria, e la pagina nuova la legge da lì.
+- **Pagina di solo mese** (`[modes]="['month']"`): apre con `memory.month(address, { years })`, che con un anno ricordato dà il mese ricordato di quell'anno e non cambia mai la modalità ricordata, neanche con un indirizzo. Lo stesso fa il selettore.
 
 **`FmcPeriodMemory`** (senza componenti: il logout la può importare nel codice iniziale):
 
-| Metodo                      | Cosa fa                                                          |
-| --------------------------- | ---------------------------------------------------------------- |
-| `use(address?)`             | il periodo di apertura, con la precedenza qui sopra              |
-| `month(address?)`           | come `use`, ma come mese; la modalità ricordata non cambia       |
-| `period()`                  | il ricordato, o il mese corrente                                 |
-| `remembered()`              | il ricordato, o `null`                                           |
-| `set(period, { keepMode })` | ricorda una scelta; `all` e ciò che non è un periodo si ignorano |
-| `clear()`                   | dimentica (logout)                                               |
+| Metodo                                 | Cosa fa                                                          |
+| -------------------------------------- | ---------------------------------------------------------------- |
+| `use(address?, { years?, keepMode? })` | il periodo di apertura, con la precedenza qui sopra              |
+| `month(address?, { years? })`          | come `use`, ma come mese; la modalità ricordata non cambia       |
+| `period()`                             | il ricordato, o il mese corrente                                 |
+| `remembered()`                         | il ricordato, o `null`                                           |
+| `set(period, { keepMode })`            | ricorda una scelta; `all` e ciò che non è un periodo si ignorano |
+| `clear()`                              | dimentica (logout)                                               |
 
-`fmcPeriodFromParams(params)` legge `year` e `month` di un indirizzo (`month=0` o assente con `year` = anno intero; senza anno di quattro cifre, o con un mese che non è un mese, `null`); `fmcPeriodParams(period)` dà `{ year, month }`, `{ year }` o `{}`. La chiave di `sessionStorage` è `fmc-period` (token `FMC_PERIOD_KEY`).
+`fmcPeriodFromParams(params)` legge `year` e `month` di un indirizzo (`month=0` o assente con `year` = anno intero; senza anno di quattro cifre, o con un mese che non è un mese, `null`); `fmcPeriodParams(period)` dà `{ year, month }`, `{ year }` o `{}`; `fmcNearestPeriod(period, years, today)` è la regola degli anni della pagina. La chiave di `sessionStorage` è `fmc-period` (token `FMC_PERIOD_KEY`). Il tipo `FmcYearLimits` è `{ min?, max? }` o un elenco di anni.
 
 **Bottoni uniti** `fmc-segmented`, per una scelta fra poche («Elenco | Calendario», «Giorno | Settimana | Mese»):
 
@@ -607,8 +609,6 @@ protected readonly views: FmcSegmentedOption<'list' | 'calendar'>[] = [
 @source '../node_modules/@fmc/ui/fesm2022/fmc-ui-segmented.mjs';
 @source '../node_modules/@fmc/ui/fesm2022/fmc-ui-period.mjs';
 ```
-
-`@fmc/ui/form` esporta anche le due griglie, `FmcMonthGrid` e `FmcYearGrid`, con `FmcYearLimits`: sono pannelli, che appena creati prendono il focus.
 
 ## Tabella (`@fmc/ui/table`)
 
@@ -673,7 +673,7 @@ export const CLIENTS: FmcCrudConfig<Client> = {
 };
 ```
 
-- **Periodo** (`type: 'period'`, dalla 0.8.3): il selettore del periodo nella barra, con la memoria (vedi «Periodo»). `key` è il parametro del mese, `yearKey` quello dell'anno (default `year`); in «Anno» parte solo l'anno, con «Tutto» niente. `modes` (default mese e anno), `startMode` (default `month`), `years`. Si apre con il periodo di `initialFilters`, se c'è (e diventa il ricordato); se l'indirizzo filtra per altro e il filtro ha `all`, con «Tutto»; altrimenti con il ricordato, o con `startMode` di oggi. «Reset» torna a `startMode` di oggi e lo ricorda. Un filtro `period` non prende `defaultFilters`; con `embedded` non c'è. Servono anche `form.css`, `segmented.css` e `period.css` con i loro `@source`.
+- **Periodo** (`type: 'period'`, dalla 0.8.3): il selettore del periodo nella barra, con la memoria (vedi «Periodo»). `key` è il parametro del mese, `yearKey` quello dell'anno (default `year`); in «Anno» parte solo l'anno, con «Tutto» niente. `modes` (default mese e anno), `startMode` (default `month`), `years`. Si apre con il periodo di `initialFilters`, se c'è (e diventa il ricordato, anche fuori da `years`); se l'indirizzo filtra per altro e il filtro ha `all`, con «Tutto»; altrimenti con il ricordato (o quello ammesso più vicino, senza cambiarlo), o con `startMode` di oggi. «Reset» torna a `startMode` di oggi, e lo scrive in memoria solo se qualcuno aveva già scelto. Un filtro di un solo modo non cambia la modalità ricordata. Un filtro `period` non prende `defaultFilters`; con `embedded` non c'è. Il selettore si carica solo nelle pagine con questo filtro. Servono anche `form.css`, `segmented.css` e `period.css` con i loro `@source`.
 
   ```ts
   { key: 'month', yearKey: 'year', label: 'Periodo', type: 'period',

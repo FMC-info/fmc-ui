@@ -37,7 +37,8 @@ const period: Scenario = {
 
 export const periodScenarios: readonly Scenario[] = [period];
 
-/** The grid of years has no screen of its own: the picker opens it. */
+/** The panel and the grid of years have no screen of their own: the picker opens them. */
 export const periodCoveredBy: Readonly<Record<string, string>> = {
+  FmcPeriodPanel: 'FmcPeriodPicker',
   FmcYearGrid: 'FmcPeriodPicker',
 };

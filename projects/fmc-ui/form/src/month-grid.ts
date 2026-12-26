@@ -7,17 +7,17 @@ import {
   linkedSignal,
   output,
 } from '@angular/core';
+import { fmcYearAllowed, fmcYearBounds, type FmcYearLimits } from '@fmc/ui/period-memory';
 import { FmcTip } from '@fmc/ui/tooltip';
 import { monthNames } from './date-parts';
 import { fmcAddMonths, fmcClampDay } from './date-text';
 import { FmcGridPanel } from './grid-panel';
-import { fmcYearAllowed, fmcYearBounds, type FmcYearLimits } from './year-limits';
 
 const COLUMNS = 3;
 
 /**
- * The twelve months of a year (U35), in the date field (loaded with `@defer` like the calendar) and
- * in the period picker. A month is «YYYY-MM».
+ * Internal: the twelve months of a year (U35), in the date field and in the period picker, loaded
+ * with `@defer` like the calendar. A month is «YYYY-MM».
  *
  * Grid: arrows move by month and row, Home and End to the ends of the row, PageUp and PageDown by
  * year; Enter and Space choose. A month kept by the field outside its range (a value saved long

@@ -871,7 +871,11 @@
     vertical-align: middle;
   }
 
-  :where(.fmc-calendar-grid td[data-date], .fmc-calendar-grid td[data-month]) {
+  :where(
+    .fmc-calendar-grid td[data-date],
+    .fmc-calendar-grid td[data-month],
+    .fmc-calendar-grid td[data-year]
+  ) {
     cursor: pointer;
   }
 
@@ -893,6 +897,7 @@
   :where(
     .fmc-calendar-grid td[data-date]:not([aria-disabled='true']):hover > .fmc-calendar-day,
     .fmc-calendar-grid td[data-month]:not([aria-disabled='true']):hover > .fmc-calendar-day,
+    .fmc-calendar-grid td[data-year]:not([aria-disabled='true']):hover > .fmc-calendar-day,
     .fmc-calendar-nav:not([aria-disabled='true']):hover,
     .fmc-calendar-action:not(:disabled):hover,
     .fmc-date-button:hover > .bi

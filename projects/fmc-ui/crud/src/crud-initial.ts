@@ -1,3 +1,4 @@
+import { fmcPeriodFromParams } from '@fmc/ui/period-memory';
 import { fmcIsRangeFilter } from './crud-logic';
 import { fmcYearKey } from './crud-period';
 import type { FmcCrudFilter } from './crud-types';
@@ -74,10 +75,6 @@ function accepted(filter: FmcCrudFilter, key: string, value: string): string | n
       return realDay(value) ? value : null;
     case 'datetime-range':
       return moment(value, key === filter.keyTo);
-    case 'period':
-      // The year of four digits; the month from 1 to 12, or 0 for the whole year
-      if (key === fmcYearKey(filter)) return /^[1-9]\d{3}$/.test(value) ? value : null;
-      return /^(0?[0-9]|1[0-2])$/.test(value) ? String(Number(value)) : null;
     case 'select': {
       // Choices of an endpoint are not known yet: the server has the last word
       const known = filter.options
@@ -114,13 +111,18 @@ export function fmcCleanFilters(
       rejected.push(key, keyTo!);
     }
   }
-  // A month with no year is no period; `0` with a year is the year alone
+  // The two parameters of a period are one value, read by the rule of fmcPeriodFromParams
   for (const filter of filters.filter((f) => f.type === 'period')) {
-    const month = values[filter.key];
-    if (month === undefined) continue;
-    if (!values[fmcYearKey(filter)]) rejected.push(filter.key);
-    else if (month !== '0') continue;
-    delete values[filter.key];
+    const keys = [filter.key, fmcYearKey(filter)];
+    const [month, year] = keys.map((key) => single(given?.[key]));
+    const period = fmcPeriodFromParams({ year, month });
+    for (const key of keys) delete values[key];
+    if (period) {
+      values[keys[1]] = String(period.year);
+      if (period.month) values[keys[0]] = String(period.month);
+    } else {
+      rejected.push(...keys.filter((key) => present(given?.[key]) && !rejected.includes(key)));
+    }
   }
   return { values, rejected };
 }

@@ -44,7 +44,12 @@ import { FmcCrudApi, fmcPathSegment, type FmcId } from '@fmc/ui/http';
 import { FmcConflicts, FmcFormRows, FmcFormSection, FmcMetaForm } from '@fmc/ui/meta-form';
 import { FmcPaginator, type FmcPageChange } from '@fmc/ui/paginator';
 import { FmcPeriodPicker } from '@fmc/ui/period';
-import { fmcPeriodFromParams, FmcPeriodMemory, type FmcPeriodValue } from '@fmc/ui/period-memory';
+import {
+  fmcFitPeriod,
+  fmcPeriodFromParams,
+  FmcPeriodMemory,
+  type FmcPeriodValue,
+} from '@fmc/ui/period-memory';
 import { FmcRecordStamp, fmcStampKeys } from '@fmc/ui/record';
 import {
   FMC_TABLE_FORMATS,
@@ -56,7 +61,7 @@ import {
   type FmcDownloadEvent,
   type FmcRowActionEvent,
 } from '@fmc/ui/table';
-import { FMC_CRUD_TEXTS, FMC_TABLE_TEXTS, FMC_TODAY } from '@fmc/ui/texts';
+import { FMC_CRUD_TEXTS, FMC_FORM_TEXTS, FMC_TABLE_TEXTS, FMC_TODAY } from '@fmc/ui/texts';
 import { FmcTip } from '@fmc/ui/tooltip';
 import {
   catchError,
@@ -230,7 +235,8 @@ export class FmcCrudPage<T extends object = object> {
   // The date filters, for what they hold written and not yet a value
   private readonly dateFields = viewChildren(FmcDateField);
   private readonly rangeFields = viewChildren(FmcDateRangeField);
-  private readonly periodPickers = viewChildren(FmcPeriodPicker);
+  // By reference name and with the class as a type only: the picker stays in its `@defer` file
+  private readonly periodPickers = viewChildren<FmcPeriodPicker>('periodPicker');
 
   private readonly api = inject(FmcCrudApi);
   private readonly toasts = inject(FmcToastService);
@@ -241,6 +247,7 @@ export class FmcCrudPage<T extends object = object> {
   private readonly tableFormats = inject(FMC_TABLE_FORMATS);
   private readonly tableTexts = inject(FMC_TABLE_TEXTS);
   protected readonly texts = inject(FMC_CRUD_TEXTS);
+  protected readonly formTexts = inject(FMC_FORM_TEXTS);
   private readonly periodMemory = inject(FmcPeriodMemory);
   private readonly today = inject(FMC_TODAY);
   private readonly uid = `fmc-crud-${nextId++}`;
@@ -365,14 +372,15 @@ export class FmcCrudPage<T extends object = object> {
   protected readonly showPager = computed(() =>
     fmcShowPager(this.config().paginated === true, this.count(), this.pageSizes()),
   );
+  // A method, not a computed: the start of a period follows FMC_TODAY, which is no signal.
   // A date left half written counts: Reset is the way to empty it
-  protected readonly filtersChanged = computed(
-    () =>
-      fmcFiltersChanged(this.filterValues(), this.start().values) ||
+  protected filtersChanged(): boolean {
+    return (
+      fmcFiltersChanged(this.filterValues(), this.startOfFilters().values) ||
       this.dateFields().some((field) => field.halfWritten()) ||
-      this.rangeFields().some((field) => field.halfWritten()),
-  );
-  private readonly start = computed(() => this.startOfFilters());
+      this.rangeFields().some((field) => field.halfWritten())
+    );
+  }
 
   // --- Scelte dei filtri da un endpoint ------------------------------------------------------
 
@@ -532,7 +540,14 @@ export class FmcCrudPage<T extends object = object> {
             year: initial[fmcYearKey(filter)],
             month: initial[filter.key],
           });
-          if (address) this.periodMemory.use(address);
+          if (!address) continue;
+          // In the mode the filter takes it; one mode only keeps the remembered one
+          const month = address.month ?? this.periodMemory.period().month;
+          const { mode } = fmcFitPeriod({ ...address, month }, fmcPeriodModes(filter));
+          if (mode !== 'all') {
+            const keepMode = this.keepsMode(filter);
+            this.periodMemory.use({ ...address, mode }, { keepMode });
+          }
         }
       });
     });
@@ -651,6 +666,11 @@ export class FmcCrudPage<T extends object = object> {
     this.applyFilters();
   }
 
+  private keepsMode(filter: FmcCrudFilter): boolean {
+    const modes = fmcPeriodModes(filter);
+    return !(modes.includes('month') && modes.includes('year'));
+  }
+
   /** The values «Reset» goes back to: `defaultFilters` and `startMode` of each period. */
   private startOfFilters(): {
     values: Record<string, string>;
@@ -702,10 +722,11 @@ export class FmcCrudPage<T extends object = object> {
     this.periodPickers().forEach((picker) => picker.discardPending());
     const { values: start, periods } = this.startOfFilters();
     this.periods.set(periods);
-    for (const filter of this.periodFilters()) {
-      const modes = fmcPeriodModes(filter);
-      const keepMode = !(modes.includes('month') && modes.includes('year'));
-      this.periodMemory.set(periods[filter.key], { keepMode });
+    // Only over a choice already there: a start nobody chose is not remembered
+    if (this.periodMemory.remembered()) {
+      for (const filter of this.periodFilters()) {
+        this.periodMemory.set(periods[filter.key], { keepMode: this.keepsMode(filter) });
+      }
     }
     this.filterValues.set(start);
     this.appliedFilters.set({ ...start });

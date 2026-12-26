@@ -3,8 +3,12 @@ import { ChangeDetectionStrategy, Component, LOCALE_ID, signal } from '@angular/
 import { registerLocaleData } from '@angular/common';
 import localeIt from '@angular/common/locales/it';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import type { FmcYearLimits } from '@fmc/ui/form';
-import { FmcPeriodMemory, type FmcPeriodChoice, type FmcPeriodValue } from '@fmc/ui/period-memory';
+import {
+  FmcPeriodMemory,
+  type FmcPeriodChoice,
+  type FmcPeriodValue,
+  type FmcYearLimits,
+} from '@fmc/ui/period-memory';
 import { FMC_PERIOD_TEXTS_EN as T, FMC_TODAY } from '@fmc/ui/texts';
 import { readFileSync } from 'node:fs';
 import { fmcStepPeriod } from './period-logic';
@@ -114,8 +118,8 @@ describe('fmc-period-picker', () => {
     expect(picker.getAttribute('role')).toBe('group');
     expect(picker.getAttribute('aria-label')).toBe(T.group);
     expect(mode(T.month).getAttribute('aria-pressed')).toBe('true');
-    expect(shown()).toBe('dicembre 2026');
-    expect(current().getAttribute('aria-label')).toBe('Choose the period: dicembre 2026');
+    expect(shown()).toBe('Dicembre 2026');
+    expect(current().getAttribute('aria-label')).toBe('Choose the period: Dicembre 2026');
     expect(previous().getAttribute('aria-label')).toBe(T.previousMonth);
     expect(next().getAttribute('aria-label')).toBe(T.nextMonth);
     expect(todayButton().textContent!.trim()).toBe(T.today);
@@ -125,7 +129,7 @@ describe('fmc-period-picker', () => {
   it('tells the period once, the last one, after five clicks on an arrow', async () => {
     await open();
     for (let i = 0; i < 5; i++) await click(next());
-    expect(shown()).toBe('maggio 2027');
+    expect(shown()).toBe('Maggio 2027');
     expect(host.changes).toEqual([]);
     // Remembered at once, also by who leaves the page before the request
     expect(memory().remembered()).toEqual({ mode: 'month', year: 2027, month: 5 });
@@ -148,7 +152,7 @@ describe('fmc-period-picker', () => {
     await click(next());
     host.value.set({ ...DECEMBER });
     await settle();
-    expect(shown()).toBe('gennaio 2027');
+    expect(shown()).toBe('Gennaio 2027');
     await wait();
     expect(host.changes).toEqual([{ mode: 'month', year: 2027, month: 1 }]);
   });
@@ -168,13 +172,13 @@ describe('fmc-period-picker', () => {
     host.value.set({ mode: 'month', year: 2025, month: 4 });
     await settle();
     await wait();
-    expect(shown()).toBe('aprile 2025');
+    expect(shown()).toBe('Aprile 2025');
     await click(next());
     const picker = fixture.debugElement.children[0].componentInstance as FmcPeriodPicker;
     picker.discardPending();
     await settle();
     await wait();
-    expect(shown()).toBe('aprile 2025');
+    expect(shown()).toBe('Aprile 2025');
     expect(host.changes).toEqual([]);
   });
 
@@ -187,7 +191,7 @@ describe('fmc-period-picker', () => {
     expect(next().getAttribute('aria-label')).toBe(T.nextYear);
     await click(next());
     await click(mode(T.month));
-    expect(shown()).toBe('marzo 2026');
+    expect(shown()).toBe('Marzo 2026');
     expect(host.changes.at(-1)).toEqual({ mode: 'month', year: 2026, month: 3 });
     await wait();
     expect(host.changes).toHaveLength(2);
@@ -223,7 +227,7 @@ describe('fmc-period-picker', () => {
     expect(el.querySelector(`#${id}`)!.textContent).toBe(T.lastReached);
     expect(next().getAttribute('aria-description')).toBe(T.lastReached);
     await click(next());
-    expect(shown()).toBe('dicembre 2026');
+    expect(shown()).toBe('Dicembre 2026');
     host.value.set({ mode: 'year', year: 2026, month: 1 });
     await settle();
     expect(previous().getAttribute('aria-disabled')).toBe('true');
@@ -235,7 +239,7 @@ describe('fmc-period-picker', () => {
       h.years.set({ min: 2024, max: 2028 });
       h.value.set({ mode: 'month', year: 2030, month: 3 });
     });
-    expect(shown()).toBe('marzo 2030');
+    expect(shown()).toBe('Marzo 2030');
     expect(next().getAttribute('aria-disabled')).toBe('true');
     await click(current());
     expect(cell('month', '2030-03').getAttribute('aria-selected')).toBe('true');
@@ -243,7 +247,7 @@ describe('fmc-period-picker', () => {
     expect(cell('month', '2030-04').getAttribute('aria-disabled')).toBe('true');
     await click(current());
     await click(previous());
-    expect(shown()).toBe('dicembre 2028');
+    expect(shown()).toBe('Dicembre 2028');
     expect(next().getAttribute('aria-disabled')).toBe('true');
   });
 
@@ -255,7 +259,7 @@ describe('fmc-period-picker', () => {
     expect(todayButton().getAttribute('aria-disabled')).toBe('true');
     expect(todayButton().getAttribute('aria-description')).toBe(T.todayUnavailable);
     await click(todayButton());
-    expect(shown()).toBe('gennaio 2022');
+    expect(shown()).toBe('Gennaio 2022');
     expect(host.changes).toEqual([]);
   });
 
@@ -350,7 +354,7 @@ describe('fmc-period-picker', () => {
       h.value.set(memory().period());
     });
     expect(el.querySelector('fmc-segmented')).toBeNull();
-    expect(shown()).toBe('aprile 2025');
+    expect(shown()).toBe('Aprile 2025');
     await click(next());
     // Year and month change, the remembered mode stays
     expect(memory().remembered()).toEqual({ mode: 'year', year: 2025, month: 5 });
@@ -366,7 +370,7 @@ describe('fmc-period-picker', () => {
     expect(memory().remembered()).toBeNull();
     expect(sessionStorage.length).toBe(0);
     await click(mode(T.month));
-    expect(shown()).toBe('dicembre 2026');
+    expect(shown()).toBe('Dicembre 2026');
   });
 
   it('writes nothing in the memory without `remember`', async () => {

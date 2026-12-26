@@ -7,9 +7,9 @@ Il selettore del periodo «Mese | Anno ‹ dicembre 2026 › Oggi» di website_b
 **Pezzi nuovi**
 
 - **`@fmc/ui/segmented`** (nuovo): `fmc-segmented`, bottoni uniti per una scelta fra poche («Mese | Anno», «Elenco | Calendario», «Giorno | Settimana | Mese»): `aria-pressed`, opzione disabilitata con il motivo (UI65), frecce sinistra e destra fra le opzioni. Foglio `segmented.css`. **Il sito**: facoltativo; chi lo usa importa il foglio e aggiunge `@source` di `fmc-ui-segmented.mjs`.
-- **`@fmc/ui/period-memory`** (nuovo, senza componenti né testi): `FmcPeriodMemory` ricorda modalità, anno e mese in `sessionStorage` (chiave `fmc-period`, token `FMC_PERIOD_KEY`), con `fmcPeriodFromParams` e `fmcPeriodParams` per gli indirizzi. Precedenza: indirizzo, poi ricordato, poi mese corrente. **Il sito**: chiama `clear()` al logout.
+- **`@fmc/ui/period-memory`** (nuovo, senza componenti né testi): `FmcPeriodMemory` ricorda modalità, anno e mese in `sessionStorage` (chiave `fmc-period`, token `FMC_PERIOD_KEY`), con `fmcPeriodFromParams` e `fmcPeriodParams` per gli indirizzi. Precedenza: indirizzo, poi ricordato, poi mese corrente; un ricordato fuori dagli anni di una pagina (`use(address, { years })`) dà il periodo ammesso più vicino senza cambiare il ricordato. **Il sito**: chiama `clear()` al logout.
 - **`@fmc/ui/period`** (nuovo): `fmc-period-picker`, «Mese | Anno (| Tutto) ‹ dicembre 2026 › Oggi»: il periodo apre i mesi o gli anni, le frecce partono una sola volta dopo 300 ms, gli anni ammessi (`years`: estremi o elenco) valgono per frecce, griglie e «Oggi». Testi `FMC_PERIOD_TEXTS`, foglio `period.css`. **Il sito**: fornisce i testi; importa `form.css`, `segmented.css` e `period.css` e aggiunge `@source` di `fmc-ui-period.mjs` e `fmc-ui-segmented.mjs`.
-- **`@fmc/ui/form`**: esportate `FmcMonthGrid` (quella di «Valido da», con `hideClear`, `years` e `todayTip`) e la nuova `FmcYearGrid` (12 anni per pagina), con `FmcYearLimits`. `fmc-date-field` si comporta come prima; la griglia dei mesi non è più in un file a parte caricato alla prima apertura (l'avviso `INEFFECTIVE_DYNAMIC_IMPORT` della build del pacchetto è questo).
+- **Griglie**: il selettore usa la griglia dei mesi di «Valido da» e una nuova griglia degli anni (12 per pagina), caricate alla prima apertura come nel campo data. `fmc-date-field` si comporta e pesa come prima.
 
 **Pagina di gestione e Log**
 
@@ -18,11 +18,10 @@ Il selettore del periodo «Mese | Anno ‹ dicembre 2026 › Oggi» di website_b
 
 ### Cosa cambia un sito che adotta la 0.8.3
 
-1. **Testi**: un token nuovo, `FMC_PERIOD_TEXTS` (31 testi). **La compilazione non si ferma da sola**: ha il default inglese, quindi va aggiunto ai provider dei testi (G03) da chi usa il selettore, `FmcYearGrid` o il filtro `period`. Nessun testo nuovo nei token di prima.
-2. **Fogli e `@source`**: `segmented.css`, `period.css` (dopo `form.css`), `fmc-ui-segmented.mjs` e `fmc-ui-period.mjs`, solo per chi usa i pezzi nuovi.
+1. **Testi**: un token nuovo, `FMC_PERIOD_TEXTS` (31 testi). **La compilazione non si ferma da sola**: ha il default inglese, quindi va aggiunto ai provider dei testi (G03) da chi usa il selettore o il filtro `period`. Nessun testo nuovo nei token di prima.
+2. **Fogli e `@source`**: `segmented.css`, `period.css` (dopo `form.css`), `fmc-ui-segmented.mjs` e `fmc-ui-period.mjs`, solo per chi usa i pezzi nuovi. `form.css` va riletto dalla versione nuova (celle degli anni).
 3. **Logout**: `FmcPeriodMemory.clear()`.
-4. **Peso**: `@fmc/ui/crud` porta con sé il selettore (e le griglie dei mesi e degli anni) anche senza un filtro `period`.
-5. **Niente altro di obbligatorio**.
+4. **Niente altro di obbligatorio**. `@fmc/ui/crud` carica il selettore solo nelle pagine con un filtro `period`.
 
 ## 0.8.2 (2026-12-25)
 

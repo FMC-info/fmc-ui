@@ -7,10 +7,10 @@ import {
   linkedSignal,
   output,
 } from '@angular/core';
+import { fmcYearAllowed, fmcYearBounds, type FmcYearLimits } from '@fmc/ui/period-memory';
 import { FMC_PERIOD_TEXTS } from '@fmc/ui/texts';
 import { FmcTip } from '@fmc/ui/tooltip';
 import { FmcGridPanel } from './grid-panel';
-import { fmcYearAllowed, fmcYearBounds, type FmcYearLimits } from './year-limits';
 
 const COLUMNS = 3;
 const PAGE = 12;
@@ -18,7 +18,7 @@ const PAGE = 12;
 const AHEAD = 2;
 
 /**
- * Twelve years at a time, as a panel like the one of the months. Pages are counted back from the
+ * Internal: twelve years at a time, a panel like the one of the months. Pages are counted back from the
  * last year of the limits, so a short range stands on one page.
  *
  * Grid: arrows move by year and row, Home and End to the ends of the row, PageUp and PageDown by

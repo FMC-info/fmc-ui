@@ -1,7 +1,7 @@
 import { PLATFORM_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FMC_TODAY } from '@fmc/ui/texts';
-import { fmcPeriodFromParams, fmcPeriodParams, type FmcPeriod } from './period';
+import { fmcNearestPeriod, fmcPeriodFromParams, fmcPeriodParams, type FmcPeriod } from './period';
 import { FMC_PERIOD_KEY, FmcPeriodMemory } from './period-memory';
 
 const CURRENT: FmcPeriod = { mode: 'month', year: 2026, month: 12 };
@@ -63,6 +63,60 @@ describe('FmcPeriodMemory', () => {
     expect(service.remembered()?.mode).toBe('year');
     service.set({ mode: 'month', year: 2024, month: 5 }, { keepMode: true });
     expect(service.remembered()).toEqual({ mode: 'year', year: 2024, month: 5 });
+  });
+
+  it('keeps the remembered year when a page of months takes a month from its address', () => {
+    const service = memory();
+    service.set({ mode: 'year', year: 2025, month: 3 });
+    expect(service.month({ mode: 'month', year: 2024, month: 7 })).toEqual({
+      mode: 'month',
+      year: 2024,
+      month: 7,
+    });
+    expect(service.remembered()).toEqual({ mode: 'year', year: 2024, month: 7 });
+    expect(service.month({ mode: 'year', year: 2023 })).toEqual({
+      mode: 'month',
+      year: 2023,
+      month: 7,
+    });
+    expect(service.remembered()).toEqual({ mode: 'year', year: 2023, month: 7 });
+  });
+
+  it('keeps the remembered month with a year in the address of a page of months', () => {
+    const service = memory();
+    service.set({ mode: 'month', year: 2025, month: 3 });
+    expect(service.month({ mode: 'year', year: 2024 })).toEqual({
+      mode: 'month',
+      year: 2024,
+      month: 3,
+    });
+    expect(service.remembered()).toEqual({ mode: 'month', year: 2024, month: 3 });
+  });
+
+  it('remembers a month for a page of months while nothing is remembered', () => {
+    const service = memory();
+    service.month({ mode: 'year', year: 2024 });
+    expect(service.remembered()).toEqual({ mode: 'month', year: 2024, month: 12 });
+  });
+
+  it('gives the nearest allowed period for a remembered one outside `years`, kept as it is', () => {
+    const service = memory();
+    service.set({ mode: 'month', year: 2027, month: 4 });
+    expect(service.use(null, { years: { max: 2026 } })).toEqual(CURRENT);
+    expect(service.month(null, { years: { min: 2020, max: 2026 } })).toEqual(CURRENT);
+    expect(service.use(null, { years: { max: 2030 } })).toEqual({
+      mode: 'month',
+      year: 2027,
+      month: 4,
+    });
+    expect(service.remembered()).toEqual({ mode: 'month', year: 2027, month: 4 });
+  });
+
+  it('leaves a period of the address outside `years` as it is', () => {
+    const service = memory();
+    const address = { mode: 'month', year: 2031, month: 2 } as const;
+    expect(service.use(address, { years: { max: 2026 } })).toEqual(address);
+    expect(service.remembered()).toEqual(address);
   });
 
   it('takes the mode of the choice with `keepMode` while nothing is remembered', () => {
@@ -140,6 +194,31 @@ describe('FmcPeriodMemory', () => {
   });
 });
 
+describe('fmcNearestPeriod', () => {
+  const near = (year: number, month: number, years: Parameters<typeof fmcNearestPeriod>[1]) => {
+    const found = fmcNearestPeriod({ mode: 'month', year, month }, years, '2026-03-18');
+    return `${found.year}-${found.month}`;
+  };
+
+  it('is the current month for a year too far ahead of what is allowed', () => {
+    expect(near(2027, 8, { max: 2026 })).toBe('2026-3');
+    expect(near(2029, 8, [2024, 2026])).toBe('2026-3');
+  });
+
+  it('is the last or the first month of the nearest year otherwise', () => {
+    expect(near(2031, 4, { min: 2024, max: 2028 })).toBe('2028-12');
+    expect(near(2019, 4, { min: 2024, max: 2028 })).toBe('2024-1');
+    expect(near(2023, 4, [2021, 2026])).toBe('2021-12');
+    expect(near(2026, 4, { min: 2020, max: 2023 })).toBe('2023-12');
+  });
+
+  it('leaves a period inside the limits, or with no limits, as it is', () => {
+    expect(near(2025, 4, { max: 2026 })).toBe('2025-4');
+    expect(near(2099, 4, null)).toBe('2099-4');
+    expect(near(2099, 4, [])).toBe('2099-4');
+  });
+});
+
 describe('fmcPeriodFromParams and fmcPeriodParams', () => {
   it('reads a month and a whole year', () => {
     expect(fmcPeriodFromParams({ year: '2026', month: '3' })).toEqual({
@@ -171,6 +250,14 @@ describe('fmcPeriodFromParams and fmcPeriodParams', () => {
     ]) {
       expect(fmcPeriodFromParams(params), JSON.stringify(params)).toBeNull();
     }
+  });
+
+  it('takes the last value given of a repeated parameter', () => {
+    expect(fmcPeriodFromParams({ year: ['2026', ''], month: ['3', ''] })).toEqual({
+      mode: 'month',
+      year: 2026,
+      month: 3,
+    });
   });
 
   it('writes the parameters of a period', () => {

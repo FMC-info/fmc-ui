@@ -1,3 +1,5 @@
+import { fmcYearAllowed, fmcYearBounds, fmcNextYear, type FmcYearLimits } from './year-limits';
+
 /** What a period counts by. */
 export type FmcPeriodMode = 'month' | 'year';
 
@@ -54,11 +56,38 @@ export function fmcFitPeriod(
   return { ...value, mode: order.find((mode) => modes.includes(mode)) ?? 'month' };
 }
 
-// Of a repeated parameter the last value, as the backend reads it
+/**
+ * The allowed period nearest to `period`, for one that is only remembered or a start: the current
+ * month when that is the nearest to a year too far ahead, else the last or first month of the
+ * nearest year. A period inside the limits is returned as it is.
+ */
+export function fmcNearestPeriod<P extends FmcPeriodValue>(
+  period: P,
+  years: FmcYearLimits | null | undefined,
+  today: string,
+): P {
+  if (fmcYearAllowed(years, period.year)) return period;
+  const { min, max } = fmcYearBounds(years);
+  const near = [
+    fmcNextYear(years, period.year, -1),
+    fmcNextYear(years, period.year, 1),
+    period.year < min ? min : max,
+  ].filter((year): year is number => year !== null && fmcYearAllowed(years, year));
+  const year = near.sort((a, b) => Math.abs(a - period.year) - Math.abs(b - period.year))[0];
+  if (year === undefined) return period;
+  const [currentYear, currentMonth] = today.split('-').map(Number);
+  const ahead = period.year > year;
+  const month = ahead && year === currentYear ? currentMonth : ahead ? 12 : 1;
+  return { ...period, year, month };
+}
+
+// Of a repeated parameter the last value given, as the backend reads it
 function parameter(params: Readonly<Record<string, unknown>>, name: string): string {
   if (!Object.hasOwn(params, name)) return '';
   const value = params[name];
-  const last = Array.isArray(value) ? value.at(-1) : value;
+  const last = Array.isArray(value)
+    ? [...value].reverse().find((v) => v !== null && v !== undefined && v !== '')
+    : value;
   return typeof last === 'string' || typeof last === 'number' ? String(last) : '';
 }
 
