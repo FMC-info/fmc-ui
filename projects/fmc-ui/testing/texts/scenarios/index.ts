@@ -1,5 +1,6 @@
 import type { Scenario } from '../scenario';
 import { authScenarios } from './auth';
+import { clipboardScenarios } from './clipboard';
 import { cropScenarios } from './crop';
 import { crudScenarios } from './crud';
 import { dashboardScenarios } from './dashboard';
@@ -23,6 +24,7 @@ import { usersScenarios } from './users';
 /** A new component needs a scenario here, a `COVERED_BY` row or an `EXEMPT` reason (texts-coverage.spec.ts). */
 export const SCENARIOS: readonly Scenario[] = [
   ...authScenarios,
+  ...clipboardScenarios,
   ...cropScenarios,
   ...crudScenarios,
   ...dashboardScenarios,

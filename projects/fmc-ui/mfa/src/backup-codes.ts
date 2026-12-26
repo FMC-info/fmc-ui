@@ -10,6 +10,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { fmcCopyText } from '@fmc/ui/clipboard';
 import { downloadBlob } from '@fmc/ui/files';
 import { FMC_MFA_TEXTS_TOKEN, type FmcMfaTexts } from '@fmc/ui/texts';
 import { FmcTip } from '@fmc/ui/tooltip';
@@ -109,13 +110,8 @@ export class FmcMfaBackupCodes {
   }
 
   protected async copy(): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(this.codes().join('\n'));
-      this.copied.set(true);
-    } catch {
-      // Appunti non disponibili (permesso negato): i codici restano a schermo da copiare a mano
-      this.copied.set(false);
-    }
+    // Refused: the codes stay on screen to be copied by hand
+    this.copied.set(await fmcCopyText(this.codes().join('\n')));
   }
 }
 

@@ -18,6 +18,7 @@ import {
   FmcForcedPasswordChange,
   FmcPasswordChecklist,
 } from '@fmc/ui/auth';
+import { FmcCopyValue } from '@fmc/ui/clipboard';
 import { FmcCrudPage } from '@fmc/ui/crud';
 import { FmcChart, FmcStatCard } from '@fmc/ui/dashboard';
 import {
@@ -191,6 +192,7 @@ function hoursWeek(days: Record<string, unknown>): FmcWeeklyHours {
     FmcPaginator,
     FmcPeriodPicker,
     FmcRecordStamp,
+    FmcCopyValue,
     FmcSegmented,
     FmcTab,
     FmcTabGroup,

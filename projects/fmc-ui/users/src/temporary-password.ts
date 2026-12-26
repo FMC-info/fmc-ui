@@ -9,6 +9,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { fmcCopyText } from '@fmc/ui/clipboard';
 import { FmcDialog } from '@fmc/ui/dialog';
 import { fmcTableFormat } from '@fmc/ui/table';
 import { FMC_USERS_TEXTS } from '@fmc/ui/texts';
@@ -158,18 +159,10 @@ export class FmcTemporaryPassword {
     const secret = this.shown();
     if (!secret) return;
     const generation = this.state().n;
-    const finish = (outcome: CopyOutcome): void => {
+    // Refused or no clipboard: the password stays to be copied by hand
+    void fmcCopyText(secret).then((copied) => {
       if (this.gone() || this.state().n !== generation) return;
-      this.state.update((view) => ({ ...view, copy: outcome }));
-    };
-    try {
-      navigator.clipboard.writeText(secret).then(
-        () => finish('copied'),
-        () => finish('failed'),
-      );
-    } catch {
-      // No clipboard (insecure context): the password stays to be copied by hand
-      finish('failed');
-    }
+      this.state.update((view) => ({ ...view, copy: copied ? 'copied' : 'failed' }));
+    });
   }
 }
