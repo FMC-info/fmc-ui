@@ -989,6 +989,27 @@ describe('FmcMetaForm', () => {
       ]);
     });
 
+    it('names the password of who acts by its label, never by its key', async () => {
+      await create((h) =>
+        h.ownPassword.set({
+          name: 'current_password',
+          label: 'Your password',
+          requiredText: 'Enter it.',
+          when: () => true,
+        }),
+      );
+      await answerOptions(META);
+      await type('name', 'Rossi');
+      await type('current_password', 'wrong');
+      await submit();
+      const request = http.expectOne({ method: 'POST', url: 'api/clients/' });
+      fixture.destroy();
+      request.flush({ current_password: ['Invalid.'] }, { status: 400, statusText: 'x' });
+      expect(messages()).toEqual([
+        ['error', 'Rossi: The form could not be saved.', 'Your password: Invalid.'],
+      ]);
+    });
+
     it('never shows the body of a server error', async () => {
       const request = await send();
       fixture.destroy();

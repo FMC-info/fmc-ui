@@ -1219,9 +1219,12 @@ export class FmcMetaForm {
       .filter((f) => f.kind === 'text' && !f.hidden && f.secretSet === null)
       .map((f) => values[f.name])
       .find((value): value is string => typeof value === 'string' && !!value.trim());
+    // AU13: the password of who acts is no field of the metadata, and its refusal needs a name too
+    const own = this.ownPassword();
+    const labels = this.labelsOf(fields);
     return {
       name: this.recordName()?.trim() || first?.trim() || '',
-      labels: this.labelsOf(fields),
+      labels: own ? { ...labels, [own.name]: own.label } : labels,
       savedAway: this.savedAway(),
     };
   }
