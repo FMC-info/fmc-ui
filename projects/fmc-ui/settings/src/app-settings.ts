@@ -36,6 +36,10 @@ import { FmcTip } from '@fmc/ui/tooltip';
  * A save is not cancelled with the page: once the page is left a toast says how it ended.
  */
 
+/** The durations of the log that the settings keep, in days (fmc-django 0.8.4). */
+export type FmcLogRetentionField =
+  'log_retention_days' | 'log_error_retention_days' | 'log_system_retention_days';
+
 /** Come arrivano le impostazioni dall'API. */
 export interface FmcAppSettingsData {
   mail_host: string;
@@ -47,6 +51,17 @@ export interface FmcAppSettingsData {
   mail_from_email: string;
   notify_recipients: string;
   simulate_send: boolean;
+  // Absent before fmc-django 0.8.4; `null` = the duration set for the site. This page leaves them
+  // alone: a project edits them in a tab of its own, with a PATCH of the changed ones only
+  log_retention_days?: number | null;
+  log_error_retention_days?: number | null;
+  log_system_retention_days?: number | null;
+  /** Read only: the durations of the site; `null` for rows kept forever. */
+  readonly log_retention_defaults?: Readonly<Record<FmcLogRetentionField, number | null>>;
+  /** Read only: the shortest duration the backend accepts. */
+  readonly log_retention_minimums?: Readonly<Record<FmcLogRetentionField, number>>;
+  /** Read only: `false` for who may not change the durations (403). */
+  readonly can_edit_log_retention?: boolean;
   updated_at?: string | null;
 }
 

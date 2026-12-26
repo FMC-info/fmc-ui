@@ -148,6 +148,28 @@ describe('FmcAppSettings', () => {
     await fixture.whenStable();
   });
 
+  // fmc-django 0.8.4: a project edits the durations of the log in a tab of its own
+  it('leaves the durations of the log alone: not shown and never sent', async () => {
+    await load({
+      ...DATA,
+      log_retention_days: null,
+      log_error_retention_days: 900,
+      log_system_retention_days: null,
+      log_retention_defaults: {
+        log_retention_days: 365,
+        log_error_retention_days: 730,
+        log_system_retention_days: null,
+      },
+    });
+    await type('host', 'smtp.other.org');
+    saveButton().click();
+    const request = http.expectOne(URL_SETTINGS);
+    expect(request.request.body).toEqual({ mail_host: 'smtp.other.org' });
+    request.flush({ ...DATA, mail_host: 'smtp.other.org' });
+    await fixture.whenStable();
+    TestBed.inject(FmcToastService).clear();
+  });
+
   it('includes the password only when filled, then empties it', async () => {
     await load();
     await type('password', 'segreta');
