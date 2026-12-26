@@ -150,6 +150,8 @@ export interface FmcCrudConfig<T extends object = object> {
   externalForm?: boolean;
   /** The host deletes: the button emits `removeRequested`, with no dialog or request. */
   externalDelete?: boolean;
+  /** Told a deletion that ends after the page is left, when `(removed)` cannot. */
+  removedAway?: (row: T) => void;
 
   /** Elenco paginato (`page`, `page_size`) con il paginatore sotto la tabella. */
   paginated?: boolean;

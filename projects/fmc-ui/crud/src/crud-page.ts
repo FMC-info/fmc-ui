@@ -960,11 +960,13 @@ export class FmcCrudPage<T extends object = object> {
         ? this.texts.deleted
         : (pending.action.doneMessage ?? this.texts.actionDone);
     const failed = pending.kind === 'delete' ? this.texts.deleteError : this.texts.actionError;
+    const removedAway = pending.kind === 'delete' ? this.config().removedAway : undefined;
     // A write is not cancelled with the page: once left, a toast says where it ended
     call.subscribe({
       next: () => {
         if (this.destroyRef.destroyed) {
           this.toasts.addForRecord(name, { severity: 'success', summary: done });
+          removedAway?.(pending.row);
           return;
         }
         this.busy.set(false);

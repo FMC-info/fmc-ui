@@ -1673,6 +1673,26 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
       expect(lists()).toEqual([]);
     });
 
+    it('tells `removedAway` of the config, only after the page is left and on success', async () => {
+      const heard: Row[] = [];
+      await create((h) => h.config.set({ ...CONFIG, removedAway: (gone) => heard.push(gone) }));
+      await answer();
+      const remove = async (index: number, id: number) => {
+        await click(button('Delete', bodyRows()[index]));
+        await click(confirm());
+        return http.expectOne({ method: 'DELETE', url: `api/clients/${id}/` });
+      };
+      (await remove(0, 1)).flush(null, { status: 204, statusText: 'No content' });
+      await settle();
+      await answer();
+      // The page was there: `(removed)` told it
+      expect(heard).toEqual([]);
+      const request = await remove(1, 2);
+      leave();
+      request.flush(null, { status: 204, statusText: 'No content' });
+      expect(heard).toEqual([ROWS[1]]);
+    });
+
     it('says a refused deletion with the reason of the server', async () => {
       await open();
       await click(button('Delete', bodyRows()[1]));
