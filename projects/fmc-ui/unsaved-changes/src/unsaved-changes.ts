@@ -21,6 +21,15 @@ export class FmcUnsavedChanges {
 
   readonly asking = this.askingState.asReadonly();
 
+  constructor() {
+    // The window outlives the application (a destroyed app, a test): the listener must not
+    inject(DestroyRef).onDestroy(() => {
+      this.trackers.clear();
+      this.writes.clear();
+      this.listen(false);
+    });
+  }
+
   /** Registers a dirty check and returns the function that removes it. */
   track(dirty: () => boolean): () => void {
     // A new function each time: the same one registered twice must count twice

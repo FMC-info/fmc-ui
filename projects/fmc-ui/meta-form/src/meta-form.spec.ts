@@ -1255,7 +1255,11 @@ describe('FmcMetaForm', () => {
       expect(errorOf('valid_from')).toBeNull();
 
       await submit();
-      expect(posts()).toHaveLength(1);
+      const sent = posts();
+      expect(sent).toHaveLength(1);
+      // Answered: a save left away keeps the browser warning on
+      sent[0].flush({});
+      await settle();
     });
 
     it('lists more messages, and leaves the field to its own validators', async () => {
@@ -1338,7 +1342,10 @@ describe('FmcMetaForm', () => {
       await type('name', 'Rossi');
       await submit();
       expect(asked).toEqual([]);
-      expect(posts()).toHaveLength(1);
+      const sent = posts();
+      expect(sent).toHaveLength(1);
+      sent[0].flush({});
+      await settle();
     });
 
     it('puts the focus on the field after a send it has stopped', async () => {

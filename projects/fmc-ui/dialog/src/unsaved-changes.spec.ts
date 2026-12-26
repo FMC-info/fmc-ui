@@ -315,6 +315,36 @@ describe('unsaved changes when leaving a page (U29)', () => {
   });
 });
 
+describe('the listener of the window and the life of the application', () => {
+  const unload = () => {
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('is removed with the application, also with changes and a write still held', () => {
+    const add = vi.spyOn(window, 'addEventListener');
+    const remove = vi.spyOn(window, 'removeEventListener');
+    TestBed.configureTestingModule({});
+    const service = TestBed.inject(FmcUnsavedChanges);
+    const forget = service.track(() => true);
+    const ended = service.holdUnload();
+    const listener = add.mock.calls.find(([type]) => type === 'beforeunload')?.[1];
+    expect(listener).toBeDefined();
+    expect(unload()).toBe(true);
+    // Destroys the injector of the application
+    TestBed.resetTestingModule();
+    expect(remove).toHaveBeenCalledWith('beforeunload', listener);
+    expect(unload()).toBe(false);
+    // What ends later has nothing left to undo
+    ended();
+    forget();
+    expect(unload()).toBe(false);
+  });
+});
+
 describe('unsaved changes on the server', () => {
   it('never touches the window', () => {
     TestBed.configureTestingModule({ providers: [{ provide: PLATFORM_ID, useValue: 'server' }] });
