@@ -165,6 +165,9 @@ interface Conflict {
  * - **Sezioni** solo da `form_groups` del backend (U23), con `fmc-field-group`; senza, una sezione
  *   sola. La nota di una sezione è in `groupNotes`; il contenuto proprio di una sezione con
  *   `ng-template [fmcFormSection]="'chiave'"`.
+ * - **After the fields**: content with the attribute `fmcAfterFields` (rows of the page that are not
+ *   of a section) is drawn after the fields and before who and when (U40). It is inside the
+ *   `<form>`: no `<form>` of its own in it, and buttons with their `type`.
  * - **Eccezioni** per nome di campo in `cells` (K02): larghezza su 12 colonne, `enableWhen`,
  *   `autocomplete`, `addressSearch`, `placeholder`, `options`, `hidden`. `dependencies` per le select
  *   a cascata. `lockedFields`: visibili, mai inviati.
@@ -993,6 +996,11 @@ export class FmcMetaForm {
     return context;
   }
 
+  // The implicit send of the browser; buttons, text areas and comboboxes keep their Enter
+  protected keepEnter(event: Event): void {
+    if ((event.target as Element).tagName === 'INPUT') event.preventDefault();
+  }
+
   // ── Focus ───────────────────────────────────────────────────────────────────────
 
   private focused(): HTMLElement | null {
@@ -1051,10 +1059,10 @@ export class FmcMetaForm {
     afterNextRender(
       () => {
         const host = this.host.nativeElement;
-        // Not in a row that is not sent: its errors do not stop the save
+        // Not in a row that is not sent, nor in the content of the page: they do not stop the save
         const shown = (selector: string) =>
           [...host.querySelectorAll<HTMLElement>(selector)].find(
-            (el) => !el.closest('[data-fmc-skipped]'),
+            (el) => !el.closest('[data-fmc-skipped], .fmc-meta-after'),
           );
         const invalid = shown('[aria-invalid="true"]');
         if (invalid) {

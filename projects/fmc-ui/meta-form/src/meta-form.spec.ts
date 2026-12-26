@@ -44,6 +44,11 @@ import type {
       (cancelled)="cancelledCount = cancelledCount + 1"
       (dirtyChange)="dirty.push($event)"
     >
+      @if (after()) {
+        <div fmcAfterFields id="after-rows">
+          <input id="after-input" type="text" />
+        </div>
+      }
       <ng-template fmcFormSection="place" let-form>
         <p id="place-extra">Own content, name: {{ form.get('name')?.value }}</p>
       </ng-template>
@@ -72,6 +77,7 @@ class Host {
   readonly submitLabel = signal<string | null>(null);
   readonly ownPassword = signal<FmcFormOwnPassword | null>(null);
   readonly toast = signal(true);
+  readonly after = signal(false);
   readonly form = viewChild.required(FmcMetaForm);
   readonly saved: unknown[] = [];
   readonly dirty: boolean[] = [];
@@ -964,6 +970,21 @@ describe('FmcMetaForm', () => {
       const extra = el.querySelector('#place-extra')!;
       const record = el.querySelector('fmc-record-stamp')!;
       expect(extra.compareDocumentPosition(record) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('comes after the rows the page puts after the fields, with no send from them', async () => {
+      await create((h) => {
+        h.recordId.set(5);
+        h.record.set(RECORD);
+        h.after.set(true);
+      });
+      await answerOptions(META, 'api/clients/5/');
+      const rows = el.querySelector('form.fmc-meta-form > .fmc-meta-after > #after-rows')!;
+      const record = el.querySelector('fmc-record-stamp')!;
+      expect(rows.compareDocumentPosition(record) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+      el.querySelector('#after-input')!.dispatchEvent(enter);
+      expect(enter.defaultPrevented).toBe(true);
     });
 
     it('is not there on a creation, nor on a copy', async () => {

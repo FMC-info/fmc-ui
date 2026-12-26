@@ -418,6 +418,16 @@
       }
     </ng-template>
 
+    <!-- Rows of the page that are not of a section, before who and when (U40). They are inside the
+         form: Enter in their fields must not send it -->
+    <div
+      class="fmc-meta-after"
+      [attr.inert]="saving() ? '' : null"
+      (keydown.enter)="keepEnter($event)"
+    >
+      <ng-content select="[fmcAfterFields]" />
+    </div>
+
     <!-- AU13: the password of who acts, only for the edits that ask it -->
     @if (askedPassword(); as own) {
       <div class="fmc-meta-grid fmc-meta-own-password" [attr.inert]="saving() ? '' : null">
