@@ -7,7 +7,7 @@ Difetti trovati da website_bartolomeo e un componente per i valori da copiare. N
 **Correzioni**
 
 - **Schede nei test di un sito**: con il pacchetto compilato dal JIT (i test con TestBed) `fmc-tab-group` non trovava le sue `fmc-tab`: nessun pulsante. La classe `FmcTab` ora è scritta prima del gruppo che la cerca. Nell'app compilata non cambia niente. Nuovo `npm run test:jit` del pacchetto, dopo la build, anche in CI.
-- **Cambio obbligato della password**: con errori di campo, del server o trovati prima di inviare, compare il messaggio in testa («Check the highlighted fields.»), che va via quando nessun campo è più in errore. Ogni rifiuto dà anche il toast solo visivo, come il form dai metadati (niente toast se un interceptor ne ha già dato uno di errore).
+- **Cambio obbligato della password**: con errori di campo, del server o trovati prima di inviare, compare il messaggio in testa («Check the highlighted fields.», chiave nuova `checkFields` di `FMC_AUTH_TEXTS`), che va via quando nessun campo è più in errore. Ogni rifiuto dà anche il toast solo visivo, come il form dai metadati (niente toast se un interceptor ne ha già dato uno di errore).
 - **Dettaglio del log**: i decimali hanno il segno della pagina (la virgola in italiano), senza separatore delle migliaia. Vale per i numeri con la virgola e per i testi con **esattamente due decimali** e senza zeri iniziali (importi e aliquote come li scrive Django). Interi, codici, CAP, numeri di fattura, date e testi con un altro numero di decimali (es. coordinate) restano come sono.
 
 **Novità**
@@ -17,7 +17,7 @@ Difetti trovati da website_bartolomeo e un componente per i valori da copiare. N
 
 ### Cosa cambia un sito che adotta la 0.8.5
 
-1. **Testi**: nuovo token `FMC_COPY_TEXTS` (`copy` con `{label}`, `copyTip`, `copied`, `copyFailed`). Va fornito con gli altri: essendo un token nuovo, la compilazione non si ferma se manca e il componente scrive in inglese. Il cambio obbligato usa anche `checkFields` di `FMC_META_FORM_TEXTS`, da fornire anche nei siti senza form dai metadati.
+1. **Testi**: `FMC_AUTH_TEXTS` ha la chiave nuova `checkFields`: finché manca la compilazione si ferma, se il sito dà l'oggetto intero (G03). Nuovo token `FMC_COPY_TEXTS` (`copy` con `{label}`, `copyTip`, `copied`, `copyFailed`): va fornito con gli altri; essendo un token nuovo, la compilazione non si ferma se manca e il componente scrive in inglese.
 2. **`fmc-copy-value`** (solo chi lo usa): `@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-clipboard.mjs';` e il foglio `tooltip.css` (lo importa già `form.css`).
 3. **Test del sito**: si possono togliere i giri intorno alle schede (cercare `fmc-tab` al posto dei pulsanti). Un test del cambio obbligato che si aspetta nessun messaggio in testa con errori di campo va aggiornato.
 

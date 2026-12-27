@@ -16,7 +16,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { FmcToastService } from '@fmc/ui/feedback';
 import { FmcPasswordField } from '@fmc/ui/form';
-import { FMC_AUTH_TEXTS, FMC_META_FORM_TEXTS } from '@fmc/ui/texts';
+import { FMC_AUTH_TEXTS } from '@fmc/ui/texts';
 import { FmcTip } from '@fmc/ui/tooltip';
 import { FmcAuthApi } from './auth-api';
 import { FmcPasswordChecklist } from './password-checklist';
@@ -182,8 +182,6 @@ export class FmcForcedPasswordChange {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly t = inject(FMC_AUTH_TEXTS);
-  // The message at the head of a refused form says the same words in every form of the package
-  private readonly formTexts = inject(FMC_META_FORM_TEXTS);
   private readonly toasts = inject(FmcToastService);
   // The head message is about the fields, and goes when they are all right
   private refusedFields = false;
@@ -240,7 +238,7 @@ export class FmcForcedPasswordChange {
   /** U10: an error on a field comes with the message at the head and a toast. */
   private refuseFields(first: Field): void {
     this.refusedFields = true;
-    this.say(this.formTexts.checkFields);
+    this.say(this.t.checkFields);
     this.focus(first);
   }
 

@@ -7,7 +7,7 @@ import { AbstractControl } from '@angular/forms';
 import { FMC_FORM_TEXTS, FMC_FORM_TEXTS_EN } from '@fmc/ui/form';
 import { FMC_API_BASE } from '@fmc/ui/http';
 import { FmcToastService } from '@fmc/ui/feedback';
-import { FMC_AUTH_TEXTS, FMC_META_FORM_TEXTS, FMC_META_FORM_TEXTS_EN } from '@fmc/ui/texts';
+import { FMC_AUTH_TEXTS } from '@fmc/ui/texts';
 import { FmcForcedPasswordChange } from './forced-password-change';
 import { fmcPasswordRules } from './password-rules';
 import { MARKED_AUTH_TEXTS, markedTexts, textOutsideMarks } from './test-texts';
@@ -71,7 +71,6 @@ describe('FmcForcedPasswordChange', () => {
         provideHttpClientTesting(),
         { provide: FMC_AUTH_TEXTS, useValue: MARKED_AUTH_TEXTS },
         { provide: FMC_FORM_TEXTS, useValue: markedTexts(FMC_FORM_TEXTS_EN) },
-        { provide: FMC_META_FORM_TEXTS, useValue: markedTexts(FMC_META_FORM_TEXTS_EN) },
         { provide: FMC_API_BASE, useValue: apiBase },
       ],
     });

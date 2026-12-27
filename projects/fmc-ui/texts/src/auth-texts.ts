@@ -26,6 +26,8 @@ export interface FmcAuthTexts {
   confirmRequired: string;
   mismatch: string;
   sameAsCurrent: string;
+  /** At the head of the forced change while a field is in error. */
+  checkFields: string;
 
   // The body of a 5xx is never shown: these are the only texts for it
   genericError: string;
@@ -68,6 +70,7 @@ export const FMC_AUTH_TEXTS_EN: FmcAuthTexts = {
   confirmRequired: 'Repeat the new password.',
   mismatch: 'The two passwords are different.',
   sameAsCurrent: 'The new password must be different from the current one.',
+  checkFields: 'Check the highlighted fields.',
 
   genericError: 'Something went wrong. Try again.',
   networkError: 'The server cannot be reached. Check the connection and try again.',
