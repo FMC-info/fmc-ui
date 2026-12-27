@@ -14,6 +14,7 @@ export * from './meta-texts';
 export * from './mfa-texts';
 export * from './paginator-texts';
 export * from './period-texts';
+export * from './profile-texts';
 export * from './record-texts';
 export * from './reorder-texts';
 export * from './search-field-texts';

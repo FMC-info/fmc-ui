@@ -52,6 +52,7 @@ export const appConfig: ApplicationConfig = { providers: [...FMC_TEXT_PROVIDERS]
 | `FMC_APP_SETTINGS_TEXTS_TOKEN`                                   | impostazioni (dalla 0.7.0); il suo `saving` lo annuncia anche il form dai metadati (dalla 0.8.0)                |
 | `FMC_USERS_TEXTS`, `FMC_AUTH_TEXTS`                              | utenti e password provvisoria, cambio obbligato e campo di accesso (dalla 0.7.0)                                |
 | `FMC_AUTH_PAGES_TEXTS`                                           | le pagine di `@fmc/ui/auth-pages` e i titoli delle loro rotte (dalla 0.9.0); solo chi le usa                    |
+| `FMC_PROFILE_TEXTS`                                              | la pagina di `@fmc/ui/profile` (dalla 0.9.0); solo chi la usa                                                   |
 | `FMC_FORM_TEXTS`, `FMC_SEARCH_FIELD_TEXTS`                       | campi dei form, campi con ricerca                                                                               |
 | `FMC_TABLE_TEXTS`, `FMC_CRUD_TEXTS`, `FMC_META_FORM_TEXTS`       | tabella, pagina di gestione (con il suo paginatore e le sue finestre), form dai metadati                        |
 | `FMC_OPENING_HOURS_TEXTS`, `FMC_REORDER_TEXTS`, `FMC_CROP_TEXTS` | orari, riordino, ritaglio                                                                                       |
@@ -1546,6 +1547,54 @@ export const routes: Routes = [
 - **Campo di accesso non leggibile** (senza `FMC_LOGIN_FIELD`, se `api/auth/config/` fallisce): accesso e recupero non mostrano il modulo ma `loginFieldFailed` con il pulsante `retry`, che rilegge. **Si raccomanda di fornire `FMC_LOGIN_FIELD`**, e così non succede mai.
 - **`context` di `FMC_AUTH_PAGES`** va a tutte le richieste delle pagine, lettura di `config/` e secondo passo della doppia chiave compresi (i componenti di `@fmc/ui/mfa` lo ricevono nell'input `context`).
 
+## Profilo (`@fmc/ui/profile`, dalla 0.9.0)
+
+La pagina del Profilo dell'utente collegato (AU01): i suoi dati in sola lettura, il cambio della password con i requisiti del backend e, con la doppia chiave accesa, `fmc-mfa-manage`. Sta **dentro** il layout dell'area riservata. È un punto di ingresso suo, non in `@fmc/ui/auth-pages`: quelle sono le pagine senza sessione, con la loro scheda, e `import('@fmc/ui/auth-pages')` porterebbe nella pagina di accesso anche la doppia chiave da collegati.
+
+- `FmcProfilePage` (`fmc-profile-page`) e `FmcProfileCatalog`; `FMC_PROFILE` (tipi `FmcProfileConfig`, `FmcProfileField`) sta in `@fmc/ui/auth-session`, per `app.config.ts`.
+- Importa `@angular/router` (con `auth-pages`, i soli).
+
+```ts
+// app.config.ts, con FMC_AUTH_SESSION e FMC_AUTH_PAGES delle pagine di accesso
+import { FMC_PROFILE, type FmcProfileConfig } from '@fmc/ui/auth-session';
+
+const PROFILE: FmcProfileConfig<User> = {
+  // I campi li dichiara il sito; un valore vuoto si vede come «—»
+  fields: (user) => [
+    { label: $localize`:@@profile.data.username:Username`, value: user.username },
+    { label: $localize`:@@common.email:Email`, value: user.email },
+    { label: $localize`:@@common.name:Name`, value: `${user.first_name} ${user.last_name}`.trim() },
+  ],
+};
+
+providers: [{ provide: FMC_PROFILE, useValue: PROFILE }];
+```
+
+```ts
+// app.routes.ts, fra le rotte dell'area riservata
+{
+  path: 'admin/profile',
+  title: () => inject(FMC_PROFILE_TEXTS).title,
+  canDeactivate: [fmcUnsavedChangesGuard],
+  loadComponent: () => import('@fmc/ui/profile').then((m) => m.FmcProfilePage),
+}
+```
+
+```css
+@import '@fmc/ui/styles/form.css';
+@import '@fmc/ui/styles/profile.css'; /* dopo i token */
+@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-profile.mjs';
+@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-auth.mjs';
+@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-mfa.mjs';
+```
+
+- **Testi**: `FMC_PROFILE_TEXTS`, più `FMC_AUTH_TEXTS` (requisiti, campo di accesso), `FMC_FORM_TEXTS`, `FMC_MFA_TEXTS_TOKEN` e `FMC_TOAST_TEXTS`. Serve `<fmc-toast>`.
+- **Dati**: sola lettura. L'email non si cambia dal Profilo (la cambia lo staff). Sotto i dati una frase dice a chi rivolgersi, secondo il campo di accesso (`FMC_LOGIN_FIELD` o `config/`); finché non si conosce non si scrive.
+- **Password**: attuale, nuova con `fmc-password-checklist` (dal server: con un backend 0.8.x non compare) e ripetuta. Errori del server sul campo, messaggio in testa e toast (U10); di `0` e `5xx` mai il corpo. Dopo il cambio il server chiude la sessione: la pagina chiama `clear()` di `FMC_AUTH_SESSION` e va all'accesso con `?notice=password-changed`. Se la pagina è stata lasciata, l'esito arriva in un toast. Con qualcosa di scritto il guard chiede prima di uscire (U29).
+- **Doppia chiave**: con nessun metodo acceso (`MFA_TOTP_ACT` e `MFA_PASSKEY_ACT` spenti) la sezione non c'è e il sottotitolo non la nomina; accesa, le sue azioni chiedono la password (vedi «Doppia chiave»).
+- **Interceptor**: il cambio password parte con il `context` di `FMC_AUTH_PAGES`, come le altre pagine che dicono l'errore da sé. Le richieste della doppia chiave no.
+- **Aspetto**: `profile.css` in `@layer components`, a specificità zero; variabili facoltative `--fmc-profile-width` (48rem), `--fmc-profile-card-bg` (`--brand-surface`), `--fmc-profile-card-shadow` (`--brand-shadow-panel`).
+
 ## Utenti (`@fmc/ui/users`)
 
 Il pannello degli utenti per lo staff (U25, AU13) sulle basi `UserManageViewSetBase` e `UserManageSerializerBase` di fmc-django 0.7.0, sopra `fmc-crud-page`.
@@ -1610,6 +1659,8 @@ Il progetto la monta in un'app di sola build (in fmcinfo `angular/catalog/`) con
   <fmc-reorder-catalog fmcCatalogReorder />
   <!-- solo se il progetto usa @fmc/ui/auth-pages; l'app del catalogo dà provideRouter([]) -->
   <fmc-auth-pages-catalog fmcCatalogAuthPages />
+  <!-- solo se il progetto usa @fmc/ui/profile; l'app del catalogo dà provideRouter([]) -->
+  <fmc-profile-catalog fmcCatalogProfile />
   <!-- solo se il progetto usa @fmc/ui/crop -->
   <fmc-crop-catalog fmcCatalogCrop />
 </fmc-catalog>
@@ -1631,7 +1682,7 @@ La libreria si costruisce con la versione principale di Angular più vecchia anc
 
 Dalla 0.9.0 la doppia chiave di `@fmc/ui/mfa` e lo sblocco di `@fmc/ui/users` sono fatti per fmc-django 0.9.0, che chiede e controlla la password di chi agisce: chi li usa aggiorna **i due pacchetti insieme** (fmc-django 0.9.0 con `@fmc/ui` 0.8.x rifiuta quelle operazioni; `@fmc/ui` 0.9.0 con fmc-django 0.8.x funziona, ma chiede una password che il server non controlla). `@fmc/ui/auth` e `@fmc/ui/users` (dalla 0.7.0) vogliono fmc-django 0.7.0 o dopo; `@fmc/ui/users` 0.7.1 è fatta per fmc-django 0.7.2, che controlla la password di chi agisce; con la 0.7.0 e la 0.7.1 funziona, ma il server ignora `current_password`. `@fmc/ui/users` 0.7.2 è fatta per fmc-django 0.7.3, che la controlla anche nel cambio dell'email di un altro utente; con la 0.7.2 funziona, ma lì il server la ignora. Gli altri punti di ingresso non cambiano richieste, salvo `fmc-logs-page` di `@fmc/ui/log` (dalla 0.8.0): vuole fmc-django 0.8.0 per i filtri a scelta; con la 0.7.x elenco, ricerca, codice e periodo per giorni (vedi «Log di audit»).
 
-`@angular/router` (peer facoltativa dalla 0.8.0, per la scheda con il link di `@fmc/ui/dashboard`, U42, e dalla 0.9.0 per le pagine di accesso) ha lo stesso intervallo di Angular. Lo importa **solo** `@fmc/ui/auth-pages`, che è fatto di pagine di un router; per la scheda il progetto passa il suo `Router` a `provideFmcStatLinks`. Il job `compat` controlla che `Router` vada bene a quella funzione e alla fine toglie il pacchetto e costruisce un'app con la scheda con il link.
+`@angular/router` (peer facoltativa dalla 0.8.0, per la scheda con il link di `@fmc/ui/dashboard`, U42, e dalla 0.9.0 per le pagine di accesso e il Profilo) ha lo stesso intervallo di Angular. Lo importano **solo** `@fmc/ui/auth-pages` e `@fmc/ui/profile`, che sono pagine di un router; per la scheda il progetto passa il suo `Router` a `provideFmcStatLinks`. Il job `compat` controlla che `Router` vada bene a quella funzione e alla fine toglie il pacchetto e costruisce un'app con la scheda con il link.
 
 `ngx-image-cropper` (peer facoltativa, solo per `@fmc/ui/crop`) ha un intervallo suo, `>=9.1.7 <10` (la versione con cui il ritaglio è stato scritto e provato fino alla prossima MAJOR: è una libreria di terzi, non segue Angular); il job `compat` prova l'app senza la libreria e poi con la libreria e `crop`.
 
@@ -1640,7 +1691,7 @@ Quando esce una versione nuova di Angular dentro l'intervallo, si aggiunge alla 
 ## Struttura
 
 - `projects/fmc-ui/src/`: punto di ingresso principale, quasi vuoto.
-- `projects/fmc-ui/<parte>/`: un punto di ingresso per parte (`format`, `form`, `meta-form`, `table`, `crud`, `dialog`, `paginator`, `segmented`, `period`, `period-memory`, `tabs`, `opening-hours`, `reorder`, `crop`, `feedback`, `record`, `dashboard`, `log`, `mfa`, `auth`, `auth-session`, `auth-pages`, `users`, `settings`, `files`, `http`, `texts`, `tooltip`, `unsaved-changes`, `clipboard`, `testing`, `catalog`), ognuno con `ng-package.json` e `src/public-api.ts`.
+- `projects/fmc-ui/<parte>/`: un punto di ingresso per parte (`format`, `form`, `meta-form`, `table`, `crud`, `dialog`, `paginator`, `segmented`, `period`, `period-memory`, `tabs`, `opening-hours`, `reorder`, `crop`, `feedback`, `record`, `dashboard`, `log`, `mfa`, `auth`, `auth-session`, `auth-pages`, `profile`, `users`, `settings`, `files`, `http`, `texts`, `tooltip`, `unsaved-changes`, `clipboard`, `testing`, `catalog`), ognuno con `ng-package.json` e `src/public-api.ts`.
 - Grafica solo con i token `--brand-*` e le classi `fmc-`. Testi solo dai token di `projects/fmc-ui/texts/`, con il default in inglese, senza `$localize`.
 - Un componente nuovo vuole uno scenario in `projects/fmc-ui/testing/texts/scenarios/` che lo mostri in ogni stato: senza, `texts-coverage.spec.ts` fallisce con il suo nome; con un testo scritto fisso, fallisce con il testo. `fixed-texts.spec.ts` controlla i sorgenti.
 
@@ -1657,7 +1708,7 @@ npm run format:check
 
 `test:jit` prova il pacchetto costruito come lo caricano i test di un sito (dichiarazioni parziali compilate dal JIT): le query trovano le loro classi e le schede si disegnano.
 
-`check:texts`, dopo la build, controlla che `@fmc/ui/texts` importi solo `@angular/core`, `@fmc/ui/unsaved-changes` solo `@angular/core` e `@angular/common`, `@fmc/ui/period-memory` anche solo `@fmc/ui/texts`, che `@fmc/ui/auth-session` (con `http` e `files`, che importa) non abbia componenti né le pagine, che nessun altro punto di ingresso crei un token di testi e che solo `@fmc/ui/auth-pages` importi `@angular/router`.
+`check:texts`, dopo la build, controlla che `@fmc/ui/texts` importi solo `@angular/core`, `@fmc/ui/unsaved-changes` solo `@angular/core` e `@angular/common`, `@fmc/ui/period-memory` anche solo `@fmc/ui/texts`, che `@fmc/ui/auth-session` (con `http` e `files`, che importa) non abbia componenti né le pagine, che nessun altro punto di ingresso crei un token di testi e che solo `@fmc/ui/auth-pages` e `@fmc/ui/profile` importino `@angular/router`.
 
 ## Rilascio
 

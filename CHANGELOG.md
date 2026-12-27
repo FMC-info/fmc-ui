@@ -42,6 +42,12 @@ Per fmc-django 0.9.0. Con un backend 0.8.x funziona come prima, salvo dove detto
 - Doppia chiave: `fmc-mfa-verify` e `fmc-mfa-setup` hanno l'input `context`, e i metodi di `FmcMfaApi` `verify`, `passkeyLoginOptions`, `totpSetup`, `totpConfirm`, `passkeyRegisterOptions` e `passkeyRegister` un ultimo argomento facoltativo `context`: la pagina di accesso lo passa, e al secondo passo il sito non dice l'errore una seconda volta.
 - **Cambia**: `@fmc/ui/auth-pages` importa `@angular/router` (peer facoltativa): è il solo punto di ingresso che lo fa.
 
+**Profilo** (nuovo `@fmc/ui/profile`)
+
+- `FmcProfilePage` (`fmc-profile-page`) e `FmcProfileCatalog` (slot `[fmcCatalogProfile]` di `fmc-catalog`): dati in sola lettura dichiarati dal sito, cambio della password con i requisiti del backend, doppia chiave solo se un metodo è acceso.
+- `@fmc/ui/auth-session`: nuovi `FMC_PROFILE`, `FmcProfileConfig`, `FmcProfileField`. Testi: token nuovo `FMC_PROFILE_TEXTS`. Foglio nuovo `styles/profile.css`.
+- Importa `@angular/router`, come `@fmc/ui/auth-pages`.
+
 **Righe disegnate dalla pagina** (`fmcFormRows`, `@fmc/ui/meta-form`)
 
 - Nel contesto: `move(da, a)` (i messaggi seguono la riga, il form risulta modificato, lo spostamento si annuncia, il focus resta); `add(valori?)` con i valori della riga nuova; `nested(i, nome)` (nuovo tipo `FmcFormRowsOutlet`) disegna l'elenco dentro una riga, che prima spariva con un modello del progetto.
@@ -81,8 +87,9 @@ Per fmc-django 0.9.0. Con un backend 0.8.x funziona come prima, salvo dove detto
    - `FMC_MFA_TEXTS_TOKEN.discardTip` (in inglese «Closes this window without changing anything.»).
 2. **Requisiti**: togliere il `[rules]` scritto a mano che copia i validatori del backend.
 3. **Pagine di accesso** (facoltative, README «Pagine di accesso»): `FMC_AUTH_PAGES`, `FMC_AUTH_SESSION`, `fmcAuthRoutes`, i testi `FMC_AUTH_PAGES_TEXTS` (`loginTitle`, `recoveryTitle`, `forcedChangeTitle`, `passwordLabel`, `loginSubmit`, `loginSubmitting`, `forgotPassword`, `recoverPassword`, `passwordChanged`, `usernameRequired`, `emailRequired`, `passwordRequired`, `recoverySubmit`, `recoverySubmitting`, `backToLogin`, `checkFields`, `throttled`, `genericError`, `networkError`, `serverError`, `signOutFailed`, `loading`, `loginFieldFailed`, `retry`, `retryTip`, `legalIntro`, `legalAnd`, `privacyPolicy`, `cookiePolicy`, `loginSubmitTip`, `recoverySubmitTip`), `auth-pages.css` e il suo `@source`. Le richieste delle pagine vanno ad `api/auth/…` **senza barra iniziale**: un interceptor che cerca `/api/auth/` va corretto.
-4. **A schermo, senza fare niente**: selettore del periodo più alto, fumetto al tocco sugli elementi spenti e sui testi, messaggio in testa nelle Impostazioni con errori di campo, dopo `clear()` nessun esito riuscito e un solo errore generico per i fallimenti.
-5. **Test del sito**: la pagina del cambio obbligato (o un elenco senza `[rules]`) ora chiede `GET api/auth/config/`: un test con `HttpTestingController.verify()` deve rispondergli. Un test che cercava `[REDACTED]` nel log cerca il testo di `redacted`.
+4. **Profilo** (facoltativo, README «Profilo»): `FMC_PROFILE`, la rotta di `@fmc/ui/profile`, `profile.css` e il suo `@source`, e i testi `FMC_PROFILE_TEXTS` (token nuovo: se manca la compilazione non si ferma e la pagina scrive in inglese): `title`, `subtitle`, `subtitleTwoStep`, `dataTitle`, `dataHelpUsername`, `dataHelpEmail`, `changeTitle`, `currentPasswordLabel`, `newPasswordLabel`, `confirmPasswordLabel`, `changeHint`, `changeSubmit`, `changeSubmitTip`, `saving`, `currentRequired`, `newRequired`, `confirmRequired`, `mismatch`, `checkFields`, `throttled`, `genericError`, `networkError`, `serverError`, `changed`, `notChanged`.
+5. **A schermo, senza fare niente**: selettore del periodo più alto, fumetto al tocco sugli elementi spenti e sui testi, messaggio in testa nelle Impostazioni con errori di campo, dopo `clear()` nessun esito riuscito e un solo errore generico per i fallimenti.
+6. **Test del sito**: la pagina del cambio obbligato (o un elenco senza `[rules]`) ora chiede `GET api/auth/config/`: un test con `HttpTestingController.verify()` deve rispondergli. Un test che cercava `[REDACTED]` nel log cerca il testo di `redacted`.
 
 ## 0.8.5 (2026-12-26)
 

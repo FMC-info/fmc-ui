@@ -13,6 +13,8 @@ export {
   isFmcCsrfFailure,
   isFmcPasswordChangeRequired,
 } from '@fmc/ui/auth-session';
+// Not public API: the catalogue of the profile page answers `config/` itself
+export { AuthConfigStore as ɵFmcAuthConfigStore } from './auth-config';
 export * from './forced-password-change';
 export * from './login-field';
 export * from './password-checklist';

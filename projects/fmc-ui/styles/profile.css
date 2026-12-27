@@ -1,0 +1,112 @@
+/*
+ * Look of @fmc/ui/profile (S05). The site imports it in its global sheet, after the tokens:
+ *   @import '@fmc/ui/styles/profile.css';
+ * with form.css, and lets Tailwind read the package (@source of fmc-ui-profile.mjs, fmc-ui-auth.mjs
+ * and fmc-ui-mfa.mjs).
+ *
+ * - In @layer components and at zero specificity: a utility or a style of the site corrects them.
+ * - Tokens: --brand-text, --brand-text-muted, --brand-surface. Optional: --brand-font-heading,
+ *   --brand-shadow-panel, --fmc-profile-width, --fmc-profile-card-bg, --fmc-profile-card-shadow.
+ * - A 390 px nessuno scorrimento orizzontale: i dati vanno su una colonna e i testi a capo.
+ */
+
+@layer components {
+  :where(fmc-profile-page) {
+    display: block;
+    min-width: 0;
+  }
+
+  :where(.fmc-profile-head) {
+    margin-bottom: 1.5rem;
+  }
+
+  :where(.fmc-profile-title) {
+    margin: 0 0 0.25rem;
+    font-family: var(--brand-font-heading, inherit);
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--brand-text);
+  }
+
+  :where(.fmc-profile-subtitle) {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--brand-text-muted);
+  }
+
+  :where(.fmc-profile-message) {
+    max-width: var(--fmc-profile-width, 48rem);
+  }
+
+  :where(.fmc-profile-cards) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+    max-width: var(--fmc-profile-width, 48rem);
+  }
+
+  :where(.fmc-profile-card) {
+    display: block;
+    min-width: 0;
+    padding: 1.5rem;
+    border-radius: 0.75rem;
+    background: var(--fmc-profile-card-bg, var(--brand-surface));
+    box-shadow: var(--fmc-profile-card-shadow, var(--brand-shadow-panel, none));
+    /* U05: the bar of the form has the colour of the card */
+    --fmc-actions-bg: var(--fmc-profile-card-bg, var(--brand-surface));
+  }
+
+  :where(.fmc-profile-card-title) {
+    margin: 0 0 0.875rem;
+    font-family: var(--brand-font-heading, inherit);
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--brand-text);
+  }
+
+  :where(.fmc-profile-data) {
+    display: grid;
+    gap: 0.75rem;
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+
+  @media (min-width: 40rem) {
+    :where(.fmc-profile-data) {
+      grid-template-columns: 8rem 1fr;
+    }
+  }
+
+  :where(.fmc-profile-data) > dt {
+    color: var(--brand-text-muted);
+  }
+
+  :where(.fmc-profile-data) > dd {
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  :where(.fmc-profile-help) {
+    margin: 0.75rem 0 0;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    color: var(--brand-text-muted);
+  }
+
+  :where(.fmc-profile-fields) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    max-width: 28rem;
+  }
+
+  :where(.fmc-profile-hint) {
+    margin: 0;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    color: var(--brand-text-muted);
+  }
+}

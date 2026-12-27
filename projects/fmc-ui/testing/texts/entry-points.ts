@@ -19,6 +19,7 @@ import * as openingHours from '@fmc/ui/opening-hours';
 import * as paginator from '@fmc/ui/paginator';
 import * as period from '@fmc/ui/period';
 import * as periodMemory from '@fmc/ui/period-memory';
+import * as profile from '@fmc/ui/profile';
 import * as record from '@fmc/ui/record';
 import * as reorder from '@fmc/ui/reorder';
 import * as segmented from '@fmc/ui/segmented';
@@ -55,6 +56,7 @@ export const ENTRY_POINT_MODULES: Readonly<Record<string, EntryPointModule>> = {
   paginator,
   period,
   'period-memory': periodMemory,
+  profile,
   record,
   reorder,
   segmented,

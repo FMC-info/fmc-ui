@@ -14,6 +14,7 @@ import { mfaScenarios } from './mfa';
 import { openingHoursScenarios } from './opening-hours';
 import { paginatorScenarios } from './paginator';
 import { periodCoveredBy, periodScenarios } from './period';
+import { profileScenarios } from './profile';
 import { recordScenarios } from './record';
 import { reorderScenarios } from './reorder';
 import { segmentedScenarios } from './segmented';
@@ -39,6 +40,7 @@ export const SCENARIOS: readonly Scenario[] = [
   ...openingHoursScenarios,
   ...paginatorScenarios,
   ...periodScenarios,
+  ...profileScenarios,
   ...recordScenarios,
   ...reorderScenarios,
   ...segmentedScenarios,
@@ -63,6 +65,7 @@ export const EXEMPT: Readonly<Record<string, string>> = {
   FmcCatalog: 'catalogue page for developers, in English by choice (README), never served',
   FmcReorderCatalog: 'catalogue page for developers, in English by choice (README), never served',
   FmcCropCatalog: 'catalogue page for developers, in English by choice (README), never served',
+  FmcProfileCatalog: 'catalogue page for developers, in English by choice (README), never served',
 };
 
 export function classesWithoutScenario(

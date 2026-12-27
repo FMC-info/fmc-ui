@@ -3,6 +3,7 @@ export * from './auth-api';
 export * from './forced-change';
 export * from './login-field-token';
 export * from './pages-config';
+export * from './profile-config';
 export * from './routes';
 export * from './session';
 export {
