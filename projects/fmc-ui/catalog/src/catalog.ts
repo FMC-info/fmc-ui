@@ -639,6 +639,11 @@ export class FmcCatalog {
   protected readonly barLabels = ROWS.map((row) => row.name);
   protected readonly barSeries = [{ label: 'Hours', data: ROWS.map((row) => row.hours) }];
   protected readonly barHeight = `${ROWS.length * 44 + 90}px`;
+  protected readonly longLabels = [
+    'Tanker truck with high pressure pump, 12 cubic metres',
+    'Small van for the old town centre',
+  ];
+  protected readonly longSeries = [{ label: 'Hours', data: [42, 17] }];
   /** Ore decimali in `HH:MM`, per i valori del grafico. */
   protected readonly hoursText = formatHours;
   protected readonly durations = [

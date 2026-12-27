@@ -118,6 +118,15 @@ const DOT_CLASS: Record<FmcBadgeVariant, string> = {
   primary: 'fmc-dot-primary',
 };
 
+const NOTE_CLASS: Record<FmcBadgeVariant, string> = {
+  success: 'fmc-badge-note-success',
+  warning: 'fmc-badge-note-warning',
+  error: 'fmc-badge-note-error',
+  info: 'fmc-badge-note-info',
+  neutral: 'fmc-badge-note-neutral',
+  primary: 'fmc-badge-note-primary',
+};
+
 const ACTION_CLASS: Record<FmcActionVariant, string> = {
   default: 'fmc-row-action-default',
   primary: 'fmc-row-action-primary',
@@ -652,6 +661,10 @@ export class FmcDataTable<T extends object = object> {
 
   protected badgeClass(variant: FmcBadgeVariant): string {
     return BADGE_CLASS[variant];
+  }
+
+  protected noteClass(variant: FmcBadgeVariant = 'info'): string {
+    return NOTE_CLASS[variant];
   }
 
   protected dotClass(variant: FmcBadgeVariant): string {

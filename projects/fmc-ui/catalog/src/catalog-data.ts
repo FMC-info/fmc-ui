@@ -233,6 +233,16 @@ export const STATE_COLUMNS: FmcColumn<CatalogRow>[] = [
     type: 'state',
     states: STATUS_VARIANTS,
     labelKey: 'status_display',
+    // A mark under the badge, with the whole sentence in its bubble
+    badgeNote: (row) =>
+      row.status === 'suspended'
+        ? {
+            text: 'Letter outdated',
+            icon: 'info-circle',
+            tip: 'The data changed after the letter was sent.',
+            below: true,
+          }
+        : null,
   },
   {
     key: 'level',

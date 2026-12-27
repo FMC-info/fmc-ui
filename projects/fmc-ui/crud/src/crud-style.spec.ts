@@ -80,6 +80,8 @@ describe('crud.css', () => {
         '--brand-font-heading',
         // Not a token of the site: the columns of one filter, set by the page
         '--fmc-span',
+        // Height of the buttons of the period picker (period.css), for the room kept for it
+        '--fmc-period-size',
       ]);
       const used = new Set([...css.matchAll(/var\((--[a-z-]+)/g)].map((m) => m[1]));
       expect([...used].filter((token) => !allowed.has(token))).toEqual([]);

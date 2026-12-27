@@ -29,6 +29,19 @@ export type FmcColumnType =
 
 export type FmcAlign = 'left' | 'center' | 'right';
 
+/** A short text, an icon or both, beside a badge (`badgeNote` of a column). */
+export interface FmcBadgeNote {
+  text?: string;
+  /** Bootstrap Icons without prefix (`info-circle`). */
+  icon?: string;
+  /** The whole sentence: in a bubble and for screen readers. A note with no text needs it. */
+  tip?: string;
+  /** On a line of its own under the badge. */
+  below?: boolean;
+  /** Colour of the text; without, `info`. */
+  variant?: FmcBadgeVariant;
+}
+
 export interface FmcColumn<T extends object = object> {
   /** Campo della riga; con il punto per i campi annidati (`team.name`). */
   key: string;
@@ -74,6 +87,8 @@ export interface FmcColumn<T extends object = object> {
   labelKey?: string;
   /** `datetimestack`: chiave del codice di stato mostrato come badge sotto data e ora. */
   stateKey?: string;
+  /** `badge`, `state`, `datetimestack`: a mark beside the badge of the row; `null` = none. */
+  badgeNote?: (row: T) => FmcBadgeNote | null;
   /** `badge` (vero/falso): testi e colore del falso; senza, «Yes»/«No» di `FMC_TABLE_TEXTS`. */
   trueLabel?: string;
   falseLabel?: string;

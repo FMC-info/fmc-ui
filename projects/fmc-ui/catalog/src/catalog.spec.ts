@@ -264,6 +264,7 @@ describe('@fmc/ui/catalog', () => {
       // Vero/falso, stato, pallino (con il testo per i lettori di schermo) e icona
       expect(host.querySelectorAll('.fmc-badge-success').length).toBeGreaterThan(0);
       expect(host.querySelectorAll('.fmc-badge-warning').length).toBeGreaterThan(0);
+      expect(host.querySelector('.fmc-badge-note')!.textContent).toContain('Letter outdated');
       expect(host.querySelectorAll('.fmc-dot-error + .sr-only')[0].textContent).toBe('Blocked');
       expect(host.querySelector('i.fmc-cell-icon.bi-check-circle')).not.toBeNull();
       // Immagine (e il segnaposto senza immagine), link, scaricamento, più documenti e elenco
@@ -637,7 +638,8 @@ describe('@fmc/ui/catalog', () => {
   it('shows the horizontal chart and the durations', async () => {
     const page = await render();
     const charts = [...page.querySelectorAll('fmc-chart')];
-    expect(charts).toHaveLength(2);
+    expect(charts).toHaveLength(3);
+    expect(charts[2].querySelector('tbody th')!.textContent).toContain('12 cubic metres');
     // La tabella per i lettori di schermo ha i valori nel formato ore e minuti
     expect(charts[1].textContent).toContain('Hours per customer');
     expect(charts[1].textContent).toContain('12:30');

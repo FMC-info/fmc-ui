@@ -477,6 +477,56 @@
     --badge-fg: var(--brand-text);
   }
 
+  /* The mark of `badgeNote`: beside the badge, or on a line under it */
+  :where(.fmc-badge-noted) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  :where(.fmc-badge-noted-below) {
+    flex-direction: column;
+    gap: 0.125rem;
+  }
+
+  :where(.fmc-badge-note) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    white-space: nowrap;
+  }
+
+  :where(.fmc-badge-note:focus-visible) {
+    outline: 2px solid var(--brand-text);
+    outline-offset: 2px;
+  }
+
+  :where(.fmc-badge-note-success) {
+    color: var(--brand-success-text);
+  }
+
+  :where(.fmc-badge-note-info) {
+    color: var(--brand-info-text);
+  }
+
+  :where(.fmc-badge-note-warning) {
+    color: var(--brand-warning-text);
+  }
+
+  :where(.fmc-badge-note-error) {
+    color: var(--brand-error-text);
+  }
+
+  :where(.fmc-badge-note-neutral) {
+    color: var(--brand-text-muted);
+  }
+
+  :where(.fmc-badge-note-primary) {
+    color: var(--brand-text);
+  }
+
   /* Suggerimento di DaisyUI sul motivo di un'azione e sull'aiuto dell'intestazione: largo al
      massimo 9rem, su più righe (centrato sopra un pulsante piccolo al bordo dello schermo del
      telefono resta dentro; con i 20rem di DaisyUI usciva). Si apre anche col focus sul contenitore

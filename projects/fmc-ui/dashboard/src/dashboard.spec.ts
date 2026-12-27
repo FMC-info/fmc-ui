@@ -195,6 +195,75 @@ describe('@fmc/ui/dashboard', () => {
     });
   });
 
+  describe('names of the categories', () => {
+    const LONG = 'Autospurgo Iveco Daily 35 con cisterna';
+    interface Axis {
+      stacked: boolean;
+      ticks?: {
+        autoSkip?: boolean;
+        minRotation?: number;
+        maxRotation?: number;
+        callback?: (value: number) => string[];
+      };
+    }
+    const options = (inputs: Record<string, unknown>) => {
+      const { cmp, host } = chart({
+        label: 'Ore',
+        labels: [LONG, 'Supercalifragilistico', 'Furgone'],
+        series: [{ label: 'Ore', data: [1, 2, 3] }],
+        ...inputs,
+      });
+      const all = cmp.options() as unknown as {
+        scales: { x: Axis; y: Axis };
+        plugins: { tooltip: { callbacks: { title?: (items: { label: string }[]) => string[] } } };
+      };
+      return { ...all, host };
+    };
+
+    it('leaves the axes and the tooltip as they were without the options', () => {
+      for (const extra of [{}, { labelLines: 3 }, { horizontal: true, labelRotation: 45 }]) {
+        const { scales, plugins } = options(extra);
+        const category = 'horizontal' in extra ? scales.y : scales.x;
+        expect(category).toEqual({ stacked: false });
+        expect(plugins.tooltip.callbacks.title).toBeUndefined();
+      }
+    });
+
+    it('wraps on the words, cuts after the last line and skips no name', () => {
+      const { scales } = options({ horizontal: true, labelWrap: 14 });
+      const ticks = scales.y.ticks!;
+      expect(ticks.autoSkip).toBe(false);
+      expect(ticks.callback!(0)).toEqual(['Autospurgo', 'Iveco Daily 3…']);
+      expect(ticks.callback!(1)).toEqual(['Supercalifragi', 'listico']);
+      expect(ticks.callback!(2)).toEqual(['Furgone']);
+      expect(ticks.callback!(7)).toEqual([]);
+    });
+
+    it('takes as many lines as asked, none longer than the width', () => {
+      const { scales } = options({ labelWrap: 14, labelLines: 4 });
+      expect(scales.x.ticks!.callback!(0)).toEqual([
+        'Autospurgo',
+        'Iveco Daily 35',
+        'con cisterna',
+      ]);
+      const cut = options({ labelWrap: 14, labelLines: 1 }).scales.x.ticks!.callback!(1);
+      expect(cut).toEqual(['Supercalifrag…']);
+    });
+
+    it('keeps the whole name in the tooltip and in the table for screen readers', () => {
+      const { plugins, host } = options({ horizontal: true, labelWrap: 14 });
+      const title = plugins.tooltip.callbacks.title!([{ label: LONG }]);
+      expect(title.join(' ')).toBe(LONG);
+      expect(host.querySelector('tbody th')!.textContent).toBe(LONG);
+    });
+
+    it('turns the names under the chart', () => {
+      const { scales } = options({ labelRotation: 45 });
+      expect(scales.x.ticks).toEqual({ minRotation: 45, maxRotation: 45 });
+      expect(scales.y).not.toHaveProperty('ticks.minRotation');
+    });
+  });
+
   it('shows the legend when asked, also with one series', () => {
     const { cmp } = chart({
       label: 'Ore',

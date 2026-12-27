@@ -273,6 +273,25 @@ describe('fmc-period-picker', () => {
     expect(bubble()).toBeNull();
   });
 
+  it('tells with a touch why an arrow is off, never what an arrow that is on does', async () => {
+    await open((h) => {
+      h.years.set({ min: 2020, max: 2023 });
+      h.value.set({ mode: 'year', year: 2023, month: 1 });
+    });
+    // As a finger does: DaisyUI takes the pointer from an off button, so the box is touched
+    const tap = async (element: HTMLElement) => {
+      element.dispatchEvent(
+        Object.assign(new Event('pointerdown', { bubbles: true }), { pointerType: 'touch' }),
+      );
+      element.click();
+      await settle();
+    };
+    await tap(next().parentElement!);
+    expect(bubble()!.textContent).toBe(T.lastReached);
+    await tap(previous());
+    expect(bubble()).toBeNull();
+  });
+
   it('keeps the focus where it is when the box of an arrow that is off is pressed', async () => {
     await open((h) => {
       h.years.set({ min: 2026, max: 2026 });
@@ -481,7 +500,16 @@ describe('period.css', () => {
     expect(css).toMatch(/\.fmc-period\)\s*\{[^}]*flex-wrap: wrap/);
     expect(css).not.toContain('overflow');
     expect(css).not.toContain('nowrap');
-    expect(css).toMatch(/pointer: coarse[\s\S]*--size: 2\.75rem/);
+    expect(css).toMatch(/pointer: coarse[\s\S]*--size: max\(2\.75rem, var\(--fmc-period-size/);
+  });
+
+  it('makes every button as tall as the fields, and a site can give another height', () => {
+    expect(css).toMatch(
+      /:where\(\.fmc-period \.btn\)\s*\{\s*--size: var\(--fmc-period-size, 2\.75rem\);/,
+    );
+    // As the fields of form.css
+    const form = readFileSync('projects/fmc-ui/styles/form.css', 'utf8');
+    expect(form).toMatch(/:where\(\.fmc-input\) \{[^}]*min-height: 2\.75rem/);
   });
 
   it('has 44 px cells and buttons in the grids of months and years, with every pointer', () => {

@@ -110,9 +110,12 @@ describe('table.css', () => {
       const used = new Set(
         [...sources.matchAll(/\bfmc-[a-z]+(?:-[a-z]+)*/g)]
           .map((m) => m[0])
-          // Selettori di elementi e nomi di token del pacchetto: non sono classi di stile
+          // Selettori di elementi, attributi e nomi di token del pacchetto: non sono classi di stile
           .filter(
-            (name) => !['fmc-data-table', 'fmc-table-texts', 'fmc-table-formats'].includes(name),
+            (name) =>
+              !['fmc-data-table', 'fmc-table-texts', 'fmc-table-formats', 'fmc-no-toggle'].includes(
+                name,
+              ),
           )
           // Prefissi dei nomi dei campi `fmc-table-<n>` (id generati) e dei file
           .filter((name) => !/^fmc-table-\d/.test(name)),

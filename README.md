@@ -80,7 +80,19 @@ Foglio da importare nel CSS globale, dopo i token (non serve nessun `@source`):
 </button>
 ```
 
-- Fumetto scuro sopra il pulsante (sotto se sopra non c'è posto), con la freccia, lo stesso del «?» dei campi. Col mouse compare dopo 400 ms (`FMC_TIP_OPEN_MS`), con il focus da tastiera subito. **Con il tocco non compare**: testo o `aria-label` del pulsante devono bastare da soli.
+- Fumetto scuro sopra il pulsante (sotto se sopra non c'è posto), con la freccia, lo stesso del «?» dei campi. Col mouse compare dopo 400 ms (`FMC_TIP_OPEN_MS`), con il focus da tastiera subito.
+- **Con il tocco** (dalla 0.9.0) compare solo dove il tocco non fa altro: un controllo spento (`disabled` o `aria-disabled="true"`) o un elemento che non è un controllo (un testo tagliato, un segno). Si chiude toccando fuori, con un secondo tocco, scorrendo o con Esc. **Su pulsanti e link attivi non compare mai**: il tocco li aziona, e testo o `aria-label` devono bastare da soli. Non compare neanche dentro un pulsante, un link o una riga di tabella che si apre (salvo su un elemento `data-fmc-no-toggle`).
+- **Un pulsante spento, perché il motivo si legga anche al tocco**: il `btn` di DaisyUI spento non riceve il puntatore, quindi il testo sta su un contenitore con `fmcTipSilent`, e il motivo è collegato al pulsante per i lettori di schermo:
+
+  ```html
+  <span class="inline-flex cursor-not-allowed" fmcTip="Non c'è niente da inviare." fmcTipSilent>
+    <button type="button" class="btn" disabled aria-describedby="why">Invia</button>
+  </span>
+  <span class="sr-only" id="why">Non c'è niente da inviare.</span>
+  ```
+
+  Con `aria-disabled="true"` al posto di `disabled` il pulsante resta nel Tab e ha anche il suo `[fmcTip]` con lo stesso motivo (come le frecce del selettore del periodo).
+
 - Si chiude con un clic, uscendo col focus, o 150 ms (`FMC_TIP_CLOSE_MS`) dopo che il puntatore esce; resta aperto con il puntatore sul fumetto (WCAG 1.4.13). Uno solo aperto alla volta.
 - **Esc chiude il suggerimento e prosegue**: dentro una finestra lo stesso Esc chiude anche la finestra (U05). Il fumetto del «?» dei campi e gli elenchi invece fermano Esc.
 - Per i lettori di schermo il testo sta sempre in `aria-description` sul pulsante (non se è identico all'`aria-label`); il fumetto visivo è nascosto a loro. Testo `null` o vuoto: nessun effetto.
@@ -599,6 +611,7 @@ protected load(period: FmcPeriodValue): void {
 Il «Reset» di una pagina chiama `discardPending()`, rimette il suo `value` di partenza e `memory.resetTo(start)`: anno e mese si ricordano, la modalità scelta dalle altre pagine no (dalla 0.8.4).
 
 - Il componente non legge lo storage: il valore glielo dà la pagina.
+- **Altezza** (dalla 0.9.0): modi, frecce, periodo e «Oggi» sono alti come i campi, 2,75rem (44 px). Un sito che rivuole i pulsanti piccoli di prima scrive `--fmc-period-size: 2rem` in un antenato (es. `:root`); col tocco non scendono comunque sotto 2,75rem.
 - Il periodo al centro è un pulsante: in «Mese» apre i dodici mesi con l'anno in alto (la griglia di «Valido da»), in «Anno» solo gli anni, dodici per pagina. Esc e il clic fuori chiudono. Le griglie si caricano alla prima apertura.
 - Il mese al centro si scrive come lo dà `Intl`, in italiano minuscolo («dicembre 2026»); il titolo del calendario resta con la maiuscola.
 - Una freccia al limite ha `aria-disabled` (il focus resta) e dice il motivo; un anno fuori da `years` arrivato con `value` resta visibile e scelto, e le frecce portano solo verso l'intervallo. «Oggi» è spento se l'anno corrente non si può scegliere.
@@ -664,10 +677,20 @@ Scheletro della tabella guidato da una configurazione (U03, UI65), su `table`, `
 ```
 
 - **Colonne** (`FmcColumn<T>`): `key` (con il punto per i campi annidati), `label`, `type` (`text`, `number`, `money`, `date`, `datetime`, `datetimestack`, `month`, `badge`, `state`, `dot`, `icon`, `image`, `link`, `download`, `downloads`, `list`), `align`, `minWidth`, `sub`, `mono`, `bold`, `suffix`, `preline`, `emptyLabel`, `states` e `labelKey` (con `FmcBadgeVariant`: `success`, `warning`, `error`, `info`, `neutral`, `primary`), `format`, `help`. Date, mesi e importi con le funzioni di Angular, nella lingua della pagina (`LOCALE_ID`): il progetto registra il locale con `registerLocaleData`. Formati nel token `FMC_TABLE_FORMATS`.
+- **Un segno accanto al badge** (`badgeNote`, dalla 0.9.0), per le colonne `badge`, `state` e per il badge sotto la data di `datetimestack`: `(row) => { text?, icon?, tip?, below?, variant? } | null`, senza sostituire la cella con un `fmcCell`. `text` è il testo corto, `icon` un'icona di Bootstrap Icons (`info-circle`), almeno uno dei due; `below` lo mette su una riga sotto il badge; `variant` il colore (default `info`, dai token `--brand-*-text`). Con `tip` (la frase intera, obbligatoria se non c'è `text`) il segno ha il fumetto col mouse, con la tastiera (è una sosta del Tab) e col tocco, la frase va anche ai lettori di schermo e un clic lì non apre la riga. Senza nota la cella è com'era.
+
+  ```ts
+  {
+    key: 'status', label: 'Stato', type: 'state', states, labelKey: 'status_display',
+    badgeNote: (row) =>
+      row.outdated ? { text: 'Superato', icon: 'info-circle', tip: 'I dati sono cambiati.', below: true } : null,
+  }
+  ```
+
 - **Opzioni** (`FmcTableOptions<T>`): `label` (nome accessibile della tabella e della regione), `rowKey` (default `id`), `rowName`, `expandable`, `expandableWhen`, `expandMode` (`single` o `multiple`), `selectable`, `selectableRow`, `rowClass`, `mobile` (`scroll` o `cards`), `canView`, `canCopy`, `canEdit`, `canDelete`, `rowActions`, `emptyText`, `leadingLabel`.
 - **Azioni di riga** (`FmcRowAction<T>`: `key`, `label`, `tip` (il suggerimento, U41: testo o funzione della riga), `icon`, `variant`, `visible`, `disabledReason`, `reasonDisplay`). Un'azione disabilitata dice sempre il motivo (UI65): `disabledReason` dà il testo, che sta in un contenitore con il suggerimento di DaisyUI (raggiungibile da tastiera e col tocco) e in un testo nascosto collegato con `aria-describedby`, oppure, con `reasonDisplay: 'text'`, come testo visibile accanto. Mai solo `title`.
 - **Tabelle larghe** (dalla 0.8.4; senza queste opzioni non cambia niente):
-  - colonna `fit`: larga quanto il contenuto, senza larghezza minima (`minWidth`, se c'è, conta); celle su una riga, intestazione che va a capo. Lo spazio in più va alle colonne senza `fit`, quindi almeno una resta così. `maxWidth` (px) fa andare a capo oltre il tetto; con `truncate` taglia con «…» e, dove taglia davvero, la cella prende il fuoco e mostra nel fumetto ciò che contiene (anche il `sub`, un badge o il modello `fmcCell`). Col tocco il fumetto non si apre: lì il testo non si taglia e va a capo;
+  - colonna `fit`: larga quanto il contenuto, senza larghezza minima (`minWidth`, se c'è, conta); celle su una riga, intestazione che va a capo. Lo spazio in più va alle colonne senza `fit`, quindi almeno una resta così. `maxWidth` (px) fa andare a capo oltre il tetto; con `truncate` taglia con «…» e, dove taglia davvero, la cella prende il fuoco e mostra nel fumetto ciò che contiene (anche il `sub`, un badge o il modello `fmcCell`). Col tocco non c'è niente da aprire: lì il testo non si taglia e va a capo;
   - colonna `group: 'importi'`: le vicine con lo stesso nome stanno come in una sotto-tabella (implica `fit`, a destra, cifre tabulari, un filo ai due lati);
   - opzione `stickyActions`: le azioni restano a destra mentre la tabella scorre. Sotto i 640 px i pulsanti vanno a capo in 8,5rem; con `mobile: 'cards'` non si fissa niente, ed è la scelta migliore per il telefono con molte azioni;
   - opzione `compactSelection`: colonna delle caselle più stretta.
@@ -762,6 +785,7 @@ Da sapere:
 - I colori sono i token `--brand-chart-1` … `--brand-chart-8`, in ordine per serie (o per barra, con `colorByPoint`); senza token vale `--brand-primary`. Il font è `--brand-font-body`.
 - `valueFormat` formatta i valori in tooltip, assi e tabella (es. ore in `hh:mm` con `formatHours` di `@fmc/ui/format`).
 - `horizontal`: barre orizzontali (solo `type="bar"`), categorie in verticale e valori in orizzontale. L'altezza si dà con `height`, per esempio in base al numero di barre: `<fmc-chart type="bar" horizontal [height]="rows * 34 + 'px'" … />`.
+- Nomi lunghi delle categorie (dalla 0.9.0): `[labelWrap]="18"` li manda a capo sulle parole, al massimo quel numero di caratteri per riga e `labelLines` righe (default 2), l'ultima con «…»; nessun nome viene saltato per fare spazio, e il nome intero resta nel fumetto del grafico e nella tabella per i lettori di schermo. `[labelRotation]="45"` inclina i nomi **sotto** il grafico (non quelli delle barre orizzontali). Senza, il grafico è com'era.
 - La legenda c'è con più serie e in torta e ciambella; `[legend]="true"` la mostra anche con una serie sola.
 
 ### Scheda con il link (U42)

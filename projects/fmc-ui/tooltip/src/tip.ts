@@ -26,11 +26,35 @@ function focusIsVisible(target: Element): boolean {
   }
 }
 
+// What a tap can act on, and what says that it cannot any more
+const TAP_ACTS =
+  'a[href], button, input, select, textarea, label, summary, [contenteditable=""], ' +
+  '[contenteditable="true"], [role="button"], [role="link"], [role="checkbox"], [role="radio"], ' +
+  '[role="switch"], [role="tab"], [role="menuitem"], [role="option"], [role="combobox"]';
+const TAP_OFF = ':disabled, [aria-disabled="true"]';
+
+// U41: from what was touched up to the page, nothing that the same tap would set off
+function tapDoesNothing(target: Element): boolean {
+  let keepsRow = false;
+  for (let element: Element | null = target; element; element = element.parentElement) {
+    if (element.matches('[data-fmc-no-toggle]')) keepsRow = true;
+    // A tap on a row of the table that opens would open it
+    if (!keepsRow && element.matches('.fmc-row-expandable')) return false;
+    if (element.matches(TAP_ACTS) && !element.matches(TAP_OFF)) return false;
+  }
+  return true;
+}
+
 /**
  * Tooltip of a button (U41): a dark bubble above it, with the mouse after a short wait and with the
- * keyboard focus at once; never with a touch, so the name of the button must be enough by itself.
- * A click closes it, the pointer may move onto it (WCAG 1.4.13). Esc closes it and goes on: inside
- * a dialog the same press closes the dialog too (U05).
+ * keyboard focus at once. A click closes it, the pointer may move onto it (WCAG 1.4.13). Esc closes
+ * it and goes on: inside a dialog the same press closes the dialog too (U05).
+ *
+ * With a touch it opens only where the tap does nothing else: a control that is off (`disabled` or
+ * `aria-disabled="true"`) or an element that is no control, such as a cut text. It closes with a tap
+ * outside, a second tap, a scroll or Esc. On a button or a link that is on it never opens: the tap
+ * acts, so its name must be enough by itself. A DaisyUI `btn` that is off gets no pointer at all:
+ * put the text on a box around it, with `fmcTipSilent`.
  *
  * Screen readers get the text from `aria-description` on the host, always, unless it repeats the
  * `aria-label`; the bubble is hidden from them. The bubble exists only while open.
@@ -44,12 +68,13 @@ function focusIsVisible(target: Element): boolean {
   selector: '[fmcTip]',
   host: {
     '(pointerenter)': 'pointerEnter($event)',
-    '(pointerleave)': 'pointerLeave()',
+    '(pointerleave)': 'pointerLeave($event)',
     '(pointerdown)': 'pointerDown($event)',
+    '(pointerup)': 'pointerUp($event)',
     '(pointercancel)': 'pointerCancel()',
     '(focusin)': 'focusIn($event)',
     '(focusout)': 'focusOut($event)',
-    '(click)': 'clicked()',
+    '(click)': 'clicked($event)',
   },
 })
 export class FmcTip implements AfterContentChecked {
@@ -71,10 +96,20 @@ export class FmcTip implements AfterContentChecked {
   private byFocus = false;
   private pointerType = '';
   private described = false;
+  // A tap answered before its click, which some browsers may still send
+  private tapAnswered = false;
 
   private readonly onKey = (event: KeyboardEvent) => {
     // Neither stopped nor prevented: a dialog around still gets this Esc
     if (event.key === 'Escape') this.close();
+  };
+
+  // Of a bubble opened by a touch: there is no pointer that leaves
+  private readonly onAway = (event: Event) => {
+    const target = event.target as Node;
+    if (this.bubble?.contains(target)) return;
+    if (event.type === 'pointerdown' && this.host.contains(target)) return;
+    this.close();
   };
 
   constructor() {
@@ -107,14 +142,26 @@ export class FmcTip implements AfterContentChecked {
     if (!this.bubble) this.openTimer = setTimeout(() => this.open(), FMC_TIP_OPEN_MS);
   }
 
-  protected pointerLeave(): void {
+  protected pointerLeave(event: PointerEvent): void {
+    // A finger lifted leaves too: what a tap has opened stays
+    if (event.pointerType === 'touch') return;
     clearTimeout(this.openTimer);
     this.closeSoon();
   }
 
   protected pointerDown(event: PointerEvent): void {
     this.pointerType = event.pointerType;
+    this.tapAnswered = false;
     clearTimeout(this.openTimer);
+  }
+
+  protected pointerUp(event: PointerEvent): void {
+    // A disabled control gets no click: its tap is answered here
+    const target = event.target as Element;
+    if (event.pointerType !== 'touch' || !target.matches(':disabled')) return;
+    this.pointerType = '';
+    this.tapAnswered = true;
+    this.tapped(target);
   }
 
   protected pointerCancel(): void {
@@ -134,9 +181,24 @@ export class FmcTip implements AfterContentChecked {
     this.close();
   }
 
-  protected clicked(): void {
+  protected clicked(event: Event): void {
+    if (this.tapAnswered) return;
+    const touch = this.pointerType === 'touch';
     this.pointerType = '';
-    this.close();
+    if (touch) this.tapped(event.target as Element);
+    else this.close();
+  }
+
+  // A second tap closes; a tap that acts is for the control, never for the bubble
+  private tapped(target: Element): void {
+    if (this.bubble || !tapDoesNothing(target)) {
+      this.close();
+      return;
+    }
+    this.open();
+    if (!this.bubble) return;
+    this.doc.addEventListener('pointerdown', this.onAway, true);
+    this.doc.addEventListener('scroll', this.onAway, true);
   }
 
   private text(): string {
@@ -166,7 +228,9 @@ export class FmcTip implements AfterContentChecked {
     bubble.setAttribute('aria-hidden', 'true');
     bubble.textContent = text;
     bubble.addEventListener('pointerenter', () => clearTimeout(this.closeTimer));
-    bubble.addEventListener('pointerleave', () => this.closeSoon());
+    bubble.addEventListener('pointerleave', (event) => {
+      if (event.pointerType !== 'touch') this.closeSoon();
+    });
     // A press on the bubble must not take the focus from the button, which would close it
     bubble.addEventListener('mousedown', (event) => event.preventDefault());
     // Inside the open dialog around the button, or it would be inert under a modal one
@@ -192,6 +256,8 @@ export class FmcTip implements AfterContentChecked {
     this.byFocus = false;
     if (!this.bubble) return;
     this.doc.removeEventListener('keydown', this.onKey, true);
+    this.doc.removeEventListener('pointerdown', this.onAway, true);
+    this.doc.removeEventListener('scroll', this.onAway, true);
     this.floating?.destroy();
     this.floating = null;
     this.bubble.remove();

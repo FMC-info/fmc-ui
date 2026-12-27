@@ -727,6 +727,18 @@
           </div>
         }
       </div>
+      <!-- A `btn` that is off gets no pointer: the box around it has the bubble, also on a touch -->
+      <span class="inline-flex cursor-not-allowed" fmcTip="Nothing has changed yet." fmcTipSilent>
+        <button
+          type="button"
+          class="btn btn-outline btn-sm"
+          disabled
+          aria-describedby="fmc-catalog-off-reason"
+        >
+          Send (off: tap for the reason)
+        </button>
+      </span>
+      <span class="sr-only" id="fmc-catalog-off-reason">Nothing has changed yet.</span>
     </div>
     <p class="fmc-catalog-state">The box of a panel</p>
     <div class="fmc-floating fmc-catalog-panel">Border, shadow and background of fmc-floating.</div>
@@ -1490,6 +1502,16 @@
       [series]="barSeries"
       [valueFormat]="hoursText"
       [height]="barHeight"
+    />
+    <h3>Long names, wrapped on two lines (drawn only in the app)</h3>
+    <fmc-chart
+      type="bar"
+      horizontal
+      label="Hours per vehicle"
+      [labels]="longLabels"
+      [series]="longSeries"
+      [labelWrap]="18"
+      height="160px"
     />
   </section>
 

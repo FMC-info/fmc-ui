@@ -108,27 +108,27 @@
   }
 
   /* The room of the picker while its code arrives, so that the table does not move down: one row
-     of small buttons, two on a phone, taller with the 44 px of touch (period.css) */
+     of buttons, two on a phone, as tall as period.css makes them */
   :where(.fmc-crud-filter-placeholder) {
     display: block;
-    min-height: 2rem;
+    min-height: var(--fmc-period-size, 2.75rem);
   }
 
   @media (pointer: coarse) {
     :where(.fmc-crud-filter-placeholder) {
-      min-height: 2.75rem;
+      min-height: max(2.75rem, var(--fmc-period-size, 2.75rem));
     }
   }
 
   @media (max-width: 40rem) {
     :where(.fmc-crud-filter-placeholder) {
-      min-height: 4.5rem;
+      min-height: calc(2 * var(--fmc-period-size, 2.75rem) + 0.5rem);
     }
   }
 
   @media (max-width: 40rem) and (pointer: coarse) {
     :where(.fmc-crud-filter-placeholder) {
-      min-height: 6rem;
+      min-height: calc(2 * max(2.75rem, var(--fmc-period-size, 2.75rem)) + 0.5rem);
     }
   }
 

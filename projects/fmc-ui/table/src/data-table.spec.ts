@@ -290,6 +290,72 @@ describe('@fmc/ui/table, FmcDataTable', () => {
     });
   });
 
+  describe('a mark beside a badge (badgeNote)', () => {
+    const TIP = 'Changed after it was sent';
+    const note = (item: Row) =>
+      item.sent ? { text: 'Outdated', icon: 'info-circle', tip: TIP, below: true } : null;
+    const noted = (column: Partial<FmcColumn<Row>>): FmcColumn<Row>[] => [
+      {
+        key: 'status',
+        label: 'State',
+        type: 'state',
+        labelKey: 'statusText',
+        states: { P: 'warning', C: 'success' },
+        ...column,
+      },
+    ];
+    const cell = (index: number) => q('td', dataRows()[index]);
+    const show = async (columns: FmcColumn<Row>[], options: FmcTableOptions<Row> = {}) => {
+      await setup(options);
+      host.columns.set(columns);
+      await update();
+    };
+
+    it.each<[string, Partial<FmcColumn<Row>>]>([
+      ['a state', {}],
+      ['a yes/no badge', { key: 'done', type: 'badge' }],
+      ['the badge under a date', { key: 'when', type: 'datetimestack', stateKey: 'status' }],
+    ])('draws it beside %s, only in the rows that have one', async (_what, column) => {
+      await show(noted({ ...column, badgeNote: note }));
+      const mark = q('.fmc-badge-note', cell(0));
+      expect(flat(mark.textContent)).toBe('Outdated');
+      expect(q('i.bi-info-circle', mark).getAttribute('aria-hidden')).toBe('true');
+      expect(mark.classList).toContain('fmc-badge-note-info');
+      expect(q('.fmc-badge-noted', cell(0)).classList).toContain('fmc-badge-noted-below');
+      expect(q('.fmc-badge-noted > .badge', cell(0))).not.toBeNull();
+      expect(flat(q('.sr-only', cell(0)).textContent)).toBe(TIP);
+      expect(mark.getAttribute('tabindex')).toBe('0');
+      expect(cell(1).querySelector('.fmc-badge-noted')).toBeNull();
+    });
+
+    it('leaves the cell as it was where there is no note', async () => {
+      await show(noted({}));
+      const plain = cell(1).innerHTML;
+      host.columns.set(noted({ badgeNote: note }));
+      await update();
+      // Only the comments of the template engine differ
+      const clean = (html: string) => html.replace(/<!--[\s\S]*?-->/g, '');
+      expect(clean(cell(1).innerHTML)).toBe(clean(plain));
+    });
+
+    it('takes an icon alone and a colour, with no bubble, stop of Tab or line of its own', async () => {
+      await show(noted({ badgeNote: () => ({ icon: 'clock', variant: 'warning' as const }) }));
+      const mark = q('.fmc-badge-note', cell(0));
+      expect(mark.classList).toContain('fmc-badge-note-warning');
+      expect(mark.hasAttribute('tabindex')).toBe(false);
+      expect(mark.hasAttribute('data-fmc-no-toggle')).toBe(false);
+      expect(cell(0).querySelector('.sr-only')).toBeNull();
+      expect(q('.fmc-badge-noted', cell(0)).classList).not.toContain('fmc-badge-noted-below');
+    });
+
+    it('does not open the row when the mark with a bubble is clicked', async () => {
+      await show(noted({ badgeNote: note }), { expandable: true });
+      q('.fmc-badge-note', dataRows()[0]).click();
+      await update();
+      expect(q('.fmc-detail-row')).toBeNull();
+    });
+  });
+
   describe('cells by type, with the it locale', () => {
     beforeEach(async () => {
       await setup();

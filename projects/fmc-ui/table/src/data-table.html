@@ -316,21 +316,58 @@
   }
 </ng-template>
 
+<!-- The badge, with the mark of `badgeNote` for the rows that have one; `own` are the classes of
+     what stands in the cell -->
+<ng-template #badgeContent let-row let-c="col" let-b="badge" let-own="own">
+  @let note = c.badgeNote ? c.badgeNote(row) : null;
+  @if (note) {
+    <span class="fmc-badge-noted" [class]="own" [class.fmc-badge-noted-below]="note.below">
+      <span class="badge badge-sm fmc-badge whitespace-nowrap" [class]="badgeClass(b.variant)">{{
+        b.label
+      }}</span>
+      <!-- A tap on it opens its bubble and leaves the row as it is -->
+      <span
+        class="fmc-badge-note"
+        [class]="noteClass(note.variant)"
+        [attr.tabindex]="note.tip ? 0 : null"
+        [attr.data-fmc-no-toggle]="note.tip ? '' : null"
+        [fmcTip]="note.tip"
+        fmcTipSilent
+      >
+        @if (note.icon) {
+          <i class="bi" [class]="iconClass(note.icon)" aria-hidden="true"></i>
+        }
+        {{ note.text }}
+      </span>
+      @if (note.tip) {
+        <span class="sr-only">{{ note.tip }}</span>
+      }
+    </span>
+  } @else {
+    <span
+      class="badge badge-sm fmc-badge whitespace-nowrap"
+      [class]="badgeClass(b.variant) + ' ' + own"
+      >{{ b.label }}</span
+    >
+  }
+</ng-template>
+
 <!-- Il contenuto di una cella, per tipo di colonna -->
 <ng-template #cellContent let-row let-c="col">
   @switch (c.type ?? 'text') {
     @case ('badge') {
-      @let b = badge(c, row);
-      <span class="badge badge-sm fmc-badge whitespace-nowrap" [class]="badgeClass(b.variant)">{{
-        b.label
-      }}</span>
+      <ng-container
+        [ngTemplateOutlet]="badgeContent"
+        [ngTemplateOutletContext]="{ $implicit: row, col: c, badge: badge(c, row), own: '' }"
+      />
     }
     @case ('state') {
       @let b = badge(c, row);
       @if (b.label) {
-        <span class="badge badge-sm fmc-badge whitespace-nowrap" [class]="badgeClass(b.variant)">{{
-          b.label
-        }}</span>
+        <ng-container
+          [ngTemplateOutlet]="badgeContent"
+          [ngTemplateOutletContext]="{ $implicit: row, col: c, badge: b, own: '' }"
+        />
       }
     }
     @case ('dot') {
@@ -408,12 +445,15 @@
         <span>{{ text(c, row) }}</span>
         <span class="fmc-cell-muted">{{ time(c, row) }}</span>
         @if (c.stateKey && !isEmptyKey(row, c.stateKey)) {
-          @let b = badge(c, row);
-          <span
-            class="badge badge-sm fmc-badge mt-1 whitespace-nowrap"
-            [class]="badgeClass(b.variant) + ' ' + selfClass(c)"
-            >{{ b.label }}</span
-          >
+          <ng-container
+            [ngTemplateOutlet]="badgeContent"
+            [ngTemplateOutletContext]="{
+              $implicit: row,
+              col: c,
+              badge: badge(c, row),
+              own: 'mt-1 ' + selfClass(c),
+            }"
+          />
         }
       </div>
     }
