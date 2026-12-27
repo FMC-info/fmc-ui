@@ -10,6 +10,8 @@ Per fmc-django 0.9.0. Con un backend 0.8.x funziona come prima, salvo dove detto
 - **Cambia**: senza `[rules]` non compare più l'elenco fisso di 12 caratteri e quattro composizioni. Con un backend 0.8.x, o se `config/` non risponde, l'elenco non compare.
 - Nuova `fmcPasswordRequirements()`. `config/` si legge una volta per applicazione, per il campo di accesso e per i requisiti.
 - `[rules]` passato a mano funziona come prima, senza richieste; il suo tipo ora accetta anche `null` e `undefined` (= le regole del server).
+- Con almeno un requisito che solo il server può giudicare, sotto l'elenco c'è una nota visibile (testo nuovo `uncheckedNote`).
+- I testi dei requisiti arrivano dal backend nella lingua della **richiesta** (`Accept-Language`), non nel `LOCALE_ID` della pagina: un sito in una sola lingua la fissa nel backend, o manda l'header con un interceptor.
 
 **Log** (`@fmc/ui/log`)
 
@@ -22,6 +24,7 @@ Per fmc-django 0.9.0. Con un backend 0.8.x funziona come prima, salvo dove detto
 
 1. **Testi**: finché manca una chiave nuova la compilazione si ferma, se il sito dà l'oggetto intero (G03). Chiavi nuove:
    - `FMC_AUTH_TEXTS.ruleUnchecked` (in inglese «: checked when you save»);
+   - `FMC_AUTH_TEXTS.uncheckedNote` (in inglese «Requirements marked “i” are checked when you save.»);
    - `FMC_LOG_TEXTS.redacted` (in inglese «Hidden»).
 2. **Requisiti**: togliere il `[rules]` scritto a mano che copia i validatori del backend.
 3. **Test del sito**: la pagina del cambio obbligato (o un elenco senza `[rules]`) ora chiede `GET api/auth/config/`: un test con `HttpTestingController.verify()` deve rispondergli. Un test che cercava `[REDACTED]` nel log cerca il testo di `redacted`.

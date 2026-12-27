@@ -13,6 +13,8 @@ export interface FmcAuthTexts {
   ruleUnmet: string;
   /** Said after a requirement only the server can judge. */
   ruleUnchecked: string;
+  /** Written under the list when it has a requirement only the server can judge. */
+  uncheckedNote: string;
 
   changeTitle: string;
   changeIntro: string;
@@ -58,6 +60,7 @@ export const FMC_AUTH_TEXTS_EN: FmcAuthTexts = {
   ruleMet: ': met',
   ruleUnmet: ': not met',
   ruleUnchecked: ': checked when you save',
+  uncheckedNote: 'Requirements marked “i” are checked when you save.',
 
   changeTitle: 'Choose a new password',
   changeIntro: 'Your password was set by an administrator. Choose your own to continue.',

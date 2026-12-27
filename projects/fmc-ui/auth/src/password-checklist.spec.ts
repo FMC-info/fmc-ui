@@ -117,6 +117,28 @@ describe('FmcPasswordChecklist', () => {
     expect(host.querySelector('ul')!.getAttribute('aria-label')).toBe(FMC_AUTH_TEXTS_EN.rulesLabel);
   });
 
+  it('explains in sight the requirements only the server can check, tied to the list', async () => {
+    const server: FmcPasswordRule = {
+      key: 'common',
+      label: 'Not common',
+      test: () => true,
+      unchecked: true,
+    };
+    await render('a', [...fmcPasswordRules({ minLength: 3 }), server]);
+    const note = host.querySelector<HTMLElement>('.fmc-checklist-note')!;
+    expect(note.textContent!.trim()).toBe('«uncheckedNote»');
+    expect(note.classList.contains('sr-only')).toBe(false);
+    expect(note.querySelector('i')!.classList.contains('bi-info-circle')).toBe(true);
+    expect(note.querySelector('i')!.getAttribute('aria-hidden')).toBe('true');
+    expect(host.querySelector('ul')!.getAttribute('aria-describedby')).toBe(note.id);
+  });
+
+  it('has no note when the browser can check every requirement', async () => {
+    await render('a');
+    expect(host.querySelector('.fmc-checklist-note')).toBeNull();
+    expect(host.querySelector('ul')!.hasAttribute('aria-describedby')).toBe(false);
+  });
+
   it('has no text of its own outside the tokens', async () => {
     await render('Aa1');
     expect(items()).toHaveLength(5);

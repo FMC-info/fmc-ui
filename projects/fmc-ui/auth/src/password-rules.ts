@@ -2,7 +2,7 @@ import type { FmcServerPasswordRule } from './auth-api';
 
 /** UI51: a hint for the checklist, never a validator that stops the form; the backend decides. */
 export interface FmcPasswordRule {
-  /** `minlength`, `uppercase`, `lowercase`, `digit` or `special`: the key of the text in the tokens. */
+  /** `minlength`, `uppercase`, `lowercase`, `digit`, `special` (token texts), or a server or project key. */
   key: string;
   /** Own text of the rule; wins over the token's. */
   label?: string;

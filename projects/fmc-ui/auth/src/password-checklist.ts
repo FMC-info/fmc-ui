@@ -13,6 +13,8 @@ import { AuthConfigStore } from './auth-config';
 import { readServerRules } from './password-requirements';
 import type { FmcPasswordRule } from './password-rules';
 
+let nextId = 0;
+
 /** UI51 checklist: each item states its state in words, not only in colour or icon. */
 @Component({
   selector: 'fmc-password-checklist',
@@ -49,10 +51,23 @@ import type { FmcPasswordRule } from './password-rules';
     .fmc-checklist-icon {
       flex: none;
     }
+    .fmc-checklist-note {
+      display: flex;
+      align-items: baseline;
+      gap: 0.5rem;
+      margin: 0.5rem 0 0;
+      font-size: 0.875rem;
+      color: var(--brand-text-muted);
+      overflow-wrap: anywhere;
+    }
   `,
   template: `
     @if (items().length) {
-      <ul class="fmc-checklist" [attr.aria-label]="t.rulesLabel">
+      <ul
+        class="fmc-checklist"
+        [attr.aria-label]="t.rulesLabel"
+        [attr.aria-describedby]="hasUnchecked() ? noteId : null"
+      >
         @for (item of items(); track $index) {
           <li
             class="fmc-checklist-item"
@@ -74,6 +89,12 @@ import type { FmcPasswordRule } from './password-rules';
           </li>
         }
       </ul>
+      @if (hasUnchecked()) {
+        <p class="fmc-checklist-note" [id]="noteId">
+          <i class="bi bi-info-circle fmc-checklist-icon" aria-hidden="true"></i>
+          <span>{{ t.uncheckedNote }}</span>
+        </p>
+      }
     }
   `,
 })
@@ -86,6 +107,8 @@ export class FmcPasswordChecklist {
 
   private readonly serverRules = signal<readonly FmcPasswordRule[]>([]);
 
+  protected readonly noteId = `fmc-checklist-note-${nextId++}`;
+  protected readonly hasUnchecked = computed(() => this.items().some((item) => item.met === null));
   protected readonly items = computed(() => {
     const value = this.value() ?? '';
     return (this.rules() ?? this.serverRules()).map((rule) => ({
