@@ -8,9 +8,10 @@ describe('FmcPasswordChecklist', () => {
   let fixture: ComponentFixture<FmcPasswordChecklist>;
   let host: HTMLElement;
 
+  // The rules of the server are in password-requirements.spec.ts
   async function render(
     value: string | null,
-    rules?: readonly FmcPasswordRule[],
+    rules: readonly FmcPasswordRule[] = fmcPasswordRules(),
     marked = true,
   ): Promise<void> {
     TestBed.configureTestingModule({
@@ -18,7 +19,7 @@ describe('FmcPasswordChecklist', () => {
     });
     fixture = TestBed.createComponent(FmcPasswordChecklist);
     fixture.componentRef.setInput('value', value);
-    if (rules) fixture.componentRef.setInput('rules', rules);
+    fixture.componentRef.setInput('rules', rules);
     await fixture.whenStable();
     host = fixture.nativeElement as HTMLElement;
   }
@@ -32,7 +33,7 @@ describe('FmcPasswordChecklist', () => {
   const state = (item: HTMLElement): string =>
     item.querySelector('.sr-only')?.textContent?.trim() ?? '';
 
-  it('lists one item per default rule, in order, inside a list with an accessible name', async () => {
+  it('lists one item per rule, in order, inside a list with an accessible name', async () => {
     await render('');
     expect(items().map(label)).toEqual([
       '«ruleMinLength 12»',
@@ -109,7 +110,7 @@ describe('FmcPasswordChecklist', () => {
   });
 
   it('writes the default texts in English when the project gives no token', async () => {
-    await render('Aa', undefined, false);
+    await render('Aa', fmcPasswordRules(), false);
     expect(label(items()[0])).toBe('At least 12 characters');
     expect(state(items()[0])).toBe(FMC_AUTH_TEXTS_EN.ruleUnmet.trim());
     expect(state(items()[1])).toBe(FMC_AUTH_TEXTS_EN.ruleMet.trim());

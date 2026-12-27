@@ -1365,7 +1365,6 @@ if (fmcMustChangePassword(user)) return router.createUrlTree(['/change-password'
 @Component({
   imports: [FmcForcedPasswordChange],
   template: `<fmc-forced-password-change
-    [rules]="rules"
     (changed)="backToLogin()"
     (signOut)="auth.logout()"
   />`,
@@ -1374,7 +1373,12 @@ if (fmcMustChangePassword(user)) return router.createUrlTree(['/change-password'
 
 - `fmc-forced-password-change`: password attuale, nuova e conferma, requisiti spuntati mentre si scrive (UI51), errori del server sul campo; unica altra azione «Sign out», che esegue il progetto (`[signingOut]` la spegne durante l'attesa). Dopo il cambio **il server chiude la sessione**: a `(changed)` il progetto pulisce la sessione locale e porta all'accesso. Nessuna password resta nella pagina. `[context]` passa un `HttpContext` per l'interceptor. Il 403 del cambio obbligato non va trattato come sessione scaduta.
 - **Rifiuto** (dalla 0.8.5): con errori di campo, del server o trovati prima di inviare, il focus va sul primo e in testa compare `checkFields` di `FMC_AUTH_TEXTS`, come negli altri form (`role="alert"`), finché nessun campo è più in errore. Ogni rifiuto dà anche il toast solo visivo (serve `<fmc-toast>` fuori dal layout riservato per vederlo).
-- Requisiti: `fmcPasswordRules({ minLength, uppercase, lowercase, digit, special })`, di default quelli dei validatori di fmc-django (12 caratteri, maiuscola, minuscola, cifra, speciale). **Sono solo un'indicazione**: spuntano l'elenco e non fermano mai l'invio. Decide il backend con `AUTH_PASSWORD_VALIDATORS` (la lunghezza minima può venire dal `.env`), e il suo rifiuto esce sotto il campo. Un progetto con requisiti diversi li passa con `[rules]`, o l'elenco indica cose sbagliate. `fmc-password-checklist` (`value`, `rules`) serve anche alle pagine del progetto.
+- **Requisiti** (dalla 0.9.0, con fmc-django 0.9.0): senza `[rules]`, `fmc-password-checklist` (`value`, `rules`; serve anche alle pagine del progetto) e `fmc-forced-password-change` mostrano `password_rules` di `GET api/auth/config/`, cioè i validatori attivi del backend. **Sono solo un'indicazione**: spuntano l'elenco e non fermano mai l'invio; decide il backend, e il suo rifiuto esce sotto il campo.
+  - `minlength`, `uppercase`, `lowercase`, `digit` e `special` si spuntano mentre si scrive, con il minimo del server. Gli altri (`similarity`, `common`, `numeric`, `text`) il browser non li può verificare: stanno dopo, con un'icona «i», senza verde né rosso, e ai lettori di schermo dicono `ruleUnchecked`.
+  - Il testo di ogni voce è il `text` del server, già tradotto: una pagina non può scrivere una regola diversa da quella vera. I testi `ruleMinLength`, `ruleUppercase`, … di `FMC_AUTH_TEXTS` servono alle regole passate a mano.
+  - Con un backend 0.8.x (manca `password_rules`) o se la lettura fallisce **l'elenco non compare**: nessun requisito inventato.
+  - La lettura di `config/` è una sola per applicazione, la stessa del campo di accesso. `fmcPasswordRequirements()` (in un contesto di iniezione) restituisce le stesse regole come `Signal`, vuoto finché non arrivano.
+  - `[rules]` vince sul server, senza richieste: `fmcPasswordRules({ minLength, uppercase, lowercase, digit, special })` (chiamata senza argomenti: 12 caratteri, maiuscola, minuscola, cifra, speciale) o un elenco scritto dal progetto. Un progetto che passa a mano le regole del backend può togliere `[rules]`.
 - Campo di accesso: `fmcLoginField()` (in un contesto di iniezione) restituisce un `Signal<FmcLoginFieldView | null>` con `field`, `label`, `type`, `autocomplete`, `recoveryIntro` e `recoverySent`. Lo legge da `api/auth/config/` una volta sola per applicazione (`null` finché non arriva; se la richiesta fallisce vale l'email), o dal progetto senza richieste: `{ provide: FMC_LOGIN_FIELD, useValue: 'username' }`. Con il nome utente `recoverySent` è sempre lo stesso testo, che rimanda all'amministratore senza dire se l'utente esiste.
 
 ```html

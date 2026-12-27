@@ -6,9 +6,21 @@ import { FMC_API_BASE, fmcApiUrl } from '@fmc/ui/http';
 /** Field used to sign in. */
 export type FmcLoginField = 'email' | 'username';
 
+/** One entry of `password_rules` (fmc-django 0.9.0): an active validator of the backend. */
+export interface FmcServerPasswordRule {
+  /** `similarity`, `minlength`, `common`, `numeric`, `uppercase`, `lowercase`, `digit`, `special` or `text`. */
+  rule: string;
+  /** The minimum; for the composition rules only when it is not one. */
+  value?: number;
+  /** Help text of the validator, in the language of the request. */
+  text: string;
+}
+
 /** Public answer of `api/auth/config/`; an unknown value counts as username. */
 export interface FmcAuthConfig {
   login_field: string;
+  /** Not sent by a backend before fmc-django 0.9.0. */
+  password_rules?: readonly FmcServerPasswordRule[];
 }
 
 /** Auth API calls (AU08); the project's HttpContext passes through so its interceptors recognise them. */

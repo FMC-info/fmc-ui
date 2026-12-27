@@ -20,7 +20,7 @@ import { FMC_AUTH_TEXTS } from '@fmc/ui/texts';
 import { FmcTip } from '@fmc/ui/tooltip';
 import { FmcAuthApi } from './auth-api';
 import { FmcPasswordChecklist } from './password-checklist';
-import { fmcPasswordRules, type FmcPasswordRule } from './password-rules';
+import type { FmcPasswordRule } from './password-rules';
 
 // Forced password change page (AU08); passwords live only in the form, wiped on success and on destroy
 
@@ -164,8 +164,8 @@ const SERVER_FIELDS: readonly (readonly [string, Field])[] = [
   `,
 })
 export class FmcForcedPasswordChange {
-  /** Requirements shown under the new password (UI51); default are the five of fmc-django. */
-  readonly rules = input<readonly FmcPasswordRule[]>(fmcPasswordRules());
+  /** Requirements shown under the new password (UI51); not given, the ones of the backend. */
+  readonly rules = input<readonly FmcPasswordRule[] | null | undefined>(null);
   /** Context of the requests, so the project's interceptors recognise them. */
   readonly context = input<HttpContext | null>(null);
   /** The project is closing the session: sign-out is disabled. */

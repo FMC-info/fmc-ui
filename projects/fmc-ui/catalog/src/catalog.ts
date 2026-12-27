@@ -17,6 +17,8 @@ import {
   FmcAuthApi,
   FmcForcedPasswordChange,
   FmcPasswordChecklist,
+  fmcPasswordRules,
+  type FmcPasswordRule,
 } from '@fmc/ui/auth';
 import { FmcCopyValue } from '@fmc/ui/clipboard';
 import { FmcCrudPage } from '@fmc/ui/crud';
@@ -347,6 +349,12 @@ export class FmcCatalog {
   }
 
   protected readonly panelOpen = signal(false);
+
+  // Written here, not read from the API: the static page must have them at once
+  protected readonly passwordRules: readonly FmcPasswordRule[] = [
+    ...fmcPasswordRules(),
+    { key: 'common', label: 'Not a commonly used password', test: () => true, unchecked: true },
+  ];
 
   protected readonly logsConfig = LOGS_CONFIG;
   protected readonly logDeletion = LOG_DELETION;

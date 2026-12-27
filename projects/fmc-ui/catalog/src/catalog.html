@@ -1232,9 +1232,9 @@
       The only page open to a user with a temporary password, with the requirements checked while
       typing; “Sign out” is done by the project.
     </p>
-    <fmc-forced-password-change (changed)="ignore()" (signOut)="ignore()" />
-    <h3>Requirements, some already met</h3>
-    <fmc-password-checklist value="Sample" />
+    <fmc-forced-password-change [rules]="passwordRules" (changed)="ignore()" (signOut)="ignore()" />
+    <h3>Requirements, some already met, one only the server can check</h3>
+    <fmc-password-checklist value="Sample" [rules]="passwordRules" />
   </section>
 
   <section aria-labelledby="fmc-catalog-unsaved">

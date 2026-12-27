@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.9.0 (non rilasciata)
+
+Per fmc-django 0.9.0. Con un backend 0.8.x funziona come prima, salvo dove detto qui. Nessun input rinominato.
+
+**Requisiti della password dal backend** (`@fmc/ui/auth`)
+
+- `fmc-password-checklist` e `fmc-forced-password-change` senza `[rules]` mostrano `password_rules` di `GET config/` (nuovi `FmcServerPasswordRule` e `FmcAuthConfig.password_rules`), con il testo del server. Lunghezza e composizione si spuntano mentre si scrive; ciò che solo il server può giudicare sta in fondo, senza stato (`FmcPasswordRule.unchecked`). Restano un'indicazione: l'invio non si ferma mai.
+- **Cambia**: senza `[rules]` non compare più l'elenco fisso di 12 caratteri e quattro composizioni. Con un backend 0.8.x, o se `config/` non risponde, l'elenco non compare.
+- Nuova `fmcPasswordRequirements()`. `config/` si legge una volta per applicazione, per il campo di accesso e per i requisiti.
+- `[rules]` passato a mano funziona come prima, senza richieste; il suo tipo ora accetta anche `null` e `undefined` (= le regole del server).
+
+### Cosa cambia un sito che adotta la 0.9.0
+
+1. **Testi**: finché manca una chiave nuova la compilazione si ferma, se il sito dà l'oggetto intero (G03). Chiavi nuove:
+   - `FMC_AUTH_TEXTS.ruleUnchecked` (in inglese «: checked when you save»).
+2. **Requisiti**: togliere il `[rules]` scritto a mano che copia i validatori del backend.
+3. **Test del sito**: la pagina del cambio obbligato (o un elenco senza `[rules]`) ora chiede `GET api/auth/config/`: un test con `HttpTestingController.verify()` deve rispondergli.
+
 ## 0.8.5 (2026-12-26)
 
 Difetti trovati da website_bartolomeo e un componente per i valori da copiare. Nessun input rinominato.

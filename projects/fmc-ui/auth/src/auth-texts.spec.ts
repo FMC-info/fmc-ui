@@ -37,6 +37,7 @@ describe('@fmc/ui/auth entry point', () => {
       'isFmcPasswordChangeRequired',
       'fmcMustChangePassword',
       'fmcPasswordRules',
+      'fmcPasswordRequirements',
       'FmcPasswordChecklist',
       'FmcAuthApi',
       'FmcForcedPasswordChange',

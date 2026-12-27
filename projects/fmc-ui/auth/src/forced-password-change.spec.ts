@@ -27,6 +27,18 @@ const SECRETS = [OLD_PASSWORD, NEW_PASSWORD];
 
 const MARK = new HttpContextToken<string>(() => 'none');
 
+// The requirements as the backend sends them, with its texts marked
+const CONFIG = {
+  login_field: 'username',
+  password_rules: [
+    { rule: 'minlength', value: 12, text: '«server minlength»' },
+    { rule: 'uppercase', text: '«server uppercase»' },
+    { rule: 'lowercase', text: '«server lowercase»' },
+    { rule: 'digit', text: '«server digit»' },
+    { rule: 'special', text: '«server special»' },
+  ],
+};
+
 /** Looks for a password in the component state; class instances (services, injectors) are not walked. */
 function holdsSecret(root: object, secrets: string[]): boolean {
   const seen = new WeakSet<object>();
@@ -81,6 +93,8 @@ describe('FmcForcedPasswordChange', () => {
     fixture.componentInstance.changed.subscribe(changed);
     fixture.componentInstance.signOut.subscribe(signedOut);
     host = fixture.nativeElement as HTMLElement;
+    await settle();
+    http.expectOne((r) => r.url.endsWith('api/auth/config/')).flush(CONFIG);
     await settle();
   }
 
