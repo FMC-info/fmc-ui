@@ -197,6 +197,8 @@ describe('FmcLoginPage', () => {
 
     expect(input(username)).not.toBeNull();
     expect(page.querySelector('[role="alert"]')).toBeNull();
+    // The button pressed is gone: the focus goes to the first field
+    expect(document.activeElement).toBe(input(username));
   });
 
   it('keeps nothing about the person in the storage of the browser after the sign-in', async () => {

@@ -78,7 +78,7 @@ import { isThrottled, transportText } from './page-logic';
               type="button"
               class="btn btn-primary btn-lg fmc-auth-submit"
               [fmcTip]="t.retryTip"
-              (click)="fieldState.retry()"
+              (click)="retry()"
             >
               {{ t.retry }}
             </button>
@@ -120,6 +120,8 @@ export class FmcRecoveryPage {
   });
 
   private readonly errorMessage = signal('');
+  // «Try again» was pressed: its button goes away, so the form takes the focus when it arrives
+  private retried = false;
   // «Send» found the field empty; gone as soon as the form is valid
   private readonly invalid = signal(false);
   protected readonly head = computed(() =>
@@ -138,6 +140,16 @@ export class FmcRecoveryPage {
         this.form.controls.login.updateValueAndValidity();
       });
     });
+    effect(() => {
+      if (!this.field() || !this.retried) return;
+      this.retried = false;
+      untracked(() => this.focusField());
+    });
+  }
+
+  protected retry(): void {
+    this.retried = true;
+    this.fieldState.retry();
   }
 
   protected loginError(): string {

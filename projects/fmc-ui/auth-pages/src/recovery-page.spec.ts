@@ -69,6 +69,21 @@ describe('FmcRecoveryPage', () => {
     );
   });
 
+  it('after a successful «Try again» the focus goes to the field', async () => {
+    await open(null);
+    http.expectOne(CONFIG).error(new ProgressEvent('error'));
+    await new Promise<void>((resolve) => setTimeout(resolve));
+    await settle();
+
+    page.querySelector<HTMLButtonElement>('button')!.click();
+    await settle();
+    http.expectOne(CONFIG).flush({ login_field: 'username' });
+    await new Promise<void>((resolve) => setTimeout(resolve));
+    await settle();
+
+    expect(document.activeElement).toBe(page.querySelector(name));
+  });
+
   it.each(['mario', 'nobody-here', 'mario.rossi'])(
     'sends «%s» and answers the same text for every name',
     async (value) => {
