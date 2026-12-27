@@ -33,6 +33,7 @@ const CATALOG_STATUS: FmcMfaStatus = {
   registered: ['totp'],
   passkeys: [{ id: 1, name: 'Laptop', created_at: '2026-03-05T10:00:00Z', last_used_at: null }],
   backup_codes_left: 8,
+  stored: { totp: true, passkeys: 1 },
 };
 
 // The catalogue sends nothing: the page reads these answers and a change just succeeds

@@ -645,6 +645,18 @@ describe('FmcMfaManage', () => {
       { id: 7, name: 'Portatile', created_at: '2026-12-01T10:00:00Z', last_used_at: null },
     ],
     backup_codes_left: 8,
+    stored: { totp: true, passkeys: 1 },
+  };
+  const APP_LEFT: FmcMfaStatus = {
+    ...STATUS,
+    registered: ['totp'],
+    passkeys: [],
+    stored: { totp: true, passkeys: 0 },
+  };
+  const PASSKEY_ONLY: FmcMfaStatus = {
+    ...STATUS,
+    registered: ['passkey'],
+    stored: { totp: false, passkeys: 1 },
   };
 
   async function create(status: FmcMfaStatus = STATUS): Promise<void> {
@@ -684,6 +696,7 @@ describe('FmcMfaManage', () => {
       passkeys: [],
       // With nothing registered the backend keeps no codes
       backup_codes_left: 0,
+      stored: { totp: false, passkeys: 0 },
     });
     const host = el(fixture);
     expect(host.querySelector('.fmc-mfa-unavailable')!.textContent).toContain(
@@ -707,7 +720,7 @@ describe('FmcMfaManage', () => {
     expect(req.request.body).toEqual({ current_password: OWN });
     req.flush(null, { status: 204, statusText: 'No Content' });
     await settle(fixture);
-    http.expectOne(BASE).flush({ ...STATUS, registered: ['totp'], passkeys: [] });
+    http.expectOne(BASE).flush(APP_LEFT);
     await settle(fixture);
     expect(add).toHaveBeenCalledWith(expect.objectContaining({ severity: 'success' }));
     expect(el(fixture).textContent).toContain('No passkeys.');
@@ -724,7 +737,7 @@ describe('FmcMfaManage', () => {
   });
 
   it('shows the refusal of the backend for the last method', async () => {
-    await create({ ...STATUS, registered: ['totp'], passkeys: [] });
+    await create(APP_LEFT);
     button(fixture, 'Remove').click();
     await settle(fixture);
     await confirmWith(fixture);
@@ -757,7 +770,13 @@ describe('FmcMfaManage', () => {
   const ACTIONS = [
     {
       name: 'setting up the app',
-      status: { ...STATUS, required: false, registered: [], passkeys: [] },
+      status: {
+        ...STATUS,
+        required: false,
+        registered: [],
+        passkeys: [],
+        stored: { totp: false, passkeys: 0 },
+      },
       start: () => button(fixture, 'Set up the app').click(),
       method: 'POST',
       url: 'totp/setup/',
@@ -972,48 +991,132 @@ describe('FmcMfaManage', () => {
     await confirmWith(fixture);
     http.expectOne(`${BASE}${url}`).flush(null, { status: 204, statusText: 'No Content' });
     await settle(fixture);
-    const left: FmcMfaStatus =
-      url === 'totp/'
-        ? { ...STATUS, registered: ['passkey'] }
-        : { ...STATUS, registered: ['totp'], passkeys: [] };
-    http.expectOne(BASE).flush(left);
+    http.expectOne(BASE).flush(url === 'totp/' ? PASSKEY_ONLY : APP_LEFT);
     await settle(fixture);
     expect(opener.isConnected).toBe(false);
     expect(document.activeElement).toBe(sectionTitle(fixture));
   });
 
-  // Methods switched off, and something saved from before: it is seen and can only be removed
-  const OFF: FmcMfaStatus = { ...STATUS, required: false, allowed: [], registered: [] };
-  const APP_ONLY: FmcMfaStatus = { ...OFF, passkeys: [] };
-
   /** The buttons of the section, not those of the window. */
   const actions = () =>
     [...el(fixture).querySelectorAll('section button')].map((b) => b.textContent!.trim());
 
-  it('with the methods off a saved passkey is listed, only to be removed', async () => {
-    await create(OFF);
-    expect(el(fixture).textContent).toContain('Portatile');
+  const headings = () => [...el(fixture).querySelectorAll('h3')].map((h) => h.textContent!.trim());
+
+  // Every method on or off, saved or not, with codes left or all used, as the backend answers
+  const BOTH = [true, false];
+  const COMBINATIONS = BOTH.flatMap((appOn) =>
+    BOTH.flatMap((appSaved) =>
+      BOTH.flatMap((keyOn) =>
+        BOTH.flatMap((keySaved) =>
+          [8, 0].map((codes) => ({ appOn, appSaved, keyOn, keySaved, codes })),
+        ),
+      ),
+    ),
+  );
+
+  it.each(COMBINATIONS)(
+    'app on $appOn saved $appSaved, passkey on $keyOn saved $keySaved, codes $codes',
+    async ({ appOn, appSaved, keyOn, keySaved, codes }) => {
+      const allowed: FmcMfaStatus['allowed'] = [];
+      const registered: FmcMfaStatus['registered'] = [];
+      if (appOn) allowed.push('totp');
+      if (keyOn) allowed.push('passkey');
+      if (appOn && appSaved) registered.push('totp');
+      if (keyOn && keySaved) registered.push('passkey');
+      // With nothing saved the backend keeps no codes
+      const left = appSaved || keySaved ? codes : 0;
+      await create({
+        required: false,
+        allowed,
+        registered,
+        passkeys: keySaved ? STATUS.passkeys : [],
+        backup_codes_left: left,
+        stored: { totp: appSaved, passkeys: keySaved ? 1 : 0 },
+      });
+
+      const app = appOn || appSaved;
+      const key = keyOn || keySaved;
+      const backup = allowed.length > 0 && (registered.length > 0 || left === 0);
+      expect(headings()).toEqual([
+        ...(app ? ['Authenticator app'] : []),
+        ...(key ? ['Passkeys'] : []),
+        ...(backup ? ['Backup codes'] : []),
+      ]);
+      expect(actions()).toEqual([
+        ...(app ? [appSaved ? 'Remove' : 'Set up the app'] : []),
+        ...(keySaved ? ['Remove'] : []),
+        ...(keyOn ? ['Add a passkey'] : []),
+        ...(registered.length ? ['Create new codes'] : []),
+      ]);
+      const off = Number(!appOn && appSaved) + Number(!keyOn && keySaved);
+      expect(el(fixture).querySelectorAll('.fmc-mfa-off')).toHaveLength(off);
+      expect(el(fixture).textContent!.includes('Active.')).toBe(appOn && appSaved);
+      expect(el(fixture).textContent!.includes('Not active.')).toBe(appOn && !appSaved);
+      expect(!!el(fixture).querySelector('.fmc-mfa-unavailable')).toBe(!app && !key);
+    },
+  );
+
+  it('removes an app switched off with the password, and offers nothing to set up', async () => {
+    const off: FmcMfaStatus = {
+      ...APP_LEFT,
+      required: false,
+      allowed: ['passkey'],
+      registered: [],
+    };
+    await create(off);
     expect(el(fixture).querySelector('.fmc-mfa-off')!.textContent).toContain('Switched off');
-    expect(actions()).toEqual(['Remove']);
-    expect(el(fixture).querySelector('.fmc-mfa-unavailable')).toBeNull();
-    expect(el(fixture).textContent).not.toContain('Authenticator app');
-    expect(el(fixture).textContent).not.toContain('Backup codes');
+    button(fixture, 'Remove').click();
+    await settle(fixture);
+    await confirmWith(fixture);
+    const removal = http.expectOne(`${BASE}totp/`);
+    expect(removal.request.method).toBe('DELETE');
+    expect(removal.request.body).toEqual({ current_password: OWN });
+    removal.flush(null, { status: 204, statusText: 'No Content' });
+    await settle(fixture);
+    http.expectOne(BASE).flush({ ...off, backup_codes_left: 0, stored: undefined });
+    await settle(fixture);
+    expect(headings()).not.toContain('Authenticator app');
+    expect(actions()).not.toContain('Set up the app');
+    expect(el(fixture).querySelector('section > fmc-message')!.textContent).toContain(
+      'Method removed.',
+    );
+    expect(document.activeElement).toBe(sectionTitle(fixture));
   });
 
-  it('with the methods off an app is known by the codes left without a passkey', async () => {
-    await create(APP_ONLY);
-    expect(el(fixture).textContent).toContain('Authenticator app');
-    expect(el(fixture).querySelector('.fmc-mfa-off')!.textContent).toContain('Switched off');
-    expect(el(fixture).textContent).not.toContain('Active.');
-    expect(actions()).toEqual(['Remove']);
-    expect(el(fixture).textContent).not.toContain('Passkeys');
+  // A 0.8.x backend sends no `stored`: nothing is guessed about an app switched off
+  const OLD: FmcMfaStatus = {
+    required: false,
+    allowed: [],
+    registered: [],
+    passkeys: [],
+    backup_codes_left: 8,
+  };
+
+  it('without `stored` says nothing of an app switched off, whatever the codes left', async () => {
+    await create(OLD);
+    expect(headings()).toEqual([]);
+    expect(actions()).toEqual([]);
+    expect(el(fixture).querySelector('.fmc-mfa-unavailable')).not.toBeNull();
   });
 
-  it('with one method off says so on it, and offers nothing to add there', async () => {
-    await create({ ...STATUS, allowed: ['totp'], registered: ['totp'] });
+  it('without `stored` still lists the passkeys switched off, only to be removed', async () => {
+    await create({ ...OLD, passkeys: STATUS.passkeys });
+    expect(headings()).toEqual(['Passkeys']);
+    expect(actions()).toEqual(['Remove']);
     expect(el(fixture).querySelectorAll('.fmc-mfa-off')).toHaveLength(1);
-    expect(el(fixture).textContent).not.toContain('Add a passkey');
-    expect(el(fixture).querySelector('[aria-label="Remove Portatile"]')).not.toBeNull();
+  });
+
+  it('without `stored` takes an app switched on from `registered`, and hides codes of no use', async () => {
+    await create({ ...OLD, allowed: ['totp', 'passkey'], registered: ['totp'] });
+    expect(el(fixture).textContent).toContain('Active.');
+    expect(actions()).toEqual(['Remove', 'Add a passkey', 'Create new codes']);
+    fixture.destroy();
+    TestBed.resetTestingModule();
+
+    await create({ ...OLD, allowed: ['passkey'] });
+    expect(headings()).toEqual(['Passkeys']);
+    expect(actions()).toEqual(['Add a passkey']);
   });
 });
 
@@ -1025,6 +1128,7 @@ describe('FmcMfaManage with hideUnavailable (the profile page)', () => {
     registered: [],
     passkeys: [],
     backup_codes_left: 0,
+    stored: { totp: false, passkeys: 0 },
   };
   const PASSKEY_LEFT: FmcMfaStatus = {
     ...NOTHING,
@@ -1032,6 +1136,7 @@ describe('FmcMfaManage with hideUnavailable (the profile page)', () => {
       { id: 7, name: 'Portatile', created_at: '2026-12-01T10:00:00Z', last_used_at: null },
     ],
     backup_codes_left: 8,
+    stored: { totp: false, passkeys: 1 },
   };
 
   async function open(): Promise<void> {
@@ -1058,9 +1163,10 @@ describe('FmcMfaManage with hideUnavailable (the profile page)', () => {
     expect(fixture.componentInstance.shown()).toBe(false);
   });
 
+  // The app is named by `stored`, not by codes left: it shows also with every code used
   it.each([
     { name: 'a passkey', status: PASSKEY_LEFT },
-    { name: 'the app', status: { ...NOTHING, backup_codes_left: 8 } },
+    { name: 'the app', status: { ...NOTHING, stored: { totp: true, passkeys: 0 } } },
   ])('shows the section with $name saved and the methods off', async ({ status }) => {
     await open();
     await answer(status);

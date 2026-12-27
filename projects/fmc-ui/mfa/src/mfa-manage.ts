@@ -21,7 +21,7 @@ import { FmcMfaBackupCodes } from './backup-codes';
 import { fmcMfaTexts } from './merge-texts';
 import { FmcMfaApi, FmcMfaMethod, FmcMfaPasskey, FmcMfaStatus, fmcApiDetail } from './mfa-api';
 import { FmcMfaSetup } from './mfa-setup';
-import { FMC_MFA_BASE_STYLES } from './mfa-styles';
+import { FMC_MFA_BASE_STYLES, FMC_MFA_MANAGE_STYLES } from './mfa-styles';
 import { FmcMfaPasswordWindow, type FmcMfaPasswordAsk } from './password-window';
 
 /**
@@ -30,8 +30,8 @@ import { FmcMfaPasswordWindow, type FmcMfaPasswordAsk } from './password-window'
  * si possono attivare, e con la verifica obbligatoria l'ultimo metodo non si toglie (il pulsante
  * resta, il backend risponde 400 e il messaggio va in cima). Rimozione e codici nuovi chiedono in
  * una finestra la password dell'utente (fmc-django 0.9.0); un metodo nuovo la chiede
- * `fmc-mfa-setup`. Ciò che resta registrato di un metodo spento si vede e si può solo togliere:
- * tornerebbe valido se il metodo si riaccende.
+ * `fmc-mfa-setup`. Ciò che resta salvato di un metodo spento (`stored` ed elenco delle passkey)
+ * si vede e si può solo togliere: tornerebbe valido se il metodo si riaccende.
  */
 type Removal = { kind: 'totp' } | { kind: 'passkey'; passkey: FmcMfaPasskey };
 
@@ -40,49 +40,7 @@ type Removal = { kind: 'totp' } | { kind: 'passkey'; passkey: FmcMfaPasskey };
   imports: [DatePipe, FmcMessage, FmcMfaSetup, FmcMfaBackupCodes, FmcMfaPasswordWindow, FmcTip],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[attr.hidden]': "shown() ? null : ''" },
-  styles: [
-    FMC_MFA_BASE_STYLES,
-    `
-      :host([hidden]) {
-        display: none;
-      }
-      .fmc-mfa-manage {
-        display: flex;
-        flex-direction: column;
-        gap: 20px;
-      }
-      .fmc-mfa-block {
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-      }
-      .fmc-mfa-block h3 {
-        margin: 0;
-        font-size: 1rem;
-        font-weight: 600;
-      }
-      .fmc-mfa-row {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-      }
-      .fmc-mfa-passkeys {
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-      .fmc-mfa-passkeys li {
-        padding: 8px 0;
-        border-bottom: 1px solid var(--brand-border);
-      }
-      .fmc-mfa-muted {
-        color: var(--brand-text-muted);
-        font-size: 0.875rem;
-      }
-    `,
-  ],
+  styles: [FMC_MFA_BASE_STYLES, FMC_MFA_MANAGE_STYLES],
   template: `
     @if (shown()) {
       <section class="fmc-mfa-section fmc-mfa-manage" [attr.aria-labelledby]="titleId">
@@ -204,8 +162,8 @@ type Removal = { kind: 'totp' } | { kind: 'passkey'; passkey: FmcMfaPasskey };
             </div>
           }
 
-          <!-- With every method off no second step is asked: the codes open nothing -->
-          @if (s.allowed.length) {
+          <!-- Codes left with no method on and set up are those of a method off: they open nothing -->
+          @if (s.allowed.length && (s.registered.length || !s.backup_codes_left)) {
             <div class="fmc-mfa-block">
               <h3>{{ t().backupSection }}</h3>
               <div class="fmc-mfa-row">
@@ -280,11 +238,10 @@ export class FmcMfaManage implements OnInit {
     return !s.allowed.length && !s.passkeys.length && !this.hasApp(s);
   }
 
-  // Trap: `registered` leaves out a method switched off. The backend drops the codes with the last
-  // method, so codes left and no passkey mean that the app is still saved
+  // Trap: `registered` leaves out a method switched off, only `stored` names it. A 0.8.x backend
+  // has no `stored`: an app switched off is then not shown, never guessed
   protected hasApp(s: FmcMfaStatus): boolean {
-    if (s.registered.includes('totp')) return true;
-    return !s.allowed.includes('totp') && !s.passkeys.length && s.backup_codes_left > 0;
+    return s.stored?.totp ?? s.registered.includes('totp');
   }
 
   protected backupLine(s: FmcMfaStatus): string {

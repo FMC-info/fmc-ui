@@ -202,6 +202,7 @@ const FULL: FmcMfaStatus = {
     { id: 2, name: '', created_at: '2026-03-05T10:00:00Z', last_used_at: null },
   ],
   backup_codes_left: 8,
+  stored: { totp: true, passkeys: 2 },
 };
 
 const NOTHING_YET: FmcMfaStatus = {
@@ -224,10 +225,14 @@ const OFF_WITH_PASSKEY: FmcMfaStatus = {
   ...UNAVAILABLE,
   passkeys: [{ id: 1, name: '‹Laptop›', created_at: '2026-03-05T10:00:00Z', last_used_at: null }],
   backup_codes_left: 8,
+  stored: { totp: false, passkeys: 1 },
 };
 
-// Codes left and no passkey: the app is still saved
-const OFF_WITH_APP: FmcMfaStatus = { ...UNAVAILABLE, backup_codes_left: 8 };
+const OFF_WITH_APP: FmcMfaStatus = {
+  ...UNAVAILABLE,
+  backup_codes_left: 8,
+  stored: { totp: true, passkeys: 0 },
+};
 
 function answerStatus(ctx: ScenarioContext, status: FmcMfaStatus): void {
   for (const request of ctx.http.match((r) => r.method === 'GET' && r.url === BASE)) {

@@ -35,6 +35,8 @@ export interface FmcMfaStatus {
   registered: FmcMfaMethod[];
   passkeys: FmcMfaPasskey[];
   backup_codes_left: number;
+  /** What is saved whatever the switches and the group say; a 0.8.x backend does not send it. */
+  stored?: { totp: boolean; passkeys: number };
 }
 
 export interface FmcTotpSetup {

@@ -12,7 +12,7 @@ Per fmc-django 0.9.0. Con un backend 0.8.x funziona come prima, salvo dove detto
 - **Cambia**: lo sblocco del pannello Utenti chiede la password di chi agisce, come eliminazione e password provvisoria.
 - `FmcMfaApi`: argomento facoltativo `currentPassword` di `totpSetup`, `passkeyRegisterOptions`, `newBackupCodes`, `removeTotp`, `removePasskey`; l'id della passkey entra nel percorso con `fmcPathSegment`.
 - Nuovo input `hideUnavailable` (e `shown`) di `fmc-mfa-manage`.
-- **Cambia**: di un metodo spento, ciò che l'utente ha ancora registrato si vede e si può solo togliere, con un testo che lo dice (chiave nuova `methodOff` di `FmcMfaTexts`: chi fornisce l'oggetto intero la aggiunge). Con tutti i metodi spenti la scheda dei codici di riserva non c'è.
+- **Cambia**: di un metodo spento o non ammesso, ciò che l'utente ha ancora salvato si vede e si può solo togliere, con un testo che lo dice (chiave nuova `methodOff` di `FmcMfaTexts`: chi fornisce l'oggetto intero la aggiunge). L'app di autenticazione spenta si riconosce da `stored` di `GET mfa/` (nuovo campo facoltativo di `FmcMfaStatus`, fmc-django 0.9.0): con un backend 0.8.x non compare, si vedono solo le passkey. La scheda dei codici di riserva non c'è con tutti i metodi spenti, né quando i codici rimasti sono di un metodo spento.
 - Dopo una rimozione il fuoco va sul titolo della sezione; con un solo metodo, anche dopo un rifiuto del primo passo di `fmc-mfa-setup`.
 - Nuovo `fmc-own-password-field` (`@fmc/ui/dialog`, con `fmcFocusOwnPassword`): il campo della finestra di conferma, lo stesso per Utenti e doppia chiave.
 - **Cambia**: di uno stato `0` o `5xx` i componenti mostrano il testo generico, mai il `detail` della risposta; `fmcApiDetail` dà `null`.
