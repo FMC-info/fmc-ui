@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { FmcToastService } from '@fmc/ui/feedback';
 import { FmcPasswordField } from '@fmc/ui/form';
 import { FMC_AUTH_TEXTS } from '@fmc/ui/texts';
 import { FmcTip } from '@fmc/ui/tooltip';
@@ -27,6 +28,8 @@ type Field = 'current' | 'next' | 'confirm';
 type Messages = Partial<Record<Field, string>>;
 
 const FIELDS: readonly Field[] = ['current', 'next', 'confirm'];
+// As the toast of a refusal of the metadata form
+const TOAST_LIFE = 4000;
 // Fixed ids: projects and their tests look the fields up by them
 const IDS: Record<Field, string> = {
   current: 'fmc-forced-current',
@@ -179,6 +182,11 @@ export class FmcForcedPasswordChange {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly t = inject(FMC_AUTH_TEXTS);
+  private readonly toasts = inject(FmcToastService);
+  // The head message is about the fields, and goes when they are all right
+  private refusedFields = false;
+  // The last toast there was at submit: what comes later may have told its outcome
+  private toastsBefore = -1;
   protected readonly form = new FormGroup({
     current: new FormControl('', { nonNullable: true }),
     next: new FormControl('', { nonNullable: true }),
@@ -214,15 +222,39 @@ export class FmcForcedPasswordChange {
     if (this.busy() || this.done()) return;
     this.attempted.set(true);
     this.alert.set(null);
+    this.refusedFields = false;
+    this.toastsBefore = this.lastToast();
     this.serverErrors.set({});
     const errors = this.check();
     this.clientErrors.set(errors);
     const first = FIELDS.find((field) => errors[field]);
     if (first) {
-      this.focus(first);
+      this.refuseFields(first);
       return;
     }
     this.send();
+  }
+
+  /** U10: an error on a field comes with the message at the head and a toast. */
+  private refuseFields(first: Field): void {
+    this.refusedFields = true;
+    this.say(this.t.checkFields);
+    this.focus(first);
+  }
+
+  /** The message at the head announces the words: the toast with them is only visual. */
+  private say(message: string): void {
+    this.alert.set(message);
+    // An interceptor of the project may have told the failure of this request already
+    const told = this.toasts
+      .messages()
+      .some((m) => m.severity === 'error' && m.id > this.toastsBefore);
+    if (told) return;
+    this.toasts.add({ severity: 'error', summary: message, life: TOAST_LIFE, announce: false });
+  }
+
+  private lastToast(): number {
+    return this.toasts.messages().at(-1)?.id ?? -1;
   }
 
   private send(): void {
@@ -264,13 +296,13 @@ export class FmcForcedPasswordChange {
       const first = FIELDS.find((field) => fields[field]);
       if (first) {
         this.serverErrors.set(fields);
-        this.focus(first);
+        this.refuseFields(first);
         return;
       }
     }
     // The body of a 5xx or a proxy is never shown: it can name tables or paths
     const detail = status === 400 || status === 429 ? detailOf(body) : null;
-    this.alert.set(detail ?? (status === 0 ? this.t.networkError : this.t.genericError));
+    this.say(detail ?? (status === 0 ? this.t.networkError : this.t.genericError));
     // The disabled button lost the focus: give it back unless the user went elsewhere
     afterNextRender(
       () => {
@@ -300,6 +332,10 @@ export class FmcForcedPasswordChange {
       this.serverErrors.update((errors) => ({ ...errors, [field]: undefined }));
     }
     if (this.attempted()) this.clientErrors.set(this.check());
+    if (this.refusedFields && !FIELDS.some((name) => this.messages()[name])) {
+      this.refusedFields = false;
+      this.alert.set(null);
+    }
   }
 
   private focus(field: Field): void {

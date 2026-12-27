@@ -43,6 +43,43 @@ import { FmcTabsVariant } from './tabs';
 
 let nextGroupId = 0;
 
+// Written before the group: its query reads this class as the module loads, and under JIT
+// (the tests of a site) a class written further down is still undefined
+/** Una scheda locale: `label` è il testo della scheda, il contenuto è il suo pannello. */
+@Component({
+  selector: 'fmc-tab',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    role: 'tabpanel',
+    tabindex: '0',
+    '[id]': 'panelId()',
+    '[attr.aria-labelledby]': 'tabId()',
+    '[hidden]': '!active()',
+  },
+  template: '<ng-content />',
+})
+export class FmcTab {
+  readonly label = input.required<string>();
+
+  private readonly group: FmcTabGroup = inject(FmcTabGroup);
+  private readonly index = computed(() => this.group.tabs().indexOf(this));
+  protected readonly active = computed(() => this.index() === this.group.current());
+  protected readonly panelId = computed(() => `${this.group.id}-panel-${this.index()}`);
+  protected readonly tabId = computed(() => `${this.group.id}-tab-${this.index()}`);
+
+  constructor() {
+    // Solo in sviluppo: una scheda dentro un altro elemento non è un figlio diretto, il gruppo
+    // non la vede e resterebbe senza scheda né pannello collegato
+    afterNextRender(() => {
+      if (isDevMode() && this.index() < 0) {
+        console.error(
+          `fmc-tab "${this.label()}" is not a direct child of fmc-tab-group: the group ignores it.`,
+        );
+      }
+    });
+  }
+}
+
 @Component({
   selector: 'fmc-tab-group',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -168,40 +205,5 @@ export class FmcTabGroup {
     event.preventDefault();
     this.select(target);
     this.buttons()[target]?.nativeElement.focus();
-  }
-}
-
-/** Una scheda locale: `label` è il testo della scheda, il contenuto è il suo pannello. */
-@Component({
-  selector: 'fmc-tab',
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  host: {
-    role: 'tabpanel',
-    tabindex: '0',
-    '[id]': 'panelId()',
-    '[attr.aria-labelledby]': 'tabId()',
-    '[hidden]': '!active()',
-  },
-  template: '<ng-content />',
-})
-export class FmcTab {
-  readonly label = input.required<string>();
-
-  private readonly group = inject(FmcTabGroup);
-  private readonly index = computed(() => this.group.tabs().indexOf(this));
-  protected readonly active = computed(() => this.index() === this.group.current());
-  protected readonly panelId = computed(() => `${this.group.id}-panel-${this.index()}`);
-  protected readonly tabId = computed(() => `${this.group.id}-tab-${this.index()}`);
-
-  constructor() {
-    // Solo in sviluppo: una scheda dentro un altro elemento non è un figlio diretto, il gruppo
-    // non la vede e resterebbe senza scheda né pannello collegato
-    afterNextRender(() => {
-      if (isDevMode() && this.index() < 0) {
-        console.error(
-          `fmc-tab "${this.label()}" is not a direct child of fmc-tab-group: the group ignores it.`,
-        );
-      }
-    });
   }
 }

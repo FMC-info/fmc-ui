@@ -6,6 +6,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AbstractControl } from '@angular/forms';
 import { FMC_FORM_TEXTS, FMC_FORM_TEXTS_EN } from '@fmc/ui/form';
 import { FMC_API_BASE } from '@fmc/ui/http';
+import { FmcToastService } from '@fmc/ui/feedback';
 import { FMC_AUTH_TEXTS } from '@fmc/ui/texts';
 import { FmcForcedPasswordChange } from './forced-password-change';
 import { fmcPasswordRules } from './password-rules';
@@ -275,6 +276,22 @@ describe('FmcForcedPasswordChange', () => {
       expect(document.activeElement).toBe(input(NEW));
     });
 
+    it('puts the message at the head until every field is right, and not again after', async () => {
+      await submit();
+      expect(alertBox()!.textContent).toContain('«checkFields»');
+      await fill(OLD_PASSWORD, NEW_PASSWORD, 'different');
+      await settle();
+      expect(alertBox()!.textContent).toContain('«checkFields»');
+      await type(CONFIRM, NEW_PASSWORD);
+      await settle();
+      expect(alertBox()).toBeNull();
+      await type(CONFIRM, 'different again');
+      await settle();
+      expect(errorOf(CONFIRM)).toBe('«mismatch»');
+      expect(alertBox()).toBeNull();
+      TestBed.inject(FmcToastService).clear();
+    });
+
     it('takes the error away once the field is fixed', async () => {
       await fill(OLD_PASSWORD, NEW_PASSWORD, 'different');
       await submit();
@@ -444,7 +461,7 @@ describe('FmcForcedPasswordChange', () => {
       );
       expect(document.activeElement).toBe(input(CURRENT));
       expect(errorOf(NEW)).toBeNull();
-      expect(alertBox()).toBeNull();
+      expect(alertBox()!.textContent).toContain('«checkFields»');
       expect(changed).not.toHaveBeenCalled();
       expect(host.querySelector('form')).not.toBeNull();
     });
@@ -463,7 +480,43 @@ describe('FmcForcedPasswordChange', () => {
       expect(input(NEW).getAttribute('aria-invalid')).toBe('true');
       expect(document.activeElement).toBe(input(NEW));
       expect(errorOf(CURRENT)).toBeNull();
+      expect(alertBox()!.textContent).toContain('«checkFields»');
+    });
+
+    it('takes the message at the head away once the refused field is written again', async () => {
+      await sendValid();
+      http.expectOne(URL_SET_PASSWORD).flush({ current_password: ['Wrong.'] }, BAD_REQUEST);
+      await settle();
+      await type(CURRENT, 'Another-pass3#');
+      await settle();
+      expect(errorOf(CURRENT)).toBeNull();
       expect(alertBox()).toBeNull();
+    });
+
+    it('tells a refusal with a toast too, only visual', async () => {
+      const toasts = TestBed.inject(FmcToastService);
+      await sendValid();
+      http.expectOne(URL_SET_PASSWORD).flush({ current_password: ['Wrong.'] }, BAD_REQUEST);
+      await settle();
+      expect(toasts.messages()).toMatchObject([
+        { severity: 'error', summary: '«checkFields»', announce: false },
+      ]);
+      await type(CURRENT, 'Another-pass3#');
+      await submit();
+      http.expectOne(URL_SET_PASSWORD).flush({}, { status: 500, statusText: 'Server Error' });
+      await settle();
+      expect(toasts.messages().at(-1)!.summary).toBe('«genericError»');
+      toasts.clear();
+    });
+
+    it('adds no toast when an interceptor of the project has told the failure', async () => {
+      const toasts = TestBed.inject(FmcToastService);
+      await sendValid();
+      toasts.add({ severity: 'error', summary: 'Told by the site', life: 0 });
+      http.expectOne(URL_SET_PASSWORD).flush({}, { status: 500, statusText: 'Server Error' });
+      await settle();
+      expect(toasts.messages().map((message) => message.summary)).toEqual(['Told by the site']);
+      toasts.clear();
     });
 
     it('puts the focus on the first of two refused fields', async () => {

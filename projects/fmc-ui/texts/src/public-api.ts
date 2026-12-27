@@ -2,6 +2,7 @@
 // FMC_TODAY is the one token here that is not of texts: a site provides it at the application level
 
 export * from './auth-texts';
+export * from './copy-texts';
 export * from './crud-texts';
 export * from './crop-texts';
 export * from './dialog-texts';

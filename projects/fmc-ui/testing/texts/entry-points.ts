@@ -1,5 +1,6 @@
 import * as auth from '@fmc/ui/auth';
 import * as catalog from '@fmc/ui/catalog';
+import * as clipboard from '@fmc/ui/clipboard';
 import * as crop from '@fmc/ui/crop';
 import * as crud from '@fmc/ui/crud';
 import * as dashboard from '@fmc/ui/dashboard';
@@ -33,6 +34,7 @@ import type { EntryPointModule } from './marked-texts';
 export const ENTRY_POINT_MODULES: Readonly<Record<string, EntryPointModule>> = {
   auth,
   catalog,
+  clipboard,
   crop,
   crud,
   dashboard,

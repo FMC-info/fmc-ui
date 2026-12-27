@@ -1,6 +1,7 @@
 import { InjectionToken } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import * as auth from '@fmc/ui/auth';
+import * as clipboard from '@fmc/ui/clipboard';
 import * as crop from '@fmc/ui/crop';
 import * as crud from '@fmc/ui/crud';
 import * as dialog from '@fmc/ui/dialog';
@@ -24,6 +25,7 @@ type Exports = Readonly<Record<string, unknown>>;
 // Each entry point must re-export the very same token object, not a copy: providing it from one entry covers all
 const RE_EXPORTS: readonly { entryPoint: string; module: Exports; names: readonly string[] }[] = [
   { entryPoint: 'auth', module: auth, names: ['FMC_AUTH_TEXTS', 'FMC_AUTH_TEXTS_EN'] },
+  { entryPoint: 'clipboard', module: clipboard, names: ['FMC_COPY_TEXTS', 'FMC_COPY_TEXTS_EN'] },
   { entryPoint: 'crop', module: crop, names: ['FMC_CROP_TEXTS', 'FMC_CROP_TEXTS_EN'] },
   { entryPoint: 'crud', module: crud, names: ['FMC_CRUD_TEXTS', 'FMC_CRUD_TEXTS_EN'] },
   { entryPoint: 'dialog', module: dialog, names: ['FMC_DIALOG_TEXTS', 'FMC_DIALOG_TEXTS_EN'] },
@@ -116,6 +118,7 @@ describe('@fmc/ui/texts', () => {
     it('are in English and each token gives its own default object', () => {
       const pairs: readonly [InjectionToken<unknown>, unknown][] = [
         [texts.FMC_CRUD_TEXTS, texts.FMC_CRUD_TEXTS_EN],
+        [texts.FMC_COPY_TEXTS, texts.FMC_COPY_TEXTS_EN],
         [texts.FMC_CROP_TEXTS, texts.FMC_CROP_TEXTS_EN],
         [texts.FMC_DIALOG_TEXTS, texts.FMC_DIALOG_TEXTS_EN],
         [texts.FMC_FORM_TEXTS, texts.FMC_FORM_TEXTS_EN],

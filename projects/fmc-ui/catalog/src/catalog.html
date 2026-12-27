@@ -1364,6 +1364,17 @@
     <fmc-record-stamp [record]="stampedById" />
   </section>
 
+  <section aria-labelledby="fmc-catalog-clipboard">
+    <h2 id="fmc-catalog-clipboard">A value to copy (&#64;fmc/ui/clipboard)</h2>
+    <p class="fmc-catalog-state">
+      Read-only, with its label: the text is selectable and the button copies it. Not for secrets.
+    </p>
+    <h3>With a value</h3>
+    <fmc-copy-value label="Server user" value="backup-site" />
+    <h3>Without one</h3>
+    <fmc-copy-value label="Server address" placeholder="Not set" />
+  </section>
+
   <section aria-labelledby="fmc-catalog-dashboard">
     <h2 id="fmc-catalog-dashboard">Cards and charts (&#64;fmc/ui/dashboard)</h2>
     <div class="fmc-catalog-grid">

@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.8.5 (2026-12-26)
+
+Difetti trovati da website_bartolomeo e un componente per i valori da copiare. Nessun input rinominato.
+
+**Correzioni**
+
+- **Schede nei test di un sito**: con il pacchetto compilato dal JIT (i test con TestBed) `fmc-tab-group` non trovava le sue `fmc-tab`: nessun pulsante. La classe `FmcTab` ora è scritta prima del gruppo che la cerca. Nell'app compilata non cambia niente. Nuovo `npm run test:jit` del pacchetto, dopo la build, anche in CI.
+- **Cambio obbligato della password**: con errori di campo, del server o trovati prima di inviare, compare il messaggio in testa («Check the highlighted fields.», chiave nuova `checkFields` di `FMC_AUTH_TEXTS`), che va via quando nessun campo è più in errore. Ogni rifiuto dà anche il toast solo visivo, come il form dai metadati (niente toast se un interceptor ne ha già dato uno di errore).
+- **Dettaglio del log**: i decimali hanno il segno della pagina (la virgola in italiano), senza separatore delle migliaia. Vale per i numeri con la virgola e per i testi con **esattamente due decimali** e senza zeri iniziali (importi e aliquote come li scrive Django). Interi, codici, CAP, numeri di fattura, date e testi con un altro numero di decimali (es. coordinate) restano come sono.
+
+**Novità**
+
+- Nuovo punto di ingresso **`@fmc/ui/clipboard`**: `fmc-copy-value` (`label`, `value`, `placeholder`), valore in sola lettura con il pulsante «Copia», e `fmcCopyText(testo)`, che usano anche i codici di riserva e la password provvisoria.
+- `FmcAppSettingsData` conosce le durate del log di fmc-django 0.8.4 (`log_retention_days`, `log_error_retention_days`, `log_system_retention_days`, `log_retention_defaults`, `log_retention_minimums`, `can_edit_log_retention`) e il tipo `FmcLogRetentionField`. `fmc-app-settings` non le mostra e non le invia.
+
+### Cosa cambia un sito che adotta la 0.8.5
+
+1. **Testi**: `FMC_AUTH_TEXTS` ha la chiave nuova `checkFields`: finché manca la compilazione si ferma, se il sito dà l'oggetto intero (G03). Nuovo token `FMC_COPY_TEXTS` (`copy` con `{label}`, `copyTip`, `copied`, `copyFailed`): va fornito con gli altri; essendo un token nuovo, la compilazione non si ferma se manca e il componente scrive in inglese.
+2. **`fmc-copy-value`** (solo chi lo usa): `@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-clipboard.mjs';` e il foglio `tooltip.css` (lo importa già `form.css`).
+3. **Test del sito**: si possono togliere i giri intorno alle schede (cercare `fmc-tab` al posto dei pulsanti). Un test del cambio obbligato che si aspetta nessun messaggio in testa con errori di campo va aggiornato.
+
 ## 0.8.4 (2026-12-26)
 
 Correzioni dalle prove di website_bartolomeo (selettore del periodo, tocco, form, scritture lasciando la pagina) e opzioni per le tabelle larghe. Nessun input rinominato e nessun valore cambiato. Si usa con le stesse versioni di fmc-django della 0.8.3.
