@@ -1,13 +1,15 @@
 import { HttpClient, type HttpContext } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
-import { FMC_API_BASE, fmcApiUrl } from '@fmc/ui/http';
+import { defer, Observable } from 'rxjs';
+import { FMC_API_BASE, fmcApiUrl, fmcPathSegment } from '@fmc/ui/http';
 
 /**
  * Chiamate alle API della doppia chiave di fmc-django (AU02, AU03), con URL relativi come tutte
  * le API dei progetti FMC (A14), preceduti da `FMC_API_BASE` se il progetto lo dà. Il ticket arriva dalla risposta del login quando serve un
  * secondo passo (`mfa_required`) o la prima configurazione (`setup_required`): vale 3 minuti,
- * una volta sola e per pochi errori. Senza ticket le chiamate valgono per l'utente collegato.
+ * una volta sola e per pochi errori. Senza ticket le chiamate valgono per l'utente collegato, e
+ * quelle che aggiungono, tolgono o rifanno qualcosa vogliono la sua password (`currentPassword`,
+ * fmc-django 0.9.0): con il ticket non si manda, è appena stata data al login.
  */
 
 export type FmcMfaMethod = 'totp' | 'passkey';
@@ -79,10 +81,16 @@ export class FmcMfaApi {
     );
   }
 
-  totpSetup(ticket?: string | null, context?: HttpContext): Observable<FmcTotpSetup> {
-    return this.http.post<FmcTotpSetup>(`${this.base}totp/setup/`, withTicket({}, ticket), {
-      context,
-    });
+  totpSetup(
+    ticket?: string | null,
+    context?: HttpContext,
+    currentPassword?: string,
+  ): Observable<FmcTotpSetup> {
+    return this.http.post<FmcTotpSetup>(
+      `${this.base}totp/setup/`,
+      withProof(ticket, currentPassword),
+      { context },
+    );
   }
 
   totpConfirm(
@@ -100,10 +108,11 @@ export class FmcMfaApi {
   passkeyRegisterOptions(
     ticket?: string | null,
     context?: HttpContext,
+    currentPassword?: string,
   ): Observable<FmcWebAuthnOptions> {
     return this.http.post<FmcWebAuthnOptions>(
       `${this.base}passkey/register-options/`,
-      withTicket({}, ticket),
+      withProof(ticket, currentPassword),
       { context },
     );
   }
@@ -121,16 +130,26 @@ export class FmcMfaApi {
     );
   }
 
-  newBackupCodes(): Observable<FmcBackupCodes> {
-    return this.http.post<FmcBackupCodes>(`${this.base}backup-codes/`, {});
+  newBackupCodes(currentPassword?: string): Observable<FmcBackupCodes> {
+    return this.http.post<FmcBackupCodes>(
+      `${this.base}backup-codes/`,
+      withProof(null, currentPassword),
+    );
   }
 
-  removeTotp(): Observable<void> {
-    return this.http.delete<void>(`${this.base}totp/`);
+  removeTotp(currentPassword?: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}totp/`, {
+      body: bodyOfRemoval(currentPassword),
+    });
   }
 
-  removePasskey(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.base}passkeys/${id}/`);
+  removePasskey(id: number, currentPassword?: string): Observable<void> {
+    // `defer`: a refused segment comes as an error of the Observable, and nothing is sent
+    return defer(() =>
+      this.http.delete<void>(`${this.base}passkeys/${fmcPathSegment(id)}/`, {
+        body: bodyOfRemoval(currentPassword),
+      }),
+    );
   }
 }
 
@@ -138,14 +157,25 @@ function withTicket<T extends object>(body: T, ticket?: string | null): T & { ti
   return ticket ? { ...body, ticket } : body;
 }
 
+// The ticket or, signed in, the password of the user: never both
+function withProof(ticket?: string | null, currentPassword?: string): object {
+  if (ticket) return { ticket };
+  return currentPassword ? { current_password: currentPassword } : {};
+}
+
+function bodyOfRemoval(currentPassword?: string): object | undefined {
+  return currentPassword ? { current_password: currentPassword } : undefined;
+}
+
 /** Il login ha chiesto un secondo passo o la prima configurazione. */
 export function isFmcMfaLoginStep(value: unknown): value is FmcMfaLoginStep {
   return !!value && typeof value === 'object' && (value as FmcMfaLoginStep).mfa_required === true;
 }
 
-/** Messaggio `detail` di un errore 400 di DRF, se c'è. */
+/** `detail` di un rifiuto di DRF, se c'è; mai di uno stato 0 o 5xx, il cui corpo non va a schermo. */
 export function fmcApiDetail(error: unknown): string | null {
-  const body = (error as { error?: unknown } | null)?.error;
+  const { status, error: body } = (error ?? {}) as { status?: unknown; error?: unknown };
+  if (typeof status === 'number' && (status === 0 || status >= 500)) return null;
   const detail = (body as { detail?: unknown } | null)?.detail;
   return typeof detail === 'string' ? detail : null;
 }

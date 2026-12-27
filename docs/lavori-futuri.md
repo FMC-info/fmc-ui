@@ -51,13 +51,6 @@ Lavori decisi ma rinviati a una versione successiva alla 0.7.0. Ogni voce dice d
 - **Perché è rinviata**: i secondi di un `DurationField` di Django sono quasi sempre zero e il caso limite non si è presentato; cambiare il risultato di una funzione già pubblicata chiede una nota di versione.
 - **Correzione proposta**: troncare verso lo zero per ogni segno, oppure scrivere nel commento e nel CHANGELOG che i secondi si scartano in modo diverso per i negativi.
 
-## L'id della passkey entra nel percorso senza `fmcPathSegment`
-
-- **File**: `projects/fmc-ui/mfa/src/mfa-api.ts` riga 113 (`passkeys/${id}/`).
-- **Problema**: la 0.6.0 rifiuta `.` e `..` negli id delle API di gestione (`fmcPathSegment`), ma l'API della doppia chiave compone ancora il percorso a mano.
-- **Perché è rinviata**: l'id viene dal server ed è un numero (fmc-django), quindi oggi non può valere `.` o `..`; `@fmc/ui/mfa` non è toccato dalla 0.6.0.
-- **Correzione proposta**: comporre il percorso con `fmcPathSegment(id)`, con un test per `.` e `..`.
-
 ## Dopo `saved` la password senza `_set` è già vuota nel form
 
 - **File**: `projects/fmc-ui/meta-form/src/meta-form.ts` riga 759 (anche senza `path`, ramo `finish`).

@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import {
   afterNextRender,
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -13,7 +14,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { FmcDialog } from '@fmc/ui/dialog';
 import { FmcMessage, FmcMessageState, FmcToastService } from '@fmc/ui/feedback';
 import { FMC_MFA_TEXTS_TOKEN, type FmcMfaTexts } from '@fmc/ui/texts';
 import { FmcTip } from '@fmc/ui/tooltip';
@@ -22,22 +22,29 @@ import { fmcMfaTexts } from './merge-texts';
 import { FmcMfaApi, FmcMfaMethod, FmcMfaPasskey, FmcMfaStatus, fmcApiDetail } from './mfa-api';
 import { FmcMfaSetup } from './mfa-setup';
 import { FMC_MFA_BASE_STYLES } from './mfa-styles';
+import { FmcMfaPasswordWindow, type FmcMfaPasswordAsk } from './password-window';
 
 /**
  * La doppia chiave dell'utente collegato (AU03): app di autenticazione, passkey e codici di
  * riserva, con aggiunta e rimozione. Le regole le decide il backend: `allowed` dice quali metodi
  * si possono attivare, e con la verifica obbligatoria l'ultimo metodo non si toglie (il pulsante
- * resta, il backend risponde 400 e il messaggio va in cima). La rimozione chiede conferma.
+ * resta, il backend risponde 400 e il messaggio va in cima). Rimozione e codici nuovi chiedono in
+ * una finestra la password dell'utente (fmc-django 0.9.0); un metodo nuovo la chiede
+ * `fmc-mfa-setup`.
  */
-type Pending = { kind: 'totp' } | { kind: 'passkey'; passkey: FmcMfaPasskey };
+type Removal = { kind: 'totp' } | { kind: 'passkey'; passkey: FmcMfaPasskey };
 
 @Component({
   selector: 'fmc-mfa-manage',
-  imports: [DatePipe, FmcDialog, FmcMessage, FmcMfaSetup, FmcMfaBackupCodes, FmcTip],
+  imports: [DatePipe, FmcMessage, FmcMfaSetup, FmcMfaBackupCodes, FmcMfaPasswordWindow, FmcTip],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[attr.hidden]': "shown() ? null : ''" },
   styles: [
     FMC_MFA_BASE_STYLES,
     `
+      :host([hidden]) {
+        display: none;
+      }
       .fmc-mfa-manage {
         display: flex;
         flex-direction: column;
@@ -76,198 +83,176 @@ type Pending = { kind: 'totp' } | { kind: 'passkey'; passkey: FmcMfaPasskey };
     `,
   ],
   template: `
-    <section class="fmc-mfa-section fmc-mfa-manage" [attr.aria-labelledby]="titleId">
-      <h2 #title class="fmc-mfa-title" tabindex="-1" [id]="titleId">{{ t().manageTitle }}</h2>
+    @if (shown()) {
+      <section class="fmc-mfa-section fmc-mfa-manage" [attr.aria-labelledby]="titleId">
+        <h2 #title class="fmc-mfa-title" tabindex="-1" [id]="titleId">{{ t().manageTitle }}</h2>
 
-      <fmc-message
-        [severity]="outcome.severity()"
-        [summary]="outcome.summary()"
-        [closeLabel]="t().close"
-        [closeTip]="t().dismissTip"
-        (closed)="closeOutcome()"
-      />
-
-      @if (error()) {
-        <div class="alert alert-error alert-soft" role="alert">
-          <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> {{ error() }}
-        </div>
-      }
-
-      @if (codes().length) {
-        <fmc-mfa-backup-codes [codes]="codes()" [texts]="texts()" (done)="backToList()" />
-      } @else if (adding(); as methods) {
-        <fmc-mfa-setup
-          [methods]="methods"
-          [texts]="texts()"
-          (done)="added()"
-          (cancelled)="backToList()"
+        <fmc-message
+          [severity]="outcome.severity()"
+          [summary]="outcome.summary()"
+          [closeLabel]="t().close"
+          [closeTip]="t().dismissTip"
+          (closed)="closeOutcome()"
         />
-      } @else if (status(); as s) {
-        @if (s.required && !unavailable(s)) {
-          <p class="alert alert-info alert-soft">{{ t().requiredNotice }}</p>
-        }
-        <!-- Nessun metodo acceso sul sito e niente di registrato: lo si dice, invece di una pagina
-             con il solo titolo -->
-        @if (unavailable(s)) {
-          <p class="alert alert-info alert-soft fmc-mfa-unavailable">{{ t().unavailable }}</p>
-        }
 
-        @if (s.allowed.includes('totp') || s.registered.includes('totp')) {
-          <div class="fmc-mfa-block">
-            <h3>{{ t().appSection }}</h3>
-            <div class="fmc-mfa-row">
-              <span>{{ s.registered.includes('totp') ? t().appActive : t().appInactive }}</span>
-              @if (s.registered.includes('totp')) {
-                <button
-                  type="button"
-                  class="btn btn-outline btn-error btn-sm"
-                  [disabled]="busy()"
-                  [fmcTip]="t().removeAppTip"
-                  (click)="askRemoval({ kind: 'totp' })"
-                >
-                  {{ t().remove }}
-                </button>
-              } @else {
-                <button
-                  type="button"
-                  class="btn btn-primary btn-sm"
-                  [disabled]="busy()"
-                  [fmcTip]="t().setUpAppTip"
-                  (click)="startAdding(['totp'])"
-                >
-                  {{ t().setUpApp }}
-                </button>
-              }
-            </div>
+        @if (error()) {
+          <div class="alert alert-error alert-soft" role="alert">
+            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> {{ error() }}
           </div>
         }
 
-        @if (s.allowed.includes('passkey') || s.passkeys.length) {
-          <div class="fmc-mfa-block">
-            <h3>{{ t().passkeysSection }}</h3>
-            @if (s.passkeys.length) {
-              <ul class="fmc-mfa-passkeys">
-                @for (p of s.passkeys; track p.id) {
-                  <li class="fmc-mfa-row">
-                    <span>
-                      <strong>{{ p.name || t().choosePasskey }}</strong><br />
-                      <span class="fmc-mfa-muted">
-                        {{ t().passkeyCreated }} {{ p.created_at | date: 'shortDate' }} ·
-                        @if (p.last_used_at) {
-                          {{ t().passkeyLastUsed }} {{ p.last_used_at | date: 'short' }}
-                        } @else {
-                          {{ t().passkeyNeverUsed }}
-                        }
-                      </span>
-                    </span>
-                    <button
-                      type="button"
-                      class="btn btn-outline btn-error btn-sm"
-                      [disabled]="busy()"
-                      [attr.aria-label]="removeName(p)"
-                      [fmcTip]="t().removePasskeyTip"
-                      (click)="askRemoval({ kind: 'passkey', passkey: p })"
-                    >
-                      {{ t().remove }}
-                    </button>
-                  </li>
+        @if (codes().length) {
+          <fmc-mfa-backup-codes [codes]="codes()" [texts]="texts()" (done)="backToList()" />
+        } @else if (adding(); as methods) {
+          <fmc-mfa-setup
+            [methods]="methods"
+            [texts]="texts()"
+            (done)="added()"
+            (cancelled)="backToList()"
+          />
+        } @else if (status(); as s) {
+          @if (s.required && !unavailable(s)) {
+            <p class="alert alert-info alert-soft">{{ t().requiredNotice }}</p>
+          }
+          <!-- Nessun metodo acceso sul sito e niente di registrato: lo si dice, invece di una pagina
+               con il solo titolo -->
+          @if (unavailable(s)) {
+            <p class="alert alert-info alert-soft fmc-mfa-unavailable">{{ t().unavailable }}</p>
+          }
+
+          @if (s.allowed.includes('totp') || s.registered.includes('totp')) {
+            <div class="fmc-mfa-block">
+              <h3>{{ t().appSection }}</h3>
+              <div class="fmc-mfa-row">
+                <span>{{ s.registered.includes('totp') ? t().appActive : t().appInactive }}</span>
+                @if (s.registered.includes('totp')) {
+                  <button
+                    type="button"
+                    class="btn btn-outline btn-error btn-sm"
+                    [fmcTip]="t().removeAppTip"
+                    (click)="askRemoval({ kind: 'totp' })"
+                  >
+                    {{ t().remove }}
+                  </button>
+                } @else {
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-sm"
+                    [fmcTip]="t().setUpAppTip"
+                    (click)="startAdding(['totp'])"
+                  >
+                    {{ t().setUpApp }}
+                  </button>
                 }
-              </ul>
-            } @else {
-              <p class="fmc-mfa-muted">{{ t().passkeysEmpty }}</p>
-            }
-            @if (s.allowed.includes('passkey')) {
-              <div>
-                <button
-                  type="button"
-                  class="btn btn-primary btn-sm"
-                  [disabled]="busy()"
-                  [fmcTip]="t().addPasskeyTip"
-                  (click)="startAdding(['passkey'])"
-                >
-                  <i class="bi bi-plus-lg" aria-hidden="true"></i> {{ t().addPasskey }}
-                </button>
               </div>
-            }
-          </div>
-        }
+            </div>
+          }
 
-        @if (!unavailable(s)) {
-          <div class="fmc-mfa-block">
-            <h3>{{ t().backupSection }}</h3>
-            <div class="fmc-mfa-row">
-              <span>{{ backupLine(s) }}</span>
-              @if (s.registered.length) {
-                <button
-                  type="button"
-                  class="btn btn-outline btn-sm"
-                  [disabled]="busy()"
-                  [fmcTip]="t().newBackupCodesTip"
-                  (click)="renewCodes()"
-                >
-                  {{ t().newBackupCodes }}
-                </button>
+          @if (s.allowed.includes('passkey') || s.passkeys.length) {
+            <div class="fmc-mfa-block">
+              <h3>{{ t().passkeysSection }}</h3>
+              @if (s.passkeys.length) {
+                <ul class="fmc-mfa-passkeys">
+                  @for (p of s.passkeys; track p.id) {
+                    <li class="fmc-mfa-row">
+                      <span>
+                        <strong>{{ p.name || t().choosePasskey }}</strong><br />
+                        <span class="fmc-mfa-muted">
+                          {{ t().passkeyCreated }} {{ p.created_at | date: 'shortDate' }} ·
+                          @if (p.last_used_at) {
+                            {{ t().passkeyLastUsed }} {{ p.last_used_at | date: 'short' }}
+                          } @else {
+                            {{ t().passkeyNeverUsed }}
+                          }
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        class="btn btn-outline btn-error btn-sm"
+                        [attr.aria-label]="removeName(p)"
+                        [fmcTip]="t().removePasskeyTip"
+                        (click)="askRemoval({ kind: 'passkey', passkey: p })"
+                      >
+                        {{ t().remove }}
+                      </button>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p class="fmc-mfa-muted">{{ t().passkeysEmpty }}</p>
+              }
+              @if (s.allowed.includes('passkey')) {
+                <div>
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-sm"
+                    [fmcTip]="t().addPasskeyTip"
+                    (click)="startAdding(['passkey'])"
+                  >
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i> {{ t().addPasskey }}
+                  </button>
+                </div>
               }
             </div>
-          </div>
-        }
-      } @else if (!error()) {
-        <p>
-          <span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
-          {{ t().loading }}
-        </p>
-      }
-    </section>
+          }
 
-    <fmc-dialog
-      [visible]="!!pending()"
-      [header]="t().removeTitle"
-      [closeLabel]="t().close"
-      [closeTip]="t().closeTip"
-      (closed)="pending.set(null)"
-    >
-      <p>{{ t().removeMessage }}</p>
-      <div fmcDialogActions class="fmc-mfa-confirm-actions">
-        <button
-          type="button"
-          class="btn btn-outline btn-sm"
-          [fmcTip]="t().cancelTip"
-          fmcTipPlacement="below"
-          (click)="pending.set(null)"
-        >
-          {{ t().cancel }}
-        </button>
-        <button
-          type="button"
-          class="btn btn-error btn-sm"
-          [disabled]="busy()"
-          [fmcTip]="t().removeConfirmTip"
-          fmcTipPlacement="below"
-          (click)="confirmRemove()"
-        >
-          {{ t().remove }}
-        </button>
-      </div>
-    </fmc-dialog>
+          @if (!unavailable(s)) {
+            <div class="fmc-mfa-block">
+              <h3>{{ t().backupSection }}</h3>
+              <div class="fmc-mfa-row">
+                <span>{{ backupLine(s) }}</span>
+                @if (s.registered.length) {
+                  <button
+                    type="button"
+                    class="btn btn-outline btn-sm"
+                    [fmcTip]="t().newBackupCodesTip"
+                    (click)="renewCodes()"
+                  >
+                    {{ t().newBackupCodes }}
+                  </button>
+                }
+              </div>
+            </div>
+          }
+        } @else if (!error()) {
+          <p>
+            <span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
+            {{ t().loading }}
+          </p>
+        }
+      </section>
+
+      <fmc-mfa-password-window [texts]="t()" />
+    }
   `,
 })
 export class FmcMfaManage implements OnInit {
   /** Partial texts: they win over `FMC_MFA_TEXTS_TOKEN`, key by key. */
   readonly texts = input<Partial<FmcMfaTexts> | null>(null);
+  /** Nothing is drawn while the status is unknown, and with no method switched on (profile page). */
+  readonly hideUnavailable = input(false, { transform: booleanAttribute });
+
+  /** The section has something to show: always, unless `hideUnavailable` hides it. */
+  readonly shown = computed(() => {
+    if (!this.hideUnavailable()) return true;
+    const status = this.status();
+    // Unknown: only a failed read has something to say
+    if (!status) return !!this.error();
+    return status.allowed.length > 0 || status.registered.length > 0;
+  });
 
   private readonly base = inject(FMC_MFA_TEXTS_TOKEN);
   private readonly api = inject(FmcMfaApi);
   private readonly toast = inject(FmcToastService);
   private readonly injector = inject(Injector);
   private readonly title = viewChild<ElementRef<HTMLElement>>('title');
+  private readonly passwordWindow = viewChild.required(FmcMfaPasswordWindow);
 
   protected readonly t = computed(() => fmcMfaTexts(this.texts(), this.base));
   protected readonly titleId = `fmc-mfa-manage-${nextId++}`;
   protected readonly status = signal<FmcMfaStatus | null>(null);
   protected readonly adding = signal<FmcMfaMethod[] | null>(null);
-  protected readonly pending = signal<Pending | null>(null);
   protected readonly codes = signal<string[]>([]);
-  protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   /** The message at the head of the section (U10). */
   protected readonly outcome = new FmcMessageState();
@@ -304,9 +289,30 @@ export class FmcMfaManage implements OnInit {
     this.adding.set(methods);
   }
 
-  protected askRemoval(item: Pending): void {
+  protected async askRemoval(item: Removal): Promise<void> {
     this.outcome.clear();
-    this.pending.set(item);
+    const t = this.t();
+    const removed = await this.confirmed(
+      {
+        header: t.removeTitle,
+        message: t.removeMessage,
+        confirmLabel: t.remove,
+        confirmTip: t.removeConfirmTip,
+        cancelTip: t.cancelTip,
+        closeTip: t.closeTip,
+        danger: true,
+      },
+      async (password) => {
+        await firstValueFrom(
+          item.kind === 'totp'
+            ? this.api.removeTotp(password)
+            : this.api.removePasskey(item.passkey.id, password),
+        );
+        await this.load();
+      },
+    );
+    // The window closes before the outcome: behind it nothing is read
+    if (removed) this.report(t.removed);
   }
 
   protected closeOutcome(): void {
@@ -330,25 +336,39 @@ export class FmcMfaManage implements OnInit {
 
   protected async renewCodes(): Promise<void> {
     this.outcome.clear();
-    await this.act(async () => {
-      const result = await firstValueFrom(this.api.newBackupCodes());
-      this.codes.set(result.backup_codes);
-    });
+    const t = this.t();
+    let codes: string[] = [];
+    const done = await this.confirmed(
+      {
+        header: t.newBackupCodes,
+        message: t.newCodesMessage,
+        confirmLabel: t.newBackupCodes,
+        confirmTip: t.newBackupCodesTip,
+        cancelTip: t.discardTip,
+        closeTip: t.discardTip,
+      },
+      async (password) => {
+        codes = (await firstValueFrom(this.api.newBackupCodes(password))).backup_codes;
+      },
+    );
+    if (!done) return;
+    // After the window: the title of the codes takes the focus
+    this.codes.set(codes);
+    await this.load();
   }
 
-  protected async confirmRemove(): Promise<void> {
-    const item = this.pending();
-    if (!item) return;
-    let removed = false;
-    await this.act(async () => {
-      await firstValueFrom(
-        item.kind === 'totp' ? this.api.removeTotp() : this.api.removePasskey(item.passkey.id),
-      );
-      removed = true;
-    });
-    // The window closes before the outcome: behind it nothing is read
-    this.pending.set(null);
-    if (removed) this.report(this.t().removed);
+  /** Runs the action with the password of the user; a refusal not about it is said at the head. */
+  private async confirmed(
+    asked: FmcMfaPasswordAsk,
+    action: (password: string) => Promise<void>,
+  ): Promise<boolean> {
+    this.error.set(null);
+    try {
+      return (await this.passwordWindow().ask(asked, action)) === true;
+    } catch (err) {
+      this.error.set(fmcApiDetail(err) ?? this.t().genericError);
+      return false;
+    }
   }
 
   private async load(): Promise<void> {
@@ -357,19 +377,6 @@ export class FmcMfaManage implements OnInit {
       this.error.set(null);
     } catch (err) {
       this.error.set(fmcApiDetail(err) ?? this.t().genericError);
-    }
-  }
-
-  private async act(action: () => Promise<void>): Promise<void> {
-    this.busy.set(true);
-    this.error.set(null);
-    try {
-      await action();
-      await this.load();
-    } catch (err) {
-      this.error.set(fmcApiDetail(err) ?? this.t().genericError);
-    } finally {
-      this.busy.set(false);
     }
   }
 }

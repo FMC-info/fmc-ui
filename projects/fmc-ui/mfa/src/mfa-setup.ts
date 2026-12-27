@@ -19,9 +19,16 @@ import { FMC_MFA_TEXTS_TOKEN, type FmcMfaTexts } from '@fmc/ui/texts';
 import { FmcTip } from '@fmc/ui/tooltip';
 import { FmcMfaBackupCodes } from './backup-codes';
 import { fmcMfaTexts } from './merge-texts';
-import { FmcMfaApi, FmcMfaMethod, fmcApiDetail } from './mfa-api';
+import {
+  FmcMfaApi,
+  FmcMfaMethod,
+  type FmcTotpSetup,
+  type FmcWebAuthnOptions,
+  fmcApiDetail,
+} from './mfa-api';
 import { FMC_MFA_BASE_STYLES } from './mfa-styles';
 import { fmcIsAppCode } from './mfa-verify';
+import { FmcMfaPasswordWindow } from './password-window';
 import { FMC_QR_MATRIX, FMC_WEBAUTHN, fmcQrPath } from './webauthn';
 
 /**
@@ -30,16 +37,18 @@ import { FMC_QR_MATRIX, FMC_WEBAUTHN, fmcQrPath } from './webauthn';
  * - Con `ticket` è la prima configurazione del login, quando la verifica è obbligatoria e
  *   manca: la conferma apre anche la sessione. Senza ticket vale per l'utente collegato.
  * - `methods` limita la scelta (quelli permessi dal backend; uno solo salta la scelta).
+ * - Senza ticket il primo passo di un metodo chiede la password dell'utente in una finestra
+ *   (fmc-django 0.9.0): prima del QR e prima della richiesta del browser per la passkey.
  * - Alla prima attivazione il backend crea i codici di riserva: si mostrano una volta, e `done`
  *   arriva dopo «Ho salvato i codici»; se non ce ne sono di nuovi arriva subito.
- * - `cancelled`: «Indietro» dalla scelta, per chi ha aperto il componente; con il ticket al suo
- *   posto c'è `backToLogin`.
+ * - `cancelled`: «Indietro» dalla scelta, o la finestra chiusa quando il metodo è uno solo, per
+ *   chi ha aperto il componente; con il ticket al suo posto c'è `backToLogin`.
  */
 type Step = 'choose' | 'totp' | 'passkey' | 'codes';
 
 @Component({
   selector: 'fmc-mfa-setup',
-  imports: [FormsModule, FmcTextField, FmcMfaBackupCodes, FmcTip],
+  imports: [FormsModule, FmcTextField, FmcMfaBackupCodes, FmcMfaPasswordWindow, FmcTip],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [
     FMC_MFA_BASE_STYLES,
@@ -271,6 +280,7 @@ type Step = 'choose' | 'totp' | 'passkey' | 'codes';
         }
       </section>
     }
+    <fmc-mfa-password-window [texts]="t()" />
   `,
 })
 export class FmcMfaSetup {
@@ -293,6 +303,7 @@ export class FmcMfaSetup {
   private readonly qrMatrix = inject(FMC_QR_MATRIX);
   private readonly injector = inject(Injector);
   private readonly title = viewChild<ElementRef<HTMLElement>>('title');
+  private readonly passwordWindow = viewChild.required(FmcMfaPasswordWindow);
 
   protected readonly t = computed(() => fmcMfaTexts(this.texts(), this.base));
   protected readonly titleId = `fmc-mfa-setup-${nextId++}`;
@@ -310,14 +321,14 @@ export class FmcMfaSetup {
   protected passkeyName = '';
 
   constructor() {
-    // Un solo metodo possibile: niente scelta (lo si decide al primo giro di rendering)
-    queueMicrotask(() => {
+    // Un solo metodo possibile: niente scelta (dopo il primo disegno: la finestra ci deve essere)
+    afterNextRender(() => {
       const only = this.choices();
       if (only.length === 1) {
         if (only[0] === 'totp') void this.startTotp();
         else this.goTo('passkey');
       } else {
-        this.focusTitle();
+        this.title()?.nativeElement.focus();
       }
     });
   }
@@ -361,18 +372,66 @@ export class FmcMfaSetup {
     this.secret.set(null);
     this.qr.set(null);
     this.code = '';
+    if (!this.ticket()) {
+      await this.askForApp();
+      return;
+    }
     this.goTo('totp');
     await this.run(async () => {
       const setup = await firstValueFrom(this.api.totpSetup(this.ticket(), this.context()));
-      this.secret.set(setup.secret);
-      try {
-        const matrix = await this.qrMatrix(setup.uri);
-        this.qr.set({ side: matrix.size + 2, path: fmcQrPath(matrix) });
-      } catch {
-        // Senza QR resta la chiave da scrivere a mano
-        this.qr.set(null);
-      }
+      await this.showKey(setup);
     });
+  }
+
+  // Signed in: the password first, so neither the key nor the QR show without it
+  private async askForApp(): Promise<void> {
+    let setup: FmcTotpSetup | undefined;
+    const done = await this.askPassword(this.t().setUpApp, async (password) => {
+      setup = await firstValueFrom(this.api.totpSetup(null, this.context(), password));
+    });
+    if (done && setup) {
+      this.goTo('totp');
+      await this.showKey(setup);
+    } else if (done === false && this.choices().length <= 1) {
+      // Nothing else to choose here: back to whoever opened the component
+      this.cancelled.emit();
+    }
+  }
+
+  /** `null`: nothing to do, the action was refused (said at the head) or is being asked already. */
+  private async askPassword(
+    header: string,
+    action: (password: string) => Promise<void>,
+  ): Promise<boolean | null> {
+    const t = this.t();
+    this.error.set(null);
+    try {
+      return await this.passwordWindow().ask(
+        {
+          header,
+          message: t.addMessage,
+          confirmLabel: t.continueLabel,
+          confirmTip: t.continueTip,
+          cancelTip: t.discardTip,
+          closeTip: t.discardTip,
+        },
+        action,
+      );
+    } catch (err) {
+      this.error.set(fmcApiDetail(err) ?? t.genericError);
+      return null;
+    }
+  }
+
+  private async showKey(setup: FmcTotpSetup): Promise<void> {
+    this.secret.set(setup.secret);
+    try {
+      const matrix = await this.qrMatrix(setup.uri);
+      this.qr.set({ side: matrix.size + 2, path: fmcQrPath(matrix) });
+    } catch {
+      // Senza QR resta la chiave da scrivere a mano
+      this.qr.set(null);
+    }
   }
 
   /** Sesta cifra del primo codice: conferma automatica (decisione 25), se la chiave è arrivata. */
@@ -397,8 +456,18 @@ export class FmcMfaSetup {
   }
 
   protected async createPasskey(): Promise<void> {
+    let options: FmcWebAuthnOptions | undefined;
+    // Signed in: the password before the browser creates anything
+    if (!this.ticket()) {
+      const done = await this.askPassword(this.t().addPasskey, async (password) => {
+        options = await firstValueFrom(
+          this.api.passkeyRegisterOptions(null, this.context(), password),
+        );
+      });
+      if (!done) return;
+    }
     await this.run(async () => {
-      const options = await firstValueFrom(
+      options ??= await firstValueFrom(
         this.api.passkeyRegisterOptions(this.ticket(), this.context()),
       );
       let credential;

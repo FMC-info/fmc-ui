@@ -50,6 +50,8 @@ export const SCENARIOS: readonly Scenario[] = [
 
 /** Class name to the scenario that really mounts it; the test checks it is in that DOM. */
 export const COVERED_BY: Readonly<Record<string, string>> = {
+  FmcOwnPasswordField: 'FmcUsersPage',
+  FmcMfaPasswordWindow: 'FmcMfaManage',
   ...formCoveredBy,
   ...metaFormCoveredBy,
   ...periodCoveredBy,

@@ -72,7 +72,7 @@ export interface FmcUsersTexts {
   mfaResetConfirm: string;
   mfaResetDone: string;
 
-  /** Delete, reset and a new email ask the password of who acts (fmc-django 0.7.3): label of the field. */
+  /** Label of the password of who acts: delete, reset, a new email (0.7.3), unlock (fmc-django 0.9.0). */
   ownPasswordLabel: string;
   /** Under the field when it is empty; a wrong password shows the server's message. */
   ownPasswordRequired: string;

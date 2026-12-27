@@ -2,9 +2,19 @@
 
 ## 0.9.0 (non rilasciata)
 
-> **Rompe la compatibilità: chi usa i componenti della doppia chiave aggiorna `fmc-django` e `@fmc/ui` INSIEME alla 0.9.0.** Con fmc-django 0.9.0 le richieste fatte da collegati vogliono la password attuale, e i componenti che la chiedono sono quelli di `@fmc/ui` 0.9.0: con una sola delle due aggiornata quelle operazioni possono essere rifiutate.
+> **Rompe la compatibilità: chi usa i componenti della doppia chiave (`@fmc/ui/mfa`) o lo sblocco del pannello Utenti aggiorna `fmc-django` e `@fmc/ui` INSIEME alla 0.9.0.** Con fmc-django 0.9.0 aggiungere o togliere un metodo, rifare i codici e sbloccare un utente vogliono la password di chi agisce, e la chiedono solo i componenti di `@fmc/ui` 0.9.0: con `@fmc/ui` 0.8.x il server rifiuta queste operazioni. Al contrario (`@fmc/ui` 0.9.0 con fmc-django 0.8.x) funzionano, ma la password chiesta non è controllata dal server.
 
 Per fmc-django 0.9.0. Con un backend 0.8.x funziona come prima, salvo dove detto qui. Nessun input rinominato.
+
+**Doppia chiave da collegati** (`@fmc/ui/mfa`, `@fmc/ui/users`)
+
+- `fmc-mfa-manage` e `fmc-mfa-setup` senza ticket chiedono la password attuale in una finestra, una volta per azione: prima del QR e della chiave dell'app, prima della richiesta del browser per la passkey, per i codici nuovi e nella conferma di rimozione (che ora è questa finestra). Errore sul campo, `429` nella finestra. Con il ticket (pagina di accesso) niente cambia.
+- **Cambia**: lo sblocco del pannello Utenti chiede la password di chi agisce, come eliminazione e password provvisoria.
+- `FmcMfaApi`: argomento facoltativo `currentPassword` di `totpSetup`, `passkeyRegisterOptions`, `newBackupCodes`, `removeTotp`, `removePasskey`; l'id della passkey entra nel percorso con `fmcPathSegment`.
+- Nuovo input `hideUnavailable` (e `shown`) di `fmc-mfa-manage`.
+- Nuovo `fmc-own-password-field` (`@fmc/ui/dialog`, con `fmcFocusOwnPassword`): il campo della finestra di conferma, lo stesso per Utenti e doppia chiave.
+- **Cambia**: di uno stato `0` o `5xx` i componenti mostrano il testo generico, mai il `detail` della risposta; `fmcApiDetail` dà `null`.
+- Markup cambiato, per CSS o test di un sito: l'errore del campo password del pannello Utenti è `.fmc-own-password-error` (era `.fmc-users-own-password-error`); la conferma di rimozione non ha più `.fmc-mfa-confirm-actions` (ora `.fmc-confirm-dialog-confirm`); i pulsanti di `fmc-mfa-manage` non si spengono più durante la richiesta, che è dietro la finestra.
 
 **Requisiti della password dal backend** (`@fmc/ui/auth`)
 
@@ -61,7 +71,14 @@ Per fmc-django 0.9.0. Con un backend 0.8.x funziona come prima, salvo dove detto
    - `FMC_LOG_TEXTS.redacted` (in inglese «Hidden»);
    - `FMC_META_FORM_TEXTS.rowMoved` (in inglese «{row} moved to position {n}.»);
    - `FMC_APP_SETTINGS_TEXTS_TOKEN.checkFields` (in inglese «Check the highlighted fields.»);
-   - `FMC_TOAST_TEXTS.failedAfterClear` (in inglese «A change did not complete.»).
+   - `FMC_TOAST_TEXTS.failedAfterClear` (in inglese «A change did not complete.»);
+   - `FMC_MFA_TEXTS_TOKEN.ownPasswordLabel` (in inglese «Your password, to confirm», lo stesso testo di `FMC_USERS_TEXTS`);
+   - `FMC_MFA_TEXTS_TOKEN.ownPasswordRequired` (in inglese «Enter your password.»);
+   - `FMC_MFA_TEXTS_TOKEN.addMessage` (in inglese «Confirm with your password to add a new way of signing in.»);
+   - `FMC_MFA_TEXTS_TOKEN.continueLabel` (in inglese «Continue»);
+   - `FMC_MFA_TEXTS_TOKEN.continueTip` (in inglese «Checks your password and goes on with the setup.»);
+   - `FMC_MFA_TEXTS_TOKEN.newCodesMessage` (in inglese «The old codes stop working at once.»);
+   - `FMC_MFA_TEXTS_TOKEN.discardTip` (in inglese «Closes this window without changing anything.»).
 2. **Requisiti**: togliere il `[rules]` scritto a mano che copia i validatori del backend.
 3. **Pagine di accesso** (facoltative, README «Pagine di accesso»): `FMC_AUTH_PAGES`, `FMC_AUTH_SESSION`, `fmcAuthRoutes`, i testi `FMC_AUTH_PAGES_TEXTS` (`loginTitle`, `recoveryTitle`, `forcedChangeTitle`, `passwordLabel`, `loginSubmit`, `loginSubmitting`, `forgotPassword`, `recoverPassword`, `passwordChanged`, `usernameRequired`, `emailRequired`, `passwordRequired`, `recoverySubmit`, `recoverySubmitting`, `backToLogin`, `checkFields`, `throttled`, `genericError`, `networkError`, `serverError`, `signOutFailed`, `loading`, `loginFieldFailed`, `retry`, `retryTip`, `legalIntro`, `legalAnd`, `privacyPolicy`, `cookiePolicy`, `loginSubmitTip`, `recoverySubmitTip`), `auth-pages.css` e il suo `@source`. Le richieste delle pagine vanno ad `api/auth/…` **senza barra iniziale**: un interceptor che cerca `/api/auth/` va corretto.
 4. **A schermo, senza fare niente**: selettore del periodo più alto, fumetto al tocco sugli elementi spenti e sui testi, messaggio in testa nelle Impostazioni con errori di campo, dopo `clear()` nessun esito riuscito e un solo errore generico per i fallimenti.

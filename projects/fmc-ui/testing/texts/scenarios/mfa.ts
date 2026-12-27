@@ -40,6 +40,15 @@ const PROVIDERS: Provider[] = [
 const refuse = (detail: string) => ({ detail });
 const BAD_REQUEST = { status: 400, statusText: 'Bad request' };
 const SERVER_ERROR = { status: 500, statusText: 'Server error' };
+const OWN = ['‹Mia', 'Chiave›'].join('-');
+
+/** The window that asks the password of who acts: writes it and confirms. */
+async function confirmOwn(ctx: ScenarioContext, root: HTMLElement): Promise<void> {
+  typeInto(must<HTMLInputElement>(root, 'dialog[open] fmc-own-password-field input'), OWN);
+  await ctx.settle();
+  must<HTMLButtonElement>(root, 'dialog[open] .fmc-confirm-dialog-confirm').click();
+  await ctx.settle();
+}
 
 const verify: Scenario = {
   component: 'FmcMfaVerify',
@@ -118,7 +127,23 @@ const setup: Scenario = {
     fixture.destroy();
 
     fixture = await ctx.mount(FmcMfaSetup, { ticket: null, methods: ['totp', 'passkey'] });
+    root = fixture.nativeElement as HTMLElement;
     await ctx.check('the choice of a method, for a user who is signed in');
+    must<HTMLButtonElement>(root, '.fmc-mfa-choice').click();
+    await ctx.check('signed in: the password is asked before the key and the QR');
+    must<HTMLButtonElement>(root, 'dialog[open] .fmc-confirm-dialog-confirm').click();
+    await ctx.check('the password is missing: the text under the field');
+    await confirmOwn(ctx, root);
+    ctx.http
+      .expectOne(`${BASE}totp/setup/`)
+      .flush({ current_password: ['‹Invalid password›'] }, BAD_REQUEST);
+    await ctx.check('a wrong password: the text of the server under the field');
+    await confirmOwn(ctx, root);
+    ctx.http.expectOne(`${BASE}totp/setup/`).flush(refuse('‹Too many›'), {
+      status: 429,
+      statusText: 'Too Many Requests',
+    });
+    await ctx.check('too many attempts, in the window');
     fixture.destroy();
 
     webauthn.isSupported = false;
@@ -215,10 +240,8 @@ const manage: Scenario = {
     // The server refuses to remove the last method
     must<HTMLButtonElement>(root, '.fmc-mfa-block .btn-error').click();
     await ctx.settle();
-    must(root, 'dialog[open] .fmc-mfa-confirm-actions');
-    await ctx.check('asking to remove a method');
-    must<HTMLButtonElement>(root, '.fmc-mfa-confirm-actions .btn-error').click();
-    await ctx.settle();
+    await ctx.check('asking to remove a method, with the password of who acts');
+    await confirmOwn(ctx, root);
     ctx.http
       .expectOne({ method: 'DELETE', url: `${BASE}totp/` })
       .flush(refuse('‹Keep one›'), BAD_REQUEST);
@@ -226,8 +249,7 @@ const manage: Scenario = {
 
     must<HTMLButtonElement>(root, '.fmc-mfa-passkeys .btn-error').click();
     await ctx.settle();
-    must<HTMLButtonElement>(root, '.fmc-mfa-confirm-actions .btn-error').click();
-    await ctx.settle();
+    await confirmOwn(ctx, root);
     ctx.http
       .expectOne({ method: 'DELETE', url: `${BASE}passkeys/1/` })
       .flush(null, { status: 204, statusText: 'No content' });
@@ -238,6 +260,8 @@ const manage: Scenario = {
     const blocks = root.querySelectorAll<HTMLElement>('.fmc-mfa-block');
     must<HTMLButtonElement>(blocks[blocks.length - 1], 'button').click();
     await ctx.settle();
+    await ctx.check('asking to make the backup codes again');
+    await confirmOwn(ctx, root);
     ctx.http
       .expectOne({ method: 'POST', url: `${BASE}backup-codes/` })
       .flush({ backup_codes: ['‹CCCC3333›'] });
@@ -254,6 +278,8 @@ const manage: Scenario = {
     typeInto(must<HTMLInputElement>(root, '#fmc-mfa-passkey-name'), '‹Phone›');
     must<HTMLFormElement>(root, 'form').dispatchEvent(new Event('submit'));
     await ctx.settle();
+    await ctx.check('the password is asked before the request of the browser');
+    await confirmOwn(ctx, root);
     ctx.http.expectOne(`${BASE}passkey/register-options/`).flush({ challenge: 'c' });
     await ctx.settle();
     ctx.http.expectOne(`${BASE}passkey/register/`).flush({ backup_codes: [] });

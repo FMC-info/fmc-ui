@@ -161,6 +161,7 @@ const usersPage: Scenario = {
 
     await ask(1, users('actionMfaReset'));
     await ctx.check('asking to unlock the two-step verification');
+    await typeOwnPassword();
     await press(confirm());
     await api.answer({ method: 'POST', url: 'api/users/2/mfa-reset/' }, null, 204);
     await api.list();

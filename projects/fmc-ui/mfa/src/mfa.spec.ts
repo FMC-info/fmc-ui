@@ -5,7 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FmcToastService } from '@fmc/ui/feedback';
 import { DOWNLOAD_BLOB_REVOKE_MS } from '@fmc/ui/files';
 import { FMC_API_BASE } from '@fmc/ui/http';
-import { FmcMfaStatus, isFmcMfaLoginStep } from './mfa-api';
+import { FmcMfaApi, FmcMfaStatus, isFmcMfaLoginStep } from './mfa-api';
 import { FmcMfaManage } from './mfa-manage';
 import { FmcMfaSetup } from './mfa-setup';
 import { FmcMfaVerify } from './mfa-verify';
@@ -78,6 +78,34 @@ async function type(fixture: ComponentFixture<unknown>, id: string, value: strin
 async function submit(fixture: ComponentFixture<unknown>): Promise<void> {
   el(fixture).querySelector('form')!.dispatchEvent(new Event('submit'));
   await fixture.whenStable();
+}
+
+// The password of who acts, built so that it reads as a mark, not as a secret
+const OWN = ['mia', 'chiave', 'mario'].join('-');
+
+/** The field of the window that asks the password, `null` while the window is closed. */
+function ownField(fixture: ComponentFixture<unknown>): HTMLInputElement | null {
+  return el(fixture).querySelector<HTMLInputElement>('fmc-own-password-field input');
+}
+
+function windowButton(
+  fixture: ComponentFixture<unknown>,
+  which: 'confirm' | 'cancel',
+): HTMLButtonElement {
+  return el(fixture).querySelector<HTMLButtonElement>(`.fmc-confirm-dialog-${which}`)!;
+}
+
+/** Writes the password in the window (empty leaves it as it is) and confirms. */
+async function confirmWith(fixture: ComponentFixture<unknown>, value = OWN): Promise<void> {
+  const field = ownField(fixture);
+  if (!field) throw new Error('the window of the password is not open');
+  if (value) {
+    field.value = value;
+    field.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+  }
+  windowButton(fixture, 'confirm').click();
+  await settle(fixture);
 }
 
 describe('fmcQrPath', () => {
@@ -402,10 +430,15 @@ describe('FmcMfaSetup', () => {
     await type(fixture, 'fmc-mfa-passkey-name', 'Portatile');
     await submit(fixture);
     await settle(fixture);
+    // fmc-django 0.9.0: the password first, and the browser is not asked before it
+    http.expectNone(`${BASE}passkey/register-options/`);
+    expect(webauthn.create).not.toHaveBeenCalled();
+    await confirmWith(fixture);
     const options = http.expectOne(`${BASE}passkey/register-options/`);
-    expect(options.request.body).toEqual({});
+    expect(options.request.body).toEqual({ current_password: OWN });
     options.flush({ challenge: 'r' });
     await settle(fixture);
+    expect(ownField(fixture)).toBeNull();
     const reg = http.expectOne(`${BASE}passkey/register/`);
     expect(reg.request.body).toEqual({
       credential: { id: 'new', type: 'public-key' },
@@ -450,9 +483,67 @@ describe('FmcMfaSetup', () => {
     webauthn.fail = true;
     await submit(fixture);
     await settle(fixture);
+    await confirmWith(fixture);
     http.expectOne(`${BASE}passkey/register-options/`).flush({ challenge: 'r' });
     await settle(fixture);
     expect(el(fixture).querySelector('[role="alert"]')!.textContent).toContain('not used');
+  });
+
+  it('asks no password with the ticket of the login', async () => {
+    await create('S1', ['passkey']);
+    await submit(fixture);
+    await settle(fixture);
+    expect(ownField(fixture)).toBeNull();
+    const options = http.expectOne(`${BASE}passkey/register-options/`);
+    expect(options.request.body).toEqual({ ticket: 'S1' });
+    options.flush({ challenge: 'r' });
+    await settle(fixture);
+    const reg = http.expectOne(`${BASE}passkey/register/`);
+    expect(reg.request.body).toEqual({
+      credential: { id: 'new', type: 'public-key' },
+      name: '',
+      ticket: 'S1',
+    });
+    reg.flush({ backup_codes: [] });
+    await settle(fixture);
+  });
+
+  it('shows neither key nor QR before the password, and goes back when the window is given up', async () => {
+    await create(null, ['totp']);
+    const cancelled = vi.fn();
+    fixture.componentInstance.cancelled.subscribe(cancelled);
+    expect(ownField(fixture)).not.toBeNull();
+    expect(el(fixture).querySelector('svg.fmc-mfa-qr')).toBeNull();
+    http.expectNone(`${BASE}totp/setup/`);
+
+    windowButton(fixture, 'cancel').click();
+    await settle(fixture);
+    expect(cancelled).toHaveBeenCalledOnce();
+    expect(ownField(fixture)).toBeNull();
+  });
+
+  it('with two methods a window given up leaves the choice', async () => {
+    await create(null, ['totp', 'passkey']);
+    const cancelled = vi.fn();
+    fixture.componentInstance.cancelled.subscribe(cancelled);
+    button(fixture, 'Authenticator app').click();
+    await settle(fixture);
+    windowButton(fixture, 'cancel').click();
+    await settle(fixture);
+    expect(cancelled).not.toHaveBeenCalled();
+    expect(el(fixture).querySelectorAll('.fmc-mfa-choice')).toHaveLength(2);
+  });
+
+  it('says at the head a refusal of the first step that is not about the password', async () => {
+    await create(null, ['totp']);
+    await confirmWith(fixture);
+    http
+      .expectOne(`${BASE}totp/setup/`)
+      .flush({ detail: 'Already active.' }, { status: 400, statusText: 'Bad Request' });
+    await settle(fixture);
+    expect(ownField(fixture)).toBeNull();
+    expect(el(fixture).querySelector('.fmc-mfa-error')!.textContent).toContain('Already active.');
+    expect(el(fixture).querySelector('svg.fmc-mfa-qr')).toBeNull();
   });
 
   it('keeps the manual key when the QR cannot be drawn', async () => {
@@ -460,6 +551,7 @@ describe('FmcMfaSetup', () => {
     fixture = TestBed.createComponent(FmcMfaSetup);
     fixture.componentRef.setInput('methods', ['totp']);
     await settle(fixture);
+    await confirmWith(fixture);
     http.expectOne(`${BASE}totp/setup/`).flush({ secret: 'MANUAL', uri: 'otpauth://x' });
     await settle(fixture);
     expect(el(fixture).querySelector('svg.fmc-mfa-qr')).toBeNull();
@@ -473,6 +565,7 @@ describe('FmcMfaSetup', () => {
     fixture.componentRef.setInput('methods', ['totp', 'passkey']);
     await settle(fixture);
     // Resta solo l'app: la scelta si salta e parte la configurazione
+    await confirmWith(fixture);
     http.expectOne(`${BASE}totp/setup/`).flush({ secret: 'S', uri: 'otpauth://x' });
     await settle(fixture);
     expect(el(fixture).textContent).not.toContain('Create the passkey');
@@ -480,6 +573,7 @@ describe('FmcMfaSetup', () => {
 
   it('confirms the first app code by itself at the sixth digit', async () => {
     await create(null, ['totp']);
+    await confirmWith(fixture);
     http.expectOne(`${BASE}totp/setup/`).flush({ secret: 'S', uri: 'otpauth://x' });
     await settle(fixture);
     await type(fixture, 'fmc-mfa-setup-code', '654321');
@@ -489,6 +583,7 @@ describe('FmcMfaSetup', () => {
 
   it('shows a wrong first code under the field', async () => {
     await create(null, ['totp']);
+    await confirmWith(fixture);
     http.expectOne(`${BASE}totp/setup/`).flush({ secret: 'S', uri: 'otpauth://x' });
     await settle(fixture);
     await type(fixture, 'fmc-mfa-setup-code', '111111');
@@ -558,14 +653,11 @@ describe('FmcMfaManage', () => {
     await create();
     const add = vi.spyOn(TestBed.inject(FmcToastService), 'add');
     el(fixture).querySelector<HTMLButtonElement>('[aria-label="Remove Portatile"]')!.click();
-    await fixture.whenStable();
-    const dialog = el(fixture).querySelector('fmc-dialog')!;
-    Array.from(dialog.querySelectorAll<HTMLButtonElement>('button'))
-      .find((b) => b.textContent!.trim() === 'Remove')!
-      .click();
     await settle(fixture);
+    await confirmWith(fixture);
     const req = http.expectOne(`${BASE}passkeys/7/`);
     expect(req.request.method).toBe('DELETE');
+    expect(req.request.body).toEqual({ current_password: OWN });
     req.flush(null, { status: 204, statusText: 'No Content' });
     await settle(fixture);
     http.expectOne(BASE).flush({ ...STATUS, registered: ['totp'], passkeys: [] });
@@ -587,16 +679,13 @@ describe('FmcMfaManage', () => {
   it('shows the refusal of the backend for the last method', async () => {
     await create({ ...STATUS, registered: ['totp'], passkeys: [] });
     button(fixture, 'Remove').click();
-    await fixture.whenStable();
-    const dialog = el(fixture).querySelector('fmc-dialog')!;
-    Array.from(dialog.querySelectorAll<HTMLButtonElement>('button'))
-      .find((b) => b.textContent!.trim() === 'Remove')!
-      .click();
     await settle(fixture);
+    await confirmWith(fixture);
     http
       .expectOne(`${BASE}totp/`)
       .flush({ detail: 'Last method.' }, { status: 400, statusText: 'Bad Request' });
     await settle(fixture);
+    expect(ownField(fixture)).toBeNull();
     expect(el(fixture).querySelector('[role="alert"]')!.textContent).toContain('Last method.');
   });
 
@@ -604,7 +693,10 @@ describe('FmcMfaManage', () => {
     await create();
     button(fixture, 'Create new codes').click();
     await settle(fixture);
-    http.expectOne(`${BASE}backup-codes/`).flush({ backup_codes: ['C1', 'C2', 'C3'] });
+    await confirmWith(fixture);
+    const renewal = http.expectOne(`${BASE}backup-codes/`);
+    expect(renewal.request.body).toEqual({ current_password: OWN });
+    renewal.flush({ backup_codes: ['C1', 'C2', 'C3'] });
     await settle(fixture);
     http.expectOne(BASE).flush({ ...STATUS, backup_codes_left: 3 });
     await settle(fixture);
@@ -612,5 +704,226 @@ describe('FmcMfaManage', () => {
     button(fixture, 'I have saved the codes').click();
     await fixture.whenStable();
     expect(el(fixture).textContent).toContain('Codes left: 3.');
+  });
+
+  // The five actions of a signed-in user: how each one starts and where it goes
+  const ACTIONS = [
+    {
+      name: 'setting up the app',
+      status: { ...STATUS, required: false, registered: [], passkeys: [] },
+      start: () => button(fixture, 'Set up the app').click(),
+      method: 'POST',
+      url: 'totp/setup/',
+      answer: { secret: 'S', uri: 'otpauth://x' },
+      reloads: false,
+    },
+    {
+      name: 'adding a passkey',
+      status: STATUS,
+      start: async () => {
+        button(fixture, 'Add a passkey').click();
+        await settle(fixture);
+        await submit(fixture);
+      },
+      method: 'POST',
+      url: 'passkey/register-options/',
+      answer: { challenge: 'r' },
+      reloads: false,
+    },
+    {
+      name: 'creating new codes',
+      status: STATUS,
+      start: () => button(fixture, 'Create new codes').click(),
+      method: 'POST',
+      url: 'backup-codes/',
+      answer: { backup_codes: ['C1'] },
+      reloads: true,
+    },
+    {
+      name: 'removing the app',
+      status: STATUS,
+      start: () => button(fixture, 'Remove').click(),
+      method: 'DELETE',
+      url: 'totp/',
+      answer: null,
+      reloads: true,
+    },
+    {
+      name: 'removing a passkey',
+      status: STATUS,
+      start: () =>
+        el(fixture).querySelector<HTMLButtonElement>('[aria-label="Remove Portatile"]')!.click(),
+      method: 'DELETE',
+      url: 'passkeys/7/',
+      answer: null,
+      reloads: true,
+    },
+  ];
+
+  it.each(ACTIONS)(
+    '$name asks the password: missing, wrong, too many attempts, right',
+    async (action) => {
+      await create(action.status);
+      const request = { method: action.method, url: `${BASE}${action.url}` };
+      await action.start();
+      await settle(fixture);
+
+      // Missing: nothing is sent, the text is under the field, which has the focus
+      await confirmWith(fixture, '');
+      http.expectNone(request);
+      const field = ownField(fixture)!;
+      expect(field.getAttribute('aria-invalid')).toBe('true');
+      expect(el(fixture).querySelector('.fmc-own-password-error')!.textContent).toContain(
+        'Enter your password.',
+      );
+      expect(document.activeElement).toBe(field);
+
+      // Wrong: the text of the server under the field, which empties
+      await confirmWith(fixture);
+      const wrong = http.expectOne(request);
+      expect(wrong.request.body).toEqual({ current_password: OWN });
+      wrong.flush(
+        { current_password: ['Invalid password.'] },
+        { status: 400, statusText: 'Bad Request' },
+      );
+      await settle(fixture);
+      expect(el(fixture).querySelector('.fmc-own-password-error')!.textContent).toContain(
+        'Invalid password.',
+      );
+      expect(ownField(fixture)!.value).toBe('');
+      expect(el(fixture).querySelector('.fmc-confirm-dialog-error')).toBeNull();
+
+      // Too many attempts: a message in the window, which stays
+      await confirmWith(fixture);
+      http
+        .expectOne(request)
+        .flush({ detail: 'Too many attempts.' }, { status: 429, statusText: 'Too Many Requests' });
+      await settle(fixture);
+      expect(el(fixture).querySelector('.fmc-confirm-dialog-error')!.textContent).toContain(
+        'Too many attempts.',
+      );
+
+      // Right: the window closes and nothing of the password is left
+      await confirmWith(fixture);
+      http
+        .expectOne(request)
+        .flush(
+          action.answer,
+          action.answer ? undefined : { status: 204, statusText: 'No Content' },
+        );
+      await settle(fixture);
+      if (action.reloads) http.expectOne(BASE).flush(action.status);
+      await settle(fixture);
+      expect(ownField(fixture)).toBeNull();
+      expect(
+        [...el(fixture).querySelectorAll('input')].some((input) => input.value.includes(OWN)),
+      ).toBe(false);
+      // The browser ceremony of the passkey goes on after the window
+      if (action.url === 'passkey/register-options/') {
+        http.expectOne(`${BASE}passkey/register/`).flush({ backup_codes: [] });
+        await settle(fixture);
+        http.expectOne(BASE).flush(action.status);
+        await settle(fixture);
+      }
+    },
+  );
+
+  it('a window given up sends nothing', async () => {
+    await create();
+    button(fixture, 'Create new codes').click();
+    await settle(fixture);
+    windowButton(fixture, 'cancel').click();
+    await settle(fixture);
+    expect(ownField(fixture)).toBeNull();
+    http.expectNone(`${BASE}backup-codes/`);
+  });
+
+  describe('hideUnavailable (the profile page)', () => {
+    async function open(): Promise<void> {
+      setup();
+      fixture = TestBed.createComponent(FmcMfaManage);
+      fixture.componentRef.setInput('hideUnavailable', true);
+      await settle(fixture);
+    }
+
+    it('draws nothing while the status is unknown and with no method switched on', async () => {
+      await open();
+      expect(el(fixture).hidden).toBe(true);
+      expect(el(fixture).textContent!.trim()).toBe('');
+      // A passkey left from when the method was on changes nothing: it opens nothing any more
+      http.expectOne(BASE).flush({ ...STATUS, allowed: [], registered: [] });
+      await settle(fixture);
+      expect(el(fixture).hidden).toBe(true);
+      expect(el(fixture).textContent!.trim()).toBe('');
+      expect(fixture.componentInstance.shown()).toBe(false);
+    });
+
+    it('shows the section with a method switched on', async () => {
+      await open();
+      http.expectOne(BASE).flush(STATUS);
+      await settle(fixture);
+      expect(el(fixture).hidden).toBe(false);
+      expect(el(fixture).textContent).toContain('Two-step verification');
+    });
+
+    it('says a status that could not be read', async () => {
+      await open();
+      http.expectOne(BASE).flush({}, { status: 500, statusText: 'Server Error' });
+      await settle(fixture);
+      expect(el(fixture).hidden).toBe(false);
+      expect(el(fixture).querySelector('[role="alert"]')).not.toBeNull();
+    });
+  });
+});
+
+describe('the body of a failure of the server is never shown (A16)', () => {
+  afterEach(() => http.verify());
+
+  const FAILURES = [
+    { name: '500', status: 500 },
+    { name: '502', status: 502 },
+    { name: 'no network', status: 0 },
+  ];
+
+  it.each(FAILURES)('$name at the second step gives the generic text', async ({ status }) => {
+    setup();
+    const fixture = TestBed.createComponent(FmcMfaVerify);
+    fixture.componentRef.setInput('ticket', 'T1');
+    fixture.componentRef.setInput('methods', ['totp']);
+    await settle(fixture);
+    await type(fixture, 'fmc-mfa-code', '123456');
+    http
+      .expectOne(`${BASE}verify/`)
+      .flush({ detail: 'relation does not exist' }, { status, statusText: 'Failure' });
+    await settle(fixture);
+    expect(el(fixture).textContent).not.toContain('relation does not exist');
+    expect(el(fixture).querySelector('[role="alert"]')!.textContent).toContain(
+      'Something went wrong. Try again.',
+    );
+  });
+});
+
+describe('FmcMfaApi', () => {
+  afterEach(() => http.verify());
+
+  it('sends the password of a signed-in user, never together with a ticket', () => {
+    setup();
+    const api = TestBed.inject(FmcMfaApi);
+    api.totpSetup('T1', undefined, OWN).subscribe();
+    expect(http.expectOne(`${BASE}totp/setup/`).request.body).toEqual({ ticket: 'T1' });
+    api.removeTotp().subscribe();
+    expect(http.expectOne(`${BASE}totp/`).request.body).toBeNull();
+    api.removePasskey(7, OWN).subscribe();
+    expect(http.expectOne(`${BASE}passkeys/7/`).request.body).toEqual({ current_password: OWN });
+  });
+
+  it('refuses an id that would change the address', () => {
+    setup();
+    const failed = vi.fn();
+    TestBed.inject(FmcMfaApi)
+      .removePasskey('..' as unknown as number, OWN)
+      .subscribe({ error: failed });
+    expect(failed).toHaveBeenCalledOnce();
+    http.expectNone(() => true);
   });
 });

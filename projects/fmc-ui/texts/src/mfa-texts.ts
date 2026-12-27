@@ -97,6 +97,18 @@ export interface FmcMfaTexts {
   closeTip: string;
   /** Of the X of the message at the head. */
   dismissTip: string;
+  // The window that asks the password before a change of the signed-in user (fmc-django 0.9.0)
+  ownPasswordLabel: string;
+  /** Under the field when it is empty; a wrong password shows the server's message. */
+  ownPasswordRequired: string;
+  /** Before a method is added. */
+  addMessage: string;
+  continueLabel: string;
+  continueTip: string;
+  /** Before the backup codes are made again. */
+  newCodesMessage: string;
+  /** Of «Cancel» and the X of that window, when nothing is being removed. */
+  discardTip: string;
 }
 
 export const FMC_MFA_TEXTS_EN: FmcMfaTexts = {
@@ -188,6 +200,13 @@ export const FMC_MFA_TEXTS_EN: FmcMfaTexts = {
   removeConfirmTip: 'Takes the method off your account at once.',
   closeTip: 'Closes this window and keeps the method.',
   dismissTip: 'Hides this message.',
+  ownPasswordLabel: 'Your password, to confirm',
+  ownPasswordRequired: 'Enter your password.',
+  addMessage: 'Confirm with your password to add a new way of signing in.',
+  continueLabel: 'Continue',
+  continueTip: 'Checks your password and goes on with the setup.',
+  newCodesMessage: 'The old codes stop working at once.',
+  discardTip: 'Closes this window without changing anything.',
 };
 
 /** English default as an object, kept for importers; to translate, provide `FMC_MFA_TEXTS_TOKEN`. */
