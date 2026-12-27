@@ -9,6 +9,17 @@ const LIGHT = {
   'fmc-ui-unsaved-changes.mjs': ['@angular/core', '@angular/common'],
   // A20: the logout of a site clears the remembered period
   'fmc-ui-period-memory.mjs': ['@angular/core', '@angular/common', '@fmc/ui/texts'],
+  // AU01: app.config, guards and interceptor import it: no page, no component of the package
+  'fmc-ui-auth-session.mjs': [
+    '@angular/core',
+    '@angular/common/http',
+    'rxjs',
+    '@fmc/ui/http',
+    '@fmc/ui/texts',
+  ],
+  // Imported by the session above, directly or not, so as light as it is
+  'fmc-ui-http.mjs': ['@angular/core', '@angular/common/http', 'rxjs', '@fmc/ui/files'],
+  'fmc-ui-files.mjs': ['@angular/core'],
 };
 const errors = [];
 

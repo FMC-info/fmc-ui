@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { FmcAuthApi, type FmcAuthConfig } from './auth-api';
+import { FmcAuthApi, type FmcAuthConfig } from '@fmc/ui/auth-session';
 
 /** One read of `config/` per app, shared by all its readers; a failure is not remembered. */
 @Injectable({ providedIn: 'root' })

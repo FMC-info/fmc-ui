@@ -1,12 +1,7 @@
-import { inject, InjectionToken, signal, type Signal } from '@angular/core';
+import { inject, signal, type Signal } from '@angular/core';
+import { FMC_LOGIN_FIELD, type FmcLoginField } from '@fmc/ui/auth-session';
 import { FMC_AUTH_TEXTS, type FmcAuthTexts } from '@fmc/ui/texts';
-import type { FmcLoginField } from './auth-api';
 import { AuthConfigStore } from './auth-config';
-
-/** A project that already knows the login field provides it here: no request to `config/`. */
-export const FMC_LOGIN_FIELD = new InjectionToken<FmcLoginField | null>('FMC_LOGIN_FIELD', {
-  factory: () => null,
-});
 
 export interface FmcLoginFieldView {
   field: FmcLoginField;

@@ -14,11 +14,11 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { FmcAuthApi } from '@fmc/ui/auth-session';
 import { FmcToastService } from '@fmc/ui/feedback';
 import { FmcPasswordField } from '@fmc/ui/form';
 import { FMC_AUTH_TEXTS } from '@fmc/ui/texts';
 import { FmcTip } from '@fmc/ui/tooltip';
-import { FmcAuthApi } from './auth-api';
 import { FmcPasswordChecklist } from './password-checklist';
 import type { FmcPasswordRule } from './password-rules';
 

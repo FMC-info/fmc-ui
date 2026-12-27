@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { inputBinding, type Binding, type Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FMC_AUTH_TEXTS } from '@fmc/ui/texts';
-import type { FmcServerPasswordRule } from './auth-api';
+import type { FmcServerPasswordRule } from '@fmc/ui/auth-session';
 import { FmcForcedPasswordChange } from './forced-password-change';
 import { fmcLoginField } from './login-field';
 import { FmcPasswordChecklist } from './password-checklist';

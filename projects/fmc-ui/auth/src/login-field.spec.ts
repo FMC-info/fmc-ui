@@ -3,13 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { FMC_API_BASE } from '@fmc/ui/http';
 import { FMC_AUTH_TEXTS, FMC_AUTH_TEXTS_EN } from '@fmc/ui/texts';
-import type { FmcLoginField } from './auth-api';
-import {
-  FMC_LOGIN_FIELD,
-  fmcLoginField,
-  fmcLoginFieldView,
-  type FmcLoginFieldView,
-} from './login-field';
+import { FMC_LOGIN_FIELD, type FmcLoginField } from '@fmc/ui/auth-session';
+import { fmcLoginField, fmcLoginFieldView, type FmcLoginFieldView } from './login-field';
 import { MARKED_AUTH_TEXTS } from './test-texts';
 
 const URL_CONFIG = 'api/auth/config/';

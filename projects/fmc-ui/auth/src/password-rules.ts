@@ -1,4 +1,4 @@
-import type { FmcServerPasswordRule } from './auth-api';
+import type { FmcServerPasswordRule } from '@fmc/ui/auth-session';
 
 /** UI51: a hint for the checklist, never a validator that stops the form; the backend decides. */
 export interface FmcPasswordRule {
