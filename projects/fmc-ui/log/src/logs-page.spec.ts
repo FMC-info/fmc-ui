@@ -234,6 +234,18 @@ describe('@fmc/ui/log, FmcLogsPage', () => {
     expect(qa('.fmc-log-data-row > dt').map(clean)).toEqual(['id']);
   });
 
+  it('says in the message, the summary and the record what the backend hid', async () => {
+    await open([
+      row(1, { message: 'Login [REDACTED] refused', record_name: '[REDACTED]' }),
+      row(2, { message: '', summary: 'UPDATE | [REDACTED]', record_name: 'Box [REDACTED]' }),
+    ]);
+    expect(cell(0, 'Message')).toBe('Login Hidden refused');
+    expect(cell(0, 'Record')).toBe('Hidden');
+    expect(cell(1, 'Message')).toBe('UPDATE | Hidden');
+    expect(cell(1, 'Record')).toBe('Box Hidden');
+    expect(root().textContent).not.toContain('[REDACTED]');
+  });
+
   it('never leaves the author empty', async () => {
     const anonymous = { author_display: '', created_by: null, created_by_name: '' };
     await open([

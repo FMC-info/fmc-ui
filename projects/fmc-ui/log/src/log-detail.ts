@@ -9,7 +9,13 @@ import {
 } from '@angular/core';
 import { fmcDatePattern } from '@fmc/ui/form';
 import { FMC_LOG_TEXTS } from '@fmc/ui/texts';
-import { logDateText, logDecimalMark, logNumberText } from './log-values';
+import {
+  LOG_REDACTED,
+  logDateText,
+  logDecimalMark,
+  logNumberText,
+  logRedactedText,
+} from './log-values';
 
 /** Una modifica di campo; `label` manca nelle righe vecchie copiate. */
 export interface FmcLogChange {
@@ -17,6 +23,9 @@ export interface FmcLogChange {
   label?: string;
   old: unknown;
   new: unknown;
+  /** Foreign keys only (fmc-django 0.9.0): the name of the linked record; `null` for an empty side. */
+  old_display?: string | null;
+  new_display?: string | null;
 }
 
 /** Why a request was refused (L32): validation, constraint, blocked deletion, refusal. */
@@ -35,7 +44,9 @@ export interface FmcLogDetailData {
   info?: string;
   changes?: FmcLogChange[] | null;
   data?: Record<string, unknown> | null;
-  /** Readable names of the keys of `data` (fmc-django 0.8.0). */
+  /** Names of the records the foreign keys of `data` point to (fmc-django 0.9.0). */
+  data_display?: Record<string, string> | null;
+  /** Readable names of the keys of `data` (fmc-django 0.8.0); `a.b` for a key nested in `a` (0.9.0). */
   data_labels?: Record<string, string> | null;
   reasons?: FmcLogReason[] | null;
 }
@@ -85,11 +96,22 @@ const RECORD_ACTIONS = new Map<string, 'actionCreated' | 'actionUpdated' | 'acti
   ['delete', 'actionDeleted'],
 ]);
 
+type Names = Readonly<Record<string, string>>;
+
 /** A value ready to be written: a text, a list or the keys of an object. */
 interface Value {
   text?: string;
+  /** `#id` of the linked record whose name is `text`. */
+  id?: string;
+  /** Hidden as a whole: `text` is the one of the token, drawn apart from a real value. */
+  hidden?: boolean;
   items?: Value[];
-  entries?: { key: string; value: Value }[];
+  entries?: { key: string; label: string; value: Value }[];
+}
+
+// Own keys only: a key of the data may be «constructor»
+function nameIn(names: Names, key: string): string | undefined {
+  return Object.hasOwn(names, key) ? names[key] : undefined;
 }
 
 /** Il dettaglio ha qualcosa da aprire: serve a chi decide se espandere la riga. */
@@ -106,8 +128,10 @@ let nextId = 0;
  * Dettaglio di una riga del log di audit (fmc-django): frase della riga, azione (creato, modificato,
  * eliminato; mai il testo grezzo di `action` e `info`), motivi di un rifiuto, tabella delle
  * modifiche (prima e dopo) e copia dei dati. Solo presentazione: la pagina della
- * lista è `fmc-logs-page`. I valori arrivano già oscurati dal backend (`[REDACTED]`): qui non si
- * oscura niente; si tolgono solo i campi automatici (L31), che le righe vecchie hanno ancora.
+ * lista è `fmc-logs-page`. I valori arrivano già oscurati dal backend: qui non si oscura niente,
+ * il suo testo fisso si scrive con quello di `redacted` dei testi; si tolgono solo i campi
+ * automatici (L31), che le righe vecchie hanno ancora.
+ * Foreign keys show the name of the linked record with its id, when the backend gives it.
  * Dates and dates with time in ISO are written in the format of the page.
  * Decimals take the mark of the page: numbers with a fraction, and texts of two decimals.
  */
@@ -117,8 +141,8 @@ let nextId = 0;
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="fmc-log-detail">
-      @if (message()) {
-        <p class="fmc-log-message">{{ message() }}</p>
+      @if (shownMessage()) {
+        <p class="fmc-log-message">{{ shownMessage() }}</p>
       }
       @if (actionLabel()) {
         <div class="fmc-log-head">
@@ -211,7 +235,7 @@ let nextId = 0;
         <dl class="fmc-log-object">
           @for (e of value.entries; track e.key) {
             <div class="fmc-log-object-row">
-              <dt>{{ e.key }}</dt>
+              <dt>{{ e.label }}</dt>
               <dd>
                 <ng-container
                   [ngTemplateOutlet]="written"
@@ -232,6 +256,14 @@ let nextId = 0;
             </li>
           }
         </ul>
+      } @else if (value.hidden) {
+        <span class="fmc-log-redacted"
+          ><i class="bi bi-eye-slash" aria-hidden="true"></i><span>{{ value.text }}</span></span
+        >
+      } @else if (value.id) {
+        <span
+          >{{ value.text }} <span class="fmc-log-id">({{ value.id }})</span></span
+        >
       } @else {
         <span>{{ value.text }}</span>
       }
@@ -267,19 +299,21 @@ export class FmcLogDetail {
     const key = RECORD_ACTIONS.get(this.detail().action ?? '');
     return key ? this.texts[key] : '';
   });
+  protected readonly shownMessage = computed(() => this.redacted(this.message() ?? ''));
   protected readonly changes = computed(() =>
     shownChanges(this.detail()).map((change) => ({
       label: change.label || change.field,
-      old: this.valueOf(change.old),
-      new: this.valueOf(change.new),
+      old: this.linkedValueOf(change.old, change.old_display),
+      new: this.linkedValueOf(change.new, change.new_display),
     })),
   );
   protected readonly dataRows = computed(() => {
     const labels = this.detail().data_labels ?? {};
+    const names = this.detail().data_display ?? {};
     return shownData(this.detail()).map(([key, value]) => ({
       key,
-      label: labels[key] || key,
-      value: this.valueOf(value),
+      label: nameIn(labels, key) || key,
+      value: this.linkedValueOf(value, nameIn(names, key), labels, key),
     }));
   });
   protected readonly reasons = computed(() =>
@@ -296,8 +330,8 @@ export class FmcLogDetail {
         };
       }
       return {
-        name: reason.label || reason.field || '',
-        message: reason.message ?? '',
+        name: this.redacted(reason.label || reason.field || ''),
+        message: this.redacted(reason.message ?? ''),
         count: count === undefined ? '' : this.texts.reasonLinked.replace('{count}', String(count)),
         code: reason.code ?? '',
         meaning: this.meaningOf(reason.code ?? ''),
@@ -311,26 +345,51 @@ export class FmcLogDetail {
     return Object.hasOwn(texts, code) ? texts[code] : '';
   }
 
-  // Vuoto e null diventano un trattino: una cella vuota sembrerebbe un dato mancante per errore
-  private valueOf(value: unknown): Value {
+  private redacted(text: string): string {
+    return logRedactedText(text, this.texts.redacted);
+  }
+
+  // Without a name (no foreign key, older backend, empty side) the value is written as it is
+  private linkedValueOf(
+    value: unknown,
+    name: string | null | undefined,
+    labels: Names = {},
+    path = '',
+  ): Value {
+    if (!name || value === LOG_REDACTED) return this.valueOf(value, labels, path);
+    // A record that is gone is already named by its id
+    const id = `#${String(value)}`;
+    return { text: this.redacted(name), id: name === id ? undefined : id };
+  }
+
+  // Vuoto e null diventano un trattino: una cella vuota sembrerebbe un dato mancante per errore.
+  // `path` is the dotted key of `data` whose label names the nested keys; empty in the changes
+  private valueOf(value: unknown, labels: Names = {}, path = ''): Value {
     if (value === null || value === undefined || value === '') return { text: '—' };
+    if (value === LOG_REDACTED) return { text: this.texts.redacted, hidden: true };
     if (typeof value === 'boolean') return { text: value ? this.texts.yes : this.texts.no };
     if (typeof value === 'string') {
-      return { text: logNumberText(logDateText(value, this.datePattern), this.decimalMark) };
+      const text = logNumberText(logDateText(value, this.datePattern), this.decimalMark);
+      return { text: this.redacted(text) };
     }
     if (typeof value === 'number') return { text: logNumberText(value, this.decimalMark) };
     if (typeof value !== 'object') return { text: String(value) };
     if (Array.isArray(value)) {
-      const items = value.map((item) => this.valueOf(item));
-      if (items.every((item) => item.text !== undefined)) {
+      const items = value.map((item) => this.valueOf(item, labels, path));
+      // A hidden item stays on its own line, or its look would be lost in the joined text
+      if (items.every((item) => item.text !== undefined && !item.hidden)) {
         return { text: items.map((item) => item.text).join(', ') || '—' };
       }
       return { items };
     }
-    const entries = Object.entries(value).map(([key, item]) => ({
-      key,
-      value: this.valueOf(item),
-    }));
+    const entries = Object.entries(value).map(([key, item]) => {
+      const nested = path && `${path}.${key}`;
+      return {
+        key,
+        label: (nested && nameIn(labels, nested)) || key,
+        value: this.valueOf(item, labels, nested),
+      };
+    });
     return entries.length ? { entries } : { text: '—' };
   }
 }

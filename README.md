@@ -856,7 +856,9 @@ Frase della riga, azione su `badge` di DaisyUI con il colore della gravità («C
 - `changesLabel`, `fieldLabel`, `oldLabel`, `newLabel`: come prima, vincono sul token. Sul telefono ogni modifica sta in verticale.
 - `hasFmcLogDetail(detail)` dice se c'è qualcosa da aprire (modifiche, copia o motivi).
 - `FMC_LOG_SEVERITY` dà il colore del `badge` (`info`, `warning`, `error`, `neutral`) per ogni gravità (`I`, `W`, `E`, `S`, `F`; `C` nelle righe vecchie).
-- I valori arrivano già oscurati dal backend: il componente non oscura niente.
+- **Record collegati** (dalla 0.9.0, fmc-django 0.9.0): per le chiavi esterne, al posto dell'id il nome (`old_display`, `new_display` nelle modifiche; `data_display` nella copia), con l'id piccolo fra parentesi: `Contratti (#3)`. Un record che non c'è più si legge `#12`, una volta sola; senza nome resta il valore com'è.
+- `detail.data_labels` dà il nome anche alle chiavi annidate, con il punto (`documents.type`, negli oggetti e negli elementi degli elenchi).
+- **Valori oscurati**: il backend manda il testo fisso `[REDACTED]`, il componente non oscura niente. Dalla 0.9.0 lo scrive con `redacted` di `FMC_LOG_TEXTS` («Hidden»): un valore intero oscurato ha l'icona dell'occhio barrato e il corsivo (`.fmc-log-redacted`), così non si confonde con un dato vero; dentro una frase (`message`, motivi, nome del record, riepilogo, anche nella pagina) si sostituisce solo il testo.
 
 ### Testi e stile
 

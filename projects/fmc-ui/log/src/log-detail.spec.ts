@@ -1,5 +1,6 @@
 import { LOCALE_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { FMC_LOG_TEXTS, FMC_LOG_TEXTS_EN } from '@fmc/ui/texts';
 import { FmcLogDetail, FmcLogDetailData, hasFmcLogDetail } from './log-detail';
 
 describe('@fmc/ui/log', () => {
@@ -98,7 +99,7 @@ describe('@fmc/ui/log', () => {
     );
     expect(rows).toEqual([
       ['Prezzo', '10', '12'],
-      ['notes', '—', '[REDACTED]'],
+      ['notes', '—', 'Hidden'],
     ]);
     expect(host.querySelector('tbody th')?.getAttribute('scope')).toBe('row');
     expect(host.querySelector('table')?.getAttribute('aria-label')).toBe('Changes');
@@ -338,6 +339,124 @@ describe('@fmc/ui/log', () => {
 
   it('keeps the point in a page that writes it', () => {
     expect(copiedValues({ amount: '1234.50', rate: 22.5 })).toEqual(['1234.50', '22.5']);
+  });
+
+  const cells = (host: HTMLElement) =>
+    [...host.querySelectorAll('tbody td')].map((td) => td.textContent?.trim());
+  const copiedRows = (host: HTMLElement) =>
+    [...host.querySelectorAll('.fmc-log-data-row')].map((row) => [
+      row.querySelector(':scope > dt')?.textContent,
+      row.querySelector(':scope > dd')?.textContent?.trim(),
+    ]);
+
+  it('writes the name of a linked record with its id, and a record that is gone once', () => {
+    const host = render({
+      changes: [
+        { field: 'folder', old: 3, new: 12, old_display: 'Contracts', new_display: '#12' },
+        // A name is written as it is, also when it looks like an amount or a date
+        { field: 'rate', old: null, new: 'R1', old_display: null, new_display: '2026-12-25' },
+      ],
+    });
+    expect(cells(host)).toEqual(['Contracts (#3)', '#12', '—', '2026-12-25 (#R1)']);
+    expect(host.querySelector('.fmc-log-id')?.textContent).toBe('(#3)');
+    expect(host.querySelectorAll('.fmc-log-id')).toHaveLength(2);
+  });
+
+  it('writes the value as it is without a name: empty side, hand-written text, old backend', () => {
+    const host = render({
+      changes: [
+        { field: 'a', old: 'north', new: null, old_display: null, new_display: null },
+        { field: 'b', old: 3, new: 12 },
+      ],
+      data: { folder: 3 },
+    });
+    expect(cells(host)).toEqual(['north', '—', '3', '12']);
+    expect(copiedRows(host)).toEqual([['folder', '3']]);
+    expect(host.querySelector('.fmc-log-id')).toBeNull();
+  });
+
+  it('writes the linked records of the copy with their names', () => {
+    const host = render({
+      data: { folder: 3, owner: 9, note: 'x', constructor: 'y' },
+      data_display: { folder: 'Contracts', owner: '#9' },
+    });
+    expect(copiedRows(host)).toEqual([
+      ['folder', 'Contracts (#3)'],
+      ['owner', '#9'],
+      ['note', 'x'],
+      ['constructor', 'y'],
+    ]);
+  });
+
+  it('names nested keys with their dotted labels, in objects and in lists', () => {
+    const host = render({
+      data: {
+        documents: [{ type: 'a', constructor: 'b' }],
+        meta: { owner: { name: 'c' } },
+        type: 'd',
+      },
+      data_labels: {
+        documents: 'Removed documents',
+        'documents.type': 'Type',
+        'meta.owner': 'Owner',
+        'meta.owner.name': 'Name',
+      },
+    });
+    const nested = [...host.querySelectorAll('.fmc-log-object-row > dt')].map(
+      (dt) => dt.textContent,
+    );
+    expect(nested).toEqual(['Type', 'constructor', 'Owner', 'Name']);
+    expect(copiedRows(host).map(([label]) => label)).toEqual(['Removed documents', 'meta', 'type']);
+  });
+
+  it('says a hidden value with the text of the token, apart from a real value', () => {
+    const host = render({
+      changes: [{ field: 'a', old: '[REDACTED]', new: 'Hidden', new_display: null }],
+      data: { tax: '[REDACTED]', keys: ['x', '[REDACTED]'] },
+    });
+    const hidden = host.querySelector('.fmc-log-old .fmc-log-redacted')!;
+    expect(hidden.textContent).toBe('Hidden');
+    expect(hidden.querySelector('i')?.getAttribute('aria-hidden')).toBe('true');
+    // A real value that reads the same is not drawn like it
+    expect(host.querySelector('.fmc-log-new .fmc-log-redacted')).toBeNull();
+    // A list with a hidden item is not joined: the item keeps its look
+    expect(host.querySelectorAll('.fmc-log-list > li')).toHaveLength(2);
+    expect(host.querySelectorAll('.fmc-log-redacted')).toHaveLength(3);
+    expect(host.textContent).not.toContain('[REDACTED]');
+  });
+
+  it('replaces the hidden parts inside a sentence, a name and a reason', () => {
+    const host = render(
+      {
+        changes: [
+          {
+            field: 'a',
+            old: 1,
+            new: 'key [REDACTED] and [REDACTED]',
+            old_display: 'Box [REDACTED]',
+          },
+        ],
+        data: { nested: { url: 'ftp://[REDACTED]@host' } },
+        reasons: [{ label: 'Mail [REDACTED]', message: '[REDACTED] is not valid' }],
+      },
+      { message: 'Login [REDACTED] refused' },
+    );
+    expect(host.querySelector('.fmc-log-message')?.textContent).toBe('Login Hidden refused');
+    expect(cells(host)).toEqual(['Box Hidden (#1)', 'key Hidden and Hidden']);
+    expect(host.querySelector('.fmc-log-object dd')?.textContent?.trim()).toBe('ftp://Hidden@host');
+    expect(host.querySelector('.fmc-log-reason-field')?.textContent).toBe('Mail Hidden');
+    expect(host.querySelector('.fmc-log-reason-message')?.textContent).toBe('Hidden is not valid');
+    expect(host.querySelector('.fmc-log-redacted')).toBeNull();
+  });
+
+  it('takes the text of a hidden value from the token of the project', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: FMC_LOG_TEXTS, useValue: { ...FMC_LOG_TEXTS_EN, redacted: 'Nascosto' } },
+      ],
+    });
+    const host = render({ data: { tax: '[REDACTED]' } });
+    expect(host.querySelector('.fmc-log-redacted')?.textContent).toBe('Nascosto');
   });
 
   it('says whether there is something to open', () => {

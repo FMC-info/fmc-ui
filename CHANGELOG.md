@@ -11,12 +11,20 @@ Per fmc-django 0.9.0. Con un backend 0.8.x funziona come prima, salvo dove detto
 - Nuova `fmcPasswordRequirements()`. `config/` si legge una volta per applicazione, per il campo di accesso e per i requisiti.
 - `[rules]` passato a mano funziona come prima, senza richieste; il suo tipo ora accetta anche `null` e `undefined` (= le regole del server).
 
+**Log** (`@fmc/ui/log`)
+
+- Le chiavi esterne mostrano il nome del record collegato, con l'id fra parentesi (`FmcLogChange.old_display` e `new_display`, `FmcLogDetailData.data_display`).
+- `data_labels` nomina anche le chiavi annidate (`documents.type`).
+- **Cambia, anche con un backend 0.8.x**: `[REDACTED]` non si vede più; al suo posto il testo nuovo `redacted`, con icona e corsivo quando è tutto il valore, nel dettaglio e nelle colonne «messaggio» e «record» della pagina.
+- Foglio `log.css`: classi nuove `.fmc-log-redacted` e `.fmc-log-id`.
+
 ### Cosa cambia un sito che adotta la 0.9.0
 
 1. **Testi**: finché manca una chiave nuova la compilazione si ferma, se il sito dà l'oggetto intero (G03). Chiavi nuove:
-   - `FMC_AUTH_TEXTS.ruleUnchecked` (in inglese «: checked when you save»).
+   - `FMC_AUTH_TEXTS.ruleUnchecked` (in inglese «: checked when you save»);
+   - `FMC_LOG_TEXTS.redacted` (in inglese «Hidden»).
 2. **Requisiti**: togliere il `[rules]` scritto a mano che copia i validatori del backend.
-3. **Test del sito**: la pagina del cambio obbligato (o un elenco senza `[rules]`) ora chiede `GET api/auth/config/`: un test con `HttpTestingController.verify()` deve rispondergli.
+3. **Test del sito**: la pagina del cambio obbligato (o un elenco senza `[rules]`) ora chiede `GET api/auth/config/`: un test con `HttpTestingController.verify()` deve rispondergli. Un test che cercava `[REDACTED]` nel log cerca il testo di `redacted`.
 
 ## 0.8.5 (2026-12-26)
 

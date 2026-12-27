@@ -123,6 +123,8 @@ export interface FmcLogTexts {
   reasonCodes: Readonly<Record<FmcLogReasonCode, string>>;
   yes: string;
   no: string;
+  /** Written in place of what the backend hides (`[REDACTED]`), as a value and inside a sentence. */
+  redacted: string;
   /** The action of a row on a record, shown by the detail; other actions show none. */
   actionCreated: string;
   actionUpdated: string;
@@ -268,6 +270,7 @@ export const FMC_LOG_TEXTS_EN: FmcLogTexts = {
   },
   yes: 'Yes',
   no: 'No',
+  redacted: 'Hidden',
   actionCreated: 'Created',
   actionUpdated: 'Updated',
   actionDeleted: 'Deleted',

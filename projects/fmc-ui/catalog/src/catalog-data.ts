@@ -839,8 +839,27 @@ const logRow = (
 export const LOG_DELETION: FmcLogDetailData = {
   action: 'delete',
   info: 'Delta & Figli',
-  data: { id: 14, name: 'Delta & Figli', city: 'Varese', active: false, tags: ['north', 'b2b'] },
-  data_labels: { id: 'ID', name: 'Name', city: 'City', active: 'Active', tags: 'Tags' },
+  data: {
+    id: 14,
+    name: 'Delta & Figli',
+    city: 'Varese',
+    manager: 3,
+    active: false,
+    tags: ['north', 'b2b'],
+    documents: [{ type: 'contract', signer: '[REDACTED]' }],
+  },
+  data_display: { manager: 'm.rossi' },
+  data_labels: {
+    id: 'ID',
+    name: 'Name',
+    city: 'City',
+    manager: 'Manager',
+    active: 'Active',
+    tags: 'Tags',
+    documents: 'Documents',
+    'documents.type': 'Type',
+    'documents.signer': 'Signer',
+  },
 };
 
 export const LOG_REFUSAL: FmcLogDetailData = {

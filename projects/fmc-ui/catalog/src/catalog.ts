@@ -365,6 +365,16 @@ export class FmcCatalog {
     changes: [
       { field: 'city', label: 'City', old: 'Como', new: 'Milano' },
       { field: 'phone', label: 'Phone', old: null, new: '+39 02 1234567' },
+      // A foreign key with the names of the records, one of them deleted since
+      {
+        field: 'manager',
+        label: 'Manager',
+        old: 3,
+        new: 12,
+        old_display: 'm.rossi',
+        new_display: '#12',
+      },
+      { field: 'tax_code', label: 'Tax code', old: '[REDACTED]', new: '[REDACTED]' },
     ],
   };
 
