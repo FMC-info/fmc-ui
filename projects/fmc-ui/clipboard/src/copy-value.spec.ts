@@ -74,6 +74,19 @@ describe('@fmc/ui/clipboard', () => {
     expect(host.querySelector('button i')!.classList).toContain('bi-check-lg');
   });
 
+  // A live region reads only a change: the same words twice in a row would be silent
+  it('changes the words of the region at every copy in a row, to have each one read', async () => {
+    await create({ label: 'User', value: 'nas-site' });
+    const said: string[] = [];
+    for (let copy = 0; copy < 3; copy++) {
+      button().click();
+      await settle();
+      // Not trimmed: the difference is a non-breaking space
+      said.push(host.querySelector('[role="status"]')!.textContent!);
+    }
+    expect(said).toEqual(['«copied»', '«copied»\u00a0', '«copied»']);
+  });
+
   it('says that it was not copied when the clipboard refuses or is missing', async () => {
     writeText.mockImplementation(() => Promise.reject(new Error('denied')));
     await create({ label: 'User', value: 'nas-site' });

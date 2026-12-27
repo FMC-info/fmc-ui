@@ -10,7 +10,10 @@ import { FMC_COPY_TEXTS } from '@fmc/ui/texts';
 import { FmcTip } from '@fmc/ui/tooltip';
 import { fmcCopyText } from './copy-text';
 
-type Outcome = 'copied' | 'failed' | null;
+interface Outcome {
+  done: boolean;
+  text: string;
+}
 
 let nextId = 0;
 
@@ -93,12 +96,12 @@ let nextId = 0;
       >
         <i
           class="bi"
-          [class]="outcome() === 'copied' ? 'bi-check-lg' : 'bi-clipboard'"
+          [class]="outcome()?.done ? 'bi-check-lg' : 'bi-clipboard'"
           aria-hidden="true"
         ></i>
       </button>
     </div>
-    <span class="fmc-copy-status" role="status">{{ message() }}</span>
+    <span class="fmc-copy-status" role="status">{{ outcome()?.text }}</span>
   `,
 })
 export class FmcCopyValue {
@@ -110,7 +113,7 @@ export class FmcCopyValue {
   protected readonly t = inject(FMC_COPY_TEXTS);
   protected readonly uid = `fmc-copy-${nextId++}`;
   // Starts again with every value: the outcome is about the one that was copied
-  protected readonly outcome = linkedSignal<string | null | undefined, Outcome>({
+  protected readonly outcome = linkedSignal<string | null | undefined, Outcome | null>({
     source: this.value,
     computation: () => null,
   });
@@ -118,17 +121,14 @@ export class FmcCopyValue {
   protected readonly buttonName = computed(() =>
     this.t.copy.replace('{label}', () => this.label()),
   );
-  protected readonly message = computed(() => {
-    const outcome = this.outcome();
-    return outcome === 'copied' ? this.t.copied : outcome === 'failed' ? this.t.copyFailed : '';
-  });
 
   protected async copy(): Promise<void> {
     const value = this.value();
     if (!value) return;
-    // Emptied first, so that a second copy is announced again
-    this.outcome.set(null);
     const done = await fmcCopyText(value);
-    if (this.value() === value) this.outcome.set(done ? 'copied' : 'failed');
+    if (this.value() !== value) return;
+    const text = done ? this.t.copied : this.t.copyFailed;
+    // The same words twice in a row would not be read again
+    this.outcome.update((old) => ({ done, text: old?.text === text ? `${text}\u00a0` : text }));
   }
 }
