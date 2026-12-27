@@ -1474,6 +1474,9 @@
     <fmc-log-detail [detail]="logRefusal" severity="W" />
   </section>
 
+  <!-- Of @fmc/ui/auth-pages: added by the project that uses it, it needs the router -->
+  <ng-content select="[fmcCatalogAuthPages]" />
+
   <!-- Sezione di @fmc/ui/reorder: la mette il progetto che lo usa, perché richiede il CDK -->
   <ng-content select="[fmcCatalogReorder]" />
 

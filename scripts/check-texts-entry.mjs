@@ -63,11 +63,15 @@ if (!/\bnew InjectionToken\(\s*['"]FMC_\w*_TEXTS/.test(read(TEXTS_FILE))) {
 }
 
 // U42: @angular/router is an optional peer: an import, also a dynamic one, would break an app
-// without it, so no entry point has one (the app hands its Router to the linked cards)
+// without it, so no entry point has one (the app hands its Router to the linked cards). The only
+// exception is the pages of accounts, which are routed pages: an app imports them with its routes
+const ROUTED = 'fmc-ui-auth-pages.mjs';
 for (const name of readdirSync(FESM)) {
-  if (name.endsWith('.mjs') && importsOf(read(name)).includes('@angular/router')) {
-    errors.push(`${name} imports @angular/router`);
-  }
+  if (!name.endsWith('.mjs') || name === ROUTED) continue;
+  const imports = importsOf(read(name));
+  if (imports.includes('@angular/router')) errors.push(`${name} imports @angular/router`);
+  // The catalogue gets them as a section the site projects: it must build without them
+  if (imports.includes('@fmc/ui/auth-pages')) errors.push(`${name} imports @fmc/ui/auth-pages`);
 }
 
 // Another entry point that defines `new InjectionToken('..._TEXTS...')` duplicates a token
@@ -84,5 +88,5 @@ if (errors.length) {
   process.exit(1);
 }
 console.log(
-  `OK ${Object.keys(LIGHT).join(', ')}: no component, light imports, tokens defined once; no import of @angular/router`,
+  `OK ${Object.keys(LIGHT).join(', ')}: no component, light imports, tokens defined once; @angular/router only in ${ROUTED}`,
 );

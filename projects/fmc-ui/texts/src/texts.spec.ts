@@ -1,6 +1,7 @@
 import { InjectionToken } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import * as auth from '@fmc/ui/auth';
+import * as authSession from '@fmc/ui/auth-session';
 import * as clipboard from '@fmc/ui/clipboard';
 import * as crop from '@fmc/ui/crop';
 import * as crud from '@fmc/ui/crud';
@@ -25,6 +26,11 @@ type Exports = Readonly<Record<string, unknown>>;
 // Each entry point must re-export the very same token object, not a copy: providing it from one entry covers all
 const RE_EXPORTS: readonly { entryPoint: string; module: Exports; names: readonly string[] }[] = [
   { entryPoint: 'auth', module: auth, names: ['FMC_AUTH_TEXTS', 'FMC_AUTH_TEXTS_EN'] },
+  {
+    entryPoint: 'auth-session',
+    module: authSession,
+    names: ['FMC_AUTH_PAGES_TEXTS', 'FMC_AUTH_PAGES_TEXTS_EN'],
+  },
   { entryPoint: 'clipboard', module: clipboard, names: ['FMC_COPY_TEXTS', 'FMC_COPY_TEXTS_EN'] },
   { entryPoint: 'crop', module: crop, names: ['FMC_CROP_TEXTS', 'FMC_CROP_TEXTS_EN'] },
   { entryPoint: 'crud', module: crud, names: ['FMC_CRUD_TEXTS', 'FMC_CRUD_TEXTS_EN'] },

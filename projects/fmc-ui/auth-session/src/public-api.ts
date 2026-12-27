@@ -3,4 +3,10 @@ export * from './auth-api';
 export * from './forced-change';
 export * from './login-field-token';
 export * from './pages-config';
+export * from './routes';
 export * from './session';
+export {
+  FMC_AUTH_PAGES_TEXTS,
+  FMC_AUTH_PAGES_TEXTS_EN,
+  type FmcAuthPagesTexts,
+} from '@fmc/ui/texts';

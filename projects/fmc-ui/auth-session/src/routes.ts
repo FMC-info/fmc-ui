@@ -1,0 +1,57 @@
+import { inject, type Type } from '@angular/core';
+// Types only: the site has the router, this entry point must not import it (U42)
+import type { CanActivateFn, Route, Routes } from '@angular/router';
+import { FMC_AUTH_PAGES_TEXTS, type FmcAuthPagesTexts } from '@fmc/ui/texts';
+import { type FmcAuthPagesConfig, fmcAuthPaths } from './pages-config';
+
+/** What `() => import('@fmc/ui/auth-pages')` gives. */
+export interface FmcAuthPageComponents {
+  FmcLoginPage: Type<unknown>;
+  FmcRecoveryPage: Type<unknown>;
+  FmcForcedChangePage: Type<unknown>;
+}
+
+export interface FmcAuthRoutesOptions {
+  /** `() => import('@fmc/ui/auth-pages')`: written by the site, so the pages stay lazy. */
+  pages: () => Promise<FmcAuthPageComponents>;
+  /** The object given to `FMC_AUTH_PAGES`: its paths and `recovery` decide the routes. */
+  config?: FmcAuthPagesConfig;
+  /** Guards of sign-in and recovery: pages for who has no session. */
+  guestGuards?: CanActivateFn[];
+  /** Guards of the forced change: a page for who has a temporary password. */
+  forcedChangeGuards?: CanActivateFn[];
+  /** The title of the browser tab from the name of the page. */
+  pageTitle?: (page: string) => string;
+}
+
+/** The lazy routes of the pages of accounts, to spread in the routes of the site. */
+export function fmcAuthRoutes(options: FmcAuthRoutesOptions): Routes {
+  const config = options.config ?? {};
+  const paths = fmcAuthPaths(config);
+  const route = (
+    path: string,
+    text: keyof FmcAuthPagesTexts,
+    page: keyof FmcAuthPageComponents,
+    guards: CanActivateFn[] | undefined,
+  ): Route => ({
+    path,
+    title: () => {
+      const name = inject(FMC_AUTH_PAGES_TEXTS)[text];
+      return options.pageTitle ? options.pageTitle(name) : name;
+    },
+    canActivate: guards ?? [],
+    loadComponent: () => options.pages().then((pages) => pages[page]),
+  });
+  return [
+    route(paths.login, 'loginTitle', 'FmcLoginPage', options.guestGuards),
+    ...(config.recovery === false
+      ? []
+      : [route(paths.recovery, 'recoveryTitle', 'FmcRecoveryPage', options.guestGuards)]),
+    route(
+      paths.forcedChange,
+      'forcedChangeTitle',
+      'FmcForcedChangePage',
+      options.forcedChangeGuards,
+    ),
+  ];
+}

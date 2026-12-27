@@ -1,4 +1,5 @@
 import * as auth from '@fmc/ui/auth';
+import * as authPages from '@fmc/ui/auth-pages';
 import * as authSession from '@fmc/ui/auth-session';
 import * as catalog from '@fmc/ui/catalog';
 import * as clipboard from '@fmc/ui/clipboard';
@@ -34,6 +35,7 @@ import type { EntryPointModule } from './marked-texts';
 /** A new entry point must be added here, or texts-coverage.spec.ts fails naming it. */
 export const ENTRY_POINT_MODULES: Readonly<Record<string, EntryPointModule>> = {
   auth,
+  'auth-pages': authPages,
   'auth-session': authSession,
   catalog,
   clipboard,
