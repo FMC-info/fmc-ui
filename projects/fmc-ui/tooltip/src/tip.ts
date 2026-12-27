@@ -32,12 +32,14 @@ const TAP_ACTS =
   '[contenteditable="true"], [role="button"], [role="link"], [role="checkbox"], [role="radio"], ' +
   '[role="switch"], [role="tab"], [role="menuitem"], [role="option"], [role="combobox"]';
 const TAP_OFF = ':disabled, [aria-disabled="true"]';
+// Where a click never opens a row of the table: an element opted out, the cells of actions and selection
+const KEEPS_ROW = '[data-fmc-no-toggle], .fmc-table-actions, .fmc-table-select';
 
 // U41: from what was touched up to the page, nothing that the same tap would set off
 function tapDoesNothing(target: Element): boolean {
   let keepsRow = false;
   for (let element: Element | null = target; element; element = element.parentElement) {
-    if (element.matches('[data-fmc-no-toggle]')) keepsRow = true;
+    if (element.matches(KEEPS_ROW)) keepsRow = true;
     // A tap on a row of the table that opens would open it
     if (!keepsRow && element.matches('.fmc-row-expandable')) return false;
     if (element.matches(TAP_ACTS) && !element.matches(TAP_OFF)) return false;
@@ -156,9 +158,10 @@ export class FmcTip implements AfterContentChecked {
   }
 
   protected pointerUp(event: PointerEvent): void {
-    // A disabled control gets no click: its tap is answered here
+    // A disabled control, and what is inside it, gets no click: the tap is answered here.
+    // `aria-disabled` keeps its click, which `clicked()` answers
     const target = event.target as Element;
-    if (event.pointerType !== 'touch' || !target.matches(':disabled')) return;
+    if (event.pointerType !== 'touch' || !target.closest(':disabled')) return;
     this.pointerType = '';
     this.tapAnswered = true;
     this.tapped(target);

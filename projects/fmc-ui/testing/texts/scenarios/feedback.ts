@@ -26,6 +26,10 @@ const toast: Scenario = {
     await ctx.check('a toast without a detail');
     service.add({ severity: 'info', summary: '‹Silent›', life: 0, announce: false });
     await ctx.check('a toast that is only visual');
+    const before = service.mark();
+    service.clear();
+    service.add({ severity: 'error', summary: '‹Dropped›' }, before);
+    await ctx.check('a failure that arrives after clear()');
   },
 };
 

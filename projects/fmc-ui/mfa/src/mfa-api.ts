@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, type HttpContext } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { FMC_API_BASE, fmcApiUrl } from '@fmc/ui/http';
@@ -59,34 +59,52 @@ export class FmcMfaApi {
     return this.http.get<FmcMfaStatus>(this.base);
   }
 
+  // `context`: of the sign-in pages, so that the site's interceptor leaves the error to them
+
   /** Secondo passo del login: apre la sessione (204) o risponde 400 con `detail`. */
   verify(
     ticket: string,
     method: FmcMfaMethod | 'backup',
     proof: { code?: string; credential?: FmcWebAuthnCredential },
+    context?: HttpContext,
   ): Observable<void> {
-    return this.http.post<void>(`${this.base}verify/`, { ticket, method, ...proof });
+    return this.http.post<void>(`${this.base}verify/`, { ticket, method, ...proof }, { context });
   }
 
-  passkeyLoginOptions(ticket: string): Observable<FmcWebAuthnOptions> {
-    return this.http.post<FmcWebAuthnOptions>(`${this.base}passkey/login-options/`, { ticket });
-  }
-
-  totpSetup(ticket?: string | null): Observable<FmcTotpSetup> {
-    return this.http.post<FmcTotpSetup>(`${this.base}totp/setup/`, withTicket({}, ticket));
-  }
-
-  totpConfirm(code: string, ticket?: string | null): Observable<FmcBackupCodes> {
-    return this.http.post<FmcBackupCodes>(
-      `${this.base}totp/confirm/`,
-      withTicket({ code }, ticket),
+  passkeyLoginOptions(ticket: string, context?: HttpContext): Observable<FmcWebAuthnOptions> {
+    return this.http.post<FmcWebAuthnOptions>(
+      `${this.base}passkey/login-options/`,
+      { ticket },
+      { context },
     );
   }
 
-  passkeyRegisterOptions(ticket?: string | null): Observable<FmcWebAuthnOptions> {
+  totpSetup(ticket?: string | null, context?: HttpContext): Observable<FmcTotpSetup> {
+    return this.http.post<FmcTotpSetup>(`${this.base}totp/setup/`, withTicket({}, ticket), {
+      context,
+    });
+  }
+
+  totpConfirm(
+    code: string,
+    ticket?: string | null,
+    context?: HttpContext,
+  ): Observable<FmcBackupCodes> {
+    return this.http.post<FmcBackupCodes>(
+      `${this.base}totp/confirm/`,
+      withTicket({ code }, ticket),
+      { context },
+    );
+  }
+
+  passkeyRegisterOptions(
+    ticket?: string | null,
+    context?: HttpContext,
+  ): Observable<FmcWebAuthnOptions> {
     return this.http.post<FmcWebAuthnOptions>(
       `${this.base}passkey/register-options/`,
       withTicket({}, ticket),
+      { context },
     );
   }
 
@@ -94,10 +112,12 @@ export class FmcMfaApi {
     credential: FmcWebAuthnCredential,
     name: string,
     ticket?: string | null,
+    context?: HttpContext,
   ): Observable<FmcBackupCodes> {
     return this.http.post<FmcBackupCodes>(
       `${this.base}passkey/register/`,
       withTicket({ credential, name }, ticket),
+      { context },
     );
   }
 

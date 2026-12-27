@@ -175,6 +175,16 @@ describe('table.css', () => {
       expect(touch).toMatch(/:where\(\.fmc-row-actions\)\s*\{\s*gap: 0\.75rem;/);
     });
 
+    it('takes the tap of a badge mark with a bubble up to 44 px, without moving anything', () => {
+      expect(touch).toMatch(
+        /:where\(\.fmc-badge-note\[tabindex\]\)\s*\{\s*position: relative;\s*\}/,
+      );
+      expect(touch).toMatch(
+        /:where\(\.fmc-badge-note\[tabindex\]\)::after\s*\{[^}]*position: absolute;[^}]*width: max\(100%, 2\.75rem\);[^}]*height: max\(100%, 2\.75rem\);/,
+      );
+      expect(rule(':where(.fmc-badge-note)')?.body).not.toContain('position');
+    });
+
     it('makes the button that sorts 44 px tall itself, not only its pseudo-element', () => {
       expect(touch).toMatch(/:where\(\.fmc-table-sort\)\s*\{\s*min-height: 2\.75rem;/);
       // Without touch the button stays as tall as its text

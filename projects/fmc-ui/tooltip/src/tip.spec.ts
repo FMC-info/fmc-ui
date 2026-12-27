@@ -54,11 +54,24 @@ class DialogHost {
     <a id="link" href="#" fmcTip="Opens the card">Card</a>
     <span id="on-box" fmcTip="Why"><button type="button">Go</button></span>
     <button type="button"><span id="inside" fmcTip="The whole text">The…</span></button>
+    <button id="icon-off" type="button" disabled fmcTip="Nothing to delete"><i></i></button>
+    <button id="icon-soft" type="button" aria-disabled="true" fmcTip="No page left"><i></i></button>
     <table>
       <tbody>
         <tr class="fmc-row-expandable">
           <td><span id="in-row" fmcTip="The whole text">The…</span></td>
           <td><span id="mark" data-fmc-no-toggle fmcTip="A note">!</span></td>
+          <td class="fmc-table-actions">
+            <button id="row-off" type="button" disabled fmcTip="Already sent"><i></i></button>
+            <span id="row-box" fmcTip="Already sent" fmcTipSilent>
+              <button type="button" disabled>Send</button>
+            </span>
+            <button id="row-soft" type="button" aria-disabled="true" fmcTip="No limit">Go</button>
+            <button id="row-on" type="button" fmcTip="Sends it">Send</button>
+          </td>
+          <td class="fmc-table-select">
+            <input id="row-check" type="checkbox" disabled fmcTip="Cannot be chosen" />
+          </td>
         </tr>
       </tbody>
     </table>
@@ -210,6 +223,35 @@ describe('[fmcTip]', () => {
     it('opens on a disabled button, which gets no click', () => {
       tap(at('#disabled'), false);
       expect(bubble().textContent).toBe('Nothing to send');
+    });
+
+    it('opens on the icon inside a button that is off, and closes with a second tap', () => {
+      tap(at('#icon-off i'), false);
+      expect(bubble().textContent).toBe('Nothing to delete');
+      tap(at('#icon-off i'), false);
+      expect(bubbles()).toHaveLength(0);
+      // With aria-disabled the click arrives, and answers once
+      tap(at('#icon-soft i'));
+      expect(bubble().textContent).toBe('No page left');
+    });
+
+    it.each([
+      ['a button that is off', '#row-off', false],
+      ['the icon inside it', '#row-off i', false],
+      ['a box around a button that is off', '#row-box', true],
+      ['a button off with aria-disabled', '#row-soft', true],
+      ['a box of the selection that is off', '#row-check', false],
+    ])(
+      'opens in the actions or selection cell of a row that opens on %s',
+      (_what, touched, click) => {
+        tap(at(touched), click);
+        expect(bubbles()).toHaveLength(1);
+      },
+    );
+
+    it('stays closed on a button that is on in the actions of a row', () => {
+      tap(at('#row-on'));
+      expect(bubbles()).toHaveLength(0);
     });
 
     it.each([

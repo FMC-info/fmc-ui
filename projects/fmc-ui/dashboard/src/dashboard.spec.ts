@@ -250,6 +250,18 @@ describe('@fmc/ui/dashboard', () => {
       expect(cut).toEqual(['Supercalifrag…']);
     });
 
+    it.each([-3, 0.5])('takes a width of %s as one character, without looping', (labelWrap) => {
+      const { scales, plugins } = options({ labelWrap });
+      expect(scales.x.ticks!.callback!(2)).toEqual(['F', '…']);
+      expect(plugins.tooltip.callbacks.title!([{ label: 'ab' }])).toEqual(['a', 'b']);
+    });
+
+    it('does not wrap with a width of 0', () => {
+      const { scales, plugins } = options({ labelWrap: 0 });
+      expect(scales.x).toEqual({ stacked: false });
+      expect(plugins.tooltip.callbacks.title).toBeUndefined();
+    });
+
     it('keeps the whole name in the tooltip and in the table for screen readers', () => {
       const { plugins, host } = options({ horizontal: true, labelWrap: 14 });
       const title = plugins.tooltip.callbacks.title!([{ label: LONG }]);

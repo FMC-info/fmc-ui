@@ -9,6 +9,7 @@ import { MARK, marked, setCookie, typeIn } from './test-session';
 
 const RESET = 'api/auth/users/reset_password/';
 const CSRF = 'api/auth/csrf/';
+const CONFIG = 'api/auth/config/';
 const NO_CONTENT = { status: 204, statusText: 'No Content' };
 
 describe('FmcRecoveryPage', () => {
@@ -16,7 +17,7 @@ describe('FmcRecoveryPage', () => {
   let page: HTMLElement;
   let http: HttpTestingController;
 
-  async function open(field: FmcLoginField = 'username'): Promise<void> {
+  async function open(field: FmcLoginField | null = 'username'): Promise<void> {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
@@ -85,6 +86,28 @@ describe('FmcRecoveryPage', () => {
       expect(page.querySelector('.fmc-auth-card-subtitle')).toBeNull();
     },
   );
+
+  it('guesses no field when the read of it fails: says so, and reads again on request', async () => {
+    await open(null);
+    const request = http.expectOne(CONFIG);
+    expect(request.request.context.get(MARK)).toBe(true);
+    request.flush('boom', { status: 500, statusText: 'x' });
+    await new Promise<void>((resolve) => setTimeout(resolve));
+    await settle();
+
+    expect(page.querySelector('form')).toBeNull();
+    expect(page.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      'The form could not be loaded. Check the connection and try again.',
+    );
+    expect(page.querySelector('a[href="/login"]')).not.toBeNull();
+
+    page.querySelector<HTMLButtonElement>('button')!.click();
+    await settle();
+    http.expectOne(CONFIG).flush({ login_field: 'username' });
+    await new Promise<void>((resolve) => setTimeout(resolve));
+    await settle();
+    expect(page.querySelector(name)).not.toBeNull();
+  });
 
   it('with the email login sends the email and answers without saying whether it exists', async () => {
     await open('email');

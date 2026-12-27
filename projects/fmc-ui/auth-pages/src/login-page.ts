@@ -1,3 +1,4 @@
+import type { HttpContext } from '@angular/common/http';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -14,7 +15,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map, of, switchMap } from 'rxjs';
-import { fmcLoginField } from '@fmc/ui/auth';
+import { fmcLoginFieldState } from '@fmc/ui/auth';
 import {
   FMC_AUTH_PAGES,
   FMC_AUTH_SESSION,
@@ -54,6 +55,7 @@ const PASSWORD_ID = 'fmc-login-password';
             <fmc-mfa-setup
               [ticket]="step.ticket"
               [methods]="step.methods"
+              [context]="stepContext"
               (done)="finishMfa()"
               (backToLogin)="backToLogin()"
             />
@@ -61,6 +63,7 @@ const PASSWORD_ID = 'fmc-login-password';
             <fmc-mfa-verify
               [ticket]="step.ticket"
               [methods]="step.methods"
+              [context]="stepContext"
               (done)="finishMfa()"
               (backToLogin)="backToLogin()"
             />
@@ -141,6 +144,20 @@ const PASSWORD_ID = 'fmc-login-password';
             </p>
           }
         </form>
+      } @else if (fieldState.failed()) {
+        <div class="fmc-auth-step fmc-auth-fields">
+          <div class="alert alert-error alert-soft fmc-auth-alert" role="alert">
+            {{ t.loginFieldFailed }}
+          </div>
+          <button
+            type="button"
+            class="btn btn-primary btn-lg fmc-auth-submit"
+            [fmcTip]="t.retryTip"
+            (click)="fieldState.retry()"
+          >
+            {{ t.retry }}
+          </button>
+        </div>
       } @else {
         <div class="fmc-auth-step fmc-auth-wait" role="status">
           <span class="loading loading-spinner" aria-hidden="true"></span>
@@ -162,10 +179,13 @@ export class FmcLoginPage {
   protected readonly t = inject(FMC_AUTH_PAGES_TEXTS);
   private readonly paths = fmcAuthPaths(this.config);
 
-  protected readonly field = fmcLoginField();
+  protected readonly fieldState = fmcLoginFieldState(this.config.context);
+  protected readonly field = this.fieldState.view;
   protected readonly loginId = computed(() => `fmc-login-${this.field()?.field}`);
   protected readonly loading = signal(false);
   protected readonly mfaStep = signal<FmcMfaLoginStep | null>(null);
+  // Of the requests of the second step; written before the step that reads it is shown
+  protected stepContext: HttpContext | undefined;
   protected readonly legal = this.config.legal?.privacy ? this.config.legal : null;
   protected readonly recoveryLink =
     this.config.recovery === false ? null : `/${this.paths.recovery}`;
@@ -241,6 +261,7 @@ export class FmcLoginPage {
             // AU02: right password, session still closed; the password leaves the form
             this.loading.set(false);
             this.form.controls.password.reset('');
+            this.stepContext = context;
             this.mfaStep.set(step);
             return;
           }

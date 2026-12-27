@@ -4,7 +4,12 @@ import { TestBed } from '@angular/core/testing';
 import { FMC_API_BASE } from '@fmc/ui/http';
 import { FMC_AUTH_TEXTS, FMC_AUTH_TEXTS_EN } from '@fmc/ui/texts';
 import { FMC_LOGIN_FIELD, type FmcLoginField } from '@fmc/ui/auth-session';
-import { fmcLoginField, fmcLoginFieldView, type FmcLoginFieldView } from './login-field';
+import {
+  fmcLoginField,
+  fmcLoginFieldState,
+  fmcLoginFieldView,
+  type FmcLoginFieldView,
+} from './login-field';
 import { MARKED_AUTH_TEXTS } from './test-texts';
 
 const URL_CONFIG = 'api/auth/config/';
@@ -167,6 +172,31 @@ describe('fmcLoginField', () => {
       await settle();
       expect(again()?.field).toBe('username');
     }
+  });
+
+  it('as a state, says that the read failed, guesses no field and reads again on retry', async () => {
+    setup();
+    const state = TestBed.runInInjectionContext(() => fmcLoginFieldState());
+    expect([state.view(), state.failed()]).toEqual([null, false]);
+    // Nothing to retry while the first read is on its way
+    state.retry();
+    http.expectOne(URL_CONFIG).flush({}, FAILURE);
+    await settle();
+    expect([state.view(), state.failed()]).toEqual([null, true]);
+
+    state.retry();
+    expect(state.failed()).toBe(false);
+    http.expectOne(URL_CONFIG).flush({ login_field: 'username' });
+    await settle();
+    expect(state.view()?.field).toBe('username');
+    state.retry();
+  });
+
+  it('as a state, takes the field of the project with no request', () => {
+    setup([{ provide: FMC_LOGIN_FIELD, useValue: 'email' }]);
+    const state = TestBed.runInInjectionContext(() => fmcLoginFieldState());
+    expect([state.view()?.field, state.failed()]).toEqual(['email', false]);
+    http.expectNone(URL_CONFIG);
   });
 
   it('puts the API base of the project in front of the address', async () => {

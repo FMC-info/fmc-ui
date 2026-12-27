@@ -48,6 +48,7 @@ import { FMC_TABLE_FORMATS, fmcTableFormat } from './table-format';
 import type {
   FmcActionVariant,
   FmcAlign,
+  FmcBadgeNote,
   FmcBadgeVariant,
   FmcColumn,
   FmcDownloadEvent,
@@ -665,6 +666,12 @@ export class FmcDataTable<T extends object = object> {
 
   protected noteClass(variant: FmcBadgeVariant = 'info'): string {
     return NOTE_CLASS[variant];
+  }
+
+  // Only with a sentence, when the mark is focusable and needs a name
+  protected noteName(note: FmcBadgeNote): string | null {
+    if (!note.tip) return null;
+    return note.text ? `${note.text}: ${note.tip}` : note.tip;
   }
 
   protected dotClass(variant: FmcBadgeVariant): string {

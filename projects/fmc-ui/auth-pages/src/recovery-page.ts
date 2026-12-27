@@ -13,7 +13,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { fmcLoginField } from '@fmc/ui/auth';
+import { fmcLoginFieldState } from '@fmc/ui/auth';
 import { FMC_AUTH_PAGES, FmcAuthApi, fmcAuthPaths } from '@fmc/ui/auth-session';
 import { FmcTextField } from '@fmc/ui/form';
 import { FMC_AUTH_PAGES_TEXTS } from '@fmc/ui/texts';
@@ -69,6 +69,20 @@ import { isThrottled, transportText } from './page-logic';
               }
             </button>
           </form>
+        } @else if (fieldState.failed()) {
+          <div class="fmc-auth-step fmc-auth-fields">
+            <div class="alert alert-error alert-soft fmc-auth-alert" role="alert">
+              {{ t.loginFieldFailed }}
+            </div>
+            <button
+              type="button"
+              class="btn btn-primary btn-lg fmc-auth-submit"
+              [fmcTip]="t.retryTip"
+              (click)="fieldState.retry()"
+            >
+              {{ t.retry }}
+            </button>
+          </div>
         } @else {
           <div class="fmc-auth-step fmc-auth-wait" role="status">
             <span class="loading loading-spinner" aria-hidden="true"></span>
@@ -92,7 +106,8 @@ export class FmcRecoveryPage {
   protected readonly t = inject(FMC_AUTH_PAGES_TEXTS);
   protected readonly loginLink = `/${fmcAuthPaths(this.config).login}`;
 
-  protected readonly field = fmcLoginField();
+  protected readonly fieldState = fmcLoginFieldState(this.config.context);
+  protected readonly field = this.fieldState.view;
   protected readonly loginId = computed(() => `fmc-recovery-${this.field()?.field}`);
   protected readonly loading = signal(false);
   protected readonly sent = signal(false);

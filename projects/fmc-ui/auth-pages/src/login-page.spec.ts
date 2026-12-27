@@ -166,6 +166,50 @@ describe('FmcLoginPage', () => {
     expect(input(username)).not.toBeNull();
   });
 
+  // A guessed field would turn a username login into an email one, where nobody gets in
+  it.each([
+    ['the network is down', 0],
+    ['the limit is reached', 429],
+    ['the server fails', 503],
+  ])('shows no form when %s, but the failure and a button that reads again', async (_w, status) => {
+    await open({ field: null, config: { context: marked } });
+    const request = http.expectOne(CONFIG);
+    expect(request.request.context.get(MARK)).toBe(true);
+    if (status === 0) request.error(new ProgressEvent('error'));
+    else request.flush('boom', { status, statusText: 'x' });
+    await new Promise<void>((resolve) => setTimeout(resolve));
+    await settle();
+
+    expect(page.querySelector('form')).toBeNull();
+    expect(page.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      'The form could not be loaded. Check the connection and try again.',
+    );
+    expect(button()).toBeNull();
+    const retry = page.querySelector<HTMLButtonElement>('button')!;
+    expect(retry.textContent?.trim()).toBe('Try again');
+
+    retry.click();
+    await settle();
+    expect(page.querySelector('[role="status"]')?.textContent?.trim()).toBe('Loading…');
+    http.expectOne(CONFIG).flush({ login_field: 'username' });
+    await new Promise<void>((resolve) => setTimeout(resolve));
+    await settle();
+
+    expect(input(username)).not.toBeNull();
+    expect(page.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('keeps nothing about the person in the storage of the browser after the sign-in', async () => {
+    localStorage.clear();
+    sessionStorage.clear();
+    await open();
+
+    await signIn();
+
+    expect(session().user()).toEqual(PERSON);
+    expect([localStorage.length, sessionStorage.length]).toEqual([0, 0]);
+  });
+
   it('does not check the format of a username', async () => {
     await open();
 
@@ -188,6 +232,7 @@ describe('FmcLoginPage', () => {
     expect(described(username)).toEqual(['Enter your username.']);
     expect(described(password)).toEqual(['Enter your password.']);
     expect(input(username).getAttribute('aria-invalid')).toBe('true');
+    expect(input(password).getAttribute('aria-invalid')).toBe('true');
     expect(document.activeElement).toBe(input(username));
 
     typeIn(page, username, 'mario');
@@ -353,6 +398,20 @@ describe('FmcLoginPage', () => {
     expect(router.url).not.toContain('ticket');
   });
 
+  // A status 0 or 5xx is told by the component of the step: the site must not tell it again
+  it.each([
+    ['verify', false, 'verify'],
+    ['setup', true, 'totp/setup'],
+  ])('hands the context of the site to the %s of the second factor', async (_w, forced, url) => {
+    await open({ config: { context: marked } });
+    await reachSecondStep({ ...MFA_STEP, setup_required: forced, methods: ['totp'] });
+    if (!forced) typeIn(page, '#fmc-mfa-code', '123456');
+    await settle();
+
+    const request = http.expectOne(`api/auth/mfa/${url}/`);
+    expect(request.request.context.get(MARK)).toBe(true);
+  });
+
   it('after the second step loads the user and goes where asked', async () => {
     await open({ query: `?returnUrl=${encodeURIComponent('/accounting')}` });
     await reachSecondStep();
@@ -394,13 +453,17 @@ describe('FmcLoginPage', () => {
     );
   });
 
-  it('can show the password', async () => {
+  it('can show the password and hide it again, naming the button for what it does', async () => {
     await open();
 
     page.querySelector<HTMLButtonElement>('button[aria-label="Show password"]')!.click();
     await settle();
 
     expect(input(password).type).toBe('text');
+    expect(page.querySelector('button[aria-label="Show password"]')).toBeNull();
+    page.querySelector<HTMLButtonElement>('button[aria-label="Hide password"]')!.click();
+    await settle();
+    expect(input(password).type).toBe('password');
   });
 
   it('links to the recovery of the password', async () => {

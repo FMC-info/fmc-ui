@@ -1066,27 +1066,30 @@ describe('FmcMetaForm', () => {
       error.mockRestore();
     });
 
-    it.each<[string, number, object]>([
-      ['a save', 201, { id: 9 }],
-      ['a refusal', 400, { name: ['Already used.'] }],
-    ])('says nothing of %s once the toasts have been cleared', async (_what, status, body) => {
+    // A failure is still told, with no word of the record
+    const FAILED = [['error', 'A change did not complete.', null]];
+
+    it.each<[string, number, object, unknown[]]>([
+      ['a save', 201, { id: 9 }, []],
+      ['a refusal', 400, { name: ['Already used.'] }, FAILED],
+    ])('names nothing of %s once the toasts have been cleared', async (_w, status, body, told) => {
       const request = await send();
       fixture.destroy();
       // As a site does at logout
       TestBed.inject(FmcToastService).clear();
       request.flush(body, { status, statusText: 'x' });
-      expect(messages()).toEqual([]);
+      expect(messages()).toEqual(told);
     });
 
-    it.each<[string, number, object]>([
-      ['a save', 201, { id: 9 }],
-      ['a refusal', 400, { name: ['Already used.'] }],
-    ])('says no toast of %s cleared while the form stays', async (_what, status, body) => {
+    it.each<[string, number, object, unknown[]]>([
+      ['a save', 201, { id: 9 }, []],
+      ['a refusal', 400, { name: ['Already used.'] }, FAILED],
+    ])('names nothing of %s cleared while the form stays', async (_what, status, body, told) => {
       const request = await send();
       TestBed.inject(FmcToastService).clear();
       request.flush(body, { status, statusText: 'x' });
       await settle();
-      expect(messages()).toEqual([]);
+      expect(messages()).toEqual(told);
     });
 
     it('says the outcome also when `savedAway` of the site fails', async () => {

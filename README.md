@@ -81,7 +81,7 @@ Foglio da importare nel CSS globale, dopo i token (non serve nessun `@source`):
 ```
 
 - Fumetto scuro sopra il pulsante (sotto se sopra non c'è posto), con la freccia, lo stesso del «?» dei campi. Col mouse compare dopo 400 ms (`FMC_TIP_OPEN_MS`), con il focus da tastiera subito.
-- **Con il tocco** (dalla 0.9.0) compare solo dove il tocco non fa altro: un controllo spento (`disabled` o `aria-disabled="true"`) o un elemento che non è un controllo (un testo tagliato, un segno). Si chiude toccando fuori, con un secondo tocco, scorrendo o con Esc. **Su pulsanti e link attivi non compare mai**: il tocco li aziona, e testo o `aria-label` devono bastare da soli. Non compare neanche dentro un pulsante, un link o una riga di tabella che si apre (salvo su un elemento `data-fmc-no-toggle`).
+- **Con il tocco** (dalla 0.9.0) compare solo dove il tocco non fa altro: un controllo spento (`disabled` o `aria-disabled="true"`) o un elemento che non è un controllo (un testo tagliato, un segno). Si chiude toccando fuori, con un secondo tocco, scorrendo o con Esc. **Su pulsanti e link attivi non compare mai**: il tocco li aziona, e testo o `aria-label` devono bastare da soli. Non compare neanche dentro un pulsante, un link o una riga di tabella che si apre (salvo su un elemento `data-fmc-no-toggle` e nelle celle delle azioni e della selezione, `.fmc-table-actions` e `.fmc-table-select`, che non aprono la riga).
 - **Un pulsante spento, perché il motivo si legga anche al tocco**: il `btn` di DaisyUI spento non riceve il puntatore, quindi il testo sta su un contenitore con `fmcTipSilent`, e il motivo è collegato al pulsante per i lettori di schermo:
 
   ```html
@@ -677,7 +677,7 @@ Scheletro della tabella guidato da una configurazione (U03, UI65), su `table`, `
 ```
 
 - **Colonne** (`FmcColumn<T>`): `key` (con il punto per i campi annidati), `label`, `type` (`text`, `number`, `money`, `date`, `datetime`, `datetimestack`, `month`, `badge`, `state`, `dot`, `icon`, `image`, `link`, `download`, `downloads`, `list`), `align`, `minWidth`, `sub`, `mono`, `bold`, `suffix`, `preline`, `emptyLabel`, `states` e `labelKey` (con `FmcBadgeVariant`: `success`, `warning`, `error`, `info`, `neutral`, `primary`), `format`, `help`. Date, mesi e importi con le funzioni di Angular, nella lingua della pagina (`LOCALE_ID`): il progetto registra il locale con `registerLocaleData`. Formati nel token `FMC_TABLE_FORMATS`.
-- **Un segno accanto al badge** (`badgeNote`, dalla 0.9.0), per le colonne `badge`, `state` e per il badge sotto la data di `datetimestack`: `(row) => { text?, icon?, tip?, below?, variant? } | null`, senza sostituire la cella con un `fmcCell`. `text` è il testo corto, `icon` un'icona di Bootstrap Icons (`info-circle`), almeno uno dei due; `below` lo mette su una riga sotto il badge; `variant` il colore (default `info`, dai token `--brand-*-text`). Con `tip` (la frase intera, obbligatoria se non c'è `text`) il segno ha il fumetto col mouse, con la tastiera (è una sosta del Tab) e col tocco, la frase va anche ai lettori di schermo e un clic lì non apre la riga. Senza nota la cella è com'era.
+- **Un segno accanto al badge** (`badgeNote`, dalla 0.9.0), per le colonne `badge`, `state` e per il badge sotto la data di `datetimestack`: `(row) => { text?, icon?, tip?, below?, variant? } | null`, senza sostituire la cella con un `fmcCell`. `text` è il testo corto, `icon` un'icona di Bootstrap Icons (`info-circle`), almeno uno dei due; `below` lo mette su una riga sotto il badge; `variant` il colore (default `info`, dai token `--brand-*-text`). Con `tip` (la frase intera, obbligatoria se non c'è `text`) il segno ha il fumetto col mouse, con la tastiera (è una sosta del Tab) e col tocco (area di 44 px, senza cambiare la resa); il suo nome per i lettori di schermo (`role="img"` e `aria-label`) è testo e frase, o la sola frase, e un clic lì non apre la riga. Senza `tip` non è una sosta del Tab: si legge il `text`, e l'icona da sola è muta. Senza nota la cella è com'era.
 
   ```ts
   {
@@ -1114,7 +1114,7 @@ inject(FmcToastService).add({
 
 `addForRecord(name, message)` (dalla 0.8.4) è il toast di qualcosa che riguarda un record, per chi non è più sulla sua pagina: il testo è `recordOutcome` di `FMC_TOAST_TEXTS` (`{name}: {outcome}`), e un errore o un avviso resta finché non si chiude.
 
-**Al logout il sito chiama `inject(FmcToastService).clear()`**: un errore rimasto a schermo nomina un record e non deve comparire sulla pagina di accesso. Dalla 0.9.0 toglie anche l'esito delle scritture ancora in viaggio di `fmc-meta-form`, `fmc-crud-page` e `fmc-app-settings` (non ancora quelle di `fmc-users-page`, doppia chiave e cambio obbligato della password). Un sito fa lo stesso per le sue scritture: `const since = toasts.mark()` quando la richiesta parte, poi `toasts.add(messaggio, since)` (o `addForRecord(nome, messaggio, since)`), che non mostra niente se nel frattempo c'è stato un `clear()`.
+**Al logout voluto il sito chiama `inject(FmcToastService).clear()`, mai alla scadenza della sessione**: un errore rimasto a schermo nomina un record e non deve comparire sulla pagina di accesso di un altro, mentre chi è fuori perché la sessione è scaduta deve ancora leggerlo. Dalla 0.9.0 toglie anche l'esito delle scritture ancora in viaggio di `fmc-meta-form`, `fmc-crud-page` e `fmc-app-settings` (non ancora quelle di `fmc-users-page`, doppia chiave e cambio obbligato della password). Un sito fa lo stesso per le sue scritture: `const since = toasts.mark()` quando la richiesta parte, poi `toasts.add(messaggio, since)` (o `addForRecord(nome, messaggio, since)`). Se nel frattempo c'è stato un `clear()`, un successo o un avviso non si mostra; un **errore** (`severity: 'error'`) non va perso: compare `failedAfterClear` di `FMC_TOAST_TEXTS` («A change did not complete.»), senza nome del record né dettaglio, una volta sola per `clear()`, finché non si chiude (serve `fmc-toast` fuori dal layout riservato).
 
 Gravità `success`, `info`, `warn`, `error`; `life` in millisecondi (4000 se manca, 0 finché non si chiude con la X). Con il mouse o il focus sui messaggi la scadenza si ferma (`pause`, `resume`). Il contenitore ha `role="status"` ed esiste anche vuoto, così il lettore di schermo annuncia i messaggi; un errore ha anche `role="alert"`. `inline` lo mette nella pagina invece che fisso in alto a destra (catalogo statico). Token: `--brand-{success,info,warning,error}-{bg,text,border}`.
 
@@ -1393,6 +1393,7 @@ Pagine sulle API della doppia chiave di fmc-django (`api/auth/mfa/`). Servono `p
 
 - `fmc-mfa-verify [ticket] [methods] (done) (backToLogin)`: secondo passo del login. Quando il login risponde con `mfa_required` (`isFmcMfaLoginStep`), la pagina tiene il ticket in memoria (mai nell'indirizzo) e mostra questo componente; `done` arriva a sessione aperta.
 - `fmc-mfa-setup [ticket] [methods] (done) (cancelled) (backToLogin)`: attivazione dell'app di autenticazione o di una passkey. Con il ticket e `setup_required` è la prima configurazione obbligatoria, e la conferma apre la sessione. Alla prima attivazione mostra i codici di riserva una volta.
+- `fmc-mfa-verify` e `fmc-mfa-setup` hanno l'input facoltativo `context` (`HttpContext`, dalla 0.9.0), passato alle loro richieste: per l'interceptor del sito quando l'errore lo dice già la pagina. Gli stessi metodi di `FmcMfaApi` lo prendono come ultimo argomento.
 - `fmc-mfa-manage`: pagina dell'utente collegato (metodi, passkey, codici rimasti, codici nuovi, rimozione con conferma). L'esito di un'attivazione o di una rimozione è in cima (`fmc-message`) e in un toast: serve `fmc-toast` nel layout.
 
 Le passkey usano le funzioni WebAuthn del browser (`PublicKeyCredential.parse*OptionsFromJSON`); se mancano, la scelta della passkey non compare (e se era l'unico metodo permesso lo dice un avviso). Il QR è un SVG disegnato dal componente con i moduli di `qrcode.create`, senza `innerHTML`; `qrcode` è CommonJS: per togliere l'avviso della build si aggiunge `"allowedCommonJsDependencies": ["qrcode"]` alle opzioni di build. Nei test si sostituiscono i token `FMC_WEBAUTHN` e `FMC_QR_MATRIX`. I testi vengono dal token `FMC_MFA_TEXTS_TOKEN`; l'input `texts` (parziale) vince voce per voce (`FMC_MFA_TEXTS` è l'oggetto con i default inglesi). Al cambio di passo il focus va sul titolo del passo nuovo.
@@ -1432,7 +1433,8 @@ if (fmcMustChangePassword(user)) return router.createUrlTree(['/change-password'
   - Con un backend 0.8.x (manca `password_rules`) o se la lettura fallisce **l'elenco non compare**: nessun requisito inventato.
   - La lettura di `config/` è una sola per applicazione, la stessa del campo di accesso. `fmcPasswordRequirements()` (in un contesto di iniezione) restituisce le stesse regole come `Signal`, vuoto finché non arrivano.
   - `[rules]` vince sul server, senza richieste: `fmcPasswordRules({ minLength, uppercase, lowercase, digit, special })` (chiamata senza argomenti: 12 caratteri, maiuscola, minuscola, cifra, speciale) o un elenco scritto dal progetto. Un progetto che passa a mano le regole del backend può togliere `[rules]`.
-- Campo di accesso: `fmcLoginField()` (in un contesto di iniezione) restituisce un `Signal<FmcLoginFieldView | null>` con `field`, `label`, `type`, `autocomplete`, `recoveryIntro` e `recoverySent`. Lo legge da `api/auth/config/` una volta sola per applicazione (`null` finché non arriva; se la richiesta fallisce vale l'email), o dal progetto senza richieste: `{ provide: FMC_LOGIN_FIELD, useValue: 'username' }`. Con il nome utente `recoverySent` è sempre lo stesso testo, che rimanda all'amministratore senza dire se l'utente esiste.
+- Campo di accesso: `fmcLoginField()` (in un contesto di iniezione) restituisce un `Signal<FmcLoginFieldView | null>` con `field`, `label`, `type`, `autocomplete`, `recoveryIntro` e `recoverySent`. Lo legge da `api/auth/config/` una volta sola per applicazione (`null` finché non arriva; se la richiesta fallisce vale l'email), o dal progetto senza richieste: `{ provide: FMC_LOGIN_FIELD, useValue: 'username' }`. **Si raccomanda di fornire `FMC_LOGIN_FIELD`**: nessuna richiesta, nessuna attesa, nessun caso di errore. Con il nome utente `recoverySent` è sempre lo stesso testo, che rimanda all'amministratore senza dire se l'utente esiste.
+- `fmcLoginFieldState(context?)` (dalla 0.9.0), per chi scrive un modulo di accesso o di recupero: `view` (`null` in attesa e dopo un errore), `failed` e `retry()`. Non indovina il campo: un «Email» su un sito con il nome utente non lascia entrare nessuno. La usano le pagine del pacchetto.
 
 ```html
 @if (login(); as l) {
@@ -1489,7 +1491,7 @@ providers: [
       } satisfies FmcAuthSession;
     },
   },
-  // senza, il campo di accesso si legge da api/auth/config/
+  // raccomandato; senza, il campo di accesso si legge da api/auth/config/
   { provide: FMC_LOGIN_FIELD, useValue: 'username' },
 ];
 ```
@@ -1538,6 +1540,8 @@ export const routes: Routes = [
 - **Recupero**: la risposta è la stessa per ogni account; con il nome utente il testo rimanda a chi gestisce gli utenti (AU13).
 - **Cambio obbligato**: dopo il cambio il server chiude la sessione, la pagina chiama `clear()` e va all'accesso con `?notice=password-changed`; «Esci» chiama `signOut()`.
 - **Errori**: 429, rete, 5xx e 400 hanno un testo; il corpo di un 5xx non si mostra mai. Con un campo mancante c'è il messaggio in testa e il focus va sul primo.
+- **Campo di accesso non leggibile** (senza `FMC_LOGIN_FIELD`, se `api/auth/config/` fallisce): accesso e recupero non mostrano il modulo ma `loginFieldFailed` con il pulsante `retry`, che rilegge. **Si raccomanda di fornire `FMC_LOGIN_FIELD`**, e così non succede mai.
+- **`context` di `FMC_AUTH_PAGES`** va a tutte le richieste delle pagine, lettura di `config/` e secondo passo della doppia chiave compresi (i componenti di `@fmc/ui/mfa` lo ricevono nell'input `context`).
 
 ## Utenti (`@fmc/ui/users`)
 

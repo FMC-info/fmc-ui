@@ -1,3 +1,4 @@
+import type { HttpContext } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { FmcAuthApi, type FmcAuthConfig } from '@fmc/ui/auth-session';
@@ -9,16 +10,19 @@ export class AuthConfigStore {
   private confirmed: FmcAuthConfig | null = null;
   private pending: Promise<FmcAuthConfig | null> | null = null;
 
-  /** `null` when the read fails or the answer is not the configuration. */
-  read(): Promise<FmcAuthConfig | null> {
+  /**
+   * `null` when the read fails or the answer is not the configuration. `context` counts for the
+   * caller that starts the request, not for those who join it.
+   */
+  read(context?: HttpContext): Promise<FmcAuthConfig | null> {
     if (this.confirmed) return Promise.resolve(this.confirmed);
-    this.pending ??= this.fetch();
+    this.pending ??= this.fetch(context);
     return this.pending;
   }
 
-  private async fetch(): Promise<FmcAuthConfig | null> {
+  private async fetch(context?: HttpContext): Promise<FmcAuthConfig | null> {
     try {
-      const config: Partial<FmcAuthConfig> | null = await firstValueFrom(this.api.config());
+      const config: Partial<FmcAuthConfig> | null = await firstValueFrom(this.api.config(context));
       // A 200 that is not the configuration (old backend, index.html) counts as a failure
       if (typeof config?.login_field !== 'string' || !config.login_field) return null;
       this.confirmed = config as FmcAuthConfig;

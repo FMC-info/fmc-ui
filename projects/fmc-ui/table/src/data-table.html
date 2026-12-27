@@ -325,11 +325,14 @@
       <span class="badge badge-sm fmc-badge whitespace-nowrap" [class]="badgeClass(b.variant)">{{
         b.label
       }}</span>
-      <!-- A tap on it opens its bubble and leaves the row as it is -->
+      <!-- A tap on it opens its bubble and leaves the row as it is. With a sentence it is a stop of
+           Tab and an image named by text and sentence; without, plain text -->
       <span
         class="fmc-badge-note"
         [class]="noteClass(note.variant)"
         [attr.tabindex]="note.tip ? 0 : null"
+        [attr.role]="note.tip ? 'img' : null"
+        [attr.aria-label]="noteName(note)"
         [attr.data-fmc-no-toggle]="note.tip ? '' : null"
         [fmcTip]="note.tip"
         fmcTipSilent
@@ -339,9 +342,6 @@
         }
         {{ note.text }}
       </span>
-      @if (note.tip) {
-        <span class="sr-only">{{ note.tip }}</span>
-      }
     </span>
   } @else {
     <span

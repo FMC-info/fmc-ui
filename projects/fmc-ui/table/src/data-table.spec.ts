@@ -323,9 +323,34 @@ describe('@fmc/ui/table, FmcDataTable', () => {
       expect(mark.classList).toContain('fmc-badge-note-info');
       expect(q('.fmc-badge-noted', cell(0)).classList).toContain('fmc-badge-noted-below');
       expect(q('.fmc-badge-noted > .badge', cell(0))).not.toBeNull();
-      expect(flat(q('.sr-only', cell(0)).textContent)).toBe(TIP);
       expect(mark.getAttribute('tabindex')).toBe('0');
       expect(cell(1).querySelector('.fmc-badge-noted')).toBeNull();
+    });
+
+    it.each([
+      ['a text and a sentence', { text: 'Outdated', tip: TIP }, `Outdated: ${TIP}`],
+      ['an icon and a sentence', { icon: 'clock', tip: TIP }, TIP],
+    ])('is a stop of Tab with a name with %s', async (_what, given, name) => {
+      await show(noted({ badgeNote: () => given }));
+      const mark = q('.fmc-badge-note', cell(0));
+      expect(mark.getAttribute('tabindex')).toBe('0');
+      expect(mark.getAttribute('role')).toBe('img');
+      expect(mark.getAttribute('aria-label')).toBe(name);
+      // Said once: no second copy beside the mark, no description on it
+      expect(cell(0).querySelector('.sr-only')).toBeNull();
+      expect(mark.hasAttribute('aria-description')).toBe(false);
+    });
+
+    it.each([
+      ['a text alone', { text: 'Outdated' }],
+      ['an icon alone', { icon: 'clock' }],
+    ])('is plain content and no stop of Tab with %s', async (_what, given) => {
+      await show(noted({ badgeNote: () => given }));
+      const mark = q('.fmc-badge-note', cell(0));
+      expect(mark.hasAttribute('tabindex')).toBe(false);
+      expect(mark.hasAttribute('role')).toBe(false);
+      expect(mark.hasAttribute('aria-label')).toBe(false);
+      expect(flat(mark.textContent)).toBe('text' in given ? given.text : '');
     });
 
     it('leaves the cell as it was where there is no note', async () => {

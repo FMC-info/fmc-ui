@@ -34,7 +34,7 @@ export interface FmcBadgeNote {
   text?: string;
   /** Bootstrap Icons without prefix (`info-circle`). */
   icon?: string;
-  /** The whole sentence: in a bubble and for screen readers. A note with no text needs it. */
+  /** The whole sentence: in a bubble and in the name of the mark. A note with no text needs it. */
   tip?: string;
   /** On a line of its own under the badge. */
   below?: boolean;

@@ -1,5 +1,6 @@
-import { provideHttpClient, withXhr } from '@angular/common/http';
+import { HttpContext, HttpContextToken, provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { type Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FmcToastService } from '@fmc/ui/feedback';
 import { DOWNLOAD_BLOB_REVOKE_MS } from '@fmc/ui/files';
@@ -296,6 +297,60 @@ describe('FmcMfaVerify', () => {
     fixture.componentInstance.backToLogin.subscribe(back);
     button(fixture, 'Back to sign in').click();
     expect(back).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the context of the requests of the second factor', () => {
+  const MARK = new HttpContextToken<boolean>(() => false);
+  const done = { status: 204, statusText: 'No Content' };
+
+  async function next(fixture: ComponentFixture<unknown>, url: string, body: object | null = {}) {
+    await settle(fixture);
+    const request = http.expectOne(`${BASE}${url}`);
+    expect(request.request.context.get(MARK), url).toBe(true);
+    request.flush(body, body ? undefined : done);
+    await settle(fixture);
+  }
+
+  function open<T>(type: Type<T>, ticket: string, method: 'totp' | 'passkey'): ComponentFixture<T> {
+    setup();
+    const fixture = TestBed.createComponent(type);
+    fixture.componentRef.setInput('ticket', ticket);
+    fixture.componentRef.setInput('methods', [method]);
+    fixture.componentRef.setInput('context', new HttpContext().set(MARK, true));
+    return fixture;
+  }
+
+  afterEach(() => http.verify());
+
+  it('is that of the input on the code of the second step', async () => {
+    const fixture = open(FmcMfaVerify, 'T1', 'totp');
+    await settle(fixture);
+    await type(fixture, 'fmc-mfa-code', '123456');
+    await next(fixture, 'verify/', null);
+  });
+
+  it('is that of the input on the passkey of the second step', async () => {
+    const fixture = open(FmcMfaVerify, 'T1', 'passkey');
+    await settle(fixture);
+    button(fixture, 'Use a passkey').click();
+    await next(fixture, 'passkey/login-options/');
+    await next(fixture, 'verify/', null);
+  });
+
+  it('is that of the input on the setup of the app', async () => {
+    const fixture = open(FmcMfaSetup, 'S1', 'totp');
+    await next(fixture, 'totp/setup/', { secret: 'JBSWY3DP', uri: 'otpauth://totp/x' });
+    await type(fixture, 'fmc-mfa-setup-code', '123456');
+    await next(fixture, 'totp/confirm/', { backup_codes: [] });
+  });
+
+  it('is that of the input on the setup of a passkey', async () => {
+    const fixture = open(FmcMfaSetup, 'S1', 'passkey');
+    await settle(fixture);
+    await submit(fixture);
+    await next(fixture, 'passkey/register-options/');
+    await next(fixture, 'passkey/register/', { backup_codes: [] });
   });
 });
 

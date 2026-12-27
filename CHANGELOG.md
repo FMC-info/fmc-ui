@@ -2,6 +2,8 @@
 
 ## 0.9.0 (non rilasciata)
 
+> **Rompe la compatibilità: chi usa i componenti della doppia chiave aggiorna `fmc-django` e `@fmc/ui` INSIEME alla 0.9.0.** Con fmc-django 0.9.0 le richieste fatte da collegati vogliono la password attuale, e i componenti che la chiedono sono quelli di `@fmc/ui` 0.9.0: con una sola delle due aggiornata quelle operazioni possono essere rifiutate.
+
 Per fmc-django 0.9.0. Con un backend 0.8.x funziona come prima, salvo dove detto qui. Nessun input rinominato.
 
 **Requisiti della password dal backend** (`@fmc/ui/auth`)
@@ -26,6 +28,8 @@ Per fmc-django 0.9.0. Con un backend 0.8.x funziona come prima, salvo dove detto
 - `@fmc/ui/auth-session`, senza componenti: `fmcAuthRoutes()`, `FMC_AUTH_SESSION`, `FMC_AUTH_PAGES`, `FMC_AUTH_PATHS`, `fmcAuthPaths()`. `FmcAuthApi`, `FMC_LOGIN_FIELD`, `isFmcPasswordChangeRequired`, `fmcMustChangePassword` ora stanno qui, riesportati da `@fmc/ui/auth` (gli stessi oggetti).
 - `FmcAuthApi`: nuovi `csrf()`, `login()`, `logout()`, `requestReset()`, `confirmReset()`, con la nuova prova sul CSRF scaduto; `isFmcCsrfFailure()`.
 - Testi: token nuovo `FMC_AUTH_PAGES_TEXTS`. Foglio nuovo `styles/auth-pages.css`.
+- Senza `FMC_LOGIN_FIELD`, se `config/` non si legge le pagine di accesso e recupero non indovinano il campo: dicono che il modulo non si carica, con il pulsante per riprovare (testi `loginFieldFailed`, `retry`, `retryTip`). Nuova `fmcLoginFieldState()` in `@fmc/ui/auth`; `fmcLoginField()` si comporta come prima (in errore vale l'email). **Si raccomanda di fornire `FMC_LOGIN_FIELD`.**
+- Doppia chiave: `fmc-mfa-verify` e `fmc-mfa-setup` hanno l'input `context`, e i metodi di `FmcMfaApi` `verify`, `passkeyLoginOptions`, `totpSetup`, `totpConfirm`, `passkeyRegisterOptions` e `passkeyRegister` un ultimo argomento facoltativo `context`: la pagina di accesso lo passa, e al secondo passo il sito non dice l'errore una seconda volta.
 - **Cambia**: `@fmc/ui/auth-pages` importa `@angular/router` (peer facoltativa): è il solo punto di ingresso che lo fa.
 
 **Righe disegnate dalla pagina** (`fmcFormRows`, `@fmc/ui/meta-form`)
@@ -38,7 +42,7 @@ Per fmc-django 0.9.0. Con un backend 0.8.x funziona come prima, salvo dove detto
 **Esiti e messaggi** (B-70)
 
 - `recordName` di `fmc-meta-form` accetta anche una funzione dei valori inviati (tipo `FmcRecordNameOf`); nella pagina di gestione `form.recordName`.
-- `FmcToastService`: nuovo `mark()`; `add()` e `addForRecord()` lo prendono come ultimo argomento, `showOutcome()` di `fmc-crud-page` anche. **Cambia**: dopo `clear()` (logout) non compare più l'esito di un salvataggio, di un'eliminazione o di un'azione partiti prima, per `fmc-meta-form`, `fmc-crud-page` e `fmc-app-settings`. Restano da fare `fmc-users-page`, doppia chiave e cambio obbligato.
+- `FmcToastService`: nuovo `mark()`; `add()` e `addForRecord()` lo prendono come ultimo argomento, `showOutcome()` di `fmc-crud-page` anche. **Cambia**: dopo `clear()` (logout) non compare più l'esito di un salvataggio, di un'eliminazione o di un'azione partiti prima, per `fmc-meta-form`, `fmc-crud-page` e `fmc-app-settings`. Restano da fare `fmc-users-page`, doppia chiave e cambio obbligato. Un fallimento non va perso: al suo posto un solo errore generico, senza nome del record né dettaglio (testo nuovo `failedAfterClear`). `clear()` si chiama al logout voluto, mai alla scadenza della sessione.
 - **Cambia**: `fmc-app-settings`, con errori dei soli campi, ha il messaggio in testa (testo nuovo `checkFields`).
 - La seconda copia di fila della password provvisoria e dei codici di riserva si annuncia di nuovo.
 
@@ -47,7 +51,7 @@ Per fmc-django 0.9.0. Con un backend 0.8.x funziona come prima, salvo dove detto
 - **Cambia per tutti i siti: il selettore del periodo è più alto.** Modi, frecce, periodo e «Oggi» passano da 32 a 44 px (2,75rem), come i campi; anche il posto tenuto da `fmc-crud-page` mentre il selettore arriva. Variabile nuova `--fmc-period-size`: con `2rem` si torna com'era (col tocco mai sotto 2,75rem).
 - **Cambia per tutti i siti: il fumetto si apre anche al tocco** (U41), solo dove il tocco non fa altro: controllo spento o elemento che non è un controllo; si chiude toccando fuori, scorrendo o con Esc. Su pulsanti e link attivi come prima. Un `btn` spento ha bisogno del contenitore (README «Suggerimento di un pulsante»).
 - `fmc-chart`: `labelWrap`, `labelLines` (default 2) e `labelRotation`; senza, il grafico è com'era.
-- Tabella: `badgeNote(row)` di una colonna (tipo `FmcBadgeNote`), un segno accanto o sotto il badge. Foglio `table.css`: classi `.fmc-badge-noted`, `.fmc-badge-noted-below`, `.fmc-badge-note`, `.fmc-badge-note-*`.
+- Tabella: `badgeNote(row)` di una colonna (tipo `FmcBadgeNote`), un segno accanto o sotto il badge. Con `tip` è una sosta del Tab con nome (testo e frase) e col tocco un'area di 44 px; senza, è solo testo. Foglio `table.css`: classi `.fmc-badge-noted`, `.fmc-badge-noted-below`, `.fmc-badge-note`, `.fmc-badge-note-*`.
 
 ### Cosa cambia un sito che adotta la 0.9.0
 
@@ -56,10 +60,11 @@ Per fmc-django 0.9.0. Con un backend 0.8.x funziona come prima, salvo dove detto
    - `FMC_AUTH_TEXTS.uncheckedNote` (in inglese «Requirements marked “i” are checked when you save.»);
    - `FMC_LOG_TEXTS.redacted` (in inglese «Hidden»);
    - `FMC_META_FORM_TEXTS.rowMoved` (in inglese «{row} moved to position {n}.»);
-   - `FMC_APP_SETTINGS_TEXTS_TOKEN.checkFields` (in inglese «Check the highlighted fields.»).
+   - `FMC_APP_SETTINGS_TEXTS_TOKEN.checkFields` (in inglese «Check the highlighted fields.»);
+   - `FMC_TOAST_TEXTS.failedAfterClear` (in inglese «A change did not complete.»).
 2. **Requisiti**: togliere il `[rules]` scritto a mano che copia i validatori del backend.
-3. **Pagine di accesso** (facoltative, README «Pagine di accesso»): `FMC_AUTH_PAGES`, `FMC_AUTH_SESSION`, `fmcAuthRoutes`, i testi `FMC_AUTH_PAGES_TEXTS` (`loginTitle`, `recoveryTitle`, `forcedChangeTitle`, `passwordLabel`, `loginSubmit`, `loginSubmitting`, `forgotPassword`, `recoverPassword`, `passwordChanged`, `usernameRequired`, `emailRequired`, `passwordRequired`, `recoverySubmit`, `recoverySubmitting`, `backToLogin`, `checkFields`, `throttled`, `genericError`, `networkError`, `serverError`, `signOutFailed`, `loading`, `legalIntro`, `legalAnd`, `privacyPolicy`, `cookiePolicy`, `loginSubmitTip`, `recoverySubmitTip`), `auth-pages.css` e il suo `@source`. Le richieste delle pagine vanno ad `api/auth/…` **senza barra iniziale**: un interceptor che cerca `/api/auth/` va corretto.
-4. **A schermo, senza fare niente**: selettore del periodo più alto, fumetto al tocco sugli elementi spenti e sui testi, messaggio in testa nelle Impostazioni con errori di campo, niente esito dopo `clear()`.
+3. **Pagine di accesso** (facoltative, README «Pagine di accesso»): `FMC_AUTH_PAGES`, `FMC_AUTH_SESSION`, `fmcAuthRoutes`, i testi `FMC_AUTH_PAGES_TEXTS` (`loginTitle`, `recoveryTitle`, `forcedChangeTitle`, `passwordLabel`, `loginSubmit`, `loginSubmitting`, `forgotPassword`, `recoverPassword`, `passwordChanged`, `usernameRequired`, `emailRequired`, `passwordRequired`, `recoverySubmit`, `recoverySubmitting`, `backToLogin`, `checkFields`, `throttled`, `genericError`, `networkError`, `serverError`, `signOutFailed`, `loading`, `loginFieldFailed`, `retry`, `retryTip`, `legalIntro`, `legalAnd`, `privacyPolicy`, `cookiePolicy`, `loginSubmitTip`, `recoverySubmitTip`), `auth-pages.css` e il suo `@source`. Le richieste delle pagine vanno ad `api/auth/…` **senza barra iniziale**: un interceptor che cerca `/api/auth/` va corretto.
+4. **A schermo, senza fare niente**: selettore del periodo più alto, fumetto al tocco sugli elementi spenti e sui testi, messaggio in testa nelle Impostazioni con errori di campo, dopo `clear()` nessun esito riuscito e un solo errore generico per i fallimenti.
 5. **Test del sito**: la pagina del cambio obbligato (o un elenco senza `[rules]`) ora chiede `GET api/auth/config/`: un test con `HttpTestingController.verify()` deve rispondergli. Un test che cercava `[REDACTED]` nel log cerca il testo di `redacted`.
 
 ## 0.8.5 (2026-12-26)

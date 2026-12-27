@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, type HttpContext } from '@angular/common/http';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -152,6 +152,8 @@ export class FmcMfaVerify {
   readonly methods = input.required<FmcMfaMethod[]>();
   /** Partial texts: they win over `FMC_MFA_TEXTS_TOKEN`, key by key. */
   readonly texts = input<Partial<FmcMfaTexts> | null>(null);
+  /** Context of the requests, for the site's interceptor. */
+  readonly context = input<HttpContext | undefined>();
 
   /** Sessione aperta: la pagina prosegue come dopo un login riuscito. */
   readonly done = output<void>();
@@ -203,7 +205,10 @@ export class FmcMfaVerify {
       this.codeError.set(this.t().codeRequired);
       return;
     }
-    await this.run(() => firstValueFrom(this.api.verify(this.ticket(), method, { code })), true);
+    await this.run(
+      () => firstValueFrom(this.api.verify(this.ticket(), method, { code }, this.context())),
+      true,
+    );
   }
 
   protected async usePasskey(): Promise<void> {
@@ -212,7 +217,9 @@ export class FmcMfaVerify {
       return;
     }
     await this.run(async () => {
-      const options = await firstValueFrom(this.api.passkeyLoginOptions(this.ticket()));
+      const options = await firstValueFrom(
+        this.api.passkeyLoginOptions(this.ticket(), this.context()),
+      );
       let credential;
       try {
         credential = await this.webauthn.get(options);
@@ -220,7 +227,9 @@ export class FmcMfaVerify {
         // L'utente ha chiuso la richiesta del browser o la passkey non c'è: si sceglie altro
         throw new PasskeyCancelled();
       }
-      await firstValueFrom(this.api.verify(this.ticket(), 'passkey', { credential }));
+      await firstValueFrom(
+        this.api.verify(this.ticket(), 'passkey', { credential }, this.context()),
+      );
     }, false);
   }
 

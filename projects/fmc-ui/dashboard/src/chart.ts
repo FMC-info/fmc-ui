@@ -47,6 +47,8 @@ const PALETTE_SIZE = 8;
 
 /** The words of `text` on lines of at most `width` characters; past `maxLines` the last ends in «…». */
 function wrapLabel(text: string, width: number, maxLines: number): string[] {
+  // Under 1 the cut of a long word would never move on
+  width = Math.max(1, width);
   const lines: string[] = [];
   let line = '';
   for (let word of text.split(/\s+/).filter(Boolean)) {

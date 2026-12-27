@@ -126,11 +126,11 @@ describe('FmcAppSettings', () => {
       expect(messages()).toEqual([['success', 'Settings saved.', null]]);
     });
 
-    it('says nothing once the toasts have been cleared', async () => {
+    it('says only that something failed once the toasts have been cleared', async () => {
       const request = await send();
       TestBed.inject(FmcToastService).clear();
       request.flush({ mail_host: ['Unknown server.'] }, { status: 400, statusText: 'x' });
-      expect(messages()).toEqual([]);
+      expect(messages()).toEqual([['error', 'A change did not complete.', null]]);
     });
 
     it('says why it was refused, with the fields by their labels', async () => {

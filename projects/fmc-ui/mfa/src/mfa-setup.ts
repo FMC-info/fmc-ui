@@ -1,3 +1,4 @@
+import type { HttpContext } from '@angular/common/http';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -278,6 +279,8 @@ export class FmcMfaSetup {
   readonly methods = input<FmcMfaMethod[]>(['totp', 'passkey']);
   /** Partial texts: they win over `FMC_MFA_TEXTS_TOKEN`, key by key. */
   readonly texts = input<Partial<FmcMfaTexts> | null>(null);
+  /** Context of the requests, for the site's interceptor. */
+  readonly context = input<HttpContext | undefined>();
 
   readonly done = output<void>();
   readonly cancelled = output<void>();
@@ -360,7 +363,7 @@ export class FmcMfaSetup {
     this.code = '';
     this.goTo('totp');
     await this.run(async () => {
-      const setup = await firstValueFrom(this.api.totpSetup(this.ticket()));
+      const setup = await firstValueFrom(this.api.totpSetup(this.ticket(), this.context()));
       this.secret.set(setup.secret);
       try {
         const matrix = await this.qrMatrix(setup.uri);
@@ -386,14 +389,18 @@ export class FmcMfaSetup {
       return;
     }
     await this.run(async () => {
-      const result = await firstValueFrom(this.api.totpConfirm(code, this.ticket()));
+      const result = await firstValueFrom(
+        this.api.totpConfirm(code, this.ticket(), this.context()),
+      );
       this.finish(result.backup_codes);
     }, true);
   }
 
   protected async createPasskey(): Promise<void> {
     await this.run(async () => {
-      const options = await firstValueFrom(this.api.passkeyRegisterOptions(this.ticket()));
+      const options = await firstValueFrom(
+        this.api.passkeyRegisterOptions(this.ticket(), this.context()),
+      );
       let credential;
       try {
         credential = await this.webauthn.create(options);
@@ -402,7 +409,12 @@ export class FmcMfaSetup {
         return;
       }
       const result = await firstValueFrom(
-        this.api.passkeyRegister(credential, this.passkeyName.trim(), this.ticket()),
+        this.api.passkeyRegister(
+          credential,
+          this.passkeyName.trim(),
+          this.ticket(),
+          this.context(),
+        ),
       );
       this.finish(result.backup_codes);
     });

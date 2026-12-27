@@ -7,12 +7,15 @@ export interface FmcToastTexts {
   closeTip: string;
   /** A toast about a record (`addForRecord`), with `{name}` and `{outcome}`. */
   recordOutcome: string;
+  /** An error that arrives after `clear()`: it names no record and carries no detail. */
+  failedAfterClear: string;
 }
 
 export const FMC_TOAST_TEXTS_EN: FmcToastTexts = {
   close: 'Close',
   closeTip: 'Hides this message.',
   recordOutcome: '{name}: {outcome}',
+  failedAfterClear: 'A change did not complete.',
 };
 
 export const FMC_TOAST_TEXTS = new InjectionToken<FmcToastTexts>('FMC_TOAST_TEXTS', {

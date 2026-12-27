@@ -33,6 +33,10 @@ export interface FmcAuthPagesTexts {
   signOutFailed: string;
   /** Said while the login field is being read from the backend. */
   loading: string;
+  /** In place of the form when that read fails, with the button to read again. */
+  loginFieldFailed: string;
+  retry: string;
+  retryTip: string;
 
   // AU09: intro, privacy link, «and», cookie link, full stop
   legalIntro: string;
@@ -71,6 +75,9 @@ export const FMC_AUTH_PAGES_TEXTS_EN: FmcAuthPagesTexts = {
   serverError: 'The server had a problem. Try again shortly; if it goes on, tell support.',
   signOutFailed: 'Sign out not completed, try again',
   loading: 'Loading…',
+  loginFieldFailed: 'The form could not be loaded. Check the connection and try again.',
+  retry: 'Try again',
+  retryTip: 'Loads the form once more.',
 
   legalIntro: 'By signing in you accept the',
   legalAnd: 'and the',

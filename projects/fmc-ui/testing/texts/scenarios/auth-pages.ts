@@ -140,6 +140,10 @@ const emailLogin: Scenario = {
     const fixture = await ctx.mount(FmcLoginPage);
     const root = fixture.nativeElement as HTMLElement;
     await ctx.check('waiting for the login field');
+    ctx.http.expectOne(CONFIG_URL).flush('‹boom›', { status: 500, statusText: 'x' });
+    await ctx.check('the login field cannot be read');
+    must(root, 'button').click();
+    await ctx.settle();
     ctx.http.expectOne(CONFIG_URL).flush({ login_field: 'email' });
     await ctx.check('email login, privacy policy only');
     await submit(ctx, root);

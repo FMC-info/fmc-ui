@@ -221,6 +221,43 @@ describe('FmcAuthApi', () => {
       expect(result).toEqual({ done: false, failed: true });
     });
 
+    it('on a stale cookie asks for a new one, repeats and signs out', () => {
+      const result = run(() => {
+        http.expectOne(URL_LOGOUT).flush(CSRF_DETAIL, FORBIDDEN);
+        http.expectOne(URL_CSRF).flush(null, NO_CONTENT);
+        http.expectOne(URL_LOGOUT).flush(null, NO_CONTENT);
+      });
+      expect(result).toEqual({ done: true, failed: false });
+    });
+
+    it('asks for the cookie first when there is none, then signs out', () => {
+      cookie(null);
+      const result = run(() => {
+        const csrf = http.expectOne(URL_CSRF);
+        http.expectNone(URL_LOGOUT);
+        csrf.flush(null, NO_CONTENT);
+        http.expectOne(URL_LOGOUT).flush(null, NO_CONTENT);
+      });
+      expect(result).toEqual({ done: true, failed: false });
+    });
+
+    it('with no network leaves the session open: the caller is told', () => {
+      const result = run(() => http.expectOne(URL_LOGOUT).error(new ProgressEvent('error')));
+      expect(result).toEqual({ done: false, failed: true });
+    });
+
+    it('hands the context of the project to the cookie and the sign-out', () => {
+      cookie(null);
+      const api = setup();
+      api.logout(marked()).subscribe();
+      const csrf = http.expectOne(URL_CSRF);
+      expect(csrf.request.context.get(MARK)).toBe('page');
+      csrf.flush(null, NO_CONTENT);
+      const out = http.expectOne(URL_LOGOUT);
+      expect(out.request.context.get(MARK)).toBe('page');
+      out.flush(null, NO_CONTENT);
+    });
+
     it('sends nothing when the cookie cannot be had', () => {
       cookie(null);
       const result = run(() => {
@@ -247,8 +284,9 @@ describe('FmcAuthApi', () => {
 
     it('confirms with uid, token and new password in the body, never in the address', () => {
       const api = setup();
-      api.confirmReset('MQ', 'tok-1', ' new ').subscribe();
+      api.confirmReset('MQ', 'tok-1', ' new ', marked()).subscribe();
       const req = http.expectOne(URL_CONFIRM);
+      expect(req.request.context.get(MARK)).toBe('page');
       expect(req.request.urlWithParams).not.toContain('tok-1');
       expect(req.request.body).toEqual({ uid: 'MQ', token: 'tok-1', new_password: ' new ' });
       req.flush(CSRF_DETAIL, FORBIDDEN);
