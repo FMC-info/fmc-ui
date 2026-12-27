@@ -50,6 +50,8 @@ export interface FmcMfaTexts {
   appSection: string;
   appActive: string;
   appInactive: string;
+  /** On a method switched off of which the user still has something: it can only be removed. */
+  methodOff: string;
   setUpApp: string;
   remove: string;
   passkeysSection: string;
@@ -157,6 +159,8 @@ export const FMC_MFA_TEXTS_EN: FmcMfaTexts = {
   appSection: 'Authenticator app',
   appActive: 'Active.',
   appInactive: 'Not active.',
+  methodOff:
+    'Switched off for your account: it is not asked at sign-in. You can only remove what is saved here; it works again if the method is switched back on.',
   setUpApp: 'Set up the app',
   remove: 'Remove',
   passkeysSection: 'Passkeys',

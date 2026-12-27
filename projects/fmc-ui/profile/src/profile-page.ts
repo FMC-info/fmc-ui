@@ -37,8 +37,9 @@ const ERROR_LIFE = 8000;
 
 /**
  * The profile of the signed-in user (AU01): their data read only, the change of password with the
- * requirements of the backend, and the second factor when the site has it on. Inside the layout of
- * the site; the fields come from `FMC_PROFILE`, the session from `FMC_AUTH_SESSION`.
+ * requirements of the backend, and the second factor when the site has it on or something of it is
+ * still saved. Inside the layout of the site; the fields come from `FMC_PROFILE`, the session from
+ * `FMC_AUTH_SESSION`.
  */
 @Component({
   selector: 'fmc-profile-page',

@@ -84,6 +84,26 @@ describe('FmcRecoveryPage', () => {
     expect(document.activeElement).toBe(page.querySelector(name));
   });
 
+  it('after a failed «Try again» the focus is back on its button', async () => {
+    await open(null);
+    const fail = async () => {
+      http.expectOne(CONFIG).error(new ProgressEvent('error'));
+      await new Promise<void>((resolve) => setTimeout(resolve));
+      await settle();
+    };
+    await fail();
+
+    const first = page.querySelector<HTMLButtonElement>('button')!;
+    first.focus();
+    first.click();
+    await settle();
+    await fail();
+
+    const retry = page.querySelector<HTMLButtonElement>('button')!;
+    expect(retry.textContent?.trim()).toBe('Try again');
+    expect(document.activeElement).toBe(retry);
+  });
+
   it.each(['mario', 'nobody-here', 'mario.rossi'])(
     'sends «%s» and answers the same text for every name',
     async (value) => {

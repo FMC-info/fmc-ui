@@ -201,6 +201,26 @@ describe('FmcLoginPage', () => {
     expect(document.activeElement).toBe(input(username));
   });
 
+  it('after a failed «Try again» the focus is back on its button', async () => {
+    await open({ field: null });
+    const fail = async () => {
+      http.expectOne(CONFIG).error(new ProgressEvent('error'));
+      await new Promise<void>((resolve) => setTimeout(resolve));
+      await settle();
+    };
+    await fail();
+
+    const first = page.querySelector<HTMLButtonElement>('button')!;
+    first.focus();
+    first.click();
+    await settle();
+    await fail();
+
+    const retry = page.querySelector<HTMLButtonElement>('button')!;
+    expect(retry.textContent?.trim()).toBe('Try again');
+    expect(document.activeElement).toBe(retry);
+  });
+
   it('keeps nothing about the person in the storage of the browser after the sign-in', async () => {
     localStorage.clear();
     sessionStorage.clear();

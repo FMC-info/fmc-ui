@@ -30,7 +30,8 @@ import { FmcMfaPasswordWindow, type FmcMfaPasswordAsk } from './password-window'
  * si possono attivare, e con la verifica obbligatoria l'ultimo metodo non si toglie (il pulsante
  * resta, il backend risponde 400 e il messaggio va in cima). Rimozione e codici nuovi chiedono in
  * una finestra la password dell'utente (fmc-django 0.9.0); un metodo nuovo la chiede
- * `fmc-mfa-setup`.
+ * `fmc-mfa-setup`. Ciò che resta registrato di un metodo spento si vede e si può solo togliere:
+ * tornerebbe valido se il metodo si riaccende.
  */
 type Removal = { kind: 'totp' } | { kind: 'passkey'; passkey: FmcMfaPasskey };
 
@@ -120,12 +121,16 @@ type Removal = { kind: 'totp' } | { kind: 'passkey'; passkey: FmcMfaPasskey };
             <p class="alert alert-info alert-soft fmc-mfa-unavailable">{{ t().unavailable }}</p>
           }
 
-          @if (s.allowed.includes('totp') || s.registered.includes('totp')) {
+          @if (s.allowed.includes('totp') || hasApp(s)) {
             <div class="fmc-mfa-block">
               <h3>{{ t().appSection }}</h3>
               <div class="fmc-mfa-row">
-                <span>{{ s.registered.includes('totp') ? t().appActive : t().appInactive }}</span>
-                @if (s.registered.includes('totp')) {
+                @if (s.allowed.includes('totp')) {
+                  <span>{{ hasApp(s) ? t().appActive : t().appInactive }}</span>
+                } @else {
+                  <span class="fmc-mfa-muted fmc-mfa-off">{{ t().methodOff }}</span>
+                }
+                @if (hasApp(s)) {
                   <button
                     type="button"
                     class="btn btn-outline btn-error btn-sm"
@@ -151,6 +156,9 @@ type Removal = { kind: 'totp' } | { kind: 'passkey'; passkey: FmcMfaPasskey };
           @if (s.allowed.includes('passkey') || s.passkeys.length) {
             <div class="fmc-mfa-block">
               <h3>{{ t().passkeysSection }}</h3>
+              @if (!s.allowed.includes('passkey')) {
+                <p class="fmc-mfa-muted fmc-mfa-off">{{ t().methodOff }}</p>
+              }
               @if (s.passkeys.length) {
                 <ul class="fmc-mfa-passkeys">
                   @for (p of s.passkeys; track p.id) {
@@ -196,7 +204,8 @@ type Removal = { kind: 'totp' } | { kind: 'passkey'; passkey: FmcMfaPasskey };
             </div>
           }
 
-          @if (!unavailable(s)) {
+          <!-- With every method off no second step is asked: the codes open nothing -->
+          @if (s.allowed.length) {
             <div class="fmc-mfa-block">
               <h3>{{ t().backupSection }}</h3>
               <div class="fmc-mfa-row">
@@ -229,16 +238,20 @@ type Removal = { kind: 'totp' } | { kind: 'passkey'; passkey: FmcMfaPasskey };
 export class FmcMfaManage implements OnInit {
   /** Partial texts: they win over `FMC_MFA_TEXTS_TOKEN`, key by key. */
   readonly texts = input<Partial<FmcMfaTexts> | null>(null);
-  /** Nothing is drawn while the status is unknown, and with no method switched on (profile page). */
+  /**
+   * Nothing is drawn while the status is unknown, and with no method switched on and nothing of
+   * the user saved (profile page).
+   */
   readonly hideUnavailable = input(false, { transform: booleanAttribute });
 
   /** The section has something to show: always, unless `hideUnavailable` hides it. */
   readonly shown = computed(() => {
-    if (!this.hideUnavailable()) return true;
+    // After a removal it stays: the outcome and the focus are inside it
+    if (!this.hideUnavailable() || this.removedOne()) return true;
     const status = this.status();
     // Unknown: only a failed read has something to say
     if (!status) return !!this.error();
-    return status.allowed.length > 0 || status.registered.length > 0;
+    return !this.unavailable(status);
   });
 
   private readonly base = inject(FMC_MFA_TEXTS_TOKEN);
@@ -254,6 +267,7 @@ export class FmcMfaManage implements OnInit {
   protected readonly adding = signal<FmcMfaMethod[] | null>(null);
   protected readonly codes = signal<string[]>([]);
   protected readonly error = signal<string | null>(null);
+  private readonly removedOne = signal(false);
   /** The message at the head of the section (U10). */
   protected readonly outcome = new FmcMessageState();
 
@@ -261,9 +275,16 @@ export class FmcMfaManage implements OnInit {
     void this.load();
   }
 
-  /** Nessun metodo acceso sul sito (MFA_*_ACT spenti) e nessun metodo registrato dall'utente. */
+  /** Nessun metodo acceso sul sito (MFA_*_ACT spenti) e niente dell'utente ancora registrato. */
   protected unavailable(s: FmcMfaStatus): boolean {
-    return !s.allowed.length && !s.registered.length && !s.passkeys.length;
+    return !s.allowed.length && !s.passkeys.length && !this.hasApp(s);
+  }
+
+  // Trap: `registered` leaves out a method switched off. The backend drops the codes with the last
+  // method, so codes left and no passkey mean that the app is still saved
+  protected hasApp(s: FmcMfaStatus): boolean {
+    if (s.registered.includes('totp')) return true;
+    return !s.allowed.includes('totp') && !s.passkeys.length && s.backup_codes_left > 0;
   }
 
   protected backupLine(s: FmcMfaStatus): string {
@@ -308,16 +329,24 @@ export class FmcMfaManage implements OnInit {
             ? this.api.removeTotp(password)
             : this.api.removePasskey(item.passkey.id, password),
         );
+        this.removedOne.set(true);
         await this.load();
       },
     );
+    if (!removed) return;
     // The window closes before the outcome: behind it nothing is read
-    if (removed) this.report(t.removed);
+    this.report(t.removed);
+    // X01: the button that opened the window is gone with what it removed
+    this.focusTitle();
   }
 
   protected closeOutcome(): void {
     this.outcome.clear();
     // The X is gone with the message: to the title of the section
+    this.focusTitle();
+  }
+
+  private focusTitle(): void {
     afterNextRender(() => this.title()?.nativeElement.focus(), { injector: this.injector });
   }
 
@@ -331,7 +360,7 @@ export class FmcMfaManage implements OnInit {
   protected backToList(): void {
     this.adding.set(null);
     this.codes.set([]);
-    afterNextRender(() => this.title()?.nativeElement.focus(), { injector: this.injector });
+    this.focusTitle();
   }
 
   protected async renewCodes(): Promise<void> {

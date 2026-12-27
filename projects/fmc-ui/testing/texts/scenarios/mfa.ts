@@ -220,6 +220,15 @@ const UNAVAILABLE: FmcMfaStatus = {
   backup_codes_left: 0,
 };
 
+const OFF_WITH_PASSKEY: FmcMfaStatus = {
+  ...UNAVAILABLE,
+  passkeys: [{ id: 1, name: '‹Laptop›', created_at: '2026-03-05T10:00:00Z', last_used_at: null }],
+  backup_codes_left: 8,
+};
+
+// Codes left and no passkey: the app is still saved
+const OFF_WITH_APP: FmcMfaStatus = { ...UNAVAILABLE, backup_codes_left: 8 };
+
 function answerStatus(ctx: ScenarioContext, status: FmcMfaStatus): void {
   for (const request of ctx.http.match((r) => r.method === 'GET' && r.url === BASE)) {
     request.flush(status);
@@ -296,6 +305,16 @@ const manage: Scenario = {
     fixture = await ctx.mount(FmcMfaManage);
     answerStatus(ctx, UNAVAILABLE);
     await ctx.check('no method turned on in the site');
+    fixture.destroy();
+
+    fixture = await ctx.mount(FmcMfaManage);
+    answerStatus(ctx, OFF_WITH_PASSKEY);
+    await ctx.check('methods turned off, a passkey still saved');
+    fixture.destroy();
+
+    fixture = await ctx.mount(FmcMfaManage);
+    answerStatus(ctx, OFF_WITH_APP);
+    await ctx.check('methods turned off, the app still saved');
     fixture.destroy();
 
     fixture = await ctx.mount(FmcMfaManage);

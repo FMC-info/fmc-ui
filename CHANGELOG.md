@@ -12,6 +12,8 @@ Per fmc-django 0.9.0. Con un backend 0.8.x funziona come prima, salvo dove detto
 - **Cambia**: lo sblocco del pannello Utenti chiede la password di chi agisce, come eliminazione e password provvisoria.
 - `FmcMfaApi`: argomento facoltativo `currentPassword` di `totpSetup`, `passkeyRegisterOptions`, `newBackupCodes`, `removeTotp`, `removePasskey`; l'id della passkey entra nel percorso con `fmcPathSegment`.
 - Nuovo input `hideUnavailable` (e `shown`) di `fmc-mfa-manage`.
+- **Cambia**: di un metodo spento, ciò che l'utente ha ancora registrato si vede e si può solo togliere, con un testo che lo dice (chiave nuova `methodOff` di `FmcMfaTexts`: chi fornisce l'oggetto intero la aggiunge). Con tutti i metodi spenti la scheda dei codici di riserva non c'è.
+- Dopo una rimozione il fuoco va sul titolo della sezione; con un solo metodo, anche dopo un rifiuto del primo passo di `fmc-mfa-setup`.
 - Nuovo `fmc-own-password-field` (`@fmc/ui/dialog`, con `fmcFocusOwnPassword`): il campo della finestra di conferma, lo stesso per Utenti e doppia chiave.
 - **Cambia**: di uno stato `0` o `5xx` i componenti mostrano il testo generico, mai il `detail` della risposta; `fmcApiDetail` dà `null`.
 - Markup cambiato, per CSS o test di un sito: l'errore del campo password del pannello Utenti è `.fmc-own-password-error` (era `.fmc-users-own-password-error`); la conferma di rimozione non ha più `.fmc-mfa-confirm-actions` (ora `.fmc-confirm-dialog-confirm`); i pulsanti di `fmc-mfa-manage` non si spengono più durante la richiesta, che è dietro la finestra.
@@ -38,13 +40,13 @@ Per fmc-django 0.9.0. Con un backend 0.8.x funziona come prima, salvo dove detto
 - `@fmc/ui/auth-session`, senza componenti: `fmcAuthRoutes()`, `FMC_AUTH_SESSION`, `FMC_AUTH_PAGES`, `FMC_AUTH_PATHS`, `fmcAuthPaths()`. `FmcAuthApi`, `FMC_LOGIN_FIELD`, `isFmcPasswordChangeRequired`, `fmcMustChangePassword` ora stanno qui, riesportati da `@fmc/ui/auth` (gli stessi oggetti).
 - `FmcAuthApi`: nuovi `csrf()`, `login()`, `logout()`, `requestReset()`, `confirmReset()`, con la nuova prova sul CSRF scaduto; `isFmcCsrfFailure()`.
 - Testi: token nuovo `FMC_AUTH_PAGES_TEXTS`. Foglio nuovo `styles/auth-pages.css`.
-- Senza `FMC_LOGIN_FIELD`, se `config/` non si legge le pagine di accesso e recupero non indovinano il campo: dicono che il modulo non si carica, con il pulsante per riprovare (testi `loginFieldFailed`, `retry`, `retryTip`); riuscito il nuovo tentativo, il fuoco va sul primo campo. Nuova `fmcLoginFieldState()` in `@fmc/ui/auth`; `fmcLoginField()` si comporta come prima (in errore vale l'email). **Si raccomanda di fornire `FMC_LOGIN_FIELD`.**
+- Senza `FMC_LOGIN_FIELD`, se `config/` non si legge le pagine di accesso e recupero non indovinano il campo: dicono che il modulo non si carica, con il pulsante per riprovare (testi `loginFieldFailed`, `retry`, `retryTip`); riuscito il nuovo tentativo, il fuoco va sul primo campo, fallito torna sul pulsante. Nuova `fmcLoginFieldState()` in `@fmc/ui/auth`; `fmcLoginField()` si comporta come prima (in errore vale l'email). **Si raccomanda di fornire `FMC_LOGIN_FIELD`.**
 - Doppia chiave: `fmc-mfa-verify` e `fmc-mfa-setup` hanno l'input `context`, e i metodi di `FmcMfaApi` `verify`, `passkeyLoginOptions`, `totpSetup`, `totpConfirm`, `passkeyRegisterOptions` e `passkeyRegister` un ultimo argomento facoltativo `context`: la pagina di accesso lo passa, e al secondo passo il sito non dice l'errore una seconda volta.
 - **Cambia**: `@fmc/ui/auth-pages` importa `@angular/router` (peer facoltativa): è il solo punto di ingresso che lo fa.
 
 **Profilo** (nuovo `@fmc/ui/profile`)
 
-- `FmcProfilePage` (`fmc-profile-page`) e `FmcProfileCatalog` (slot `[fmcCatalogProfile]` di `fmc-catalog`): dati in sola lettura dichiarati dal sito, cambio della password con i requisiti del backend, doppia chiave solo se un metodo è acceso.
+- `FmcProfilePage` (`fmc-profile-page`) e `FmcProfileCatalog` (slot `[fmcCatalogProfile]` di `fmc-catalog`): dati in sola lettura dichiarati dal sito, cambio della password con i requisiti del backend, doppia chiave solo se un metodo è acceso o l'utente ha ancora qualcosa di registrato.
 - `@fmc/ui/auth-session`: nuovi `FMC_PROFILE`, `FmcProfileConfig`, `FmcProfileField`. Testi: token nuovo `FMC_PROFILE_TEXTS`. Foglio nuovo `styles/profile.css`.
 - Importa `@angular/router`, come `@fmc/ui/auth-pages`.
 

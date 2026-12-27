@@ -67,12 +67,16 @@ if (!/\bnew InjectionToken\(\s*['"]FMC_\w*_TEXTS/.test(read(TEXTS_FILE))) {
 // exceptions are the pages of accounts and the profile, routed pages: an app imports them with its
 // routes
 const ROUTED = ['fmc-ui-auth-pages.mjs', 'fmc-ui-profile.mjs'];
+// Nobody imports them, not even each other: the catalogue gets them as a section the site projects,
+// and the sign-in page must not carry the profile
+const PAGES = ['@fmc/ui/auth-pages', '@fmc/ui/profile'];
 for (const name of readdirSync(FESM)) {
-  if (!name.endsWith('.mjs') || ROUTED.includes(name)) continue;
+  if (!name.endsWith('.mjs')) continue;
   const imports = importsOf(read(name));
-  if (imports.includes('@angular/router')) errors.push(`${name} imports @angular/router`);
-  // The catalogue gets them as a section the site projects: it must build without them
-  for (const page of ['@fmc/ui/auth-pages', '@fmc/ui/profile']) {
+  if (!ROUTED.includes(name) && imports.includes('@angular/router')) {
+    errors.push(`${name} imports @angular/router`);
+  }
+  for (const page of PAGES) {
     if (imports.includes(page)) errors.push(`${name} imports ${page}`);
   }
 }
@@ -91,5 +95,5 @@ if (errors.length) {
   process.exit(1);
 }
 console.log(
-  `OK ${Object.keys(LIGHT).join(', ')}: no component, light imports, tokens defined once; @angular/router only in ${ROUTED.join(', ')}`,
+  `OK ${Object.keys(LIGHT).join(', ')}: no component, light imports, tokens defined once; @angular/router only in ${ROUTED.join(', ')}; no entry point imports ${PAGES.join(' or ')}`,
 );

@@ -151,6 +151,7 @@ const PASSWORD_ID = 'fmc-login-password';
           </div>
           <button
             type="button"
+            id="fmc-login-retry"
             class="btn btn-primary btn-lg fmc-auth-submit"
             [fmcTip]="t.retryTip"
             (click)="retry()"
@@ -201,7 +202,7 @@ export class FmcLoginPage {
   });
 
   private readonly errorMessage = signal('');
-  // «Try again» was pressed: its button goes away, so the form takes the focus when it arrives
+  // «Try again» was pressed: its button goes away, so the focus goes to what comes in its place
   private retried = false;
   // «Log in» found a field to fill; gone as soon as the form is valid
   private readonly invalid = signal(false);
@@ -222,9 +223,12 @@ export class FmcLoginPage {
       });
     });
     effect(() => {
-      if (!this.field() || !this.retried) return;
+      // Both read before the flag: a second failure must run this again
+      const found = !!this.field();
+      const failed = this.fieldState.failed();
+      if (!this.retried || (!found && !failed)) return;
       this.retried = false;
-      untracked(() => this.focus(this.loginId()));
+      untracked(() => this.focus(found ? this.loginId() : 'fmc-login-retry'));
     });
   }
 

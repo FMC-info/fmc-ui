@@ -392,9 +392,11 @@ export class FmcMfaSetup {
     if (done && setup) {
       this.goTo('totp');
       await this.showKey(setup);
-    } else if (done === false && this.choices().length <= 1) {
-      // Nothing else to choose here: back to whoever opened the component
-      this.cancelled.emit();
+    } else if (this.choices().length <= 1) {
+      // Nothing else to choose here: given up, back to whoever opened the component; refused, the
+      // window had no button to return to (X01)
+      if (done === false) this.cancelled.emit();
+      else this.focusTitle();
     }
   }
 

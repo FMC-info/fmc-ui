@@ -95,6 +95,19 @@ function windowButton(
   return el(fixture).querySelector<HTMLButtonElement>(`.fmc-confirm-dialog-${which}`)!;
 }
 
+function pressEscape(fixture: ComponentFixture<unknown>): void {
+  el(fixture)
+    .querySelector('dialog[open]')!
+    .dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    );
+}
+
+/** The title of the section of the component (never that of the window). */
+function sectionTitle(fixture: ComponentFixture<unknown>): HTMLElement {
+  return el(fixture).querySelector<HTMLElement>('h2.fmc-mfa-title')!;
+}
+
 /** Writes the password in the window (empty leaves it as it is) and confirms. */
 async function confirmWith(fixture: ComponentFixture<unknown>, value = OWN): Promise<void> {
   const field = ownField(fixture);
@@ -546,6 +559,32 @@ describe('FmcMfaSetup', () => {
     expect(el(fixture).querySelector('svg.fmc-mfa-qr')).toBeNull();
   });
 
+  it('with one method, a first step refused leaves the focus on the title', async () => {
+    await create(null, ['totp']);
+    await confirmWith(fixture);
+    http
+      .expectOne(`${BASE}totp/setup/`)
+      .flush({ detail: 'Already active.' }, { status: 400, statusText: 'Bad Request' });
+    await settle(fixture);
+    expect(document.activeElement).toBe(sectionTitle(fixture));
+  });
+
+  it('never asks the browser for a passkey after a wrong password', async () => {
+    await create(null, ['passkey']);
+    await submit(fixture);
+    await settle(fixture);
+    await confirmWith(fixture);
+    http
+      .expectOne(`${BASE}passkey/register-options/`)
+      .flush(
+        { current_password: ['Invalid password.'] },
+        { status: 400, statusText: 'Bad Request' },
+      );
+    await settle(fixture);
+    expect(webauthn.create).not.toHaveBeenCalled();
+    expect(ownField(fixture)).not.toBeNull();
+  });
+
   it('keeps the manual key when the QR cannot be drawn', async () => {
     setup('', async () => Promise.reject(new Error('no qrcode')));
     fixture = TestBed.createComponent(FmcMfaSetup);
@@ -637,7 +676,15 @@ describe('FmcMfaManage', () => {
 
   it('says that two-step verification is not available when no method is on', async () => {
     // Anche con l'obbligo: si dice solo che non è disponibile, non che va tenuto un metodo
-    await create({ ...STATUS, required: true, allowed: [], registered: [], passkeys: [] });
+    await create({
+      ...STATUS,
+      required: true,
+      allowed: [],
+      registered: [],
+      passkeys: [],
+      // With nothing registered the backend keeps no codes
+      backup_codes_left: 0,
+    });
     const host = el(fixture);
     expect(host.querySelector('.fmc-mfa-unavailable')!.textContent).toContain(
       'Two-step verification is not available on this site yet.',
@@ -778,15 +825,17 @@ describe('FmcMfaManage', () => {
       );
       expect(document.activeElement).toBe(field);
 
-      // Wrong: the text of the server under the field, which empties
+      // Wrong: the text of the server under the field, which empties and takes the focus back
       await confirmWith(fixture);
       const wrong = http.expectOne(request);
       expect(wrong.request.body).toEqual({ current_password: OWN });
+      (document.activeElement as HTMLElement).blur();
       wrong.flush(
         { current_password: ['Invalid password.'] },
         { status: 400, statusText: 'Bad Request' },
       );
       await settle(fixture);
+      expect(document.activeElement).toBe(ownField(fixture));
       expect(el(fixture).querySelector('.fmc-own-password-error')!.textContent).toContain(
         'Invalid password.',
       );
@@ -838,41 +887,217 @@ describe('FmcMfaManage', () => {
     http.expectNone(`${BASE}backup-codes/`);
   });
 
-  describe('hideUnavailable (the profile page)', () => {
-    async function open(): Promise<void> {
-      setup();
-      fixture = TestBed.createComponent(FmcMfaManage);
-      fixture.componentRef.setInput('hideUnavailable', true);
-      await settle(fixture);
-    }
+  it('sends one request for a confirmation given more than once', async () => {
+    await create();
+    button(fixture, 'Create new codes').click();
+    await settle(fixture);
+    const field = ownField(fixture)!;
+    field.value = OWN;
+    field.dispatchEvent(new Event('input'));
+    const enter = () => field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    enter();
+    enter();
+    windowButton(fixture, 'confirm').click();
+    await settle(fixture);
+    // Also while the request is running
+    enter();
+    await settle(fixture);
+    const requests = http.match(`${BASE}backup-codes/`);
+    expect(requests).toHaveLength(1);
+    requests[0].flush({ backup_codes: ['C1'] });
+    await settle(fixture);
+    http.expectOne(BASE).flush(STATUS);
+    await settle(fixture);
+  });
 
-    it('draws nothing while the status is unknown and with no method switched on', async () => {
-      await open();
-      expect(el(fixture).hidden).toBe(true);
-      expect(el(fixture).textContent!.trim()).toBe('');
-      // A passkey left from when the method was on changes nothing: it opens nothing any more
-      http.expectOne(BASE).flush({ ...STATUS, allowed: [], registered: [] });
-      await settle(fixture);
-      expect(el(fixture).hidden).toBe(true);
-      expect(el(fixture).textContent!.trim()).toBe('');
-      expect(fixture.componentInstance.shown()).toBe(false);
-    });
+  it.each([
+    { how: 'Escape', leave: () => pressEscape(fixture) },
+    { how: '«Cancel»', leave: () => windowButton(fixture, 'cancel').click() },
+  ])('$how closes the window and gives the focus back to its button', async ({ leave }) => {
+    await create();
+    const opener = button(fixture, 'Create new codes');
+    opener.focus();
+    opener.click();
+    await settle(fixture);
+    expect(document.activeElement).toBe(ownField(fixture));
+    leave();
+    await settle(fixture);
+    expect(ownField(fixture)).toBeNull();
+    expect(document.activeElement).toBe(opener);
+    http.expectNone(`${BASE}backup-codes/`);
+  });
 
-    it('shows the section with a method switched on', async () => {
-      await open();
-      http.expectOne(BASE).flush(STATUS);
-      await settle(fixture);
-      expect(el(fixture).hidden).toBe(false);
-      expect(el(fixture).textContent).toContain('Two-step verification');
-    });
+  it('cannot be left while the request is running', async () => {
+    await create();
+    button(fixture, 'Create new codes').click();
+    await settle(fixture);
+    await confirmWith(fixture);
+    const running = http.expectOne(`${BASE}backup-codes/`);
+    expect(windowButton(fixture, 'cancel').disabled).toBe(true);
+    pressEscape(fixture);
+    await settle(fixture);
+    expect(ownField(fixture)).not.toBeNull();
+    running.flush({ backup_codes: ['C1'] });
+    await settle(fixture);
+    http.expectOne(BASE).flush(STATUS);
+    await settle(fixture);
+  });
 
-    it('says a status that could not be read', async () => {
-      await open();
-      http.expectOne(BASE).flush({}, { status: 500, statusText: 'Server Error' });
+  it.each(ACTIONS.flatMap((action) => [500, 0].map((status) => ({ ...action, failed: status }))))(
+    '$name with status $failed closes the window and says the generic text',
+    async (action) => {
+      await create(action.status);
+      await action.start();
       await settle(fixture);
-      expect(el(fixture).hidden).toBe(false);
-      expect(el(fixture).querySelector('[role="alert"]')).not.toBeNull();
-    });
+      await confirmWith(fixture);
+      const request = http.expectOne({ method: action.method, url: `${BASE}${action.url}` });
+      if (action.failed === 0) request.error(new ProgressEvent('error'));
+      else request.flush({ detail: 'relation does not exist' }, { status: 500, statusText: 'x' });
+      await settle(fixture);
+      expect(ownField(fixture)).toBeNull();
+      expect(el(fixture).textContent).toContain('Something went wrong. Try again.');
+      expect(el(fixture).textContent).not.toContain('relation does not exist');
+    },
+  );
+
+  it.each([
+    { name: 'a passkey', selector: '[aria-label="Remove Portatile"]', url: 'passkeys/7/' },
+    { name: 'the app', selector: '.fmc-mfa-block .btn-error', url: 'totp/' },
+  ])('after removing $name the focus goes to the title', async ({ selector, url }) => {
+    await create();
+    const opener = el(fixture).querySelector<HTMLButtonElement>(selector)!;
+    opener.focus();
+    opener.click();
+    await settle(fixture);
+    await confirmWith(fixture);
+    http.expectOne(`${BASE}${url}`).flush(null, { status: 204, statusText: 'No Content' });
+    await settle(fixture);
+    const left: FmcMfaStatus =
+      url === 'totp/'
+        ? { ...STATUS, registered: ['passkey'] }
+        : { ...STATUS, registered: ['totp'], passkeys: [] };
+    http.expectOne(BASE).flush(left);
+    await settle(fixture);
+    expect(opener.isConnected).toBe(false);
+    expect(document.activeElement).toBe(sectionTitle(fixture));
+  });
+
+  // Methods switched off, and something saved from before: it is seen and can only be removed
+  const OFF: FmcMfaStatus = { ...STATUS, required: false, allowed: [], registered: [] };
+  const APP_ONLY: FmcMfaStatus = { ...OFF, passkeys: [] };
+
+  /** The buttons of the section, not those of the window. */
+  const actions = () =>
+    [...el(fixture).querySelectorAll('section button')].map((b) => b.textContent!.trim());
+
+  it('with the methods off a saved passkey is listed, only to be removed', async () => {
+    await create(OFF);
+    expect(el(fixture).textContent).toContain('Portatile');
+    expect(el(fixture).querySelector('.fmc-mfa-off')!.textContent).toContain('Switched off');
+    expect(actions()).toEqual(['Remove']);
+    expect(el(fixture).querySelector('.fmc-mfa-unavailable')).toBeNull();
+    expect(el(fixture).textContent).not.toContain('Authenticator app');
+    expect(el(fixture).textContent).not.toContain('Backup codes');
+  });
+
+  it('with the methods off an app is known by the codes left without a passkey', async () => {
+    await create(APP_ONLY);
+    expect(el(fixture).textContent).toContain('Authenticator app');
+    expect(el(fixture).querySelector('.fmc-mfa-off')!.textContent).toContain('Switched off');
+    expect(el(fixture).textContent).not.toContain('Active.');
+    expect(actions()).toEqual(['Remove']);
+    expect(el(fixture).textContent).not.toContain('Passkeys');
+  });
+
+  it('with one method off says so on it, and offers nothing to add there', async () => {
+    await create({ ...STATUS, allowed: ['totp'], registered: ['totp'] });
+    expect(el(fixture).querySelectorAll('.fmc-mfa-off')).toHaveLength(1);
+    expect(el(fixture).textContent).not.toContain('Add a passkey');
+    expect(el(fixture).querySelector('[aria-label="Remove Portatile"]')).not.toBeNull();
+  });
+});
+
+describe('FmcMfaManage with hideUnavailable (the profile page)', () => {
+  let fixture: ComponentFixture<FmcMfaManage>;
+  const NOTHING: FmcMfaStatus = {
+    required: false,
+    allowed: [],
+    registered: [],
+    passkeys: [],
+    backup_codes_left: 0,
+  };
+  const PASSKEY_LEFT: FmcMfaStatus = {
+    ...NOTHING,
+    passkeys: [
+      { id: 7, name: 'Portatile', created_at: '2026-12-01T10:00:00Z', last_used_at: null },
+    ],
+    backup_codes_left: 8,
+  };
+
+  async function open(): Promise<void> {
+    setup();
+    fixture = TestBed.createComponent(FmcMfaManage);
+    fixture.componentRef.setInput('hideUnavailable', true);
+    await settle(fixture);
+  }
+
+  async function answer(status: FmcMfaStatus): Promise<void> {
+    http.expectOne(BASE).flush(status);
+    await settle(fixture);
+  }
+
+  afterEach(() => http.verify());
+
+  it('draws nothing while the status is unknown, and with nothing switched on nor saved', async () => {
+    await open();
+    expect(el(fixture).hidden).toBe(true);
+    expect(el(fixture).textContent!.trim()).toBe('');
+    await answer(NOTHING);
+    expect(el(fixture).hidden).toBe(true);
+    expect(el(fixture).textContent!.trim()).toBe('');
+    expect(fixture.componentInstance.shown()).toBe(false);
+  });
+
+  it.each([
+    { name: 'a passkey', status: PASSKEY_LEFT },
+    { name: 'the app', status: { ...NOTHING, backup_codes_left: 8 } },
+  ])('shows the section with $name saved and the methods off', async ({ status }) => {
+    await open();
+    await answer(status);
+    expect(el(fixture).hidden).toBe(false);
+    expect(fixture.componentInstance.shown()).toBe(true);
+    expect(el(fixture).querySelector('.fmc-mfa-off')).not.toBeNull();
+  });
+
+  it('stays after the last removal, to say the outcome and hold the focus', async () => {
+    await open();
+    await answer(PASSKEY_LEFT);
+    el(fixture).querySelector<HTMLButtonElement>('[aria-label="Remove Portatile"]')!.click();
+    await settle(fixture);
+    await confirmWith(fixture);
+    http.expectOne(`${BASE}passkeys/7/`).flush(null, { status: 204, statusText: 'No Content' });
+    await settle(fixture);
+    await answer(NOTHING);
+    expect(el(fixture).hidden).toBe(false);
+    expect(el(fixture).querySelector('section > fmc-message')!.textContent).toContain(
+      'Method removed.',
+    );
+    expect(document.activeElement).toBe(sectionTitle(fixture));
+  });
+
+  it('shows the section with a method switched on', async () => {
+    await open();
+    await answer({ ...NOTHING, allowed: ['totp', 'passkey'] });
+    expect(el(fixture).hidden).toBe(false);
+    expect(el(fixture).textContent).toContain('Two-step verification');
+  });
+
+  it('says a status that could not be read', async () => {
+    await open();
+    http.expectOne(BASE).flush({}, { status: 500, statusText: 'Server Error' });
+    await settle(fixture);
+    expect(el(fixture).hidden).toBe(false);
+    expect(el(fixture).querySelector('[role="alert"]')).not.toBeNull();
   });
 });
 

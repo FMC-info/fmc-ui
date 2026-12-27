@@ -76,6 +76,7 @@ import { isThrottled, transportText } from './page-logic';
             </div>
             <button
               type="button"
+              id="fmc-recovery-retry"
               class="btn btn-primary btn-lg fmc-auth-submit"
               [fmcTip]="t.retryTip"
               (click)="retry()"
@@ -120,7 +121,7 @@ export class FmcRecoveryPage {
   });
 
   private readonly errorMessage = signal('');
-  // «Try again» was pressed: its button goes away, so the form takes the focus when it arrives
+  // «Try again» was pressed: its button goes away, so the focus goes to what comes in its place
   private retried = false;
   // «Send» found the field empty; gone as soon as the form is valid
   private readonly invalid = signal(false);
@@ -141,9 +142,12 @@ export class FmcRecoveryPage {
       });
     });
     effect(() => {
-      if (!this.field() || !this.retried) return;
+      // Both read before the flag: a second failure must run this again
+      const found = !!this.field();
+      const failed = this.fieldState.failed();
+      if (!this.retried || (!found && !failed)) return;
       this.retried = false;
-      untracked(() => this.focusField());
+      untracked(() => this.focus(found ? this.loginId() : 'fmc-recovery-retry'));
     });
   }
 
@@ -164,7 +168,7 @@ export class FmcRecoveryPage {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       this.invalid.set(true);
-      this.focusField();
+      this.focus(this.loginId());
       return;
     }
     this.loading.set(true);
@@ -187,10 +191,9 @@ export class FmcRecoveryPage {
     });
   }
 
-  private focusField(): void {
-    afterNextRender(
-      () => this.host.nativeElement.querySelector<HTMLElement>(`#${this.loginId()}`)?.focus(),
-      { injector: this.injector },
-    );
+  private focus(id: string): void {
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(`#${id}`)?.focus(), {
+      injector: this.injector,
+    });
   }
 }

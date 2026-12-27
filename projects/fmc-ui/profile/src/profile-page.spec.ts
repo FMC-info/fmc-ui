@@ -280,6 +280,16 @@ describe('FmcProfilePage', () => {
     expect(describedBy('confirm')).toEqual([T.mismatch]);
   });
 
+  it('says a mismatch at the head until it is corrected', async () => {
+    await open();
+    await change('old-one', 'new-one', 'another-one');
+    expect(head()).toContain(T.checkFields);
+
+    type('confirm', 'new-one');
+    await settle();
+    expect(head()).not.toContain(T.checkFields);
+  });
+
   it('forgets the mismatch as soon as one of the two fields changes', async () => {
     await open();
     await change('old-one', 'new-one', 'another-one');
