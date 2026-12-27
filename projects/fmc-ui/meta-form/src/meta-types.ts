@@ -152,6 +152,11 @@ export interface FmcRowsConfig {
   canRemove?: boolean | ((row: Readonly<Record<string, unknown>>, index: number) => boolean);
   /** Text of the button that adds a row, instead of `addRow` of the texts. */
   addLabel?: string;
+  /**
+   * The title of the list only for screen readers, with no help nor «?»: for a page that draws its
+   * own header inside `fmcFormRows`.
+   */
+  labelHidden?: boolean;
 }
 
 /** One row as `fmcBuildBody` reads it: the value of a list field is an array of these. */
@@ -169,6 +174,14 @@ export interface FmcRowData {
  * A text it returns is the second line of the message on screen, never a secret.
  */
 export type FmcSavedAway = (response: unknown) => string | null | undefined | void;
+
+/**
+ * The name of the record from the values of the controls, as they are sent: for the message of a
+ * save that ends after the form is gone. Empty = the first text of the form.
+ */
+export type FmcRecordNameOf = (
+  values: Readonly<Record<string, unknown>>,
+) => string | null | undefined;
 
 /** Password of who acts (AU13), asked under the fields only while `when` says so or after the server asked it. */
 export interface FmcFormOwnPassword {

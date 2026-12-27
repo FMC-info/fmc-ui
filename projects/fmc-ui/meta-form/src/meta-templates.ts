@@ -41,13 +41,32 @@ export class FmcFormSection {
 export interface FmcFormRowsContext {
   $implicit: FormArray<FormGroup>;
   rows: FormArray<FormGroup>;
-  /** Message of the server at a path relative to the list: `[2].email`, `[2]`, or `''`. */
+  /**
+   * Message at a path relative to the list: `[2].email`, `[2]`, or `''`. That of the `check` of a
+   * field of a row, otherwise that of the server.
+   */
   error: (path: string) => string | null;
-  /** Adds a row, with the values of `create`. */
-  add: () => void;
+  /** Adds a row, with the values of `create` and then these, shaped like a record. */
+  add: (values?: Readonly<Record<string, unknown>>) => void;
   remove: (index: number) => void;
+  /** Moves a row; its messages follow it. Nothing happens outside the list. */
+  move: (from: number, to: number) => void;
+  /** The list `name` of the row at `index`, drawn by the form where the page puts it. */
+  nested: (index: number, name: string) => FmcFormRowsOutlet | null;
   canAdd: boolean;
   canRemove: (index: number) => boolean;
+}
+
+/**
+ * What `nested` gives, for `ngTemplateOutlet`:
+ *
+ *     @if (nested(i, 'jobs'); as jobs) {
+ *       <ng-container [ngTemplateOutlet]="jobs.template" [ngTemplateOutletContext]="jobs.context" />
+ *     }
+ */
+export interface FmcFormRowsOutlet {
+  template: TemplateRef<unknown>;
+  context: { $implicit: unknown };
 }
 
 /**
@@ -55,7 +74,7 @@ export interface FmcFormRowsContext {
  * for a list inside the rows of another). The legend, the message of the whole list and the live
  * region stay of the form; mark each row with `data-fmc-row` for the focus after add and remove.
  *
- *     <ng-template fmcFormRows="contacts" let-rows let-error="error" let-remove="remove">
+ *     <ng-template fmcFormRows="contacts" let-rows let-error="error" let-move="move">
  *       @for (row of rows.controls; track row; let i = $index) {
  *         <div data-fmc-row [formGroup]="row">…{{ error('[' + i + '].email') }}…</div>
  *       }

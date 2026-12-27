@@ -108,6 +108,20 @@ describe('FmcMfaBackupCodes', () => {
     vi.unstubAllGlobals();
   });
 
+  it('changes the words of a second copy in a row, so it is read again', async () => {
+    vi.stubGlobal('navigator', { clipboard: { writeText: async () => undefined } });
+    const fixture = await create();
+    const words: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      button(fixture, 'Copy the codes').click();
+      await settle(fixture);
+      words.push(el(fixture).querySelector('[role="status"]')!.textContent!);
+    }
+    expect(words[1]).toBe(`${words[0]}\u00a0`);
+    expect(words[2]).toBe(words[0]);
+    vi.unstubAllGlobals();
+  });
+
   it('says the outcome above the bar of the buttons, which stays last', async () => {
     const fixture = await create();
     const bar = el(fixture).querySelector('section > .fmc-form-actions')!;

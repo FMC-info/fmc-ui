@@ -20,6 +20,7 @@ import type {
   FmcFormMetadata,
   FmcFormGroupMeta,
   FmcFormOwnPassword,
+  FmcRecordNameOf,
   FmcSavedAway,
 } from './meta-types';
 
@@ -43,6 +44,7 @@ import type {
       [ownPassword]="ownPassword()"
       [toast]="toast()"
       [savedAway]="savedAway()"
+      [recordName]="recordName()"
       (saved)="saved.push($event)"
       (cancelled)="cancelledCount = cancelledCount + 1"
       (dirtyChange)="dirty.push($event)"
@@ -82,6 +84,7 @@ class Host {
   readonly toast = signal(true);
   readonly after = signal(false);
   readonly savedAway = signal<FmcSavedAway | null>(null);
+  readonly recordName = signal<string | FmcRecordNameOf | null>(null);
   readonly form = viewChild.required(FmcMetaForm);
   readonly saved: unknown[] = [];
   readonly dirty: boolean[] = [];
@@ -1030,6 +1033,60 @@ describe('FmcMetaForm', () => {
       request.flush({ id: 9 });
       expect(messages()).toEqual([['success', 'Rossi: Saved.', null]]);
       expect(saved).toEqual([]);
+    });
+
+    it('names the record with a function of the values sent', async () => {
+      const seen: unknown[] = [];
+      const request = await send((h) =>
+        h.recordName.set((values) => {
+          seen.push(values['name']);
+          return `Client ${String(values['name'])}`;
+        }),
+      );
+      fixture.destroy();
+      request.flush({ id: 9 });
+      expect(seen).toEqual(['Rossi']);
+      expect(messages()).toEqual([['success', 'Client Rossi: Saved.', null]]);
+    });
+
+    it.each<[string, FmcRecordNameOf]>([
+      ['gives nothing', () => null],
+      [
+        'fails',
+        () => {
+          throw new Error('site');
+        },
+      ],
+    ])('takes the first text when the function of the name %s', async (_what, name) => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const request = await send((h) => h.recordName.set(name));
+      fixture.destroy();
+      request.flush({ id: 9 });
+      expect(messages()).toEqual([['success', 'Rossi: Saved.', null]]);
+      error.mockRestore();
+    });
+
+    it.each<[string, number, object]>([
+      ['a save', 201, { id: 9 }],
+      ['a refusal', 400, { name: ['Already used.'] }],
+    ])('says nothing of %s once the toasts have been cleared', async (_what, status, body) => {
+      const request = await send();
+      fixture.destroy();
+      // As a site does at logout
+      TestBed.inject(FmcToastService).clear();
+      request.flush(body, { status, statusText: 'x' });
+      expect(messages()).toEqual([]);
+    });
+
+    it.each<[string, number, object]>([
+      ['a save', 201, { id: 9 }],
+      ['a refusal', 400, { name: ['Already used.'] }],
+    ])('says no toast of %s cleared while the form stays', async (_what, status, body) => {
+      const request = await send();
+      TestBed.inject(FmcToastService).clear();
+      request.flush(body, { status, statusText: 'x' });
+      await settle();
+      expect(messages()).toEqual([]);
     });
 
     it('says the outcome also when `savedAway` of the site fails', async () => {

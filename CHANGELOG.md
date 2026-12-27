@@ -28,12 +28,28 @@ Per fmc-django 0.9.0. Con un backend 0.8.x funziona come prima, salvo dove detto
 - Testi: token nuovo `FMC_AUTH_PAGES_TEXTS`. Foglio nuovo `styles/auth-pages.css`.
 - **Cambia**: `@fmc/ui/auth-pages` importa `@angular/router` (peer facoltativa): è il solo punto di ingresso che lo fa.
 
+**Righe disegnate dalla pagina** (`fmcFormRows`, `@fmc/ui/meta-form`)
+
+- Nel contesto: `move(da, a)` (i messaggi seguono la riga, il form risulta modificato, lo spostamento si annuncia, il focus resta); `add(valori?)` con i valori della riga nuova; `nested(i, nome)` (nuovo tipo `FmcFormRowsOutlet`) disegna l'elenco dentro una riga, che prima spariva con un modello del progetto.
+- `error('[2].email')` dà anche il messaggio del `check` di `rows.cells`, che prima su una riga del progetto non si vedeva.
+- `rows.labelHidden` (`FmcRowsConfig`): titolo dell'elenco solo per i lettori di schermo.
+- `FmcServerErrors.moveRow(elenco, da, a)` (`@fmc/ui/form`).
+
+**Esiti e messaggi** (B-70)
+
+- `recordName` di `fmc-meta-form` accetta anche una funzione dei valori inviati (tipo `FmcRecordNameOf`); nella pagina di gestione `form.recordName`.
+- `FmcToastService`: nuovo `mark()`; `add()` e `addForRecord()` lo prendono come ultimo argomento, `showOutcome()` di `fmc-crud-page` anche. **Cambia**: dopo `clear()` (logout) non compare più l'esito di un salvataggio, di un'eliminazione o di un'azione partiti prima, per `fmc-meta-form`, `fmc-crud-page` e `fmc-app-settings`. Restano da fare `fmc-users-page`, doppia chiave e cambio obbligato.
+- **Cambia**: `fmc-app-settings`, con errori dei soli campi, ha il messaggio in testa (testo nuovo `checkFields`).
+- La seconda copia di fila della password provvisoria e dei codici di riserva si annuncia di nuovo.
+
 ### Cosa cambia un sito che adotta la 0.9.0
 
 1. **Testi**: finché manca una chiave nuova la compilazione si ferma, se il sito dà l'oggetto intero (G03). Chiavi nuove:
    - `FMC_AUTH_TEXTS.ruleUnchecked` (in inglese «: checked when you save»);
    - `FMC_AUTH_TEXTS.uncheckedNote` (in inglese «Requirements marked “i” are checked when you save.»);
-   - `FMC_LOG_TEXTS.redacted` (in inglese «Hidden»).
+   - `FMC_LOG_TEXTS.redacted` (in inglese «Hidden»);
+   - `FMC_META_FORM_TEXTS.rowMoved` (in inglese «{row} moved to position {n}.»);
+   - `FMC_APP_SETTINGS_TEXTS_TOKEN.checkFields` (in inglese «Check the highlighted fields.»).
 2. **Requisiti**: togliere il `[rules]` scritto a mano che copia i validatori del backend.
 3. **Pagine di accesso** (facoltative, README «Pagine di accesso»): `FMC_AUTH_PAGES`, `FMC_AUTH_SESSION`, `fmcAuthRoutes`, i testi `FMC_AUTH_PAGES_TEXTS` (`loginTitle`, `recoveryTitle`, `forcedChangeTitle`, `passwordLabel`, `loginSubmit`, `loginSubmitting`, `forgotPassword`, `recoverPassword`, `passwordChanged`, `usernameRequired`, `emailRequired`, `passwordRequired`, `recoverySubmit`, `recoverySubmitting`, `backToLogin`, `checkFields`, `throttled`, `genericError`, `networkError`, `serverError`, `signOutFailed`, `loading`, `legalIntro`, `legalAnd`, `privacyPolicy`, `cookiePolicy`, `loginSubmitTip`, `recoverySubmitTip`), `auth-pages.css` e il suo `@source`. Le richieste delle pagine vanno ad `api/auth/…` **senza barra iniziale**: un interceptor che cerca `/api/auth/` va corretto.
 4. **Test del sito**: la pagina del cambio obbligato (o un elenco senza `[rules]`) ora chiede `GET api/auth/config/`: un test con `HttpTestingController.verify()` deve rispondergli. Un test che cercava `[REDACTED]` nel log cerca il testo di `redacted`.

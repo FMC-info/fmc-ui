@@ -118,6 +118,19 @@ describe('FmcTemporaryPassword', () => {
     root.remove();
   });
 
+  it('changes the words of a second copy in a row, so it is read again', async () => {
+    await create();
+    restoreClipboard = stubClipboard(() => Promise.resolve());
+    await open();
+    const words: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      copyButton().click();
+      await settle();
+      words.push(status()!.textContent!);
+    }
+    expect(words).toEqual(['«copied»', '«copied»\u00a0', '«copied»']);
+  });
+
   describe('closed', () => {
     beforeEach(() => create());
 

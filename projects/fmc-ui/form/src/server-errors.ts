@@ -88,6 +88,16 @@ export class FmcServerErrors {
     return this.moveRows(list, (row) => (row === index ? null : row > index ? row - 1 : row));
   }
 
+  /** A row of the form has moved: its messages follow it, and those of the rows it passes. */
+  moveRow(list: string, from: number, to: number): FmcServerErrors {
+    return this.moveRows(list, (row) => {
+      if (row === from) return to;
+      if (from < row && row <= to) return row - 1;
+      if (to <= row && row < from) return row + 1;
+      return row;
+    });
+  }
+
   /**
    * The index of an error is that of the row sent: `rows[sent]` is its index in the form. For rows
    * inside rows map the outer list first, then the inner one by its path in the form.

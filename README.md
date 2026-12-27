@@ -413,7 +413,7 @@ Il form generato dai metadati `OPTIONS` di DRF (U04): segue il modello Django e 
 - **Chi e quando** (U40): in modifica, in fondo al form, `fmc-record-stamp` con i campi del record, aggiornati con la risposta del salvataggio (vedi «Chi e quando»). Mai in creazione né in copia.
 - **Dopo i campi** (dalla 0.8.4): il contenuto con l'attributo `fmcAfterFields` (righe della pagina che non stanno in una sezione) si disegna dopo i campi e prima di «chi e quando»: `<fmc-meta-form><section fmcAfterFields>…</section></fmc-meta-form>`. È dentro il `<form>`: niente `<form>` propri, pulsanti con `type`; Invio in un suo `input` non invia. Durante il salvataggio è `inert`.
 - **Rifiuto prima dell'invio** (dalla 0.8.4): un `check` o un validatore che ferma l'invio dà anche il messaggio in testa e il toast, finché tutto passa.
-- **Uscire mentre salva** (dalla 0.8.4): la richiesta non si annulla. Finché salva, `dirty` e `dirtyChange` dicono falso, quindi né la finestra né la guardia di uscita chiedono «le modifiche andranno perse» (se il salvataggio è rifiutato tornano veri). Chiudere la scheda, ricaricare o uscire dal sito annullerebbe invece la richiesta: in quel momento avvisa il browser, anche se il sito non usa la guardia e anche a form già lasciato (`FmcUnsavedChanges.holdUnload()`, che un sito può chiamare per una sua scrittura: restituisce la funzione che la dice finita). Un form distrutto non cambia il suo stato e non emette `(saved)`: un toast dice il nome del record (`recordName`, o il primo testo del form) e l'esito; di un successo è avvisato `savedAway` (`(response) => string | void`, il testo restituito è la seconda riga del toast, mai un segreto). **Un sito che in `(saved)` fa una seconda richiesta** (allegati, righe a parte) la fa anche in `savedAway`, o a pagina lasciata non parte.
+- **Uscire mentre salva** (dalla 0.8.4): la richiesta non si annulla. Finché salva, `dirty` e `dirtyChange` dicono falso, quindi né la finestra né la guardia di uscita chiedono «le modifiche andranno perse» (se il salvataggio è rifiutato tornano veri). Chiudere la scheda, ricaricare o uscire dal sito annullerebbe invece la richiesta: in quel momento avvisa il browser, anche se il sito non usa la guardia e anche a form già lasciato (`FmcUnsavedChanges.holdUnload()`, che un sito può chiamare per una sua scrittura: restituisce la funzione che la dice finita). Un form distrutto non cambia il suo stato e non emette `(saved)`: un toast dice il nome del record (`recordName`: un testo o, dalla 0.9.0, una funzione dei valori inviati `(values) => string`; senza, o se è vuota, il primo testo del form; nella pagina di gestione `form.recordName`, la sola funzione) e l'esito; di un successo è avvisato `savedAway` (`(response) => string | void`, il testo restituito è la seconda riga del toast, mai un segreto). **Un sito che in `(saved)` fa una seconda richiesta** (allegati, righe a parte) la fa anche in `savedAway`, o a pagina lasciata non parte.
 - **Griglia**: la stessa di `fmc-grid` (vedi «Griglia a 12 colonne»; le classi `fmc-meta-grid` e `fmc-meta-cell` restano), quindi una colonna sola quando la griglia, non lo schermo, è più stretta di 40rem (anche in una finestra stretta). Un campo `decimal` è una cella `fmc-col-amount` (almeno 3 colonne, 2 in una griglia di 60rem o più); una casella con `span` minore di 12 è una cella `fmc-col-check`.
 - **Righe collegate** (U33): un serializer annidato con `many=True` è un elenco di righe, vedi «Righe annidate».
 - **Funzioni pure** (provate senza DOM): `fmcAmountDecimals`, `fmcNumberLimits`, `fmcBuildFields`, `fmcSections`, `fmcEnabledFields`, `fmcBuildBody`, `fmcSplitServerErrors`, `fmcAddressFill`, più la classe `FmcServerErrors`. Testi: `FMC_META_FORM_TEXTS`. Foglio: `@fmc/ui/styles/meta-form.css`, dopo `form.css` (che ha la griglia), con `@source '../node_modules/@fmc/ui/fesm2022/fmc-ui-meta-form.mjs';`.
@@ -465,7 +465,7 @@ Una scheda con righe collegate (piano, avvisi, contatti) si salva con **una sola
 - **Il record deve contenere l'elenco.** Se manca (es. la riga di una lista che non lo serializza) le righe non si disegnano né si inviano, con un avviso in sviluppo: un elenco vuoto cancellerebbe quelle salvate.
 - **Con un file** il corpo è `FormData`, con i nomi che DRF legge (`contacts[0]email`, `visits[0]jobs[0]note`, `parse_html_list`). `FormData` non sa dire «elenco svuotato» né più valori di una scelta multipla dentro una riga: in quei casi il form non invia e lo scrive sotto l'elenco.
 
-**Cosa fa il form.** Ogni riga è una `fmc-grid` con gli stessi campi, validatori e `dirty` del resto della scheda, un titolo («Contacts, row 2»), «Remove» e, sotto, «Add»; il focus va sul primo campo della riga nuova, o sulla vicina dopo una rimozione, e una regione `role="status"` lo annuncia. L'errore del server va sotto il campo della riga, sparisce quando quel campo cambia, segue la sua riga se se ne toglie un'altra; «Salva» resta attivo. Le righe possono contenere altre righe. Il campo `id` e quelli `read_only` non si disegnano. Niente riordino, niente `dependencies` dentro le righe. Un **oggetto singolo** annidato (`nested object`) non si disegna e non si invia (avviso in sviluppo): lo scrive il progetto, se serve.
+**Cosa fa il form.** Ogni riga è una `fmc-grid` con gli stessi campi, validatori e `dirty` del resto della scheda, un titolo («Contacts, row 2»), «Remove» e, sotto, «Add»; il focus va sul primo campo della riga nuova, o sulla vicina dopo una rimozione, e una regione `role="status"` lo annuncia. L'errore del server va sotto il campo della riga, sparisce quando quel campo cambia, segue la sua riga se se ne toglie un'altra o se la si sposta; «Salva» resta attivo. Le righe possono contenere altre righe. Il campo `id` e quelli `read_only` non si disegnano. Le righe del form non si riordinano (si può solo con `fmcFormRows`), niente `dependencies` dentro le righe. Un **oggetto singolo** annidato (`nested object`) non si disegna e non si invia (avviso in sviluppo): lo scrive il progetto, se serve.
 
 ```ts
 const cells: Record<string, FmcFormCell> = {
@@ -490,19 +490,43 @@ const cells: Record<string, FmcFormCell> = {
 | `canAdd`         | booleano o funzione delle righe (default sì)                                          |
 | `canRemove`      | booleano o funzione di riga e indice (default sì)                                     |
 | `addLabel`       | testo del pulsante che aggiunge                                                       |
+| `labelHidden`    | titolo dell'elenco solo per i lettori di schermo, senza aiuto né «?» (dalla 0.9.0)    |
 
-**Righe disegnate dal progetto**: `ng-template fmcFormRows="contacts"` (`visits.jobs` per righe dentro righe), anche dentro `<fmc-crud-page>`. Titolo, errore dell'elenco e annuncio restano del form; `data-fmc-row` sull'elemento di ogni riga dà il focus dopo aggiunta e rimozione.
+**Righe disegnate dal progetto**: `ng-template fmcFormRows="contacts"` (`visits.jobs` per righe dentro righe), anche dentro `<fmc-crud-page>`. Titolo, errore dell'elenco e annuncio restano del form; `data-fmc-row` sull'elemento di ogni riga dà il focus dopo aggiunta, rimozione e spostamento.
 
 ```html
-<ng-template fmcFormRows="contacts" let-rows let-error="error" let-add="add" let-remove="remove">
+<ng-template
+  fmcFormRows="visits"
+  let-rows
+  let-error="error"
+  let-add="add"
+  let-remove="remove"
+  let-move="move"
+  let-nested="nested"
+>
   @for (row of rows.controls; track row; let i = $index) {
-  <div data-fmc-row [formGroup]="row">…{{ error('[' + i + '].email') }}…</div>
+  <div data-fmc-row [formGroup]="row">
+    …{{ error('[' + i + '].title') }}…
+    <button type="button" (click)="move(i, i - 1)">Su</button>
+    <button type="button" (click)="remove(i)">Togli</button>
+    @if (nested(i, 'jobs'); as jobs) {
+    <ng-container [ngTemplateOutlet]="jobs.template" [ngTemplateOutletContext]="jobs.context" />
+    }
+  </div>
   }
-  <button type="button" (click)="add()">Aggiungi</button>
+  <button type="button" (click)="add({ title: 'Nuova visita' })">Aggiungi</button>
 </ng-template>
 ```
 
-Nel contesto: `$implicit` e `rows` (il `FormArray`), `error(percorso)` relativo all'elenco (`'[2].email'`, `'[2]'`, `''`), `add()`, `remove(i)`, `canAdd`, `canRemove(i)`.
+| Nel contesto             | Cosa fa                                                                                                                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `$implicit`, `rows`      | il `FormArray` delle righe                                                                                                                                                     |
+| `error(percorso)`        | relativo all'elenco (`'[2].email'`, `'[2]'`, `''`): il messaggio del `check` di un campo di riga, altrimenti quello del server. Gli errori dei validatori stanno sui controlli |
+| `add(valori?)`           | aggiunge una riga: `initial` dei metadati, poi `create`, poi `valori` (la forma di un record, elenchi interni compresi)                                                        |
+| `remove(i)`              | toglie la riga (una conferma la chiede la pagina, prima di chiamarlo)                                                                                                          |
+| `move(da, a)`            | sposta una riga: i messaggi la seguono, il form risulta modificato, lo spostamento si annuncia e il focus resta sul pulsante (se si spegne, va sul primo campo della riga)     |
+| `nested(i, nome)`        | l'elenco dentro la riga `i`, da disegnare dove si vuole con `ngTemplateOutlet`: ha titolo, annuncio, pulsanti del form, o il modello `fmcFormRows="visits.jobs"`               |
+| `canAdd`, `canRemove(i)` | se si può aggiungere o togliere                                                                                                                                                |
 
 ### Errori per percorso nei form scritti a mano
 
@@ -1066,7 +1090,7 @@ inject(FmcToastService).add({
 
 `addForRecord(name, message)` (dalla 0.8.4) è il toast di qualcosa che riguarda un record, per chi non è più sulla sua pagina: il testo è `recordOutcome` di `FMC_TOAST_TEXTS` (`{name}: {outcome}`), e un errore o un avviso resta finché non si chiude.
 
-**Al logout il sito chiama `inject(FmcToastService).clear()`**: un errore rimasto a schermo nomina un record e non deve comparire sulla pagina di accesso. Limite: una scrittura ancora in viaggio quando si esce può aggiungere il suo toast dopo.
+**Al logout il sito chiama `inject(FmcToastService).clear()`**: un errore rimasto a schermo nomina un record e non deve comparire sulla pagina di accesso. Dalla 0.9.0 toglie anche l'esito delle scritture ancora in viaggio di `fmc-meta-form`, `fmc-crud-page` e `fmc-app-settings` (non ancora quelle di `fmc-users-page`, doppia chiave e cambio obbligato della password). Un sito fa lo stesso per le sue scritture: `const since = toasts.mark()` quando la richiesta parte, poi `toasts.add(messaggio, since)` (o `addForRecord(nome, messaggio, since)`), che non mostra niente se nel frattempo c'è stato un `clear()`.
 
 Gravità `success`, `info`, `warn`, `error`; `life` in millisecondi (4000 se manca, 0 finché non si chiude con la X). Con il mouse o il focus sui messaggi la scadenza si ferma (`pause`, `resume`). Il contenitore ha `role="status"` ed esiste anche vuoto, così il lettore di schermo annuncia i messaggi; un errore ha anche `role="alert"`. `inline` lo mette nella pagina invece che fisso in alto a destra (catalogo statico). Token: `--brand-{success,info,warning,error}-{bg,text,border}`.
 
@@ -1536,7 +1560,7 @@ Il link resta nella pagina mentre si clicca (Firefox non scarica da un link stac
 
 ## Impostazioni (`@fmc/ui/settings`)
 
-`fmc-app-settings`: pagina dello staff su `api/manage/system/settings/` (GET e PATCH), con posta in uscita e destinatari delle notifiche dei contatti. Invia solo i campi cambiati; la password non si rilegge mai (`mail_password_set` dice se c'è) e lasciata vuota resta quella salvata. Errori sotto il campo, `detail` in cima, esito del salvataggio in cima (`fmc-message`) e in un toast. Dalla 0.8.4 un salvataggio non si annulla lasciando la pagina: a pagina lasciata l'esito arriva in un toast, con i motivi di un rifiuto sotto i nomi dei campi. Testi dal token `FMC_APP_SETTINGS_TEXTS_TOKEN`; l'input `texts` (parziale) vince voce per voce. I pulsanti hanno il suggerimento (U41): si importa `tooltip.css` (lo fa già `form.css`, che serve ai campi della pagina).
+`fmc-app-settings`: pagina dello staff su `api/manage/system/settings/` (GET e PATCH), con posta in uscita e destinatari delle notifiche dei contatti. Invia solo i campi cambiati; la password non si rilegge mai (`mail_password_set` dice se c'è) e lasciata vuota resta quella salvata. Errori sotto il campo, `detail` in cima (dalla 0.9.0, con errori dei soli campi, in cima c'è `checkFields`), esito del salvataggio in cima (`fmc-message`) e in un toast. Dalla 0.8.4 un salvataggio non si annulla lasciando la pagina: a pagina lasciata l'esito arriva in un toast, con i motivi di un rifiuto sotto i nomi dei campi. Testi dal token `FMC_APP_SETTINGS_TEXTS_TOKEN`; l'input `texts` (parziale) vince voce per voce. I pulsanti hanno il suggerimento (U41): si importa `tooltip.css` (lo fa già `form.css`, che serve ai campi della pagina).
 
 **Durate del log** (fmc-django 0.8.4; tipi dalla 0.8.5): `FmcAppSettingsData` ha `log_retention_days`, `log_error_retention_days`, `log_system_retention_days` (interi, `null` = la durata del sito) e, in sola lettura, `log_retention_defaults`, `log_retention_minimums` e `can_edit_log_retention`. La pagina non li mostra e non li invia: il progetto li legge e li scrive in una scheda sua, con un `PATCH` delle sole durate cambiate (chi non è superuser riceve `403`).
 

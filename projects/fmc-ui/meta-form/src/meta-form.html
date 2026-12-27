@@ -102,18 +102,21 @@
         [attr.aria-labelledby]="id + '-label'"
         [attr.aria-describedby]="describeList(list)"
       >
-        <legend class="fmc-field-label fmc-field-label-row">
+        <legend
+          class="fmc-field-label fmc-field-label-row"
+          [class.fmc-field-label-hidden]="list.config.labelHidden"
+        >
           <span [id]="id + '-label'">
             {{ f.meta.label }}
             @if (f.required) {
               <span class="fmc-field-required" aria-hidden="true">*</span>
             }
           </span>
-          @if (help.tip) {
+          @if (help.tip && !list.config.labelHidden) {
             <fmc-field-tip [tipId]="id + '-tip'" [text]="help.tip" [buttonLabel]="tipLabel(f)" />
           }
         </legend>
-        @if (help.below) {
+        @if (help.below && !list.config.labelHidden) {
           <p class="fmc-field-help" [id]="id + '-help'">{{ help.below }}</p>
         }
 

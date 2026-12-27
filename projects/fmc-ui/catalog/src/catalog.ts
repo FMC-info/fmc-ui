@@ -5,6 +5,7 @@ import {
   signal,
   ViewEncapsulation,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   FormControl,
   FormGroup,
@@ -32,7 +33,7 @@ import {
 import { FmcMessage, FmcToastService, FmcToast } from '@fmc/ui/feedback';
 import { formatDuration, formatHours, parseDuration } from '@fmc/ui/format';
 import { FmcCrudApi } from '@fmc/ui/http';
-import { FmcFormSection, FmcMetaForm } from '@fmc/ui/meta-form';
+import { FmcFormRows, FmcFormSection, FmcMetaForm } from '@fmc/ui/meta-form';
 import { FmcPaginator } from '@fmc/ui/paginator';
 import { FmcPeriodPicker } from '@fmc/ui/period';
 import type { FmcPeriodChoice, FmcPeriodValue } from '@fmc/ui/period-memory';
@@ -88,6 +89,9 @@ import {
   META_LOCKED,
   META_NOTES,
   META_RECORD,
+  PLAN_CELLS,
+  PLAN_META,
+  PLAN_RECORD,
   ROWS_CELLS,
   ROWS_META,
   ROWS_PATH,
@@ -214,6 +218,8 @@ function hoursWeek(days: Record<string, unknown>): FmcWeeklyHours {
     FmcConfirmDialog,
     FmcMetaForm,
     FmcFormSection,
+    FmcFormRows,
+    NgTemplateOutlet,
     FmcCrudPage,
     FmcUsersPage,
     FmcForcedPasswordChange,
@@ -604,6 +610,9 @@ export class FmcCatalog {
   protected readonly rowsMeta = ROWS_META;
   protected readonly rowsRecord = ROWS_RECORD;
   protected readonly rowsCells = ROWS_CELLS;
+  protected readonly planMeta = PLAN_META;
+  protected readonly planRecord = PLAN_RECORD;
+  protected readonly planCells = PLAN_CELLS;
   /** Il corpo che il form avrebbe inviato: senza `path` non parte nessuna richiesta, `saved` lo emette. */
   protected readonly metaBody = signal('');
   protected readonly crudFiltered = CRUD_FILTERED;

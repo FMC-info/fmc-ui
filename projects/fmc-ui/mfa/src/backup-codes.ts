@@ -52,11 +52,7 @@ import { FMC_MFA_BASE_STYLES } from './mfa-styles';
         }
       </ol>
       <!-- Above the bar, which stays last: under it the outcome of «Copy» would be hidden -->
-      <p class="fmc-mfa-live" role="status" aria-live="polite">
-        @if (copied()) {
-          {{ t().backupCopied }}
-        }
-      </p>
+      <p class="fmc-mfa-live" role="status" aria-live="polite">{{ copyMessage() }}</p>
       <div class="fmc-form-actions fmc-mfa-codes-actions">
         <button
           type="button"
@@ -94,7 +90,7 @@ export class FmcMfaBackupCodes {
 
   private readonly base = inject(FMC_MFA_TEXTS_TOKEN);
   protected readonly t = computed(() => fmcMfaTexts(this.texts(), this.base));
-  protected readonly copied = signal(false);
+  protected readonly copyMessage = signal('');
   protected readonly titleId = `fmc-mfa-backup-${nextId++}`;
   private readonly title = viewChild<ElementRef<HTMLElement>>('title');
 
@@ -111,7 +107,10 @@ export class FmcMfaBackupCodes {
 
   protected async copy(): Promise<void> {
     // Refused: the codes stay on screen to be copied by hand
-    this.copied.set(await fmcCopyText(this.codes().join('\n')));
+    const done = await fmcCopyText(this.codes().join('\n'));
+    const text = done ? this.t().backupCopied : '';
+    // The same words twice in a row would not be read again
+    this.copyMessage.update((old) => (text && old === text ? `${text}\u00a0` : text));
   }
 }
 

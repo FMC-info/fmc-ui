@@ -391,21 +391,22 @@ export class FmcAppSettings {
     this.detail.set(null);
     this.saving.set(true);
     const t = this.t();
+    const since = this.toast.mark();
     this.http.patch<FmcAppSettingsData>(this.url, body).subscribe({
       next: (data) => {
         if (this.destroyRef.destroyed) {
-          this.toast.add({ severity: 'success', summary: t.saved });
+          this.toast.add({ severity: 'success', summary: t.saved }, since);
           return;
         }
         this.apply(data);
         this.saving.set(false);
         this.outcome.success(t.saved);
         // The message announces it: the toast is only visual
-        this.toast.add({ severity: 'success', summary: t.saved, announce: false });
+        this.toast.add({ severity: 'success', summary: t.saved, announce: false }, since);
       },
       error: (err: HttpErrorResponse) => {
         if (this.destroyRef.destroyed) {
-          this.tellRefusal(err, t);
+          this.tellRefusal(err, t, since);
           return;
         }
         this.saving.set(false);
@@ -414,15 +415,18 @@ export class FmcAppSettings {
     });
   }
 
-  private tellRefusal(err: HttpErrorResponse, t: FmcAppSettingsTexts): void {
+  private tellRefusal(err: HttpErrorResponse, t: FmcAppSettingsTexts, since: number): void {
     const { fields, general } = this.reasonsOf(err);
     const named = FIELDS.filter((f) => fields[f]).map((f) => `${t[LABELS[f]]}: ${fields[f]}`);
-    this.toast.add({
-      severity: 'error',
-      summary: t.saveError,
-      detail: [...named, ...general].join(' ') || undefined,
-      life: 0,
-    });
+    this.toast.add(
+      {
+        severity: 'error',
+        summary: t.saveError,
+        detail: [...named, ...general].join(' ') || undefined,
+        life: 0,
+      },
+      since,
+    );
   }
 
   protected closeOutcome(): void {
@@ -438,8 +442,9 @@ export class FmcAppSettings {
   private showErrors(err: HttpErrorResponse): void {
     const { fields, general } = this.reasonsOf(err);
     this.errors.set(fields);
-    if (general.length) this.detail.set(general.join(' '));
-    else if (!Object.keys(fields).length) this.detail.set(this.t().saveError);
+    // U10: with errors on the fields alone there is a message at the head too
+    const head = Object.keys(fields).length ? this.t().checkFields : this.t().saveError;
+    this.detail.set(general.length ? general.join(' ') : head);
   }
 
   /** The reasons of a `400`, by field and of no field; other statuses say nothing. */

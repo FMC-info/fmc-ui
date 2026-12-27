@@ -74,6 +74,19 @@ describe('FmcToastService', () => {
     expect(service.messages().map((m) => m.summary)).toEqual(['Verdi: Not deleted.']);
   });
 
+  it('drops what was marked before a clear, and only that', () => {
+    const before = service.mark();
+    service.add({ severity: 'success', summary: 'Kept.' }, before);
+    expect(service.messages()).toHaveLength(1);
+    service.clear();
+    service.add({ severity: 'success', summary: 'Old.' }, before);
+    service.addForRecord('Rossi', { severity: 'error', summary: 'Old too.' }, before);
+    expect(service.messages()).toEqual([]);
+    service.add({ severity: 'success', summary: 'New.' }, service.mark());
+    service.addForRecord('Verdi', { severity: 'success', summary: 'Saved.' });
+    expect(service.messages().map((m) => m.summary)).toEqual(['New.', 'Verdi: Saved.']);
+  });
+
   it('clears every message and its timer', () => {
     service.add({ severity: 'info', summary: 'Uno.' });
     service.add({ severity: 'info', summary: 'Due.' });

@@ -1182,6 +1182,70 @@
     </div>
   </section>
 
+  <section aria-labelledby="fmc-catalog-own-rows">
+    <h2 id="fmc-catalog-own-rows">Rows drawn by the page (fmcFormRows)</h2>
+    <p class="fmc-catalog-state">
+      The page draws each row: it moves it, adds one with values of its own and places the list
+      inside it (<code>nested</code>). The title of the list is hidden
+      (<code>rows.labelHidden</code>) because the page has its header.
+    </p>
+    <div class="fmc-catalog-form">
+      <fmc-meta-form [metadata]="planMeta" [record]="planRecord" [cells]="planCells">
+        <ng-template
+          fmcFormRows="visits"
+          let-visits
+          let-add="add"
+          let-move="move"
+          let-nested="nested"
+        >
+          @for (row of visits.controls; track row; let i = $index) {
+            <div data-fmc-row>
+              <div class="flex items-center justify-between gap-2">
+                <strong>{{ row.value.title }}</strong>
+                <div class="flex gap-1">
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-square btn-sm"
+                    [attr.aria-label]="'Move visit ' + (i + 1) + ' up'"
+                    [disabled]="i === 0"
+                    fmcTip="Has this visit carried out one turn earlier."
+                    (click)="move(i, i - 1)"
+                  >
+                    <i class="bi bi-arrow-up" aria-hidden="true"></i>
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-square btn-sm"
+                    [attr.aria-label]="'Move visit ' + (i + 1) + ' down'"
+                    [disabled]="i === visits.length - 1"
+                    fmcTip="Has this visit carried out one turn later."
+                    (click)="move(i, i + 1)"
+                  >
+                    <i class="bi bi-arrow-down" aria-hidden="true"></i>
+                  </button>
+                </div>
+              </div>
+              @if (nested(i, 'jobs'); as jobs) {
+                <ng-container
+                  [ngTemplateOutlet]="jobs.template"
+                  [ngTemplateOutletContext]="jobs.context"
+                />
+              }
+            </div>
+          }
+          <button
+            type="button"
+            class="btn btn-outline btn-sm"
+            fmcTip="Adds a visit with its first job already written."
+            (click)="add({ title: 'New visit', jobs: [{ name: 'Inspection' }] })"
+          >
+            <i class="bi bi-plus-lg" aria-hidden="true"></i> Add visit
+          </button>
+        </ng-template>
+      </fmc-meta-form>
+    </div>
+  </section>
+
   <section aria-labelledby="fmc-catalog-crud">
     <h2 id="fmc-catalog-crud">Management page (&#64;fmc/ui/crud)</h2>
     <p class="fmc-catalog-state">

@@ -1,4 +1,5 @@
 // Nested rows of the metadata form (U33): a sheet with its rows, saved with one request.
+import { NgTemplateOutlet } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, signal, viewChild } from '@angular/core';
@@ -1350,5 +1351,238 @@ describe('FmcMetaForm, nested rows (U33)', () => {
     const again = request();
     expect(again.request.body).toEqual({ ...body, confirm: true });
     again.flush({ id: 5 });
+  });
+
+  it('hides the title of a list from the eye only, with no help, when the page asks it', async () => {
+    await create((h) => {
+      h.metadata.set({
+        actions: { POST: { contacts: list('Contacts', CONTACT, { help_text: 'Who to call' }) } },
+      } as unknown as FmcFormMetadata);
+      h.cells.set({ contacts: { rows: { labelHidden: true } } } as Record<string, FmcFormCell>);
+    });
+    const fieldset = el.querySelector('.fmc-meta-rows')!;
+    expect(fieldset.querySelector('legend')!.classList).toContain('fmc-field-label-hidden');
+    expect(el.textContent).not.toContain('Who to call');
+    expect(fieldset.getAttribute('aria-describedby')).toBeNull();
+    const name = el.querySelector(`#${fieldset.getAttribute('aria-labelledby')}`)!;
+    expect(name.textContent!.trim()).toContain('Contacts');
+  });
+});
+
+const JOB = {
+  note: { type: 'string', label: 'Note', max_length: 20 },
+};
+const VISIT = {
+  title: { type: 'string', label: 'Visit', max_length: 20 },
+  jobs: list('Jobs', JOB),
+};
+
+// A sheet drawn by the page: rows that move, rows added with values, lists inside them
+@Component({
+  imports: [FmcMetaForm, FmcFormRows, ReactiveFormsModule, NgTemplateOutlet],
+  template: `
+    <fmc-meta-form
+      path="clients/"
+      [metadata]="metadata"
+      [record]="record"
+      [cells]="cells"
+      (dirtyChange)="dirty.push($event)"
+    >
+      <ng-template
+        fmcFormRows="visits"
+        let-visits
+        let-error="error"
+        let-add="add"
+        let-move="move"
+        let-nested="nested"
+      >
+        @for (row of visits.controls; track row; let i = $index) {
+          <div class="visit" data-fmc-row [formGroup]="row">
+            <input class="title" formControlName="title" />
+            <span class="title-error">{{ error('[' + i + '].title') }}</span>
+            <button type="button" class="up" [disabled]="i === 0" (click)="move(i, i - 1)">
+              u
+            </button>
+            <button type="button" class="down" (click)="move(i, i + 1)">d</button>
+            @if (nested(i, 'jobs'); as jobs) {
+              <ng-container
+                [ngTemplateOutlet]="jobs.template"
+                [ngTemplateOutletContext]="jobs.context"
+              />
+            }
+          </div>
+        }
+        <button
+          type="button"
+          class="add-visit"
+          (click)="add({ title: 'Copy', jobs: [{ note: 'from add' }] })"
+        >
+          +
+        </button>
+      </ng-template>
+      <ng-template fmcFormRows="visits.jobs" let-jobs let-error="error" let-add="add">
+        @for (row of jobs.controls; track row; let j = $index) {
+          <div class="job" data-fmc-row [formGroup]="row">
+            <input class="note" formControlName="note" />
+            <span class="note-error">{{ error('[' + j + '].note') }}</span>
+          </div>
+        }
+        <button type="button" class="add-job" (click)="add()">+</button>
+      </ng-template>
+    </fmc-meta-form>
+  `,
+})
+class Sheet {
+  readonly metadata = {
+    actions: { POST: { visits: list('Visits', VISIT) } },
+  } as unknown as FmcFormMetadata;
+  readonly record = {
+    id: 5,
+    visits: [
+      { title: 'One', jobs: [{ note: 'a' }] },
+      { title: 'Two', jobs: [] },
+      { title: 'Three', jobs: [{ note: 'c' }] },
+    ],
+  };
+  readonly cells = {
+    visits: {
+      rows: {
+        cells: {
+          title: { check: (value: unknown) => (value === 'bad' ? 'Not this.' : null) },
+        },
+      },
+    },
+  } as unknown as Record<string, FmcFormCell>;
+  readonly dirty: boolean[] = [];
+  readonly form = viewChild.required(FmcMetaForm);
+}
+
+describe('FmcMetaForm, rows drawn by the page (U33)', () => {
+  let fixture: ComponentFixture<Sheet>;
+  let el: HTMLElement;
+  let http: HttpTestingController;
+
+  const settle = async () => {
+    for (let i = 0; i < 3; i++) {
+      fixture.detectChanges();
+      await fixture.whenStable();
+    }
+    fixture.detectChanges();
+  };
+  const all = <E extends HTMLElement = HTMLElement>(selector: string) =>
+    [...el.querySelectorAll<HTMLElement>(selector)] as E[];
+  const titles = () => all<HTMLInputElement>('.title').map((i) => i.value);
+  const notes = () =>
+    all('.visit').map((v) =>
+      [...v.querySelectorAll<HTMLInputElement>('.note')].map((i) => i.value),
+    );
+  const click = async (element: HTMLElement) => {
+    element.click();
+    await settle();
+  };
+  const type = async (input: HTMLInputElement, value: string) => {
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    await settle();
+  };
+  const submit = () => click(el.querySelector<HTMLElement>('.fmc-meta-submit')!);
+  const request = () => http.expectOne({ method: 'PATCH', url: 'api/clients/5/' });
+  // Of the outer list: those of the lists inside the rows come before it in the page
+  const status = () =>
+    el.querySelector('.fmc-meta-rows')!.querySelector(':scope > [role="status"]')!.textContent!;
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(Sheet);
+    el = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(el);
+    await settle();
+  });
+
+  afterEach(() => {
+    http.verify();
+    el.remove();
+  });
+
+  it('moves a row with what is inside it, sends the new order and is then modified', async () => {
+    expect(fixture.componentInstance.form().dirty()).toBe(false);
+    await click(all('.down')[0]);
+    expect(titles()).toEqual(['Two', 'One', 'Three']);
+    expect(notes()).toEqual([[], ['a'], ['c']]);
+    expect(fixture.componentInstance.dirty).toEqual([true]);
+    await submit();
+    const sent = request();
+    expect(sent.request.body.visits.map((v: { title: string }) => v.title)).toEqual([
+      'Two',
+      'One',
+      'Three',
+    ]);
+    sent.flush({ id: 5 });
+  });
+
+  it('makes the messages of the server follow the rows that move', async () => {
+    await submit();
+    request().flush(
+      {
+        visits: [{ title: ['First.'] }, {}, { title: ['Third.'], jobs: [{ note: ['Deep.'] }] }],
+      },
+      { status: 400, statusText: 'x' },
+    );
+    await settle();
+    const errors = () => all('.title-error').map((e) => e.textContent);
+    expect(errors()).toEqual(['First.', '', 'Third.']);
+    await click(all('.up')[2]);
+    expect(errors()).toEqual(['First.', 'Third.', '']);
+    expect(all('.visit')[1].querySelector('.note-error')!.textContent).toBe('Deep.');
+    await click(all('.down')[0]);
+    expect(errors()).toEqual(['Third.', 'First.', '']);
+  });
+
+  it('says the move, and keeps the focus on the button or gives it to the row', async () => {
+    const down = all<HTMLButtonElement>('.down')[0];
+    down.focus();
+    await click(down);
+    expect(status()).toBe('Visits, row 1 moved to position 2.');
+    expect(document.activeElement).toBe(down);
+    // At the top the button that moved the row is off: to the first field of the row
+    const up = all<HTMLButtonElement>('.up')[1];
+    up.focus();
+    await click(up);
+    expect(document.activeElement).toBe(all('.title')[0]);
+  });
+
+  it('does nothing for a move out of the list', async () => {
+    await click(all('.down')[2]);
+    expect(titles()).toEqual(['One', 'Two', 'Three']);
+    expect(fixture.componentInstance.form().dirty()).toBe(false);
+  });
+
+  it('adds a row with the values given, its inner rows included', async () => {
+    await click(el.querySelector<HTMLElement>('.add-visit')!);
+    expect(titles()).toEqual(['One', 'Two', 'Three', 'Copy']);
+    expect(notes()[3]).toEqual(['from add']);
+    await submit();
+    const sent = request();
+    expect(sent.request.body.visits[3]).toEqual({ title: 'Copy', jobs: [{ note: 'from add' }] });
+    sent.flush({ id: 5 });
+  });
+
+  it('lets the page place the list inside a row: it adds, announces and focuses', async () => {
+    const second = all('.visit')[1];
+    await click(second.querySelector<HTMLElement>('.add-job')!);
+    expect(notes()).toEqual([['a'], [''], ['c']]);
+    expect(document.activeElement).toBe(second.querySelector('.note'));
+    expect(second.querySelector('.fmc-meta-rows [role="status"]')!.textContent).toContain(
+      'Jobs, row 1 added.',
+    );
+  });
+
+  it('shows on a row of the page the message of the `check` of its field', async () => {
+    await type(all<HTMLInputElement>('.title')[1], 'bad');
+    await submit();
+    expect(all('.title-error').map((e) => e.textContent)).toEqual(['', 'Not this.', '']);
   });
 });

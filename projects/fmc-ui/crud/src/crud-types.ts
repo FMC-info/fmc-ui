@@ -6,6 +6,7 @@ import type {
   FmcFieldDependency,
   FmcFormCell,
   FmcFormOwnPassword,
+  FmcRecordNameOf,
   FmcSavedAway,
 } from '@fmc/ui/meta-form';
 import type { FmcPeriodChoice, FmcYearLimits } from '@fmc/ui/period-memory';
@@ -101,6 +102,11 @@ export interface FmcCrudFormOptions {
   ownPassword?: FmcFormOwnPassword;
   /** Told a save that ends after the page is left, when `(saved)` cannot (`FmcSavedAway`). */
   savedAway?: FmcSavedAway;
+  /**
+   * The record in the message of a save that ends after the page is left, from the values of the
+   * form; without, the name of the row edited, or the first text of a new one.
+   */
+  recordName?: FmcRecordNameOf;
   /** Larghezza della finestra (CSS); senza, `min(960px, 96vw)`. */
   width?: string;
 }

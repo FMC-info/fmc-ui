@@ -457,6 +457,19 @@ describe('@fmc/ui/catalog', () => {
     expect(rows()[2].contains(invalid[0])).toBe(true);
   });
 
+  it('shows rows drawn by the page, that move and hold their own list (U33)', async () => {
+    const fixture = await mount();
+    const host = fixture.nativeElement.querySelector(
+      '[aria-labelledby="fmc-catalog-own-rows"]',
+    ) as HTMLElement;
+    const names = () => [...host.querySelectorAll('strong')].map((e) => e.textContent);
+    expect(names()).toEqual(['Spring visit', 'Autumn visit']);
+    expect(host.querySelectorAll('.fmc-meta-rows .fmc-meta-rows')).toHaveLength(2);
+    host.querySelector<HTMLButtonElement>('[aria-label="Move visit 1 down"]')!.click();
+    await settle(fixture);
+    expect(names()).toEqual(['Autumn visit', 'Spring visit']);
+  });
+
   it('shows the form from metadata with its sections, widths, enableWhen, secret and locked field', async () => {
     const fixture = await mount();
     const host = fixture.nativeElement.querySelector(

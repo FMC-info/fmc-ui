@@ -23,6 +23,8 @@ export interface FmcAppSettingsTexts {
   cancel: string;
   saved: string;
   saveError: string;
+  /** Message at the head when the server refused only fields. */
+  checkFields: string;
   showPassword: string;
   hidePassword: string;
   // Suggestions of the buttons (U41): what each one does, never its name again
@@ -56,6 +58,7 @@ export const FMC_APP_SETTINGS_TEXTS_EN: FmcAppSettingsTexts = {
   cancel: 'Cancel',
   saved: 'Settings saved.',
   saveError: 'The settings could not be saved.',
+  checkFields: 'Check the highlighted fields.',
   showPassword: 'Show password',
   hidePassword: 'Hide password',
   saveTip: 'Stores these settings; the site uses them from now on.',
