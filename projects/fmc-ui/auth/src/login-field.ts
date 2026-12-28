@@ -1,12 +1,8 @@
-import { inject, Injectable, InjectionToken, signal, type Signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import type { HttpContext } from '@angular/common/http';
+import { computed, inject, signal, type Signal } from '@angular/core';
+import { FMC_LOGIN_FIELD, type FmcLoginField } from '@fmc/ui/auth-session';
 import { FMC_AUTH_TEXTS, type FmcAuthTexts } from '@fmc/ui/texts';
-import { FmcAuthApi, type FmcAuthConfig, type FmcLoginField } from './auth-api';
-
-/** A project that already knows the login field provides it here: no request to `config/`. */
-export const FMC_LOGIN_FIELD = new InjectionToken<FmcLoginField | null>('FMC_LOGIN_FIELD', {
-  factory: () => null,
-});
+import { AuthConfigStore } from './auth-config';
 
 export interface FmcLoginFieldView {
   field: FmcLoginField;
@@ -39,44 +35,45 @@ export function fmcLoginFieldView(field: string, texts: FmcAuthTexts): FmcLoginF
   };
 }
 
-/** One read of `config/` per app, shared by concurrent pages; a failure is not remembered. */
-@Injectable({ providedIn: 'root' })
-class LoginFieldStore {
-  private readonly api = inject(FmcAuthApi);
-  private confirmed: string | null = null;
-  private pending: Promise<string> | null = null;
+export interface FmcLoginFieldState {
+  /** `null` while the field is being read and after a failed read. */
+  readonly view: Signal<FmcLoginFieldView | null>;
+  readonly failed: Signal<boolean>;
+  /** Reads again after a failure; otherwise does nothing. */
+  retry(): void;
+}
 
-  read(): Promise<string> {
-    if (this.confirmed !== null) return Promise.resolve(this.confirmed);
-    this.pending ??= this.fetch();
-    return this.pending;
-  }
-
-  private async fetch(): Promise<string> {
-    try {
-      const config: Partial<FmcAuthConfig> | null = await firstValueFrom(this.api.config());
-      const field = config?.login_field;
-      // A 200 that is not the configuration (old backend, index.html) counts as a failure, not remembered
-      if (typeof field !== 'string' || !field) return 'email';
-      this.confirmed = field;
-      return field;
-    } catch {
-      return 'email';
-    } finally {
-      this.pending = null;
-    }
-  }
+/**
+ * Call in an injection context. Unlike `fmcLoginField()` it guesses nothing when the read fails:
+ * for a form that signs in, where the wrong field locks the user out.
+ */
+export function fmcLoginFieldState(context?: () => HttpContext): FmcLoginFieldState {
+  const texts = inject(FMC_AUTH_TEXTS);
+  const given = inject(FMC_LOGIN_FIELD);
+  const view = signal(given ? fmcLoginFieldView(given, texts) : null);
+  const failed = signal(false);
+  const store = given ? null : inject(AuthConfigStore);
+  const read = (): void => {
+    void store?.read(context?.()).then((config) => {
+      if (config) view.set(fmcLoginFieldView(config.login_field, texts));
+      else failed.set(true);
+    });
+  };
+  read();
+  return {
+    view: view.asReadonly(),
+    failed: failed.asReadonly(),
+    retry: () => {
+      if (!failed()) return;
+      failed.set(false);
+      read();
+    },
+  };
 }
 
 /** Call in an injection context: `null` until the field arrives; `'email'` if the read fails. */
 export function fmcLoginField(): Signal<FmcLoginFieldView | null> {
   const texts = inject(FMC_AUTH_TEXTS);
-  const given = inject(FMC_LOGIN_FIELD);
-  if (given) return signal(fmcLoginFieldView(given, texts)).asReadonly();
-
-  const view = signal<FmcLoginFieldView | null>(null);
-  void inject(LoginFieldStore)
-    .read()
-    .then((field) => view.set(fmcLoginFieldView(field, texts)));
-  return view.asReadonly();
+  const state = fmcLoginFieldState();
+  return computed(() => (state.failed() ? fmcLoginFieldView('email', texts) : state.view()));
 }

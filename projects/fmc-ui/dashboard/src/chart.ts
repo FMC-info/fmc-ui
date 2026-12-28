@@ -45,6 +45,29 @@ export interface FmcChartSeries {
 
 const PALETTE_SIZE = 8;
 
+/** The words of `text` on lines of at most `width` characters; past `maxLines` the last ends in «…». */
+function wrapLabel(text: string, width: number, maxLines: number): string[] {
+  // Under 1 the cut of a long word would never move on
+  width = Math.max(1, width);
+  const lines: string[] = [];
+  let line = '';
+  for (let word of text.split(/\s+/).filter(Boolean)) {
+    if (line && line.length + 1 + word.length <= width) {
+      line += ` ${word}`;
+      continue;
+    }
+    if (line) lines.push(line);
+    // A word longer than a line is cut where the line ends
+    for (; word.length > width; word = word.slice(width)) lines.push(word.slice(0, width));
+    line = word;
+  }
+  if (line) lines.push(line);
+  if (lines.length <= maxLines) return lines;
+  const kept = lines.slice(0, maxLines);
+  kept[maxLines - 1] = `${kept[maxLines - 1].slice(0, width - 1).trimEnd()}…`;
+  return kept;
+}
+
 /**
  * Grafico delle dashboard (C08) su Chart.js, caricato con `import()` solo nel browser e solo
  * dalla pagina che mostra il grafico (mai nel pacchetto iniziale, mai nel prerender).
@@ -55,6 +78,8 @@ const PALETTE_SIZE = 8;
  * - `horizontal` (solo barre) mette le categorie sull'asse y e i valori sull'asse x, con lo stesso
  *   titolo, formato e spazio in più; l'altezza la decide il progetto (`height`, per esempio in base
  *   al numero di barre).
+ * - `labelWrap` wraps long category names on the axis; the tooltip and the table keep them whole.
+ *   `labelRotation` turns the names under the chart (not those of horizontal bars).
  * - Accanto al disegno c'è sempre la tabella dei dati per i lettori di schermo (`fmc-sr-only`):
  *   il canvas da solo non dice niente. `label` è obbligatoria e diventa la didascalia.
  */
@@ -112,6 +137,12 @@ export class FmcChart {
   readonly horizontal = input(false, { transform: booleanAttribute });
   /** Altezza del disegno (la larghezza segue il contenitore). */
   readonly height = input('320px');
+  /** Characters on a line of a category name on the axis; without, as Chart.js draws it. */
+  readonly labelWrap = input<number | null | undefined>(null);
+  /** With `labelWrap`: the most lines of a name, the last one ending in «…». */
+  readonly labelLines = input(2);
+  /** Degrees of the category names under the chart; without, Chart.js chooses. */
+  readonly labelRotation = input<number | null | undefined>(null);
 
   private readonly view = inject(DOCUMENT).defaultView;
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
@@ -163,10 +194,31 @@ export class FmcChart {
   // L'orizzontale vale solo per le barre: in linea scambiare gli assi non avrebbe senso
   private readonly sideways = computed(() => this.horizontal() && this.type() === 'bar');
 
+  // Names on the axis of the categories; `null` = as Chart.js draws them
+  private readonly categoryTicks = computed(() => {
+    const width = this.labelWrap();
+    const rotation = this.sideways() ? null : this.labelRotation();
+    if (!width && rotation == null) return null;
+    const labels = this.labels();
+    const lines = Math.max(1, this.labelLines());
+    return {
+      ...(width
+        ? {
+            // Every name stays: a wrapped one is not skipped to make room
+            autoSkip: false,
+            callback: (value: number | string) =>
+              wrapLabel(labels[Number(value)] ?? '', width, lines),
+          }
+        : {}),
+      ...(rotation == null ? {} : { minRotation: rotation, maxRotation: rotation }),
+    };
+  });
+
   protected readonly options = computed(() => {
     const format = this.valueFormat();
     const sideways = this.sideways();
     const legend = this.legend() ?? (this.round() || this.series().length > 1);
+    const width = this.round() ? null : this.labelWrap();
     const base = {
       responsive: true,
       maintainAspectRatio: false,
@@ -188,13 +240,21 @@ export class FmcChart {
                     : ctx.parsed.y;
               return `${ctx.dataset.label ?? ''}: ${format(value)}`;
             },
+            // The whole name, on as many lines as it takes
+            ...(width
+              ? {
+                  title: (items: { label: string }[]) =>
+                    wrapLabel(items[0]?.label ?? '', width * 2, Infinity),
+                }
+              : {}),
           },
         },
       },
     };
     if (this.round()) return base;
     const title = this.valueTitle();
-    const category = { stacked: this.stacked() };
+    const ticks = this.categoryTicks();
+    const category = { stacked: this.stacked(), ...(ticks ? { ticks } : {}) };
     // grace: oltre la barra più lunga resta sempre un po' di spazio
     const value = {
       stacked: this.stacked(),

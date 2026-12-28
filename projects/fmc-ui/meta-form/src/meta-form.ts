@@ -22,7 +22,9 @@ import {
   LOCALE_ID,
   output,
   signal,
+  TemplateRef,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, type AbstractControl } from '@angular/forms';
@@ -93,11 +95,13 @@ import {
   adoptIds,
   buildScope,
   canAdd,
+  canMove,
   canRemove,
   errorShape,
   forgetRowSecrets,
   invalidScope,
   markSaved,
+  moveRow,
   removeRow,
   rowPath,
   scopeValues,
@@ -113,6 +117,7 @@ import {
   FmcFormRows,
   FmcFormSection,
   type FmcFormRowsContext,
+  type FmcFormRowsOutlet,
 } from './meta-templates';
 import type {
   FmcAddressSearch,
@@ -122,6 +127,7 @@ import type {
   FmcFormField,
   FmcFormMetadata,
   FmcFormOwnPassword,
+  FmcRecordNameOf,
   FmcSavedAway,
 } from './meta-types';
 
@@ -153,6 +159,8 @@ interface Away {
   name: string;
   labels: Readonly<Record<string, string>>;
   savedAway: FmcSavedAway | null;
+  /** Taken as the request leaves (`FmcToastService.mark`). */
+  since: number;
 }
 
 /** Il `409` in attesa di conferma. */
@@ -274,8 +282,11 @@ export class FmcMetaForm {
    * message of a save that ends after the form is gone: the host is gone with it.
    */
   readonly toast = input(true, { transform: booleanAttribute });
-  /** The record in the message of a save that ends after the form is gone; without, its first text. */
-  readonly recordName = input<string | null>(null);
+  /**
+   * The record in the message of a save that ends after the form is gone: a text, or a function of
+   * the values sent; without, its first text.
+   */
+  readonly recordName = input<string | FmcRecordNameOf | null>(null);
   /** Told a save that ends after the form is gone, in place of `saved`. */
   readonly savedAway = input<FmcSavedAway | null>(null);
 
@@ -303,6 +314,8 @@ export class FmcMetaForm {
   private readonly sectionTemplates = contentChildren(FmcFormSection);
   private readonly rowTemplates = contentChildren(FmcFormRows);
   protected readonly conflictsTemplate = contentChild(FmcConflicts);
+  // The template of a list of rows, for a list inside the rows the page draws
+  private readonly rowsBlock = viewChild<TemplateRef<unknown>>('rowsTpl');
 
   private readonly meta = signal<FmcFormMetadata | null>(null);
   private readonly state = signal<Scope | null>(null);
@@ -327,6 +340,8 @@ export class FmcMetaForm {
   );
   // The last toast there was when the request left: what comes later may have told its outcome
   private toastsBefore = -1;
+  // A `clear()` of the toasts after the send drops what this send has to say
+  private toastsSince = 0;
   // What had the focus when a save left: the inert fields lose it
   private held: HTMLElement | null = null;
   protected readonly conflict = signal<Conflict | null>(null);
@@ -347,6 +362,7 @@ export class FmcMetaForm {
   private wiring = new Subscription();
   private readonly optionCache = new WeakMap<readonly FmcFieldChoice[], FmcOption<string>[]>();
   private readonly contexts = new WeakMap<RowsList, FmcFormRowsContext>();
+  private readonly outlets = new WeakMap<RowsList, FmcFormRowsOutlet>();
   private readonly rowHooks: RowsHooks = {
     changed: (paths) =>
       this.rowErrors.update(
@@ -354,6 +370,8 @@ export class FmcMetaForm {
       ),
     removed: (list, index) =>
       this.rowErrors.update((errors) => errors && errors.removeRow(list, index)),
+    moved: (list, from, to) =>
+      this.rowErrors.update((errors) => errors && errors.moveRow(list, from, to)),
     // After the render: a live region still inert would not announce it
     stale: (list) =>
       afterNextRender(() => list.announcement.set(this.staleText(list)), {
@@ -947,7 +965,10 @@ export class FmcMetaForm {
 
   protected describeList(list: RowsList): string | null {
     const id = this.listId(list);
-    const { below, tip } = this.listHelp(list.field);
+    // With a hidden title no help is drawn
+    const { below, tip } = list.config.labelHidden
+      ? { below: null, tip: null }
+      : this.listHelp(list.field);
     const ids = [
       below ? `${id}-help` : '',
       tip ? `${id}-tip` : '',
@@ -965,9 +986,9 @@ export class FmcMetaForm {
     return canRemove(list, index);
   }
 
-  protected addRow(list: RowsList): void {
+  protected addRow(list: RowsList, values?: Readonly<Record<string, unknown>>): void {
     if (this.savingState() || !canAdd(list)) return;
-    addRow(list, this.rowHooks);
+    addRow(list, this.rowHooks, values);
     const index = list.rows().length - 1;
     this.announce(list, this.texts.rowAdded, index);
     this.focusRow(list, index);
@@ -986,23 +1007,60 @@ export class FmcMetaForm {
     list.announcement.update((old) => (old === text ? `${text}\u00a0` : text));
   }
 
-  /** The row at `index`, or the button that adds one when there is none. */
-  private focusRow(list: RowsList, index: number): void {
+  /** For `fmcFormRows`: only a custom template asks a row to move. */
+  private moveRow(list: RowsList, from: number, to: number): void {
+    if (this.savingState() || !canMove(list, from, to)) return;
+    const held = this.focused();
+    this.announce(list, this.texts.rowMoved.replace('{n}', String(to + 1)), from);
+    moveRow(list, from, to, this.rowHooks);
+    if (!held) return;
+    // Moving the elements may drop the focus, or switch off the button that had it
     afterNextRender(
       () => {
-        const box = this.host.nativeElement.querySelector(`#${this.listId(list)}`);
-        if (!box) return;
-        // Not those of a list inside a row
-        const own = (selector: string) =>
-          [...box.querySelectorAll<HTMLElement>(selector)].filter(
-            (el) => el.parentElement?.closest('.fmc-meta-rows') === box,
-          );
-        const row = own('[data-fmc-row]')[index];
-        if (row) firstControl(row)?.focus();
-        else (own('.fmc-meta-row-add')[0] ?? firstControl(box))?.focus();
+        if (held.isConnected && !held.matches(':disabled')) held.focus();
+        else this.focusRowNow(list, to);
       },
       { injector: this.injector },
     );
+  }
+
+  private nestedRows(list: RowsList, index: number, name: string): FmcFormRowsOutlet | null {
+    const inner = list.rows()[index]?.lists.get(name);
+    const template = this.rowsBlock();
+    if (!inner || !template) return null;
+    let outlet = this.outlets.get(inner);
+    if (outlet?.template !== template) {
+      outlet = { template, context: { $implicit: inner } };
+      this.outlets.set(inner, outlet);
+    }
+    return outlet;
+  }
+
+  /** The message of the `check` of a field of a row (`[2].email`), else that of the server. */
+  private rowsMessage(list: RowsList, path: string): string | null {
+    const [, index, name] = /^\[(\d+)\]\.(\w+)$/.exec(path) ?? [];
+    const row = list.rows()[Number(index)];
+    const checked = row && this.checkErrors().get(this.checkKey(name, row));
+    if (checked) return [checked].flat().join(' ');
+    return this.rowErrors()?.at(`${list.path()}${path}`) ?? null;
+  }
+
+  /** The row at `index`, or the button that adds one when there is none. */
+  private focusRow(list: RowsList, index: number): void {
+    afterNextRender(() => this.focusRowNow(list, index), { injector: this.injector });
+  }
+
+  private focusRowNow(list: RowsList, index: number): void {
+    const box = this.host.nativeElement.querySelector(`#${this.listId(list)}`);
+    if (!box) return;
+    // Not those of a list inside a row
+    const own = (selector: string) =>
+      [...box.querySelectorAll<HTMLElement>(selector)].filter(
+        (el) => el.parentElement?.closest('.fmc-meta-rows') === box,
+      );
+    const row = own('[data-fmc-row]')[index];
+    if (row) firstControl(row)?.focus();
+    else (own('.fmc-meta-row-add')[0] ?? firstControl(box))?.focus();
   }
 
   protected rowsTemplate(list: RowsList) {
@@ -1021,9 +1079,11 @@ export class FmcMetaForm {
         get rows() {
           return array();
         },
-        error: (path) => this.rowErrors()?.at(`${list.path()}${path}`) ?? null,
-        add: () => this.addRow(list),
+        error: (path) => this.rowsMessage(list, path),
+        add: (values) => this.addRow(list, values),
         remove: (index) => this.removeRow(list, index),
+        move: (from, to) => this.moveRow(list, from, to),
+        nested: (index, name) => this.nestedRows(list, index, name),
         get canAdd() {
           return canAdd(list);
         },
@@ -1149,6 +1209,7 @@ export class FmcMetaForm {
     // A new action: what was said of the one before goes
     this.savedIds.set([]);
     this.toastsBefore = this.lastToast();
+    this.toastsSince = this.toasts.mark();
     const { group: form, fields } = state;
     const own = this.askedPassword();
     const ownPassword = this.ownPasswordControl.value;
@@ -1235,10 +1296,22 @@ export class FmcMetaForm {
     const own = this.ownPassword();
     const labels = this.labelsOf(fields);
     return {
-      name: this.recordName()?.trim() || first?.trim() || '',
+      name: this.givenName(values) || first?.trim() || '',
       labels: own ? { ...labels, [own.name]: own.label } : labels,
       savedAway: this.savedAway(),
+      since: this.toastsSince,
     };
+  }
+
+  private givenName(values: Record<string, unknown>): string {
+    const given = this.recordName();
+    // The save goes on also when the code of the site fails
+    try {
+      return (typeof given === 'function' ? given(values) : given)?.trim() ?? '';
+    } catch (error) {
+      console.error(error);
+      return '';
+    }
   }
 
   private savedElsewhere(response: unknown, away: Away): void {
@@ -1249,11 +1322,11 @@ export class FmcMetaForm {
     } catch (error) {
       console.error(error);
     }
-    this.toasts.addForRecord(away.name, {
-      severity: detail ? 'warn' : 'success',
-      summary: this.texts.saved,
-      detail,
-    });
+    this.toasts.addForRecord(
+      away.name,
+      { severity: detail ? 'warn' : 'success', summary: this.texts.saved, detail },
+      away.since,
+    );
   }
 
   /** No field to show the reasons on: they all go in the message. */
@@ -1261,11 +1334,11 @@ export class FmcMetaForm {
     const { status, error: data } = (err ?? {}) as { status?: number; error?: unknown };
     const body = fmcServerErrorBody(status, data);
     const reasons = new FmcServerErrors(body, { fields: [], labels: away.labels }).general;
-    this.toasts.addForRecord(away.name, {
-      severity: 'error',
-      summary: this.texts.saveError,
-      detail: reasons.join(' ') || undefined,
-    });
+    this.toasts.addForRecord(
+      away.name,
+      { severity: 'error', summary: this.texts.saveError, detail: reasons.join(' ') || undefined },
+      away.since,
+    );
   }
 
   // Also of the fields that are not drawn (read only, nested): a general message names them
@@ -1349,16 +1422,15 @@ export class FmcMetaForm {
 
   private toastSaved(): void {
     const host = this.host.nativeElement;
+    const since = this.toastsSince;
     // After the render: a host that closed the form in `(saved)` has taken the message away
     afterNextRender(
       () => {
         const read = this.savedMessage() && host.isConnected && !host.closest('dialog:not([open])');
-        this.toasts.add({
-          severity: 'success',
-          summary: this.texts.saved,
-          life: TOAST_LIFE,
-          announce: !read,
-        });
+        this.toasts.add(
+          { severity: 'success', summary: this.texts.saved, life: TOAST_LIFE, announce: !read },
+          since,
+        );
       },
       { injector: this.appInjector },
     );
@@ -1372,12 +1444,10 @@ export class FmcMetaForm {
       .messages()
       .some((m) => m.severity === 'error' && m.id > this.toastsBefore);
     if (told) return;
-    this.toasts.add({
-      severity: 'error',
-      summary: this.error(),
-      life: TOAST_LIFE,
-      announce: false,
-    });
+    this.toasts.add(
+      { severity: 'error', summary: this.error(), life: TOAST_LIFE, announce: false },
+      this.toastsSince,
+    );
   }
 
   protected closeSaved(): void {

@@ -110,9 +110,12 @@ describe('table.css', () => {
       const used = new Set(
         [...sources.matchAll(/\bfmc-[a-z]+(?:-[a-z]+)*/g)]
           .map((m) => m[0])
-          // Selettori di elementi e nomi di token del pacchetto: non sono classi di stile
+          // Selettori di elementi, attributi e nomi di token del pacchetto: non sono classi di stile
           .filter(
-            (name) => !['fmc-data-table', 'fmc-table-texts', 'fmc-table-formats'].includes(name),
+            (name) =>
+              !['fmc-data-table', 'fmc-table-texts', 'fmc-table-formats', 'fmc-no-toggle'].includes(
+                name,
+              ),
           )
           // Prefissi dei nomi dei campi `fmc-table-<n>` (id generati) e dei file
           .filter((name) => !/^fmc-table-\d/.test(name)),
@@ -170,6 +173,16 @@ describe('table.css', () => {
     it('keeps the targets of two buttons of a row apart: 32 px and 12 between them', () => {
       expect(rule(':where(.fmc-row-actions)')?.body).toBe('gap: 0.125rem;');
       expect(touch).toMatch(/:where\(\.fmc-row-actions\)\s*\{\s*gap: 0\.75rem;/);
+    });
+
+    it('takes the tap of a badge mark with a bubble up to 44 px, without moving anything', () => {
+      expect(touch).toMatch(
+        /:where\(\.fmc-badge-note\[tabindex\]\)\s*\{\s*position: relative;\s*\}/,
+      );
+      expect(touch).toMatch(
+        /:where\(\.fmc-badge-note\[tabindex\]\)::after\s*\{[^}]*position: absolute;[^}]*width: max\(100%, 2\.75rem\);[^}]*height: max\(100%, 2\.75rem\);/,
+      );
+      expect(rule(':where(.fmc-badge-note)')?.body).not.toContain('position');
     });
 
     it('makes the button that sorts 44 px tall itself, not only its pseudo-element', () => {

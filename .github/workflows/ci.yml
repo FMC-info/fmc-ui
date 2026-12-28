@@ -152,6 +152,11 @@ jobs:
           sed -i "1i import { FmcCrudPage } from '@fmc/ui/crud';\nexport const FMC_CRUD_CHECK = FmcCrudPage;" "$app"
           sed -i "1i import { FmcForcedPasswordChange } from '@fmc/ui/auth';\nexport const FMC_AUTH_CHECK = FmcForcedPasswordChange;" "$app"
           sed -i "1i import { FmcUsersPage } from '@fmc/ui/users';\nexport const FMC_USERS_CHECK = FmcUsersPage;" "$app"
+          sed -i "1i import { fmcAuthRoutes } from '@fmc/ui/auth-session';\nexport const FMC_AUTH_ROUTES_CHECK = fmcAuthRoutes({ pages: () => import('@fmc/ui/auth-pages') });" "$app"
+          sed -i "1i import { FmcLoginPage } from '@fmc/ui/auth-pages';\nexport const FMC_AUTH_PAGES_CHECK = FmcLoginPage;" "$app"
+          echo "@import '@fmc/ui/styles/auth-pages.css';" >> src/styles.css
+          sed -i "1i import { FmcProfilePage } from '@fmc/ui/profile';\nexport const FMC_PROFILE_CHECK = FmcProfilePage;" "$app"
+          echo "@import '@fmc/ui/styles/profile.css';" >> src/styles.css
           sed -i "1i import { FmcSegmented } from '@fmc/ui/segmented';\nexport const FMC_SEGMENTED_CHECK = FmcSegmented;" "$app"
           sed -i "1i import { FmcPeriodMemory } from '@fmc/ui/period-memory';\nexport const FMC_PERIOD_MEMORY_CHECK = FmcPeriodMemory;" "$app"
           sed -i "1i import { FmcPeriodPicker } from '@fmc/ui/period';\nexport const FMC_PERIOD_CHECK = FmcPeriodPicker;" "$app"

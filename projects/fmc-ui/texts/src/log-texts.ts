@@ -35,8 +35,8 @@ export type FmcLogReasonCode =
   | 'null_characters_not_allowed'
   | 'invalid_italian_phone'
   | 'invalid_postal_code'
-  | 'invalid_partita_iva'
-  | 'partita_iva_check_digit'
+  | 'invalid_vat_number'
+  | 'vat_number_check_digit'
   | 'invalid_italian_province'
   | 'date_in_future'
   | 'invalid_ordering'
@@ -123,6 +123,8 @@ export interface FmcLogTexts {
   reasonCodes: Readonly<Record<FmcLogReasonCode, string>>;
   yes: string;
   no: string;
+  /** Written in place of what the backend hides (`[REDACTED]`), as a value and inside a sentence. */
+  redacted: string;
   /** The action of a row on a record, shown by the detail; other actions show none. */
   actionCreated: string;
   actionUpdated: string;
@@ -203,8 +205,8 @@ export const FMC_LOG_TEXTS_EN: FmcLogTexts = {
     null_characters_not_allowed: 'Characters not allowed',
     invalid_italian_phone: 'Invalid telephone number',
     invalid_postal_code: 'Invalid postal code',
-    invalid_partita_iva: 'Invalid VAT number',
-    partita_iva_check_digit: 'Wrong check digit of the VAT number',
+    invalid_vat_number: 'Invalid VAT number',
+    vat_number_check_digit: 'Wrong check digit of the VAT number',
     invalid_italian_province: 'Unknown province code',
     date_in_future: 'Date in the future',
     invalid_ordering: 'Sorting not allowed',
@@ -268,6 +270,7 @@ export const FMC_LOG_TEXTS_EN: FmcLogTexts = {
   },
   yes: 'Yes',
   no: 'No',
+  redacted: 'Hidden',
   actionCreated: 'Created',
   actionUpdated: 'Updated',
   actionDeleted: 'Deleted',

@@ -8,9 +8,10 @@ describe('FmcPasswordChecklist', () => {
   let fixture: ComponentFixture<FmcPasswordChecklist>;
   let host: HTMLElement;
 
+  // The rules of the server are in password-requirements.spec.ts
   async function render(
     value: string | null,
-    rules?: readonly FmcPasswordRule[],
+    rules: readonly FmcPasswordRule[] = fmcPasswordRules(),
     marked = true,
   ): Promise<void> {
     TestBed.configureTestingModule({
@@ -18,7 +19,7 @@ describe('FmcPasswordChecklist', () => {
     });
     fixture = TestBed.createComponent(FmcPasswordChecklist);
     fixture.componentRef.setInput('value', value);
-    if (rules) fixture.componentRef.setInput('rules', rules);
+    fixture.componentRef.setInput('rules', rules);
     await fixture.whenStable();
     host = fixture.nativeElement as HTMLElement;
   }
@@ -32,7 +33,7 @@ describe('FmcPasswordChecklist', () => {
   const state = (item: HTMLElement): string =>
     item.querySelector('.sr-only')?.textContent?.trim() ?? '';
 
-  it('lists one item per default rule, in order, inside a list with an accessible name', async () => {
+  it('lists one item per rule, in order, inside a list with an accessible name', async () => {
     await render('');
     expect(items().map(label)).toEqual([
       '«ruleMinLength 12»',
@@ -109,11 +110,33 @@ describe('FmcPasswordChecklist', () => {
   });
 
   it('writes the default texts in English when the project gives no token', async () => {
-    await render('Aa', undefined, false);
+    await render('Aa', fmcPasswordRules(), false);
     expect(label(items()[0])).toBe('At least 12 characters');
     expect(state(items()[0])).toBe(FMC_AUTH_TEXTS_EN.ruleUnmet.trim());
     expect(state(items()[1])).toBe(FMC_AUTH_TEXTS_EN.ruleMet.trim());
     expect(host.querySelector('ul')!.getAttribute('aria-label')).toBe(FMC_AUTH_TEXTS_EN.rulesLabel);
+  });
+
+  it('explains in sight the requirements only the server can check, tied to the list', async () => {
+    const server: FmcPasswordRule = {
+      key: 'common',
+      label: 'Not common',
+      test: () => true,
+      unchecked: true,
+    };
+    await render('a', [...fmcPasswordRules({ minLength: 3 }), server]);
+    const note = host.querySelector<HTMLElement>('.fmc-checklist-note')!;
+    expect(note.textContent!.trim()).toBe('«uncheckedNote»');
+    expect(note.classList.contains('sr-only')).toBe(false);
+    expect(note.querySelector('i')!.classList.contains('bi-info-circle')).toBe(true);
+    expect(note.querySelector('i')!.getAttribute('aria-hidden')).toBe('true');
+    expect(host.querySelector('ul')!.getAttribute('aria-describedby')).toBe(note.id);
+  });
+
+  it('has no note when the browser can check every requirement', async () => {
+    await render('a');
+    expect(host.querySelector('.fmc-checklist-note')).toBeNull();
+    expect(host.querySelector('ul')!.hasAttribute('aria-describedby')).toBe(false);
   });
 
   it('has no text of its own outside the tokens', async () => {

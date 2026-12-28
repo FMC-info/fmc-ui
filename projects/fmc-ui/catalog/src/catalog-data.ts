@@ -233,6 +233,16 @@ export const STATE_COLUMNS: FmcColumn<CatalogRow>[] = [
     type: 'state',
     states: STATUS_VARIANTS,
     labelKey: 'status_display',
+    // A mark under the badge, with the whole sentence in its bubble
+    badgeNote: (row) =>
+      row.status === 'suspended'
+        ? {
+            text: 'Letter outdated',
+            icon: 'info-circle',
+            tip: 'The data changed after the letter was sent.',
+            below: true,
+          }
+        : null,
   },
   {
     key: 'level',
@@ -648,6 +658,45 @@ export const ROWS_CELLS: Readonly<Record<string, FmcFormCell>> = {
   },
 };
 
+/** A plan drawn by the page (`fmcFormRows`): visits that move, each with its own list of jobs. */
+export const PLAN_META: FmcFormMetadata = {
+  actions: {
+    POST: {
+      visits: {
+        type: 'field',
+        label: 'Visits',
+        child: {
+          type: 'nested object',
+          children: {
+            title: { type: 'string', label: 'Visit', max_length: 40 },
+            jobs: {
+              type: 'field',
+              label: 'Jobs',
+              child: {
+                type: 'nested object',
+                children: { name: { type: 'string', label: 'Job', max_length: 40 } },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+};
+
+export const PLAN_RECORD: Record<string, unknown> = {
+  id: 7,
+  visits: [
+    { title: 'Spring visit', jobs: [{ name: 'Clean the tanks' }] },
+    { title: 'Autumn visit', jobs: [{ name: 'Check the pumps' }] },
+  ],
+};
+
+// The page has its own header, so the title of the list is only for screen readers
+export const PLAN_CELLS: Readonly<Record<string, FmcFormCell>> = {
+  visits: { rows: { labelHidden: true } },
+};
+
 // The answer of the fake server: the third row is refused, as DRF writes it
 const ROWS_REFUSED = {
   contacts: [{}, {}, { email: ['Another contact already has this email.'] }],
@@ -839,8 +888,27 @@ const logRow = (
 export const LOG_DELETION: FmcLogDetailData = {
   action: 'delete',
   info: 'Delta & Figli',
-  data: { id: 14, name: 'Delta & Figli', city: 'Varese', active: false, tags: ['north', 'b2b'] },
-  data_labels: { id: 'ID', name: 'Name', city: 'City', active: 'Active', tags: 'Tags' },
+  data: {
+    id: 14,
+    name: 'Delta & Figli',
+    city: 'Varese',
+    manager: 3,
+    active: false,
+    tags: ['north', 'b2b'],
+    documents: [{ type: 'contract', signer: '[REDACTED]' }],
+  },
+  data_display: { manager: 'm.rossi' },
+  data_labels: {
+    id: 'ID',
+    name: 'Name',
+    city: 'City',
+    manager: 'Manager',
+    active: 'Active',
+    tags: 'Tags',
+    documents: 'Documents',
+    'documents.type': 'Type',
+    'documents.signer': 'Signer',
+  },
 };
 
 export const LOG_REFUSAL: FmcLogDetailData = {

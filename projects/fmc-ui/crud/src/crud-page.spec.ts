@@ -118,11 +118,15 @@ const CONFIG: FmcCrudConfig<Row> = {
         let-error="error"
         let-add="add"
         let-remove="remove"
+        let-move="move"
+        let-nested="nested"
       >
         @for (row of rows.controls; track row; let i = $index) {
           <div class="own-row" data-fmc-row>
             <span class="own-error">{{ error('[' + i + '].email') }}</span>
             <button type="button" class="own-remove" (click)="remove(i)">-</button>
+            <button type="button" class="own-up" (click)="move(i, i - 1)">up</button>
+            <span class="own-nested">{{ nested(i, 'none') === null }}</span>
           </div>
         }
         <button type="button" class="own-add" (click)="add()">+</button>
@@ -1111,8 +1115,11 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
         .flush({ contacts: [{}, { email: ['Taken.'] }] }, { status: 400, statusText: 'Bad' });
       await settle();
       expect(qa('.own-error').map((e) => e.textContent)).toEqual(['', 'Taken.']);
+      expect(qa('.own-nested').map((e) => e.textContent)).toEqual(['true', 'true']);
+      await click(qa('.own-up')[1]);
+      expect(qa('.own-error').map((e) => e.textContent)).toEqual(['Taken.', '']);
       await click(q('.own-remove'));
-      expect(qa('.own-error').map((e) => e.textContent)).toEqual(['Taken.']);
+      expect(qa('.own-error').map((e) => e.textContent)).toEqual(['']);
     });
 
     it('puts the own content of a section of the page inside the form', async () => {
@@ -1736,6 +1743,37 @@ describe('@fmc/ui/crud, FmcCrudPage', () => {
         ['success', 'Rossi: Access reset.'],
         ['error', 'Bianchi: The operation could not be completed.'],
       ]);
+    });
+
+    it('says nothing of the writes still away once the toasts have been cleared', async () => {
+      await open();
+      await click(button('Delete', bodyRows()[0]));
+      await click(confirm());
+      await click(button('Ping', bodyRows()[1]));
+      const remove = http.expectOne({ method: 'DELETE', url: 'api/clients/1/' });
+      const ping = http.expectOne({ method: 'POST', url: 'api/clients/2/ping/' });
+      leave();
+      TestBed.inject(FmcToastService).clear();
+      remove.flush(null, { status: 204, statusText: 'No content' });
+      ping.flush({});
+      expect(messages()).toEqual([]);
+    });
+
+    it('names a saved record with `form.recordName`, from the values sent', async () => {
+      const form = {
+        recordName: (values: Readonly<Record<string, unknown>>) => `N ${values['name']}`,
+      };
+      await create((h) => h.config.set({ ...CONFIG, form }));
+      await answer();
+      await click(q('.fmc-crud-new'));
+      optionsRequest('api/clients/').flush(META);
+      await settle();
+      await typeInto(q<HTMLInputElement>('fmc-meta-form [id$="-name"]'), 'Verdi');
+      await click(q('.fmc-meta-submit'));
+      const request = http.expectOne({ method: 'POST', url: 'api/clients/' });
+      leave();
+      request.flush({ id: 9 });
+      expect(messages()).toEqual([['success', 'N Verdi: Saved.']]);
     });
 
     it('cancels what only reads: the list and a download', async () => {

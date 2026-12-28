@@ -1,4 +1,6 @@
 import * as auth from '@fmc/ui/auth';
+import * as authPages from '@fmc/ui/auth-pages';
+import * as authSession from '@fmc/ui/auth-session';
 import * as catalog from '@fmc/ui/catalog';
 import * as clipboard from '@fmc/ui/clipboard';
 import * as crop from '@fmc/ui/crop';
@@ -17,6 +19,7 @@ import * as openingHours from '@fmc/ui/opening-hours';
 import * as paginator from '@fmc/ui/paginator';
 import * as period from '@fmc/ui/period';
 import * as periodMemory from '@fmc/ui/period-memory';
+import * as profile from '@fmc/ui/profile';
 import * as record from '@fmc/ui/record';
 import * as reorder from '@fmc/ui/reorder';
 import * as segmented from '@fmc/ui/segmented';
@@ -33,6 +36,8 @@ import type { EntryPointModule } from './marked-texts';
 /** A new entry point must be added here, or texts-coverage.spec.ts fails naming it. */
 export const ENTRY_POINT_MODULES: Readonly<Record<string, EntryPointModule>> = {
   auth,
+  'auth-pages': authPages,
+  'auth-session': authSession,
   catalog,
   clipboard,
   crop,
@@ -51,6 +56,7 @@ export const ENTRY_POINT_MODULES: Readonly<Record<string, EntryPointModule>> = {
   paginator,
   period,
   'period-memory': periodMemory,
+  profile,
   record,
   reorder,
   segmented,

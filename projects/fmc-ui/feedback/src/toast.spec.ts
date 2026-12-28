@@ -74,6 +74,46 @@ describe('FmcToastService', () => {
     expect(service.messages().map((m) => m.summary)).toEqual(['Verdi: Not deleted.']);
   });
 
+  it('drops what was marked before a clear, and only that', () => {
+    const before = service.mark();
+    service.add({ severity: 'success', summary: 'Kept.' }, before);
+    expect(service.messages()).toHaveLength(1);
+    service.clear();
+    service.add({ severity: 'success', summary: 'Old.' }, before);
+    service.addForRecord('Rossi', { severity: 'success', summary: 'Old too.' }, before);
+    service.add({ severity: 'warn', summary: 'Old warning.' }, before);
+    expect(service.messages()).toEqual([]);
+    service.add({ severity: 'success', summary: 'New.' }, service.mark());
+    service.addForRecord('Verdi', { severity: 'success', summary: 'Saved.' });
+    expect(service.messages().map((m) => m.summary)).toEqual(['New.', 'Verdi: Saved.']);
+  });
+
+  it('tells a failure of before a clear once, with no record and no detail', () => {
+    const before = service.mark();
+    service.clear();
+    service.addForRecord(
+      'Rossi',
+      { severity: 'error', summary: 'Not saved.', detail: 'VAT taken.', announce: false },
+      before,
+    );
+    service.add({ severity: 'error', summary: 'Verdi: not deleted.' }, before);
+    const [told, ...others] = service.messages();
+    expect(others).toEqual([]);
+    expect(told).toEqual({
+      id: told.id,
+      severity: 'error',
+      summary: 'A change did not complete.',
+      life: 0,
+    });
+    // It stays until closed, and the next logout takes it away
+    vi.advanceTimersByTime(60_000);
+    expect(service.messages()).toHaveLength(1);
+    service.clear();
+    expect(service.messages()).toEqual([]);
+    service.add({ severity: 'error', summary: 'Late again.' }, before);
+    expect(service.messages().map((m) => m.summary)).toEqual(['A change did not complete.']);
+  });
+
   it('clears every message and its timer', () => {
     service.add({ severity: 'info', summary: 'Uno.' });
     service.add({ severity: 'info', summary: 'Due.' });

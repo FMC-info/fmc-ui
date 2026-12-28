@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse, type HttpContext } from '@angular/common/http';
 import {
   afterNextRender,
@@ -14,13 +15,13 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { FmcAuthApi } from '@fmc/ui/auth-session';
 import { FmcToastService } from '@fmc/ui/feedback';
-import { FmcPasswordField } from '@fmc/ui/form';
+import { FmcPasswordField, ɵFMC_CARD_ACTIONS } from '@fmc/ui/form';
 import { FMC_AUTH_TEXTS } from '@fmc/ui/texts';
 import { FmcTip } from '@fmc/ui/tooltip';
-import { FmcAuthApi } from './auth-api';
 import { FmcPasswordChecklist } from './password-checklist';
-import { fmcPasswordRules, type FmcPasswordRule } from './password-rules';
+import type { FmcPasswordRule } from './password-rules';
 
 // Forced password change page (AU08); passwords live only in the form, wiped on success and on destroy
 
@@ -43,7 +44,7 @@ const SERVER_FIELDS: readonly (readonly [string, Field])[] = [
 
 @Component({
   selector: 'fmc-forced-password-change',
-  imports: [ReactiveFormsModule, FmcPasswordField, FmcPasswordChecklist, FmcTip],
+  imports: [ReactiveFormsModule, NgTemplateOutlet, FmcPasswordField, FmcPasswordChecklist, FmcTip],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host {
@@ -136,7 +137,7 @@ const SERVER_FIELDS: readonly (readonly [string, Field])[] = [
             [error]="messages().confirm"
           />
 
-          <div class="fmc-form-actions fmc-auth-actions">
+          <ng-template #signOutAction>
             <button
               type="button"
               class="btn btn-ghost btn-sm"
@@ -146,6 +147,8 @@ const SERVER_FIELDS: readonly (readonly [string, Field])[] = [
             >
               {{ t.signOut }}
             </button>
+          </ng-template>
+          <ng-template #submitAction>
             <button
               type="submit"
               class="btn btn-primary btn-sm"
@@ -157,6 +160,15 @@ const SERVER_FIELDS: readonly (readonly [string, Field])[] = [
               }
               {{ t.changeSubmit }}
             </button>
+          </ng-template>
+          <!-- In a card stacked, the primary first; elsewhere the bar, the primary last -->
+          <div
+            class="fmc-auth-actions"
+            [class.fmc-form-actions]="!inCard"
+            [class.fmc-auth-stack]="inCard"
+          >
+            <ng-container [ngTemplateOutlet]="inCard ? submitAction : signOutAction" />
+            <ng-container [ngTemplateOutlet]="inCard ? signOutAction : submitAction" />
           </div>
         </form>
       }
@@ -164,8 +176,8 @@ const SERVER_FIELDS: readonly (readonly [string, Field])[] = [
   `,
 })
 export class FmcForcedPasswordChange {
-  /** Requirements shown under the new password (UI51); default are the five of fmc-django. */
-  readonly rules = input<readonly FmcPasswordRule[]>(fmcPasswordRules());
+  /** Requirements shown under the new password (UI51); not given, the ones of the backend. */
+  readonly rules = input<readonly FmcPasswordRule[] | null | undefined>(null);
   /** Context of the requests, so the project's interceptors recognise them. */
   readonly context = input<HttpContext | null>(null);
   /** The project is closing the session: sign-out is disabled. */
@@ -182,6 +194,7 @@ export class FmcForcedPasswordChange {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly t = inject(FMC_AUTH_TEXTS);
+  protected readonly inCard = inject(ɵFMC_CARD_ACTIONS);
   private readonly toasts = inject(FmcToastService);
   // The head message is about the fields, and goes when they are all right
   private refusedFields = false;

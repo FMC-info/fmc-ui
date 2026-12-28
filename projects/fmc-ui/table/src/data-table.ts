@@ -48,6 +48,7 @@ import { FMC_TABLE_FORMATS, fmcTableFormat } from './table-format';
 import type {
   FmcActionVariant,
   FmcAlign,
+  FmcBadgeNote,
   FmcBadgeVariant,
   FmcColumn,
   FmcDownloadEvent,
@@ -116,6 +117,15 @@ const DOT_CLASS: Record<FmcBadgeVariant, string> = {
   info: 'fmc-dot-info',
   neutral: 'fmc-dot-neutral',
   primary: 'fmc-dot-primary',
+};
+
+const NOTE_CLASS: Record<FmcBadgeVariant, string> = {
+  success: 'fmc-badge-note-success',
+  warning: 'fmc-badge-note-warning',
+  error: 'fmc-badge-note-error',
+  info: 'fmc-badge-note-info',
+  neutral: 'fmc-badge-note-neutral',
+  primary: 'fmc-badge-note-primary',
 };
 
 const ACTION_CLASS: Record<FmcActionVariant, string> = {
@@ -652,6 +662,16 @@ export class FmcDataTable<T extends object = object> {
 
   protected badgeClass(variant: FmcBadgeVariant): string {
     return BADGE_CLASS[variant];
+  }
+
+  protected noteClass(variant: FmcBadgeVariant = 'info'): string {
+    return NOTE_CLASS[variant];
+  }
+
+  // Only with a sentence, when the mark is focusable and needs a name
+  protected noteName(note: FmcBadgeNote): string | null {
+    if (!note.tip) return null;
+    return note.text ? `${note.text}: ${note.tip}` : note.tip;
   }
 
   protected dotClass(variant: FmcBadgeVariant): string {

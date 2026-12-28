@@ -419,6 +419,8 @@ export class FmcCrudPage<T extends object = object> {
     return form?.lockedFieldsFor && state ? [...own, ...form.lockedFieldsFor(state.record)] : own;
   });
   protected readonly formRecordName = computed(() => {
+    const own = this.config().form?.recordName;
+    if (own) return own;
     const record = this.formState()?.record;
     return record ? this.recordName(record as T) || null : null;
   });
@@ -593,11 +595,14 @@ export class FmcCrudPage<T extends object = object> {
 
   // --- Outcome (U10) -------------------------------------------------------------------------
 
-  /** For hosts that ran an action themselves: the message at the head and the toast. */
-  showOutcome(content: FmcMessageContent): void {
+  /**
+   * For hosts that ran an action themselves: the message at the head and the toast. `since`
+   * (`FmcToastService.mark`, taken as the request left) drops the toast after a `clear()`.
+   */
+  showOutcome(content: FmcMessageContent, since?: number): void {
     this.message.show(content);
     // The message announces it: the toast is only visual
-    this.toasts.add({ ...content, life: TOAST_LIFE, announce: false });
+    this.toasts.add({ ...content, life: TOAST_LIFE, announce: false }, since);
   }
 
   /** For hosts: an action of theirs starts, what was said before is no longer about it. */
@@ -612,12 +617,12 @@ export class FmcCrudPage<T extends object = object> {
   }
 
   // The box in place of the table, or the window, holds the message and announces it
-  private toastError(summary: string): void {
+  private toastError(summary: string, since?: number): void {
     const told = this.toasts
       .messages()
       .some((m) => m.severity === 'error' && m.id > this.toastsBefore);
     if (!told) {
-      this.toasts.add({ severity: 'error', summary, life: TOAST_LIFE, announce: false });
+      this.toasts.add({ severity: 'error', summary, life: TOAST_LIFE, announce: false }, since);
     }
   }
 
@@ -948,6 +953,7 @@ export class FmcCrudPage<T extends object = object> {
       return;
     }
     this.toastsBefore = this.toasts.messages().at(-1)?.id ?? -1;
+    const since = this.toasts.mark();
     this.busy.set(true);
     const context = this.context() ?? undefined;
     const call: Observable<unknown> =
@@ -965,7 +971,7 @@ export class FmcCrudPage<T extends object = object> {
     call.subscribe({
       next: () => {
         if (this.destroyRef.destroyed) {
-          this.toasts.addForRecord(name, { severity: 'success', summary: done });
+          this.toasts.addForRecord(name, { severity: 'success', summary: done }, since);
           try {
             removedAway?.(pending.row);
           } catch (error) {
@@ -975,7 +981,7 @@ export class FmcCrudPage<T extends object = object> {
         }
         this.busy.set(false);
         this.pending.set(null);
-        this.showOutcome({ severity: 'success', summary: done });
+        this.showOutcome({ severity: 'success', summary: done }, since);
         this.focusAfterLoad = 'restore';
         this.reload();
         if (pending.kind === 'delete') this.removed.emit(pending.row);
@@ -983,12 +989,12 @@ export class FmcCrudPage<T extends object = object> {
       error: (err: unknown) => {
         const reason = fmcErrorDetail(err) ?? failed;
         if (this.destroyRef.destroyed) {
-          this.toasts.addForRecord(name, { severity: 'error', summary: reason });
+          this.toasts.addForRecord(name, { severity: 'error', summary: reason }, since);
           return;
         }
         this.busy.set(false);
         this.confirmError.set(reason);
-        this.toastError(reason);
+        this.toastError(reason, since);
       },
     });
   }
@@ -1002,6 +1008,7 @@ export class FmcCrudPage<T extends object = object> {
       return;
     }
     this.actionRunning.set(true);
+    const since = this.toasts.mark();
     const name = this.recordName(row);
     const done = action.doneMessage ?? this.texts.actionDone;
     this.api
@@ -1009,22 +1016,22 @@ export class FmcCrudPage<T extends object = object> {
       .subscribe({
         next: () => {
           if (this.destroyRef.destroyed) {
-            this.toasts.addForRecord(name, { severity: 'success', summary: done });
+            this.toasts.addForRecord(name, { severity: 'success', summary: done }, since);
             return;
           }
           this.actionRunning.set(false);
-          this.showOutcome({ severity: 'success', summary: done });
+          this.showOutcome({ severity: 'success', summary: done }, since);
           this.focusAfterLoad = 'restore';
           this.reload();
         },
         error: (err: unknown) => {
           const reason = fmcErrorDetail(err) ?? this.texts.actionError;
           if (this.destroyRef.destroyed) {
-            this.toasts.addForRecord(name, { severity: 'error', summary: reason });
+            this.toasts.addForRecord(name, { severity: 'error', summary: reason }, since);
             return;
           }
           this.actionRunning.set(false);
-          this.showOutcome({ severity: 'error', summary: reason });
+          this.showOutcome({ severity: 'error', summary: reason }, since);
         },
       });
   }

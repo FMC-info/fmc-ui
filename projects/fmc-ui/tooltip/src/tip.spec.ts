@@ -40,6 +40,45 @@ class DialogHost {
   closed: (trigger: string) => void = () => undefined;
 }
 
+@Component({
+  imports: [FmcTip],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <span id="off-box" fmcTip="Nothing to send" fmcTipSilent>
+      <button type="button" disabled>Send</button>
+    </span>
+    <button id="disabled" type="button" disabled fmcTip="Nothing to send">Send</button>
+    <button id="soft" type="button" aria-disabled="true" fmcTip="No limit left">Next</button>
+    <span id="text" fmcTip="The whole text"><i aria-hidden="true"></i>The whole…</span>
+    <button id="on" type="button" fmcTip="Saves the card">Save</button>
+    <a id="link" href="#" fmcTip="Opens the card">Card</a>
+    <span id="on-box" fmcTip="Why"><button type="button">Go</button></span>
+    <button type="button"><span id="inside" fmcTip="The whole text">The…</span></button>
+    <button id="icon-off" type="button" disabled fmcTip="Nothing to delete"><i></i></button>
+    <button id="icon-soft" type="button" aria-disabled="true" fmcTip="No page left"><i></i></button>
+    <table>
+      <tbody>
+        <tr class="fmc-row-expandable">
+          <td><span id="in-row" fmcTip="The whole text">The…</span></td>
+          <td><span id="mark" data-fmc-no-toggle fmcTip="A note">!</span></td>
+          <td class="fmc-table-actions">
+            <button id="row-off" type="button" disabled fmcTip="Already sent"><i></i></button>
+            <span id="row-box" fmcTip="Already sent" fmcTipSilent>
+              <button type="button" disabled>Send</button>
+            </span>
+            <button id="row-soft" type="button" aria-disabled="true" fmcTip="No limit">Go</button>
+            <button id="row-on" type="button" fmcTip="Sends it">Send</button>
+          </td>
+          <td class="fmc-table-select">
+            <input id="row-check" type="checkbox" disabled fmcTip="Cannot be chosen" />
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  `,
+})
+class TouchHost {}
+
 describe('[fmcTip]', () => {
   let fixture: ComponentFixture<Host>;
   let root: HTMLElement;
@@ -136,6 +175,118 @@ describe('[fmcTip]', () => {
     blur(button());
     focus(button());
     expect(bubble()).not.toBeNull();
+  });
+
+  describe('a touch where the tap does nothing else (U41)', () => {
+    // A finger on what is touched: down and up bubble, enter and leave do not
+    const finger = (target: Element, type: string) =>
+      target.dispatchEvent(
+        Object.assign(new Event(type, { bubbles: true }), { pointerType: 'touch' }),
+      );
+    // As a browser orders a tap: the finger leaves before the focus and the click
+    const tap = (target: Element, click = true) => {
+      pointer(target, 'pointerenter', 'touch');
+      finger(target, 'pointerdown');
+      finger(target, 'pointerup');
+      pointer(target, 'pointerleave', 'touch');
+      if (click) (target as HTMLElement).click();
+      vi.advanceTimersByTime(FMC_TIP_CLOSE_MS * 2);
+    };
+    let touch: ComponentFixture<TouchHost>;
+    let page: HTMLElement;
+    const at = (selector: string) => page.querySelector<HTMLElement>(selector)!;
+
+    beforeEach(() => {
+      fixture.destroy();
+      touch = TestBed.createComponent(TouchHost);
+      page = touch.nativeElement as HTMLElement;
+      document.body.appendChild(page);
+      touch.detectChanges();
+    });
+
+    afterEach(() => {
+      touch.destroy();
+      page.remove();
+    });
+
+    it.each([
+      ['a box around a button that is off', '#off-box'],
+      ['a button off with aria-disabled', '#soft'],
+      ['a text that is no control', '#text'],
+      ['an icon inside it', '#text i'],
+      ['a mark that keeps the row closed', '#mark'],
+    ])('opens on %s', (_what, touched) => {
+      tap(at(touched));
+      expect(bubbles()).toHaveLength(1);
+    });
+
+    it('opens on a disabled button, which gets no click', () => {
+      tap(at('#disabled'), false);
+      expect(bubble().textContent).toBe('Nothing to send');
+    });
+
+    it('opens on the icon inside a button that is off, and closes with a second tap', () => {
+      tap(at('#icon-off i'), false);
+      expect(bubble().textContent).toBe('Nothing to delete');
+      tap(at('#icon-off i'), false);
+      expect(bubbles()).toHaveLength(0);
+      // With aria-disabled the click arrives, and answers once
+      tap(at('#icon-soft i'));
+      expect(bubble().textContent).toBe('No page left');
+    });
+
+    it.each([
+      ['a button that is off', '#row-off', false],
+      ['the icon inside it', '#row-off i', false],
+      ['a box around a button that is off', '#row-box', true],
+      ['a button off with aria-disabled', '#row-soft', true],
+      ['a box of the selection that is off', '#row-check', false],
+    ])(
+      'opens in the actions or selection cell of a row that opens on %s',
+      (_what, touched, click) => {
+        tap(at(touched), click);
+        expect(bubbles()).toHaveLength(1);
+      },
+    );
+
+    it('stays closed on a button that is on in the actions of a row', () => {
+      tap(at('#row-on'));
+      expect(bubbles()).toHaveLength(0);
+    });
+
+    it.each([
+      ['a button that is on', '#on'],
+      ['a link', '#link'],
+      ['a box around a button that is on', '#on-box button'],
+      ['a text inside a button', '#inside'],
+      ['a text in a row that opens', '#in-row'],
+    ])('stays closed on %s', (_what, touched) => {
+      tap(at(touched));
+      expect(bubbles()).toHaveLength(0);
+    });
+
+    it.each<[string, () => void]>([
+      ['a second tap', () => tap(at('#text'))],
+      ['a tap outside', () => pointer(document.body, 'pointerdown', 'touch')],
+      ['a scroll', () => document.dispatchEvent(new Event('scroll'))],
+      ['Esc', () => document.body.dispatchEvent(escape())],
+    ])('closes with %s', (_what, close) => {
+      tap(at('#text'));
+      close();
+      expect(bubbles()).toHaveLength(0);
+    });
+
+    it('stays while the bubble itself is touched, and leaves no listener behind', () => {
+      const remove = vi.spyOn(document, 'removeEventListener');
+      tap(at('#text'));
+      tap(bubble(), false);
+      expect(bubbles()).toHaveLength(1);
+      touch.destroy();
+      expect(bubbles()).toHaveLength(0);
+      expect(remove.mock.calls.map((call) => call[0])).toEqual(
+        expect.arrayContaining(['pointerdown', 'scroll', 'keydown']),
+      );
+    });
   });
 
   it('closes with a click, also before it has opened', () => {

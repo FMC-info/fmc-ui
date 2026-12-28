@@ -60,6 +60,8 @@ export interface RowsHooks {
   changed: (paths: readonly string[]) => void;
   /** A row has gone: the messages of the rows after it move up. */
   removed: (list: string, index: number) => void;
+  /** A row has moved: its messages follow it. */
+  moved: (list: string, from: number, to: number) => void;
   /** A save has left a list that cannot be sent any more. */
   stale: (list: RowsList) => void;
   warn?: (message: string) => void;
@@ -335,12 +337,12 @@ export function canRemove(list: RowsList, index: number): boolean {
   return typeof rule === 'function' ? rule(rowValue(rows[index]), index) : rule;
 }
 
-export function addRow(list: RowsList, hooks: RowsHooks): void {
-  // The initial values of the metadata, then those of the page
+export function addRow(list: RowsList, hooks: RowsHooks, values?: Readonly<Rec>): void {
+  // The initial values of the metadata, then those of the page, then those of this call
   const initials = Object.entries(list.field.rows!.children)
     .filter(([, meta]) => meta.initial !== undefined)
     .map(([name, meta]) => [name, meta.initial]);
-  const data = { ...Object.fromEntries(initials), ...list.config.create?.() };
+  const data = { ...Object.fromEntries(initials), ...list.config.create?.(), ...values };
   const row = buildRow(list, data, false, hooks);
   // Before the push: the form reads «modified» when the value changes
   list.array.markAsDirty();
@@ -357,6 +359,25 @@ export function removeRow(list: RowsList, index: number, hooks: RowsHooks): void
   list.array.markAsDirty();
   list.rows.update((rows) => rows.filter((r) => r !== row));
   list.array.removeAt(index);
+  hooks.changed([path]);
+}
+
+export function canMove(list: RowsList, from: number, to: number): boolean {
+  const rows = list.rows();
+  return !list.array.disabled && from !== to && !!rows[from] && !!rows[to];
+}
+
+export function moveRow(list: RowsList, from: number, to: number, hooks: RowsHooks): void {
+  const path = list.path();
+  hooks.moved(path, from, to);
+  const rows = [...list.rows()];
+  const [row] = rows.splice(from, 1);
+  rows.splice(to, 0, row);
+  list.array.markAsDirty();
+  // Before the array emits: the indexes of the rows are read from the signal
+  list.rows.set(rows);
+  list.array.removeAt(from, { emitEvent: false });
+  list.array.insert(to, row.group);
   hooks.changed([path]);
 }
 

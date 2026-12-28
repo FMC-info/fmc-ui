@@ -1,5 +1,116 @@
 # Changelog
 
+## 0.9.0 (2026-12-28)
+
+> **Rompe la compatibilità: chi usa i componenti della doppia chiave (`@fmc/ui/mfa`) o lo sblocco del pannello Utenti aggiorna `fmc-django` e `@fmc/ui` INSIEME alla 0.9.0.** Con fmc-django 0.9.0 aggiungere o togliere un metodo, rifare i codici e sbloccare un utente vogliono la password di chi agisce, e la chiedono solo i componenti di `@fmc/ui` 0.9.0: con `@fmc/ui` 0.8.x il server rifiuta queste operazioni. Al contrario (`@fmc/ui` 0.9.0 con fmc-django 0.8.x) funzionano, ma la password chiesta non è controllata dal server.
+
+Per fmc-django 0.9.0. Con un backend 0.8.x funziona come prima, salvo dove detto qui. Nessun input rinominato.
+
+> **Rompe la compatibilità: due codici dei motivi del Log hanno un altro nome**, come in fmc-django 0.9.0, senza alias: `invalid_partita_iva` → `invalid_vat_number`, `partita_iva_check_digit` → `vat_number_check_digit`. Un sito rinomina le due chiavi di `reasonCodes` nei suoi `FMC_LOG_TEXTS`. Le righe di log scritte prima, con i codici vecchi, li mostrano come sono.
+
+**Doppia chiave da collegati** (`@fmc/ui/mfa`, `@fmc/ui/users`)
+
+- `fmc-mfa-manage` e `fmc-mfa-setup` senza ticket chiedono la password attuale in una finestra, una volta per azione: prima del QR e della chiave dell'app, prima della richiesta del browser per la passkey, per i codici nuovi e nella conferma di rimozione (che ora è questa finestra). Errore sul campo, `429` nella finestra. Con il ticket (pagina di accesso) niente cambia. **Con un backend 0.8.x** la finestra compare lo stesso, ma la password non viene verificata dal server.
+- **Codici di riserva mostrati una volta sola**: mentre si creano la pagina è trattenuta (nuovo `FmcUnsavedChanges.holdPage()` di `@fmc/ui/unsaved-changes`) e «Indietro» di `fmc-mfa-setup` è spento; con i codici a schermo uscire chiede conferma. Lasciata lo stesso la pagina, un toast che resta dice com'è finita, anche per una rimozione fallita. Senza risposta o con un `5xx` l'esito non si conosce e il testo lo dice (`codesNotShown`, `removeUnknown`), anche restando sulla pagina (testi nuovi `codesNotShown`, `codesNotMade`, `removeFailed`, `removeUnknown`). Aggiungendo un metodo in più, con codici ancora validi, non ne nascono di nuovi: senza risposta il testo è quello generico e l'elenco si rilegge. **Cambia**: il sito mette `fmcUnsavedChangesGuard` sulla rotta del Profilo, o di dove monta `fmc-mfa-manage`; la rotta di accesso di `fmcAuthRoutes` chiede già da sé.
+- Il «Rimuovi» dell'app di autenticazione ha un nome accessibile suo (testo nuovo `removeAppNamed`). Sul tocco i pulsanti di `fmc-mfa-manage` e di `fmc-mfa-verify` sono alti 44 px (X01); quelli di `fmc-mfa-setup` e dei codici di riserva lo erano già, nella barra del form.
+- **Cambia**: lo sblocco del pannello Utenti chiede la password di chi agisce, come eliminazione e password provvisoria.
+- `FmcMfaApi`: argomento facoltativo `currentPassword` di `totpSetup`, `passkeyRegisterOptions`, `newBackupCodes`, `removeTotp`, `removePasskey`; l'id della passkey entra nel percorso con `fmcPathSegment`.
+- Nuovo input `hideUnavailable` (e `shown`) di `fmc-mfa-manage`.
+- **Cambia**: di un metodo spento o non ammesso, ciò che l'utente ha ancora salvato si vede e si può solo togliere, con un testo che lo dice (chiave nuova `methodOff` di `FmcMfaTexts`: chi fornisce l'oggetto intero la aggiunge). L'app di autenticazione spenta si riconosce da `stored` di `GET mfa/` (nuovo campo facoltativo di `FmcMfaStatus`, fmc-django 0.9.0): con un backend 0.8.x non compare, si vedono solo le passkey. La scheda dei codici di riserva non c'è con tutti i metodi spenti, né quando i codici rimasti sono di un metodo spento.
+- Dopo una rimozione il fuoco va sul titolo della sezione; con un solo metodo, anche dopo un rifiuto del primo passo di `fmc-mfa-setup`.
+- Nuovo `fmc-own-password-field` (`@fmc/ui/dialog`, con `fmcFocusOwnPassword`): il campo della finestra di conferma, lo stesso per Utenti e doppia chiave.
+- **Cambia**: di uno stato `0` o `5xx` i componenti mostrano il testo generico, mai il `detail` della risposta; `fmcApiDetail` dà `null`.
+- Markup cambiato, per CSS o test di un sito: l'errore del campo password del pannello Utenti è `.fmc-own-password-error` (era `.fmc-users-own-password-error`); la conferma di rimozione non ha più `.fmc-mfa-confirm-actions` (ora `.fmc-confirm-dialog-confirm`); i pulsanti di `fmc-mfa-manage` non si spengono più durante la richiesta, che è dietro la finestra.
+
+**Requisiti della password dal backend** (`@fmc/ui/auth`)
+
+- `fmc-password-checklist` e `fmc-forced-password-change` senza `[rules]` mostrano `password_rules` di `GET config/` (nuovi `FmcServerPasswordRule` e `FmcAuthConfig.password_rules`), con il testo del server. Lunghezza e composizione si spuntano mentre si scrive; ciò che solo il server può giudicare sta in fondo, senza stato (`FmcPasswordRule.unchecked`). Restano un'indicazione: l'invio non si ferma mai.
+- **Cambia**: senza `[rules]` non compare più l'elenco fisso di 12 caratteri e quattro composizioni. Con un backend 0.8.x, o se `config/` non risponde, l'elenco non compare.
+- Nuova `fmcPasswordRequirements()`. `config/` si legge una volta per applicazione, per il campo di accesso e per i requisiti.
+- `[rules]` passato a mano funziona come prima, senza richieste; il suo tipo ora accetta anche `null` e `undefined` (= le regole del server).
+- Con almeno un requisito che solo il server può giudicare, sotto l'elenco c'è una nota visibile (testo nuovo `uncheckedNote`).
+- I testi dei requisiti arrivano dal backend nella lingua della **richiesta** (`Accept-Language`), non nel `LOCALE_ID` della pagina: un sito in una sola lingua la fissa nel backend, o manda l'header con un interceptor.
+
+**Log** (`@fmc/ui/log`)
+
+- Le chiavi esterne mostrano il nome del record collegato, con l'id fra parentesi (`FmcLogChange.old_display` e `new_display`, `FmcLogDetailData.data_display`).
+- `data_labels` nomina anche le chiavi annidate (`documents.type`).
+- **Cambia, anche con un backend 0.8.x**: `[REDACTED]` non si vede più; al suo posto il testo nuovo `redacted`, con icona e corsivo quando è tutto il valore, nel dettaglio e nelle colonne «messaggio» e «record» della pagina.
+- Foglio `log.css`: classi nuove `.fmc-log-redacted` e `.fmc-log-id`.
+
+**Pagine di accesso** (nuovi `@fmc/ui/auth-session` e `@fmc/ui/auth-pages`)
+
+- `@fmc/ui/auth-pages`: `FmcLoginPage` (con secondo passo e prima configurazione della doppia chiave), `FmcRecoveryPage`, `FmcResetPasswordPage`, `FmcForcedChangePage`, `FmcAuthCard`, `FmcAuthPagesCatalog`.
+- `FmcResetPasswordPage` è la pagina del link dell'email: uid e token stanno nel frammento (`#uid=…&token=…`) e spariscono dall'indirizzo appena letti (AU05); requisiti del backend sotto il primo campo; link usato, scaduto o mancante con il collegamento per chiederne uno nuovo; dopo il cambio si va all'accesso con `?notice=password-changed`. `fmcAuthRoutes` la monta su `paths.reset` (default `reset-password`), con `guestGuards` e il titolo `resetTitle`; con `recovery: false` la rotta non c'è. `FmcAuthPageComponents` ha il campo nuovo `FmcResetPasswordPage`.
+- `@fmc/ui/auth-session`, senza componenti: `fmcAuthRoutes()`, `FMC_AUTH_SESSION`, `FMC_AUTH_PAGES`, `FMC_AUTH_PATHS`, `fmcAuthPaths()`. `FmcAuthApi`, `FMC_LOGIN_FIELD`, `isFmcPasswordChangeRequired`, `fmcMustChangePassword` ora stanno qui, riesportati da `@fmc/ui/auth` (gli stessi oggetti).
+- `FmcAuthApi`: nuovi `csrf()`, `login()`, `logout()`, `requestReset()`, `confirmReset()`, con la nuova prova sul CSRF scaduto; `isFmcCsrfFailure()`.
+- `FMC_AUTH_PAGES`: `context` vale per tutte le richieste delle pagine; il campo facoltativo `sessionContext` ne prende il posto per chi ha già una sessione (cambio obbligato e Profilo), per il sito il cui `context` salta il controllo della sessione.
+- La rotta di accesso di `fmcAuthRoutes` ha un `canDeactivate`: con i codici di riserva della prima configurazione a schermo, «Indietro» del browser chiede conferma (serve `<fmc-unsaved-changes-dialog />` nel layout radice). Senza niente da perdere non fa nulla.
+- Dentro `fmc-auth-card` le azioni di `fmc-forced-password-change`, `fmc-mfa-setup` e dei codici di riserva stanno una sotto l'altra, larghe come la scheda e senza la barra incollata in fondo, il pulsante primario per primo (nei codici di riserva «I have saved the codes» è per ultimo); fuori dalla scheda la barra resta com'era. Serve `auth-pages.css`.
+- Testi: token nuovo `FMC_AUTH_PAGES_TEXTS`. Foglio nuovo `styles/auth-pages.css`.
+- Senza `FMC_LOGIN_FIELD`, se `config/` non si legge le pagine di accesso e recupero non indovinano il campo: dicono che il modulo non si carica, con il pulsante per riprovare (testi `loginFieldFailed`, `retry`, `retryTip`); riuscito il nuovo tentativo, il fuoco va sul primo campo, fallito torna sul pulsante. Nuova `fmcLoginFieldState()` in `@fmc/ui/auth`; `fmcLoginField()` si comporta come prima (in errore vale l'email). **Si raccomanda di fornire `FMC_LOGIN_FIELD`.**
+- Doppia chiave: `fmc-mfa-verify` e `fmc-mfa-setup` hanno l'input `context`, e i metodi di `FmcMfaApi` `verify`, `passkeyLoginOptions`, `totpSetup`, `totpConfirm`, `passkeyRegisterOptions` e `passkeyRegister` un ultimo argomento facoltativo `context`: la pagina di accesso lo passa, e al secondo passo il sito non dice l'errore una seconda volta.
+- **Cambia**: `@fmc/ui/auth-pages` importa `@angular/router` (peer facoltativa): è il solo punto di ingresso che lo fa.
+
+**Profilo** (nuovo `@fmc/ui/profile`)
+
+- `FmcProfilePage` (`fmc-profile-page`) e `FmcProfileCatalog` (slot `[fmcCatalogProfile]` di `fmc-catalog`): dati in sola lettura dichiarati dal sito, cambio della password con i requisiti del backend, doppia chiave solo se un metodo è acceso o l'utente ha ancora qualcosa di registrato.
+- `@fmc/ui/auth-session`: nuovi `FMC_PROFILE`, `FmcProfileConfig`, `FmcProfileField`. Testi: token nuovo `FMC_PROFILE_TEXTS`. Foglio nuovo `styles/profile.css`.
+- Importa `@angular/router`, come `@fmc/ui/auth-pages`.
+
+**Righe disegnate dalla pagina** (`fmcFormRows`, `@fmc/ui/meta-form`)
+
+- Nel contesto: `move(da, a)` (i messaggi seguono la riga, il form risulta modificato, lo spostamento si annuncia, il focus resta); `add(valori?)` con i valori della riga nuova; `nested(i, nome)` (nuovo tipo `FmcFormRowsOutlet`) disegna l'elenco dentro una riga, che prima spariva con un modello del progetto.
+- `error('[2].email')` dà anche il messaggio del `check` di `rows.cells`, che prima su una riga del progetto non si vedeva.
+- `rows.labelHidden` (`FmcRowsConfig`): titolo dell'elenco solo per i lettori di schermo.
+- `FmcServerErrors.moveRow(elenco, da, a)` (`@fmc/ui/form`).
+
+**Esiti e messaggi** (B-70)
+
+- `recordName` di `fmc-meta-form` accetta anche una funzione dei valori inviati (tipo `FmcRecordNameOf`); nella pagina di gestione `form.recordName`.
+- `FmcToastService`: nuovo `mark()`; `add()` e `addForRecord()` lo prendono come ultimo argomento, `showOutcome()` di `fmc-crud-page` anche. **Cambia**: dopo `clear()` (logout) non compare più l'esito di un salvataggio, di un'eliminazione o di un'azione partiti prima, per `fmc-meta-form`, `fmc-crud-page` e `fmc-app-settings`. Restano da fare `fmc-users-page`, l'attivazione di un metodo della doppia chiave e cambio obbligato. Un fallimento non va perso: al suo posto un solo errore generico, senza nome del record né dettaglio (testo nuovo `failedAfterClear`). `clear()` si chiama al logout voluto, mai alla scadenza della sessione.
+- **Cambia**: `fmc-app-settings`, con errori dei soli campi, ha il messaggio in testa (testo nuovo `checkFields`).
+- La seconda copia di fila della password provvisoria e dei codici di riserva si annuncia di nuovo.
+
+**Grafica** (B-90, B-93)
+
+- **Cambia per tutti i siti: il selettore del periodo è più alto.** Modi, frecce, periodo e «Oggi» passano da 32 a 40 px (2,5rem) con il mouse e 44 px (2,75rem) sul tocco, senza stile da scrivere nel sito; lo stesso per il posto tenuto da `fmc-crud-page` mentre il selettore arriva. Variabile nuova `--fmc-period-size`: con `2rem` si torna com'era (col tocco mai sotto 2,75rem).
+- **Cambia per tutti i siti: il fumetto si apre anche al tocco** (U41), solo dove il tocco non fa altro: controllo spento o elemento che non è un controllo; si chiude toccando fuori, scorrendo o con Esc. Su pulsanti e link attivi come prima. Un `btn` spento ha bisogno del contenitore (README «Suggerimento di un pulsante»).
+- `fmc-chart`: `labelWrap`, `labelLines` (default 2) e `labelRotation`; senza, il grafico è com'era.
+- Tabella: `badgeNote(row)` di una colonna (tipo `FmcBadgeNote`), un segno accanto o sotto il badge. Con `tip` è una sosta del Tab con nome (testo e frase) e col tocco un'area di 44 px; senza, è solo testo. Foglio `table.css`: classi `.fmc-badge-noted`, `.fmc-badge-noted-below`, `.fmc-badge-note`, `.fmc-badge-note-*`.
+
+### Cosa cambia un sito che adotta la 0.9.0
+
+1. **Testi**: finché manca una chiave nuova la compilazione si ferma, se il sito dà l'oggetto intero (G03). Chiavi rinominate: in `FMC_LOG_TEXTS.reasonCodes`, `invalid_partita_iva` diventa `invalid_vat_number` e `partita_iva_check_digit` diventa `vat_number_check_digit`. Chiavi nuove:
+   - `FMC_AUTH_TEXTS.ruleUnchecked` (in inglese «: checked when you save»);
+   - `FMC_AUTH_TEXTS.uncheckedNote` (in inglese «Requirements marked “i” are checked when you save.»);
+   - `FMC_LOG_TEXTS.redacted` (in inglese «Hidden»);
+   - `FMC_META_FORM_TEXTS.rowMoved` (in inglese «{row} moved to position {n}.»);
+   - `FMC_APP_SETTINGS_TEXTS_TOKEN.checkFields` (in inglese «Check the highlighted fields.»);
+   - `FMC_TOAST_TEXTS.failedAfterClear` (in inglese «A change did not complete.»);
+   - `FMC_MFA_TEXTS_TOKEN.methodOff` (in inglese «Switched off for your account: it is not asked at sign-in. You can only remove what is saved here; it works again if the method is switched back on.»);
+   - `FMC_MFA_TEXTS_TOKEN.ownPasswordLabel` (in inglese «Your password, to confirm», lo stesso testo di `FMC_USERS_TEXTS`);
+   - `FMC_MFA_TEXTS_TOKEN.ownPasswordRequired` (in inglese «Enter your password.»);
+   - `FMC_MFA_TEXTS_TOKEN.addMessage` (in inglese «Confirm with your password to add a new way of signing in.»);
+   - `FMC_MFA_TEXTS_TOKEN.continueLabel` (in inglese «Continue»);
+   - `FMC_MFA_TEXTS_TOKEN.continueTip` (in inglese «Checks your password and goes on with the setup.»);
+   - `FMC_MFA_TEXTS_TOKEN.newCodesMessage` (in inglese «The old codes stop working at once.»);
+   - `FMC_MFA_TEXTS_TOKEN.discardTip` (in inglese «Closes this window without changing anything.»);
+   - `FMC_MFA_TEXTS_TOKEN.removeAppNamed` (in inglese «Remove the authenticator app»);
+   - `FMC_MFA_TEXTS_TOKEN.codesNotShown` (in inglese «The new backup codes were never shown, and any old ones may no longer work: create new codes again.»);
+   - `FMC_MFA_TEXTS_TOKEN.codesNotMade` (in inglese «No new backup codes were created: the old ones still work.»);
+   - `FMC_MFA_TEXTS_TOKEN.removeFailed` (in inglese «The method was not removed.»);
+   - `FMC_MFA_TEXTS_TOKEN.removeUnknown` (in inglese «It is not known whether the method was removed: check your two-step verification.»);
+   - in più, i due token nuovi di chi usa quelle pagine: `FMC_AUTH_PAGES_TEXTS` (44 chiavi, punto 3) e `FMC_PROFILE_TEXTS` (25 chiavi, punto 4). Essendo token nuovi, se mancano la compilazione non si ferma e le pagine scrivono in inglese.
+2. **Requisiti**: togliere il `[rules]` scritto a mano che copia i validatori del backend.
+3. **Pagine di accesso** (facoltative, README «Pagine di accesso»): `FMC_AUTH_PAGES`, `FMC_AUTH_SESSION`, `fmcAuthRoutes`, i testi `FMC_AUTH_PAGES_TEXTS` (`loginTitle`, `recoveryTitle`, `forcedChangeTitle`, `passwordLabel`, `loginSubmit`, `loginSubmitting`, `forgotPassword`, `recoverPassword`, `passwordChanged`, `usernameRequired`, `emailRequired`, `passwordRequired`, `recoverySubmit`, `recoverySubmitting`, `backToLogin`, `checkFields`, `throttled`, `genericError`, `networkError`, `serverError`, `signOutFailed`, `loading`, `loginFieldFailed`, `retry`, `retryTip`, `legalIntro`, `legalAnd`, `privacyPolicy`, `cookiePolicy`, `loginSubmitTip`, `recoverySubmitTip`, `resetTitle`, `resetIntro`, `resetNewLabel`, `resetConfirmLabel`, `resetNewRequired`, `resetConfirmRequired`, `resetMismatch`, `resetSubmit`, `resetSubmitting`, `resetInvalidLink`, `resetInvalidHint`, `resetAskAgain`, `resetSubmitTip`), `auth-pages.css` e il suo `@source`. Le richieste delle pagine vanno ad `api/auth/…` **senza barra iniziale**: un interceptor che cerca `/api/auth/` va corretto. Il sito che ha una sua pagina della nuova password toglie la rotta, il componente, la lettura del link e i loro test: `fmcAuthRoutes` monta già `reset-password`.
+4. **Profilo** (facoltativo, README «Profilo»): `FMC_PROFILE`, la rotta di `@fmc/ui/profile`, `profile.css` e il suo `@source`, e i testi `FMC_PROFILE_TEXTS` (token nuovo: se manca la compilazione non si ferma e la pagina scrive in inglese): `title`, `subtitle`, `subtitleTwoStep`, `dataTitle`, `dataHelpUsername`, `dataHelpEmail`, `changeTitle`, `currentPasswordLabel`, `newPasswordLabel`, `confirmPasswordLabel`, `changeHint`, `changeSubmit`, `changeSubmitTip`, `saving`, `currentRequired`, `newRequired`, `confirmRequired`, `mismatch`, `checkFields`, `throttled`, `genericError`, `networkError`, `serverError`, `changed`, `notChanged`.
+5. **A schermo, senza fare niente**: selettore del periodo più alto, fumetto al tocco sugli elementi spenti e sui testi, messaggio in testa nelle Impostazioni con errori di campo, dopo `clear()` nessun esito riuscito e un solo errore generico per i fallimenti.
+6. **Test del sito**: la pagina del cambio obbligato (o un elenco senza `[rules]`) ora chiede `GET api/auth/config/`: un test con `HttpTestingController.verify()` deve rispondergli. Un test che cercava `[REDACTED]` nel log cerca il testo di `redacted`.
+7. **Doppia chiave e codici di riserva**: `canDeactivate: [fmcUnsavedChangesGuard]` sulla rotta dove sta `fmc-mfa-manage` (il Profilo) e `<fmc-unsaved-changes-dialog />` **una volta sola, nel layout radice** (due finestre si aprirebbero insieme), così c'è anche alla pagina di accesso. Un sito con la doppia chiave spenta può lasciarla nel layout riservato: senza finestra, con i codici a schermo all'accesso si resta finché non si preme «I have saved the codes». Senza guard la pagina si lascia e resta solo il toast.
+8. **Sessione scaduta**: come l'interceptor o il servizio della sessione porta all'accesso è una scelta del sito, con un costo in entrambi i casi. Con `FmcUnsavedChanges.leaveWithoutAsking(() => router.navigate(…))` si esce senza chiedere: ciò che è scritto e non salvato in un form si perde senza domanda. Con un `navigate` semplice la domanda resta, ma mentre una richiesta di codici trattiene la pagina l'uscita è rifiutata in silenzio.
+9. **Con un backend 0.8.x** i codici vecchi della partita IVA (`invalid_partita_iva`, `partita_iva_check_digit`) compaiono grezzi nel dettaglio del log anche per le righe nuove.
+
 ## 0.8.5 (2026-12-26)
 
 Difetti trovati da website_bartolomeo e un componente per i valori da copiare. Nessun input rinominato.

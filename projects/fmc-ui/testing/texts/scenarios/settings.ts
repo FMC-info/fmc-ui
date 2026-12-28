@@ -54,6 +54,12 @@ const settings: Scenario = {
     await ctx.settle();
     ctx.http
       .expectOne({ method: 'PATCH', url: URL_SETTINGS })
+      .flush({ mail_host: ['‹Not a valid host›'] }, { status: 400, statusText: 'Bad request' });
+    await ctx.check('the server refused only a field (400): the message at the head');
+    must<HTMLButtonElement>(root, 'button[type="submit"]').click();
+    await ctx.settle();
+    ctx.http
+      .expectOne({ method: 'PATCH', url: URL_SETTINGS })
       .flush({}, { status: 500, statusText: 'Server error' });
     await ctx.check('the server failed (500)');
     must<HTMLButtonElement>(root, 'button[type="submit"]').click();

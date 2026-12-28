@@ -1,0 +1,163 @@
+/*
+ * Look of @fmc/ui/auth-pages (S05). The site imports it in its global sheet, after the tokens:
+ *   @import '@fmc/ui/styles/auth-pages.css';
+ * with form.css, and lets Tailwind read the package (@source of fmc-ui-auth-pages.mjs).
+ *
+ * - In @layer utilities and at zero specificity: the rules win over the DaisyUI sub-layers of
+ *   `card-body`, `alert` and `btn`, and a utility or a style of the site corrects them.
+ * - Tokens: --brand-dark, --brand-dark-2, --brand-text-muted. Optional: --fmc-auth-background,
+ *   --fmc-auth-card-width, --fmc-auth-logo-width, --fmc-auth-min-height.
+ */
+
+@layer utilities {
+  :where(.fmc-auth-screen) {
+    display: flex;
+    box-sizing: border-box;
+    min-height: var(--fmc-auth-min-height, 100vh);
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+    background: var(
+      --fmc-auth-background,
+      linear-gradient(135deg, var(--brand-dark) 0%, var(--brand-dark-2, var(--brand-dark)) 100%)
+    );
+  }
+
+  :where(.fmc-auth-card) {
+    width: 100%;
+    max-width: var(--fmc-auth-card-width, 26.25rem);
+  }
+
+  :where(.fmc-auth-card-body) {
+    gap: 0;
+    padding: 2.25rem 2rem 1.75rem;
+  }
+
+  :where(.fmc-auth-card-logo) {
+    display: flex;
+    justify-content: center;
+    margin: 0 0 1rem;
+    text-align: center;
+  }
+
+  :where(.fmc-auth-card-logo) > img {
+    width: 100%;
+    height: auto;
+    max-width: var(--fmc-auth-logo-width, 17.5rem);
+  }
+
+  :where(.fmc-auth-card-title) {
+    margin: 0;
+    text-align: center;
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 2rem;
+  }
+
+  :where(.fmc-auth-card-subtitle) {
+    margin: 0.375rem 0 0;
+    text-align: center;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--brand-text-muted);
+  }
+
+  :where(.fmc-auth-fields) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+    margin-top: 1.25rem;
+  }
+
+  :where(.fmc-auth-step) {
+    margin-top: 1.25rem;
+  }
+
+  :where(.fmc-auth-wait) {
+    display: flex;
+    justify-content: center;
+  }
+
+  :where(.fmc-auth-alert) {
+    padding-block: 0.5rem;
+  }
+
+  :where(.fmc-auth-outcome) {
+    margin-top: 1.25rem;
+    align-items: start;
+  }
+
+  :where(.fmc-auth-submit) {
+    width: 100%;
+    margin-top: 0.5rem;
+  }
+
+  :where(.fmc-auth-legal) {
+    margin: 0;
+    text-align: center;
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+    color: var(--brand-text-muted);
+  }
+
+  :where(.fmc-auth-forgot) {
+    margin: 0.5rem 0 0;
+    text-align: center;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--brand-text-muted);
+  }
+
+  :where(.fmc-auth-back) {
+    margin: 1.25rem 0 0;
+    text-align: center;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+
+  :where(.fmc-auth-link) {
+    font-weight: 600;
+  }
+
+  /* The actions of a component inside the card (forced change, second factor): as the pages write
+     theirs, one under the other and as wide as the card, never a sticky bar. The order is that of
+     the DOM: the primary first, but last for the backup codes, which a slip must not take away */
+  :where(.fmc-auth-stack) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+  }
+
+  /* The height of `btn-lg`, as the submit of the other pages */
+  :where(.fmc-auth-stack > .btn) {
+    width: 100%;
+    --size: calc(var(--size-field, 0.25rem) * 12);
+    --fontsize: 1.125rem;
+  }
+
+  /* «Sign out» reads as the link under the other forms */
+  :where(.fmc-auth-stack > .btn-ghost) {
+    --btn-bg: transparent;
+    --btn-border: transparent;
+    --fontsize: 0.875rem;
+    color: var(--color-primary);
+    font-weight: 600;
+    text-decoration: underline;
+  }
+
+  /* The colour above beats the one of DaisyUI for a button that is off: faded instead */
+  :where(.fmc-auth-stack > .btn-ghost:disabled) {
+    opacity: 0.5;
+  }
+
+  /* X03: 44 px on touch for the link that stands alone */
+  @media (pointer: coarse) {
+    :where(.fmc-auth-back) > a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 2.75rem;
+    }
+  }
+}

@@ -24,6 +24,8 @@ interface View {
   n: number;
   dismissed: boolean;
   copy: CopyOutcome;
+  /** The same outcome twice in a row: its words change, or they would not be read again. */
+  again: boolean;
 }
 
 /** Temporary password dialog; on `closed` the host must clear the `password` input. */
@@ -126,6 +128,7 @@ export class FmcTemporaryPassword {
       n: (previous?.value.n ?? 0) + 1,
       dismissed: false,
       copy: null,
+      again: false,
     }),
   });
   private readonly gone = signal(false);
@@ -140,8 +143,9 @@ export class FmcTemporaryPassword {
     return name ? fmcTableFormat(this.t.passwordIntro, { name }) : this.t.passwordIntroNoName;
   });
   protected readonly copyMessage = computed(() => {
-    const outcome = this.state().copy;
-    return outcome === 'copied' ? this.t.copied : outcome === 'failed' ? this.t.copyFailed : '';
+    const { copy, again } = this.state();
+    const text = copy === 'copied' ? this.t.copied : copy === 'failed' ? this.t.copyFailed : '';
+    return again ? `${text}\u00a0` : text;
   });
 
   constructor() {
@@ -162,7 +166,8 @@ export class FmcTemporaryPassword {
     // Refused or no clipboard: the password stays to be copied by hand
     void fmcCopyText(secret).then((copied) => {
       if (this.gone() || this.state().n !== generation) return;
-      this.state.update((view) => ({ ...view, copy: copied ? 'copied' : 'failed' }));
+      const copy = copied ? 'copied' : 'failed';
+      this.state.update((view) => ({ ...view, copy, again: view.copy === copy && !view.again }));
     });
   }
 }

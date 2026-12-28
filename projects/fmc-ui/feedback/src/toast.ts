@@ -62,8 +62,26 @@ export class FmcToastService {
   private readonly timers = new Map<number, ReturnType<typeof setTimeout>>();
 
   private paused = false;
+  // How many times `clear()` has run: what a `mark()` remembers
+  private clears = 0;
+  // The last `clear()` after which a dropped error has been told
+  private toldAfter = 0;
 
-  add(message: FmcToastMessage): void {
+  /**
+   * Taken as a request leaves and given back with its outcome: after a `clear()` in between (a
+   * logout) the message is not shown, since it may name a record of who was there before. An error
+   * is still told, once and with no word of the message.
+   */
+  mark(): number {
+    return this.clears;
+  }
+
+  add(message: FmcToastMessage, since?: number): void {
+    if (since !== undefined && since !== this.clears) {
+      if (message.severity !== 'error' || this.toldAfter === this.clears) return;
+      this.toldAfter = this.clears;
+      message = { severity: 'error', summary: this.texts.failedAfterClear, life: 0 };
+    }
     const item: FmcToastItem = { ...message, id: this.nextId++ };
     this.items.update((list) => [...list, item]);
     if (!this.paused) this.schedule(item);
@@ -73,14 +91,14 @@ export class FmcToastService {
    * The outcome of something about a record, told where its page no longer is: the name goes before
    * the `summary`. An error or a warning stays until closed, unless `life` says otherwise.
    */
-  addForRecord(name: string, message: FmcToastMessage): void {
+  addForRecord(name: string, message: FmcToastMessage, since?: number): void {
     const summary = name
       ? this.texts.recordOutcome.replace(/\{(name|outcome)\}/g, (_, key) =>
           key === 'name' ? name : message.summary,
         )
       : message.summary;
     const stays = message.severity === 'error' || message.severity === 'warn';
-    this.add({ ...message, summary, life: message.life ?? (stays ? 0 : undefined) });
+    this.add({ ...message, summary, life: message.life ?? (stays ? 0 : undefined) }, since);
   }
 
   /** Ferma le scadenze (mouse o focus sui messaggi). */
@@ -103,8 +121,13 @@ export class FmcToastService {
     this.items.update((list) => list.filter((m) => m.id !== id));
   }
 
-  /** Takes every message away: the site calls it at logout, a toast can name a record. */
+  /**
+   * Takes every message away: the site calls it at a wanted logout, never when the session expires,
+   * since a toast can name a record. It also drops the outcomes still to come of the requests marked
+   * before, but for the unnamed one of a failure.
+   */
   clear(): void {
+    this.clears++;
     for (const timer of this.timers.values()) clearTimeout(timer);
     this.timers.clear();
     this.items.set([]);

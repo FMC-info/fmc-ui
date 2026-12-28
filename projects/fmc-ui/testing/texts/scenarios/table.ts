@@ -102,7 +102,12 @@ const COLUMNS: FmcColumn<Row>[] = [
   { key: 'month', label: '‹Month›', type: 'month' },
   { key: 'status', label: '‹State›', type: 'state', labelKey: 'statusText', states: STATES },
   { key: 'status', label: '‹Dot›', type: 'dot', labelKey: 'statusText', states: STATES },
-  { key: 'done', label: '‹Done›', type: 'badge' },
+  {
+    key: 'done',
+    label: '‹Done›',
+    type: 'badge',
+    badgeNote: (row) => (row.done ? { text: '‹Old›', icon: 'info-circle', tip: '‹Why›' } : null),
+  },
   { key: 'done', label: '‹Own badge›', type: 'badge', trueLabel: '‹Right›', falseLabel: '‹Wrong›' },
   { key: 'icon', label: '‹Icon›', type: 'icon' },
   { key: 'site', label: '‹Link›', type: 'link', linkLabel: '‹Open site›', emptyLabel: '‹No site›' },

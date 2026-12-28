@@ -5,6 +5,7 @@ import {
   signal,
   ViewEncapsulation,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   FormControl,
   FormGroup,
@@ -17,6 +18,8 @@ import {
   FmcAuthApi,
   FmcForcedPasswordChange,
   FmcPasswordChecklist,
+  fmcPasswordRules,
+  type FmcPasswordRule,
 } from '@fmc/ui/auth';
 import { FmcCopyValue } from '@fmc/ui/clipboard';
 import { FmcCrudPage } from '@fmc/ui/crud';
@@ -30,7 +33,7 @@ import {
 import { FmcMessage, FmcToastService, FmcToast } from '@fmc/ui/feedback';
 import { formatDuration, formatHours, parseDuration } from '@fmc/ui/format';
 import { FmcCrudApi } from '@fmc/ui/http';
-import { FmcFormSection, FmcMetaForm } from '@fmc/ui/meta-form';
+import { FmcFormRows, FmcFormSection, FmcMetaForm } from '@fmc/ui/meta-form';
 import { FmcPaginator } from '@fmc/ui/paginator';
 import { FmcPeriodPicker } from '@fmc/ui/period';
 import type { FmcPeriodChoice, FmcPeriodValue } from '@fmc/ui/period-memory';
@@ -86,6 +89,9 @@ import {
   META_LOCKED,
   META_NOTES,
   META_RECORD,
+  PLAN_CELLS,
+  PLAN_META,
+  PLAN_RECORD,
   ROWS_CELLS,
   ROWS_META,
   ROWS_PATH,
@@ -212,6 +218,8 @@ function hoursWeek(days: Record<string, unknown>): FmcWeeklyHours {
     FmcConfirmDialog,
     FmcMetaForm,
     FmcFormSection,
+    FmcFormRows,
+    NgTemplateOutlet,
     FmcCrudPage,
     FmcUsersPage,
     FmcForcedPasswordChange,
@@ -348,6 +356,12 @@ export class FmcCatalog {
 
   protected readonly panelOpen = signal(false);
 
+  // Written here, not read from the API: the static page must have them at once
+  protected readonly passwordRules: readonly FmcPasswordRule[] = [
+    ...fmcPasswordRules(),
+    { key: 'common', label: 'Not a commonly used password', test: () => true, unchecked: true },
+  ];
+
   protected readonly logsConfig = LOGS_CONFIG;
   protected readonly logDeletion = LOG_DELETION;
   protected readonly logRefusal = LOG_REFUSAL;
@@ -357,6 +371,16 @@ export class FmcCatalog {
     changes: [
       { field: 'city', label: 'City', old: 'Como', new: 'Milano' },
       { field: 'phone', label: 'Phone', old: null, new: '+39 02 1234567' },
+      // A foreign key with the names of the records, one of them deleted since
+      {
+        field: 'manager',
+        label: 'Manager',
+        old: 3,
+        new: 12,
+        old_display: 'm.rossi',
+        new_display: '#12',
+      },
+      { field: 'tax_code', label: 'Tax code', old: '[REDACTED]', new: '[REDACTED]' },
     ],
   };
 
@@ -586,6 +610,9 @@ export class FmcCatalog {
   protected readonly rowsMeta = ROWS_META;
   protected readonly rowsRecord = ROWS_RECORD;
   protected readonly rowsCells = ROWS_CELLS;
+  protected readonly planMeta = PLAN_META;
+  protected readonly planRecord = PLAN_RECORD;
+  protected readonly planCells = PLAN_CELLS;
   /** Il corpo che il form avrebbe inviato: senza `path` non parte nessuna richiesta, `saved` lo emette. */
   protected readonly metaBody = signal('');
   protected readonly crudFiltered = CRUD_FILTERED;
@@ -612,6 +639,11 @@ export class FmcCatalog {
   protected readonly barLabels = ROWS.map((row) => row.name);
   protected readonly barSeries = [{ label: 'Hours', data: ROWS.map((row) => row.hours) }];
   protected readonly barHeight = `${ROWS.length * 44 + 90}px`;
+  protected readonly longLabels = [
+    'Tanker truck with high pressure pump, 12 cubic metres',
+    'Small van for the old town centre',
+  ];
+  protected readonly longSeries = [{ label: 'Hours', data: [42, 17] }];
   /** Ore decimali in `HH:MM`, per i valori del grafico. */
   protected readonly hoursText = formatHours;
   protected readonly durations = [

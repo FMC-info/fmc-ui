@@ -4,20 +4,32 @@ import {
   FmcForcedPasswordChange,
   fmcLoginFieldView,
   FmcPasswordChecklist,
+  fmcPasswordRules,
 } from '@fmc/ui/auth';
 import type { Scenario } from '../scenario';
 import { must, typeInto } from './helpers';
 
 const CHANGE_URL = 'api/auth/users/set_password/';
+const CONFIG_URL = 'api/auth/config/';
 const VALID = '‹Aa1!aaaaaaaa›';
+// The texts of the server are data, not texts of the package
+const CONFIG = {
+  login_field: 'username',
+  password_rules: [
+    { rule: 'minlength', value: 12, text: '‹At least 12›' },
+    { rule: 'common', text: '‹Not common›' },
+  ],
+};
 
 const checklist: Scenario = {
   component: 'FmcPasswordChecklist',
   async run(ctx) {
     const fixture = await ctx.mount(FmcPasswordChecklist, { value: '' });
-    await ctx.check('nothing written');
+    ctx.http.expectOne(CONFIG_URL).flush(CONFIG);
+    await ctx.check('the requirements of the server, nothing written');
     fixture.componentRef.setInput('value', 'Aa');
-    await ctx.check('some requirements met');
+    fixture.componentRef.setInput('rules', fmcPasswordRules());
+    await ctx.check('rules of the project with the texts of the token, some met');
     fixture.componentRef.setInput('rules', [{ key: 'own', label: '‹Rule›', test: () => true }]);
     await ctx.check('a rule of the project with its label');
   },
@@ -38,6 +50,7 @@ const forcedChange: Scenario = {
       await ctx.settle();
     };
 
+    ctx.http.expectOne(CONFIG_URL).flush(CONFIG);
     await ctx.check('empty');
     await submit();
     await ctx.check('every field missing');

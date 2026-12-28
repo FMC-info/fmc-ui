@@ -13,6 +13,8 @@ export class FmcUnsavedChanges {
   private readonly trackers = new Set<() => boolean>();
   // Writes on their way, one entry each
   private readonly writes = new Set<object>();
+  // Answers shown only once, on their way
+  private readonly holds = new Set<object>();
   private readonly askingState = signal(false);
   private dialogs = 0;
   private question: Question | null = null;
@@ -26,6 +28,7 @@ export class FmcUnsavedChanges {
     inject(DestroyRef).onDestroy(() => {
       this.trackers.clear();
       this.writes.clear();
+      this.holds.clear();
       this.listen(false);
     });
   }
@@ -45,13 +48,26 @@ export class FmcUnsavedChanges {
     return this.hold(this.writes, {});
   }
 
+  /**
+   * An answer shown only once is on its way: a change of route is refused without a question, and
+   * closing the tab warns. A wanted exit (`leaveWithoutAsking`) still goes. Returns the function
+   * that says the answer has arrived.
+   */
+  holdPage(): () => void {
+    return this.hold(this.holds, {});
+  }
+
   // Listen to `beforeunload` only while needed: a page that listens can lose the back/forward cache
   private hold<T>(set: Set<T>, entry: T): () => void {
-    if (!this.trackers.size && !this.writes.size) this.listen(true);
+    if (this.idle()) this.listen(true);
     set.add(entry);
     return () => {
-      if (set.delete(entry) && !this.trackers.size && !this.writes.size) this.listen(false);
+      if (set.delete(entry) && this.idle()) this.listen(false);
     };
+  }
+
+  private idle(): boolean {
+    return !this.trackers.size && !this.writes.size && !this.holds.size;
   }
 
   hasChanges(): boolean {
@@ -60,7 +76,9 @@ export class FmcUnsavedChanges {
 
   /** Whoever asks while the question is open shares its answer: one dialog only. */
   confirmLeave(): boolean | Promise<boolean> {
-    if (this.passing || !this.hasChanges()) return true;
+    if (this.passing) return true;
+    if (this.holds.size) return false;
+    if (!this.hasChanges()) return true;
     if (this.question) return this.question.answer;
     if (!this.dialogs) {
       if (isDevMode()) {
@@ -123,7 +141,8 @@ export class FmcUnsavedChanges {
 
   // Tab close or reload: the browser allows only its own warning here
   private readonly beforeUnload = (event: Event): void => {
-    if (!this.passing && (this.writes.size || this.hasChanges())) event.preventDefault();
+    if (this.passing) return;
+    if (this.writes.size || this.holds.size || this.hasChanges()) event.preventDefault();
   };
 }
 

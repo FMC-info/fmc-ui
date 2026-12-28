@@ -9,6 +9,17 @@ const LIGHT = {
   'fmc-ui-unsaved-changes.mjs': ['@angular/core', '@angular/common'],
   // A20: the logout of a site clears the remembered period
   'fmc-ui-period-memory.mjs': ['@angular/core', '@angular/common', '@fmc/ui/texts'],
+  // AU01: app.config, guards and interceptor import it: no page, no component of the package
+  'fmc-ui-auth-session.mjs': [
+    '@angular/core',
+    '@angular/common/http',
+    'rxjs',
+    '@fmc/ui/http',
+    '@fmc/ui/texts',
+  ],
+  // Imported by the session above, directly or not, so as light as it is
+  'fmc-ui-http.mjs': ['@angular/core', '@angular/common/http', 'rxjs', '@fmc/ui/files'],
+  'fmc-ui-files.mjs': ['@angular/core'],
 };
 const errors = [];
 
@@ -52,10 +63,21 @@ if (!/\bnew InjectionToken\(\s*['"]FMC_\w*_TEXTS/.test(read(TEXTS_FILE))) {
 }
 
 // U42: @angular/router is an optional peer: an import, also a dynamic one, would break an app
-// without it, so no entry point has one (the app hands its Router to the linked cards)
+// without it, so no entry point has one (the app hands its Router to the linked cards). The only
+// exceptions are the pages of accounts and the profile, routed pages: an app imports them with its
+// routes
+const ROUTED = ['fmc-ui-auth-pages.mjs', 'fmc-ui-profile.mjs'];
+// Nobody imports them, not even each other: the catalogue gets them as a section the site projects,
+// and the sign-in page must not carry the profile
+const PAGES = ['@fmc/ui/auth-pages', '@fmc/ui/profile'];
 for (const name of readdirSync(FESM)) {
-  if (name.endsWith('.mjs') && importsOf(read(name)).includes('@angular/router')) {
+  if (!name.endsWith('.mjs')) continue;
+  const imports = importsOf(read(name));
+  if (!ROUTED.includes(name) && imports.includes('@angular/router')) {
     errors.push(`${name} imports @angular/router`);
+  }
+  for (const page of PAGES) {
+    if (imports.includes(page)) errors.push(`${name} imports ${page}`);
   }
 }
 
@@ -73,5 +95,5 @@ if (errors.length) {
   process.exit(1);
 }
 console.log(
-  `OK ${Object.keys(LIGHT).join(', ')}: no component, light imports, tokens defined once; no import of @angular/router`,
+  `OK ${Object.keys(LIGHT).join(', ')}: no component, light imports, tokens defined once; @angular/router only in ${ROUTED.join(', ')}; no entry point imports ${PAGES.join(' or ')}`,
 );

@@ -19,7 +19,7 @@ import {
   type FmcCrudConfig,
   type FmcCrudRowAction,
 } from '@fmc/ui/crud';
-import { FmcConfirmDialog } from '@fmc/ui/dialog';
+import { FmcConfirmDialog, fmcFocusOwnPassword, FmcOwnPasswordField } from '@fmc/ui/dialog';
 import { FmcToastService } from '@fmc/ui/feedback';
 import { FmcCrudApi } from '@fmc/ui/http';
 import { fmcTableFormat, type FmcRowActionEvent } from '@fmc/ui/table';
@@ -62,8 +62,6 @@ interface ConfirmView {
   danger: boolean;
 }
 
-let nextId = 0;
-
 const ACTION_KINDS = new Map<string, Kind>([
   [DISABLE, 'disable'],
   [ENABLE, 'enable'],
@@ -77,13 +75,13 @@ function fieldMessage(value: unknown): string {
   return typeof first === 'string' ? first : '';
 }
 
-/** The actions that fmc-django (0.7.2) confirms with `current_password`, the password of who acts. */
-const OWN_PASSWORD_KINDS = new Set<Kind>(['delete', 'reset']);
+/** Confirmed with `current_password`, the password of who acts (fmc-django 0.7.2, `mfa` 0.9.0). */
+const OWN_PASSWORD_KINDS = new Set<Kind>(['delete', 'reset', 'mfa']);
 
 /** Users panel: `<fmc-users-page [currentUser]="me()" [config]="USERS" (saved)="…" />`. */
 @Component({
   selector: 'fmc-users-page',
-  imports: [FmcConfirmDialog, FmcCrudPage, FmcTemporaryPassword],
+  imports: [FmcConfirmDialog, FmcCrudPage, FmcOwnPasswordField, FmcTemporaryPassword],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host {
@@ -133,35 +131,15 @@ const OWN_PASSWORD_KINDS = new Set<Kind>(['delete', 'reset']);
       (hidden)="restoreFocus()"
     >
       @if (asksOwnPassword()) {
-        <div
-          class="fmc-users-own-password fmc-field"
-          [class.fmc-field-invalid]="!!ownPasswordError()"
-        >
-          <label class="fmc-field-label" [for]="ownPasswordId">{{ texts.ownPasswordLabel }}</label>
-          <input
-            [id]="ownPasswordId"
-            type="password"
-            class="fmc-input"
-            autocomplete="current-password"
-            fmcDialogInitialFocus
-            [value]="ownPassword()"
-            [disabled]="busy()"
-            [attr.aria-invalid]="ownPasswordError() ? 'true' : null"
-            [attr.aria-describedby]="ownPasswordError() ? ownPasswordErrorId : null"
-            (input)="typed($event)"
-            (keydown.enter)="enter($event)"
-          />
-          @if (ownPasswordError()) {
-            <p
-              [id]="ownPasswordErrorId"
-              class="fmc-users-own-password-error fmc-field-error"
-              aria-live="assertive"
-            >
-              <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
-              <span>{{ ownPasswordError() }}</span>
-            </p>
-          }
-        </div>
+        <fmc-own-password-field
+          class="fmc-users-own-password"
+          [label]="texts.ownPasswordLabel"
+          [value]="ownPassword()"
+          [error]="ownPasswordError()"
+          [disabled]="busy()"
+          (typed)="typed($event)"
+          (entered)="confirm()"
+        />
       }
     </fmc-confirm-dialog>
 
@@ -311,11 +289,9 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
   protected readonly password = signal<string | null>(null);
   protected readonly passwordUser = signal('');
 
-  // AU13: delete and reset ask the password of who acts; it lives only while the window is open
+  // AU13: delete, reset and unlock ask the password of who acts; it lives only while the window is open
   protected readonly ownPassword = signal('');
   protected readonly ownPasswordError = signal('');
-  protected readonly ownPasswordId = `fmc-users-own-password-${++nextId}`;
-  protected readonly ownPasswordErrorId = `${this.ownPasswordId}-error`;
   protected readonly asksOwnPassword = computed(() => {
     const pending = this.pending();
     return pending !== null && pending.step !== 'traces' && OWN_PASSWORD_KINDS.has(pending.kind);
@@ -328,15 +304,9 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
     });
   }
 
-  protected typed(event: Event): void {
-    this.ownPassword.set((event.target as HTMLInputElement).value);
+  protected typed(value: string): void {
+    this.ownPassword.set(value);
     this.ownPasswordError.set('');
-  }
-
-  protected enter(event: Event): void {
-    event.preventDefault();
-    // An Enter that closes an IME composition is not a confirmation of a destructive action
-    if (!(event as KeyboardEvent).isComposing) this.confirm();
   }
 
   private forgetOwnPassword(): void {
@@ -380,7 +350,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
     }
     if (this.asksOwnPassword() && !this.ownPassword()) {
       this.ownPasswordError.set(this.texts.ownPasswordRequired);
-      this.focusOwnPassword();
+      fmcFocusOwnPassword(this.host.nativeElement);
       return;
     }
     this.busy.set(true);
@@ -453,7 +423,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
           context,
         );
       case 'mfa':
-        return this.api.action(path, id, 'mfa-reset', {}, context);
+        return this.api.action(path, id, 'mfa-reset', own, context);
     }
   }
 
@@ -488,7 +458,7 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
       // A wrong password: under the field, which empties; the window stays for another try
       this.ownPassword.set('');
       this.ownPasswordError.set(wrongPassword);
-      this.focusOwnPassword();
+      fmcFocusOwnPassword(this.host.nativeElement);
       return;
     }
     if (pending.kind === 'delete' && status === 409 && body['code'] === 'user_has_traces') {
@@ -511,13 +481,6 @@ export class FmcUsersPage<T extends FmcUserRow = FmcUserRow> {
     // 429 of the limit of the password (D22): the server says how long to wait
     const throttled = status === 429 && detail.trim() ? detail : null;
     this.error.set(throttled ?? fmcErrorDetail(err) ?? this.texts.genericError);
-  }
-
-  private focusOwnPassword(): void {
-    // A task, not afterNextRender: the same error twice renders nothing, and the field must be enabled
-    setTimeout(() =>
-      this.host.nativeElement.querySelector<HTMLElement>(`#${this.ownPasswordId}`)?.focus(),
-    );
   }
 
   private isTracesOfDisabled(pending: Pending<T>): boolean {

@@ -24,6 +24,7 @@ import {
   logSeverity,
   type LogChoices,
 } from './logs-logic';
+import { logRedactedText } from './log-values';
 import type { FmcLogChoices, FmcLogRow, FmcLogsConfig } from './logs-types';
 
 /**
@@ -60,7 +61,7 @@ import type { FmcLogChoices, FmcLogRow, FmcLogsConfig } from './logs-types';
           </span>
         </ng-template>
         <ng-template fmcCell="message" let-row>
-          <span class="fmc-logs-message">{{ row.message || row.summary }}</span>
+          <span class="fmc-logs-message">{{ sentence(row) }}</span>
         </ng-template>
         <ng-template fmcCell="record" let-row>
           <span class="fmc-logs-wrap">{{ record(row) }}</span>
@@ -142,7 +143,6 @@ export class FmcLogsPage {
   protected readonly badgeClass = logBadgeClass;
   protected readonly severity = logSeverity;
   protected readonly area = logArea;
-  protected readonly record = logRecord;
 
   constructor() {
     toObservable(this.path)
@@ -164,6 +164,14 @@ export class FmcLogsPage {
   private when(row: FmcLogRow): string {
     const column = { key: 'created_at', label: '', type: 'datetime' } as const;
     return fmcFormatCell(column, row, { locale: this.locale, formats: this.formats });
+  }
+
+  protected sentence(row: FmcLogRow): string {
+    return logRedactedText(row.message || row.summary || '', this.texts.redacted);
+  }
+
+  protected record(row: FmcLogRow): string {
+    return logRedactedText(logRecord(row), this.texts.redacted);
   }
 
   protected author(row: FmcLogRow): string {

@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, type HttpContext } from '@angular/common/http';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -18,7 +18,7 @@ import { FMC_MFA_TEXTS_TOKEN, type FmcMfaTexts } from '@fmc/ui/texts';
 import { FmcTip } from '@fmc/ui/tooltip';
 import { fmcMfaTexts } from './merge-texts';
 import { FmcMfaApi, FmcMfaMethod, fmcApiDetail } from './mfa-api';
-import { FMC_MFA_BASE_STYLES } from './mfa-styles';
+import { FMC_MFA_BASE_STYLES, FMC_MFA_VERIFY_STYLES } from './mfa-styles';
 import { FMC_WEBAUTHN } from './webauthn';
 
 /**
@@ -33,19 +33,7 @@ import { FMC_WEBAUTHN } from './webauthn';
   selector: 'fmc-mfa-verify',
   imports: [FormsModule, FmcTextField, FmcTip],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styles: [
-    FMC_MFA_BASE_STYLES,
-    `
-      .fmc-mfa-form {
-        display: flex;
-        flex-direction: column;
-        gap: 16px;
-      }
-      .fmc-mfa-switch {
-        align-self: flex-start;
-      }
-    `,
-  ],
+  styles: [FMC_MFA_BASE_STYLES, FMC_MFA_VERIFY_STYLES],
   template: `
     <section class="fmc-mfa-section fmc-mfa-verify" [attr.aria-labelledby]="titleId">
       <h2 #title class="fmc-mfa-title" tabindex="-1" [id]="titleId">{{ t().verifyTitle }}</h2>
@@ -152,6 +140,8 @@ export class FmcMfaVerify {
   readonly methods = input.required<FmcMfaMethod[]>();
   /** Partial texts: they win over `FMC_MFA_TEXTS_TOKEN`, key by key. */
   readonly texts = input<Partial<FmcMfaTexts> | null>(null);
+  /** Context of the requests, for the site's interceptor. */
+  readonly context = input<HttpContext | undefined>();
 
   /** Sessione aperta: la pagina prosegue come dopo un login riuscito. */
   readonly done = output<void>();
@@ -203,7 +193,10 @@ export class FmcMfaVerify {
       this.codeError.set(this.t().codeRequired);
       return;
     }
-    await this.run(() => firstValueFrom(this.api.verify(this.ticket(), method, { code })), true);
+    await this.run(
+      () => firstValueFrom(this.api.verify(this.ticket(), method, { code }, this.context())),
+      true,
+    );
   }
 
   protected async usePasskey(): Promise<void> {
@@ -212,7 +205,9 @@ export class FmcMfaVerify {
       return;
     }
     await this.run(async () => {
-      const options = await firstValueFrom(this.api.passkeyLoginOptions(this.ticket()));
+      const options = await firstValueFrom(
+        this.api.passkeyLoginOptions(this.ticket(), this.context()),
+      );
       let credential;
       try {
         credential = await this.webauthn.get(options);
@@ -220,7 +215,9 @@ export class FmcMfaVerify {
         // L'utente ha chiuso la richiesta del browser o la passkey non c'è: si sceglie altro
         throw new PasskeyCancelled();
       }
-      await firstValueFrom(this.api.verify(this.ticket(), 'passkey', { credential }));
+      await firstValueFrom(
+        this.api.verify(this.ticket(), 'passkey', { credential }, this.context()),
+      );
     }, false);
   }
 

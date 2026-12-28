@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { DeferBlockState } from '@angular/core/testing';
 import {
   FmcConflicts,
+  FmcFormRows,
   FmcFormSection,
   FmcMetaForm,
   type FmcFieldDependency,
@@ -9,6 +10,7 @@ import {
   type FmcFormMetadata,
 } from '@fmc/ui/meta-form';
 import { chooseOption, optionLabels } from '@fmc/ui/testing';
+import { FmcTip } from '@fmc/ui/tooltip';
 import type { Scenario, ScenarioContext } from '../scenario';
 import { chooseFiles, must, typeInto } from './helpers';
 
@@ -271,6 +273,13 @@ async function rows(ctx: ScenarioContext): Promise<void> {
   await ctx.settle();
   ctx.http.expectOne({ method: 'PATCH', url: 'api/contracts/3/' }).flush({ id: 3 });
   await ctx.check('saved without the new rows in the answer: the list asks for a reload');
+  stale.destroy();
+
+  // Rows drawn by the page, the only ones that can move
+  const own = await ctx.mount(MovingRowsHost);
+  const moving = own.nativeElement as HTMLElement;
+  must<HTMLButtonElement>(moving, '.own-move').click();
+  await ctx.check('a row moved');
 }
 
 const ROWS_METADATA: FmcFormMetadata = {
@@ -301,6 +310,30 @@ const ROWS_METADATA: FmcFormMetadata = {
 class RowsHost {
   protected readonly metadata = ROWS_METADATA;
   protected readonly record = { id: 3, contacts: [{ id: 31, email: '‹a@x.it›' }] };
+}
+
+@Component({
+  imports: [FmcMetaForm, FmcFormRows, FmcTip],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  template: `
+    <fmc-meta-form path="contracts/" [metadata]="metadata" [record]="record">
+      <ng-template fmcFormRows="contacts" let-rows let-move="move">
+        <button type="button" class="own-move" fmcTip="‹Moves it down›" (click)="move(0, 1)">
+          ‹Move›
+        </button>
+      </ng-template>
+    </fmc-meta-form>
+  `,
+})
+class MovingRowsHost {
+  protected readonly metadata = ROWS_METADATA;
+  protected readonly record = {
+    id: 3,
+    contacts: [
+      { id: 31, email: '‹a@x.it›' },
+      { id: 32, email: '‹b@x.it›' },
+    ],
+  };
 }
 
 export const metaFormScenarios: readonly Scenario[] = [metaForm];

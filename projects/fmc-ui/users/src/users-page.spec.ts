@@ -261,7 +261,7 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       '.fmc-users-own-password input',
       confirmDialog() ?? root(),
     ) as HTMLInputElement | null;
-  const ownPasswordError = () => text(q('.fmc-users-own-password-error', confirmDialog()!));
+  const ownPasswordError = () => text(q('.fmc-own-password-error', confirmDialog()!));
 
   /** Opens the window of the action; where it asks the password of who acts, types `password`. */
   async function ask(name: string, label: string, password: string | null = OWN): Promise<void> {
@@ -1739,9 +1739,9 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
     const DELETE = { method: 'DELETE', url: 'api/users/2/' };
     const WRONG = { current_password: ['‹Invalid password.›'] };
 
-    it('has a password field with its label in the windows of delete and reset only', async () => {
+    it('has a password field with its label in the windows of delete, reset and unlock only', async () => {
       await open();
-      for (const label of ['Delete', '«actionResetPassword»']) {
+      for (const label of ['Delete', '«actionResetPassword»', '«actionMfaReset»']) {
         await ask('rossi', label, null);
         const field = ownPasswordField()!;
         expect(field, label).not.toBeNull();
@@ -1751,11 +1751,9 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
         expect(text(document.querySelector(`label[for="${field.id}"]`))).toBe('«ownPasswordLabel»');
         await click(cancelButton());
       }
-      for (const label of ['«actionDisable»', '«actionMfaReset»']) {
-        await ask('rossi', label, null);
-        expect(ownPasswordField(), label).toBeNull();
-        await click(cancelButton());
-      }
+      await ask('rossi', '«actionDisable»', null);
+      expect(ownPasswordField()).toBeNull();
+      await click(cancelButton());
       http.expectNone((r) => r.method !== 'GET');
     });
 
@@ -1768,13 +1766,13 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       const field = ownPasswordField()!;
       expect(field.getAttribute('aria-invalid')).toBe('true');
       expect(document.getElementById(field.getAttribute('aria-describedby')!)).toBe(
-        q('.fmc-users-own-password-error', confirmDialog()!),
+        q('.fmc-own-password-error', confirmDialog()!),
       );
       expect(document.activeElement).toBe(field);
       // U34: the hook of the thick border and of the coloured label
       expect(field.closest('.fmc-field')!.classList).toContain('fmc-field-invalid');
       await typeInto(field, OWN);
-      expect(q('.fmc-users-own-password-error', confirmDialog()!)).toBeNull();
+      expect(q('.fmc-own-password-error', confirmDialog()!)).toBeNull();
       expect(field.closest('.fmc-field')!.classList).not.toContain('fmc-field-invalid');
       await click(confirmButton());
       http.expectOne(DELETE).flush(null, NO_CONTENT);
@@ -1826,7 +1824,7 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       http.expectOne(DELETE).flush({ detail: '‹Too many attempts.›' }, refusal(429));
       await settle();
       expect(dialogAlert()).toContain('‹Too many attempts.›');
-      expect(q('.fmc-users-own-password-error', confirmDialog()!)).toBeNull();
+      expect(q('.fmc-own-password-error', confirmDialog()!)).toBeNull();
     });
 
     it('confirms with Enter in the field', async () => {
@@ -1864,7 +1862,7 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       await click(confirmButton());
       await wait(0);
       expect(document.activeElement).toBe(ownPasswordField());
-      expect(q('.fmc-users-own-password-error', confirmDialog()!).getAttribute('aria-live')).toBe(
+      expect(q('.fmc-own-password-error', confirmDialog()!).getAttribute('aria-live')).toBe(
         'assertive',
       );
       http.expectNone((r) => r.method !== 'GET');
@@ -1909,7 +1907,7 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       await click(cancelButton());
       await ask('rossi', '«actionResetPassword»', null);
       expect(ownPasswordField()!.value).toBe('');
-      expect(q('.fmc-users-own-password-error', confirmDialog()!)).toBeNull();
+      expect(q('.fmc-own-password-error', confirmDialog()!)).toBeNull();
     });
 
     it('leaves nothing of the password after a cancel, a success or the end of the page', async () => {
@@ -2110,7 +2108,7 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
   describe('the two-step verification is unlocked', () => {
     const MFA = { method: 'POST', url: 'api/users/2/mfa-reset/' };
 
-    it('asks first, then sends an empty body, says so with a toast and loads the list again', async () => {
+    it('asks first, then sends the password of who acts, says so with a toast and loads the list again', async () => {
       await open();
       await ask('rossi', '«actionMfaReset»');
       expect(dialogTitle()).toBe('«mfaResetTitle rossi»');
@@ -2118,12 +2116,32 @@ describe('@fmc/ui/users, FmcUsersPage', () => {
       expect(text(confirmButton())).toBe('«mfaResetConfirm»');
       await click(confirmButton());
       const request = http.expectOne(MFA);
-      expect(request.request.body).toEqual({});
+      expect(request.request.body).toEqual({ current_password: OWN });
       request.flush(null, NO_CONTENT);
       await settle();
       expect(confirmDialog()).toBeUndefined();
       expect(toasts()).toEqual(['«mfaResetDone»']);
+      expectNoTrace(OWN, watched());
       await answerList();
+    });
+
+    it('sends nothing without the password, and shows a wrong one under the field', async () => {
+      await open();
+      await ask('rossi', '«actionMfaReset»', null);
+      await click(confirmButton());
+      http.expectNone((r) => r.method !== 'GET');
+      expect(ownPasswordError()).toBe('«ownPasswordRequired»');
+      await typeInto(ownPasswordField()!, OWN);
+      await click(confirmButton());
+      http.expectOne(MFA).flush({ current_password: ['‹Invalid password.›'] }, refusal(400));
+      await settle();
+      expect(ownPasswordError()).toBe('‹Invalid password.›');
+      expect(ownPasswordField()!.value).toBe('');
+      await typeInto(ownPasswordField()!, OWN);
+      await click(confirmButton());
+      http.expectOne(MFA).flush({ detail: '‹Too many attempts.›' }, refusal(429));
+      await settle();
+      expect(dialogAlert()).toContain('‹Too many attempts.›');
     });
 
     it('does nothing on «Cancel»', async () => {

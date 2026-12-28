@@ -263,6 +263,35 @@ describe('unsaved changes when leaving a page (U29)', () => {
     });
   });
 
+  describe('while an answer shown once is on its way (holdPage)', () => {
+    it('refuses to leave without a question, and lets go once it has arrived', async () => {
+      const release = TestBed.inject(FmcUnsavedChanges).holdPage();
+
+      const refused = await go('/');
+      expect(await refused.done).toBe(false);
+      expect(isOpen()).toBe(false);
+      expect(router.url).toBe('/edit');
+      expect(unload()).toBe(true);
+
+      release();
+      expect(unload()).toBe(false);
+      const gone = await go('/');
+      expect(await gone.done).toBe(true);
+      expect(router.url).toBe('/');
+    });
+
+    it('lets a wanted exit go', async () => {
+      const changes = TestBed.inject(FmcUnsavedChanges);
+      changes.holdPage();
+
+      const done = changes.leaveWithoutAsking(() => router.navigateByUrl('/login'));
+      await settle();
+
+      expect(await done).toBe(true);
+      expect(router.url).toBe('/login');
+    });
+  });
+
   describe('without the window in the layout', () => {
     it('stays on the page and says why in the console', async () => {
       const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -323,6 +352,26 @@ describe('the listener of the window and the life of the application', () => {
   };
 
   afterEach(() => vi.restoreAllMocks());
+
+  it('keeps the page until every hold is released, and then stops listening', () => {
+    const remove = vi.spyOn(window, 'removeEventListener');
+    TestBed.configureTestingModule({});
+    const service = TestBed.inject(FmcUnsavedChanges);
+    const first = service.holdPage();
+    const second = service.holdPage();
+
+    first();
+    // Released twice, it does not take the other one with it
+    first();
+    expect(service.confirmLeave()).toBe(false);
+    expect(unload()).toBe(true);
+    expect(remove).not.toHaveBeenCalledWith('beforeunload', expect.any(Function));
+
+    second();
+    expect(service.confirmLeave()).toBe(true);
+    expect(remove).toHaveBeenCalledWith('beforeunload', expect.any(Function));
+    expect(unload()).toBe(false);
+  });
 
   it('is removed with the application, also with changes and a write still held', () => {
     const add = vi.spyOn(window, 'addEventListener');

@@ -63,6 +63,28 @@ describe('crud.css', () => {
     expect(touch?.selector).toContain('.fmc-crud-filters-bar .btn');
   });
 
+  it('makes the period picker 44 px in the filter bar, as its fields, unless the site says', () => {
+    // A variable and not a size on the button: it wins whatever the order of the two sheets
+    expect(rule(':where(.fmc-crud-filters)')).toBeDefined();
+    expect(
+      rules.some(
+        (r) =>
+          r.selector.endsWith(':where(.fmc-crud-filters)') &&
+          r.body === '--fmc-period-default: 2.75rem;',
+      ),
+    ).toBe(true);
+    expect(css).not.toMatch(/--fmc-period-size:/);
+  });
+
+  it('keeps the room of the period picker as tall as it is in the filter bar: 44 px', () => {
+    const rooms = rules
+      .filter((r) => r.selector.endsWith(':where(.fmc-crud-filter-placeholder)'))
+      .map((r) => r.body.match(/min-height: (.*);/)?.[1]);
+    const one = 'var(--fmc-period-size, 2.75rem)';
+    const touch = `max(2.75rem, ${one})`;
+    expect(rooms).toEqual([one, touch, `calc(2 * ${one} + 0.5rem)`, `calc(2 * ${touch} + 0.5rem)`]);
+  });
+
   describe('house rules', () => {
     it('has no !important, no pointer-events and no colour written by hand', () => {
       expect(css).not.toMatch(/!important/);
@@ -80,6 +102,9 @@ describe('crud.css', () => {
         '--brand-font-heading',
         // Not a token of the site: the columns of one filter, set by the page
         '--fmc-span',
+        // Height of the buttons of the period picker (period.css), for the room kept for it
+        '--fmc-period-size',
+        '--fmc-period-default',
       ]);
       const used = new Set([...css.matchAll(/var\((--[a-z-]+)/g)].map((m) => m[1]));
       expect([...used].filter((token) => !allowed.has(token))).toEqual([]);

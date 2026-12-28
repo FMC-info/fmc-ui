@@ -48,6 +48,8 @@ export interface FmcMetaFormTexts {
   /** Announced after a row has been added or removed. */
   rowAdded: string;
   rowRemoved: string;
+  /** Announced after a row has moved: `{row}` is its old name, `{n}` its new number. */
+  rowMoved: string;
   /** Under a list that cannot be sent with a new file as it is: nothing is saved. */
   rowsWithFile: string;
   /** Under a list saved without knowing its new rows: it is not sent again. */
@@ -94,6 +96,7 @@ export const FMC_META_FORM_TEXTS_EN: FmcMetaFormTexts = {
   removeRowLabel: 'Remove {row}',
   rowAdded: '{row} added.',
   rowRemoved: '{row} removed.',
+  rowMoved: '{row} moved to position {n}.',
   rowsWithFile: '{label} cannot be saved together with a file.',
   rowsStale: '{label}: saved. Reload the page to change these rows.',
   saveTip: 'Stores what you have written in the form.',

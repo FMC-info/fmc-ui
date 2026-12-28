@@ -50,6 +50,8 @@ export interface FmcMfaTexts {
   appSection: string;
   appActive: string;
   appInactive: string;
+  /** On a method switched off of which the user still has something: it can only be removed. */
+  methodOff: string;
   setUpApp: string;
   remove: string;
   passkeysSection: string;
@@ -72,6 +74,8 @@ export interface FmcMfaTexts {
   removed: string;
   /** Accessible name of the «Remove» of a passkey, with `{name}`. */
   removeNamed: string;
+  /** Accessible name of the «Remove» of the authenticator app. */
+  removeAppNamed: string;
   // Suggestions of the buttons (U41): what each one does, never its name again
   verifySubmitTip: string;
   usePasskeyTip: string;
@@ -97,6 +101,25 @@ export interface FmcMfaTexts {
   closeTip: string;
   /** Of the X of the message at the head. */
   dismissTip: string;
+  // The window that asks the password before a change of the signed-in user (fmc-django 0.9.0)
+  ownPasswordLabel: string;
+  /** Under the field when it is empty; a wrong password shows the server's message. */
+  ownPasswordRequired: string;
+  /** Before a method is added. */
+  addMessage: string;
+  continueLabel: string;
+  continueTip: string;
+  /** Before the backup codes are made again. */
+  newCodesMessage: string;
+  /** Of «Cancel» and the X of that window, when nothing is being removed. */
+  discardTip: string;
+  // Toasts of a request that ends after the page was left
+  codesNotShown: string;
+  /** New codes refused: nothing changed. */
+  codesNotMade: string;
+  removeFailed: string;
+  /** A removal with no answer, or a failed server. */
+  removeUnknown: string;
 }
 
 export const FMC_MFA_TEXTS_EN: FmcMfaTexts = {
@@ -145,6 +168,8 @@ export const FMC_MFA_TEXTS_EN: FmcMfaTexts = {
   appSection: 'Authenticator app',
   appActive: 'Active.',
   appInactive: 'Not active.',
+  methodOff:
+    'Switched off for your account: it is not asked at sign-in. You can only remove what is saved here; it works again if the method is switched back on.',
   setUpApp: 'Set up the app',
   remove: 'Remove',
   passkeysSection: 'Passkeys',
@@ -166,6 +191,7 @@ export const FMC_MFA_TEXTS_EN: FmcMfaTexts = {
   saved: 'Method turned on.',
   removed: 'Method removed.',
   removeNamed: 'Remove {name}',
+  removeAppNamed: 'Remove the authenticator app',
   verifySubmitTip: 'Checks the code and, if it is right, signs you in.',
   usePasskeyTip: 'Asks this device for your fingerprint, face or PIN to sign in.',
   useBackupCodeTip: 'Signs in with one of the codes you saved, when the other way is not at hand.',
@@ -188,6 +214,19 @@ export const FMC_MFA_TEXTS_EN: FmcMfaTexts = {
   removeConfirmTip: 'Takes the method off your account at once.',
   closeTip: 'Closes this window and keeps the method.',
   dismissTip: 'Hides this message.',
+  ownPasswordLabel: 'Your password, to confirm',
+  ownPasswordRequired: 'Enter your password.',
+  addMessage: 'Confirm with your password to add a new way of signing in.',
+  continueLabel: 'Continue',
+  continueTip: 'Checks your password and goes on with the setup.',
+  newCodesMessage: 'The old codes stop working at once.',
+  discardTip: 'Closes this window without changing anything.',
+  codesNotShown:
+    'The new backup codes were never shown, and any old ones may no longer work: create new codes again.',
+  codesNotMade: 'No new backup codes were created: the old ones still work.',
+  removeFailed: 'The method was not removed.',
+  removeUnknown:
+    'It is not known whether the method was removed: check your two-step verification.',
 };
 
 /** English default as an object, kept for importers; to translate, provide `FMC_MFA_TEXTS_TOKEN`. */

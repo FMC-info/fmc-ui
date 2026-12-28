@@ -13,9 +13,20 @@ const FULL: FmcLogDetailData = {
     // Without a label the field name is shown, which is backend data
     { field: '‹note›', old: null, new: '‹Added›' },
     { field: 'vat', label: '‹VAT›', old: true, new: false },
+    // A foreign key with the name of the record, and a hidden value
+    {
+      field: 'folder',
+      label: '‹Folder›',
+      old: 3,
+      new: null,
+      old_display: '‹Contracts›',
+      new_display: null,
+    },
+    { field: 'code', label: '‹Code›', old: '[REDACTED]', new: '‹token› [REDACTED]' },
   ],
-  data: { '‹key›': '‹value›', '‹other›': { '‹a›': 1 } },
-  data_labels: { '‹key›': '‹Key›' },
+  data: { '‹key›': '‹value›', '‹link›': 4, '‹other›': { '‹a›': 1 } },
+  data_display: { '‹link›': '‹Linked›' },
+  data_labels: { '‹key›': '‹Key›', '‹other›.‹a›': '‹A›' },
 };
 
 const REFUSED: FmcLogDetailData = {
@@ -87,7 +98,12 @@ const row = (id: number, over: Partial<FmcLogRow> = {}): FmcLogRow => ({
 // Rows with no name of the author: the page says what kind of author it was
 const ROWS: FmcLogRow[] = [
   row(1, { author_kind: 'user', created_by: 9 }),
-  row(2, { author_kind: 'anonymous', detail: FULL }),
+  row(2, {
+    author_kind: 'anonymous',
+    detail: FULL,
+    record_name: '[REDACTED]',
+    message: '‹Message› [REDACTED]',
+  }),
   row(3, { author_kind: 'command' }),
   row(4, { author_kind: 'system', record_name: null, object_id: '' }),
   row(5),

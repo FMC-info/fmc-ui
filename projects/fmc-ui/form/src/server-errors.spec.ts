@@ -84,6 +84,16 @@ describe('FmcServerErrors', () => {
     expect(errors.general).toEqual(['Contacts 2: email: Bad.']);
   });
 
+  it('moves the messages with a row that moves, up and down', () => {
+    const errors = read({
+      contacts: [{ email: ['First.'] }, { email: ['Second.'] }, { email: ['Third.'] }],
+    });
+    const at = (moved: typeof errors) => [0, 1, 2].map((i) => moved.at(`contacts[${i}].email`));
+    expect(at(errors.moveRow('contacts', 0, 2))).toEqual(['Second.', 'Third.', 'First.']);
+    expect(at(errors.moveRow('contacts', 2, 0))).toEqual(['Third.', 'First.', 'Second.']);
+    expect(at(errors)).toEqual(['First.', 'Second.', 'Third.']);
+  });
+
   it('drops the error of one path, and shifts the rows when one is removed, without changing', () => {
     const errors = read({
       contacts: [{ email: ['First.'] }, { email: ['Second.'] }, { email: ['Third.'] }],

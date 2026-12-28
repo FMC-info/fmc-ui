@@ -173,11 +173,13 @@ describe('texts in the components (G03), at run time', () => {
       ).toEqual([]);
     });
 
-    it('exempts only the three catalogue pages, and names only classes that exist', () => {
+    it('exempts only the five catalogue pages, and names only classes that exist', () => {
       const all = components.map((component) => component.className);
       expect(Object.keys(EXEMPT).sort()).toEqual([
+        'FmcAuthPagesCatalog',
         'FmcCatalog',
         'FmcCropCatalog',
+        'FmcProfileCatalog',
         'FmcReorderCatalog',
       ]);
       const ids = SCENARIOS.map((scenario) => scenario.component);

@@ -264,6 +264,7 @@ describe('@fmc/ui/catalog', () => {
       // Vero/falso, stato, pallino (con il testo per i lettori di schermo) e icona
       expect(host.querySelectorAll('.fmc-badge-success').length).toBeGreaterThan(0);
       expect(host.querySelectorAll('.fmc-badge-warning').length).toBeGreaterThan(0);
+      expect(host.querySelector('.fmc-badge-note')!.textContent).toContain('Letter outdated');
       expect(host.querySelectorAll('.fmc-dot-error + .sr-only')[0].textContent).toBe('Blocked');
       expect(host.querySelector('i.fmc-cell-icon.bi-check-circle')).not.toBeNull();
       // Immagine (e il segnaposto senza immagine), link, scaricamento, più documenti e elenco
@@ -457,6 +458,19 @@ describe('@fmc/ui/catalog', () => {
     expect(rows()[2].contains(invalid[0])).toBe(true);
   });
 
+  it('shows rows drawn by the page, that move and hold their own list (U33)', async () => {
+    const fixture = await mount();
+    const host = fixture.nativeElement.querySelector(
+      '[aria-labelledby="fmc-catalog-own-rows"]',
+    ) as HTMLElement;
+    const names = () => [...host.querySelectorAll('strong')].map((e) => e.textContent);
+    expect(names()).toEqual(['Spring visit', 'Autumn visit']);
+    expect(host.querySelectorAll('.fmc-meta-rows .fmc-meta-rows')).toHaveLength(2);
+    host.querySelector<HTMLButtonElement>('[aria-label="Move visit 1 down"]')!.click();
+    await settle(fixture);
+    expect(names()).toEqual(['Autumn visit', 'Spring visit']);
+  });
+
   it('shows the form from metadata with its sections, widths, enableWhen, secret and locked field', async () => {
     const fixture = await mount();
     const host = fixture.nativeElement.querySelector(
@@ -624,7 +638,8 @@ describe('@fmc/ui/catalog', () => {
   it('shows the horizontal chart and the durations', async () => {
     const page = await render();
     const charts = [...page.querySelectorAll('fmc-chart')];
-    expect(charts).toHaveLength(2);
+    expect(charts).toHaveLength(3);
+    expect(charts[2].querySelector('tbody th')!.textContent).toContain('12 cubic metres');
     // La tabella per i lettori di schermo ha i valori nel formato ore e minuti
     expect(charts[1].textContent).toContain('Hours per customer');
     expect(charts[1].textContent).toContain('12:30');

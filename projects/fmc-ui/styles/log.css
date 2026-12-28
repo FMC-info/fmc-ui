@@ -185,6 +185,20 @@
     color: var(--brand-success-text);
   }
 
+  /* A hidden value is not a value: its own icon and italics, not the colour of before or after */
+  :where(.fmc-log-redacted) {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.3125rem;
+    color: var(--brand-text-muted);
+    font-style: italic;
+  }
+
+  :where(.fmc-log-id) {
+    font-size: 0.875em;
+    color: var(--brand-text-muted);
+  }
+
   :where(.fmc-log-data) {
     margin: 0;
     border: 1px solid var(--brand-border);

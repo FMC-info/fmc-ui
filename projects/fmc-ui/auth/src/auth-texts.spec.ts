@@ -37,11 +37,13 @@ describe('@fmc/ui/auth entry point', () => {
       'isFmcPasswordChangeRequired',
       'fmcMustChangePassword',
       'fmcPasswordRules',
+      'fmcPasswordRequirements',
       'FmcPasswordChecklist',
       'FmcAuthApi',
       'FmcForcedPasswordChange',
       'FMC_LOGIN_FIELD',
       'fmcLoginField',
+      'fmcLoginFieldState',
       'fmcLoginFieldView',
     ]) {
       expect(auth, name).toHaveProperty(name);

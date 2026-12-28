@@ -12,15 +12,13 @@ import {
 } from '@angular/core';
 import { fmcCopyText } from '@fmc/ui/clipboard';
 import { downloadBlob } from '@fmc/ui/files';
+import { ɵFMC_CARD_ACTIONS } from '@fmc/ui/form';
 import { FMC_MFA_TEXTS_TOKEN, type FmcMfaTexts } from '@fmc/ui/texts';
 import { FmcTip } from '@fmc/ui/tooltip';
 import { fmcMfaTexts } from './merge-texts';
 import { FMC_MFA_BASE_STYLES } from './mfa-styles';
 
-/**
- * I codici di riserva appena creati, mostrati una volta sola: elenco in carattere fisso, copia
- * negli appunti, file .txt e «Ho salvato i codici», che li toglie dallo schermo (`done`).
- */
+/** The new backup codes, shown once: copy, .txt file and «saved», which takes them away (`done`). */
 @Component({
   selector: 'fmc-mfa-backup-codes',
   imports: [FmcTip],
@@ -52,12 +50,13 @@ import { FMC_MFA_BASE_STYLES } from './mfa-styles';
         }
       </ol>
       <!-- Above the bar, which stays last: under it the outcome of «Copy» would be hidden -->
-      <p class="fmc-mfa-live" role="status" aria-live="polite">
-        @if (copied()) {
-          {{ t().backupCopied }}
-        }
-      </p>
-      <div class="fmc-form-actions fmc-mfa-codes-actions">
+      <p class="fmc-mfa-live" role="status" aria-live="polite">{{ copyMessage() }}</p>
+      <!-- «Saved» last also in a card: tapped by mistake, the codes are gone for good -->
+      <div
+        class="fmc-mfa-codes-actions"
+        [class.fmc-form-actions]="!inCard"
+        [class.fmc-auth-stack]="inCard"
+      >
         <button
           type="button"
           class="btn btn-outline btn-sm"
@@ -92,18 +91,19 @@ export class FmcMfaBackupCodes {
   readonly texts = input<Partial<FmcMfaTexts> | null>(null);
   readonly done = output<void>();
 
+  protected readonly inCard = inject(ɵFMC_CARD_ACTIONS);
   private readonly base = inject(FMC_MFA_TEXTS_TOKEN);
   protected readonly t = computed(() => fmcMfaTexts(this.texts(), this.base));
-  protected readonly copied = signal(false);
+  protected readonly copyMessage = signal('');
   protected readonly titleId = `fmc-mfa-backup-${nextId++}`;
   private readonly title = viewChild<ElementRef<HTMLElement>>('title');
 
   constructor() {
-    // Il passo di prima è sparito: il focus va sul titolo dei codici, non sul body
+    // What was before is gone: the focus goes to the title of the codes, not to the body
     afterNextRender(() => this.title()?.nativeElement.focus());
   }
 
-  /** File .txt con un codice per riga (decisione 25), creato nel browser: niente richieste. */
+  /** A .txt file with one code a line, made in the browser: no request. */
   protected download(): void {
     const blob = new Blob([this.codes().join('\n') + '\n'], { type: 'text/plain' });
     downloadBlob(blob, this.t().backupFileName);
@@ -111,7 +111,10 @@ export class FmcMfaBackupCodes {
 
   protected async copy(): Promise<void> {
     // Refused: the codes stay on screen to be copied by hand
-    this.copied.set(await fmcCopyText(this.codes().join('\n')));
+    const done = await fmcCopyText(this.codes().join('\n'));
+    const text = done ? this.t().backupCopied : '';
+    // The same words twice in a row would not be read again
+    this.copyMessage.update((old) => (text && old === text ? `${text}\u00a0` : text));
   }
 }
 

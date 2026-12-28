@@ -1,6 +1,7 @@
 import { InjectionToken } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import * as auth from '@fmc/ui/auth';
+import * as authSession from '@fmc/ui/auth-session';
 import * as clipboard from '@fmc/ui/clipboard';
 import * as crop from '@fmc/ui/crop';
 import * as crud from '@fmc/ui/crud';
@@ -13,6 +14,7 @@ import * as mfa from '@fmc/ui/mfa';
 import * as openingHours from '@fmc/ui/opening-hours';
 import * as paginator from '@fmc/ui/paginator';
 import * as period from '@fmc/ui/period';
+import * as profile from '@fmc/ui/profile';
 import * as record from '@fmc/ui/record';
 import * as reorder from '@fmc/ui/reorder';
 import * as settings from '@fmc/ui/settings';
@@ -25,6 +27,11 @@ type Exports = Readonly<Record<string, unknown>>;
 // Each entry point must re-export the very same token object, not a copy: providing it from one entry covers all
 const RE_EXPORTS: readonly { entryPoint: string; module: Exports; names: readonly string[] }[] = [
   { entryPoint: 'auth', module: auth, names: ['FMC_AUTH_TEXTS', 'FMC_AUTH_TEXTS_EN'] },
+  {
+    entryPoint: 'auth-session',
+    module: authSession,
+    names: ['FMC_AUTH_PAGES_TEXTS', 'FMC_AUTH_PAGES_TEXTS_EN'],
+  },
   { entryPoint: 'clipboard', module: clipboard, names: ['FMC_COPY_TEXTS', 'FMC_COPY_TEXTS_EN'] },
   { entryPoint: 'crop', module: crop, names: ['FMC_CROP_TEXTS', 'FMC_CROP_TEXTS_EN'] },
   { entryPoint: 'crud', module: crud, names: ['FMC_CRUD_TEXTS', 'FMC_CRUD_TEXTS_EN'] },
@@ -62,6 +69,7 @@ const RE_EXPORTS: readonly { entryPoint: string; module: Exports; names: readonl
     names: ['FMC_PAGINATOR_TEXTS', 'FMC_PAGINATOR_TEXTS_EN'],
   },
   { entryPoint: 'period', module: period, names: ['FMC_PERIOD_TEXTS', 'FMC_PERIOD_TEXTS_EN'] },
+  { entryPoint: 'profile', module: profile, names: ['FMC_PROFILE_TEXTS', 'FMC_PROFILE_TEXTS_EN'] },
   { entryPoint: 'record', module: record, names: ['FMC_RECORD_TEXTS', 'FMC_RECORD_TEXTS_EN'] },
   { entryPoint: 'reorder', module: reorder, names: ['FMC_REORDER_TEXTS', 'FMC_REORDER_TEXTS_EN'] },
   {

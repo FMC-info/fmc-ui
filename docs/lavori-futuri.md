@@ -9,13 +9,6 @@ Lavori decisi ma rinviati a una versione successiva alla 0.7.0. Ogni voce dice d
 - **Perché è rinviata**: deciso per la 0.8.0; fino ad allora i progetti tengono i campi nativi come deroga temporanea.
 - **Correzione proposta**: calendario accessibile da tastiera, valore ISO solo verso l'API, anche con l'ora e come intervallo.
 
-## Requisiti della password letti dal backend
-
-- **File**: `projects/fmc-ui/auth/src/password-rules.ts`, `password-checklist.ts`, `forced-password-change.ts`, `auth-api.ts` (`FmcAuthConfig`).
-- **Problema**: i requisiti dell'elenco sono scritti nel frontend (default di fmc-django, o `[rules]` del progetto); se il backend li cambia (in bartolomeo la lunghezza minima viene dal `.env`), l'elenco indica cose sbagliate. Non blocca l'invio: decide il backend.
-- **Perché è rinviata**: prima fmc-django deve esporli nella configurazione pubblica (`GET api/auth/config/`).
-- **Correzione proposta**: il frontend legge i requisiti da `config/`, nella stessa lettura del campo di accesso; `[rules]` resta per chi li vuole diversi, e senza risposta l'elenco non si mostra.
-
 ## La finestra di conferma non può nascondere il pulsante di conferma
 
 - **File**: `projects/fmc-ui/dialog/src/confirm-dialog.ts`, usata da `projects/fmc-ui/users/src/users-page.ts`.
@@ -50,13 +43,6 @@ Lavori decisi ma rinviati a una versione successiva alla 0.7.0. Ogni voce dice d
 - **Problema**: i secondi si scartano troncando verso lo zero solo per i positivi. Con i giorni negativi il resto (ore e minuti) si somma ai giorni e i secondi cadono dal lato sbagliato: `-1 23:59:59` vale -1 secondo e dà -1 minuto, mentre troncando verso lo zero darebbe 0.
 - **Perché è rinviata**: i secondi di un `DurationField` di Django sono quasi sempre zero e il caso limite non si è presentato; cambiare il risultato di una funzione già pubblicata chiede una nota di versione.
 - **Correzione proposta**: troncare verso lo zero per ogni segno, oppure scrivere nel commento e nel CHANGELOG che i secondi si scartano in modo diverso per i negativi.
-
-## L'id della passkey entra nel percorso senza `fmcPathSegment`
-
-- **File**: `projects/fmc-ui/mfa/src/mfa-api.ts` riga 113 (`passkeys/${id}/`).
-- **Problema**: la 0.6.0 rifiuta `.` e `..` negli id delle API di gestione (`fmcPathSegment`), ma l'API della doppia chiave compone ancora il percorso a mano.
-- **Perché è rinviata**: l'id viene dal server ed è un numero (fmc-django), quindi oggi non può valere `.` o `..`; `@fmc/ui/mfa` non è toccato dalla 0.6.0.
-- **Correzione proposta**: comporre il percorso con `fmcPathSegment(id)`, con un test per `.` e `..`.
 
 ## Dopo `saved` la password senza `_set` è già vuota nel form
 

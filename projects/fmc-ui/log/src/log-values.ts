@@ -11,6 +11,14 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const FRACTION = /^-?\d+\.\d+$/;
 const AMOUNT = /^-?(0|[1-9]\d*)\.\d{2}$/;
 
+/** The fixed text fmc-django writes in place of a value it hides; never translated by it. */
+export const LOG_REDACTED = '[REDACTED]';
+
+/** A sentence or a name of the log with the hidden parts said in the language of the page. */
+export function logRedactedText(text: string, hidden: string): string {
+  return text.split(LOG_REDACTED).join(hidden);
+}
+
 /** The decimal mark of a locale. */
 export function logDecimalMark(locale: string): string {
   const parts = new Intl.NumberFormat(locale).formatToParts(1.5);

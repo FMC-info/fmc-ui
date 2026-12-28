@@ -126,6 +126,13 @@ describe('FmcAppSettings', () => {
       expect(messages()).toEqual([['success', 'Settings saved.', null]]);
     });
 
+    it('says only that something failed once the toasts have been cleared', async () => {
+      const request = await send();
+      TestBed.inject(FmcToastService).clear();
+      request.flush({ mail_host: ['Unknown server.'] }, { status: 400, statusText: 'x' });
+      expect(messages()).toEqual([['error', 'A change did not complete.', null]]);
+    });
+
     it('says why it was refused, with the fields by their labels', async () => {
       (await send()).flush(
         { mail_host: ['Unknown server.'], detail: 'Try later.' },
@@ -211,6 +218,21 @@ describe('FmcAppSettings', () => {
     expect(el.querySelector('.alert-error[role="alert"]')!.textContent).toContain(
       'Richiesta non valida.',
     );
+  });
+
+  it('has a message at the head also when only fields were refused, until the next action', async () => {
+    await load();
+    await type('host', 'x.example.org');
+    saveButton().click();
+    http
+      .expectOne(URL_SETTINGS)
+      .flush({ mail_host: ['Unknown server.'] }, { status: 400, statusText: 'Bad Request' });
+    await fixture.whenStable();
+    const head = () => el.querySelector('.alert-error[role="alert"]');
+    expect(head()!.textContent!.trim()).toBe('Check the highlighted fields.');
+    cancelButton().click();
+    await fixture.whenStable();
+    expect(head()).toBeNull();
   });
 
   it('restores the saved values with Cancel, disabled when nothing changed', async () => {
