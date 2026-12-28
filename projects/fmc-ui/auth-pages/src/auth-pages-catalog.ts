@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { of } from 'rxjs';
+import { ɵFmcAuthConfigStore } from '@fmc/ui/auth';
 import {
   FMC_AUTH_SESSION,
   FMC_LOGIN_FIELD,
@@ -7,7 +8,9 @@ import {
   type FmcAuthSession,
 } from '@fmc/ui/auth-session';
 import { FmcLoginPage } from './login-page';
+import { CATALOG_LINK } from './page-logic';
 import { FmcRecoveryPage } from './recovery-page';
+import { FmcResetPasswordPage } from './reset-password-page';
 
 const CATALOG_SESSION: FmcAuthSession = {
   user: signal(null),
@@ -17,20 +20,33 @@ const CATALOG_SESSION: FmcAuthSession = {
 };
 
 // The catalogue sends nothing: a submitted form just succeeds
-const CATALOG_API: Pick<FmcAuthApi, 'login' | 'requestReset'> = {
+const CATALOG_API: Pick<FmcAuthApi, 'login' | 'requestReset' | 'confirmReset'> = {
   login: () => of(null),
   requestReset: () => of(undefined),
+  confirmReset: () => of(undefined),
+};
+const CATALOG_CONFIG: Pick<ɵFmcAuthConfigStore, 'read'> = {
+  read: () =>
+    Promise.resolve({
+      login_field: 'username',
+      password_rules: [
+        { rule: 'minlength', value: 12, text: 'At least 12 characters' },
+        { rule: 'common', text: 'Not a common password' },
+      ],
+    }),
 };
 
 /** For `[fmcCatalogAuthPages]` of `fmc-catalog`; the app of the catalogue needs `provideRouter`. */
 @Component({
   selector: 'fmc-auth-pages-catalog',
-  imports: [FmcLoginPage, FmcRecoveryPage],
+  imports: [FmcLoginPage, FmcRecoveryPage, FmcResetPasswordPage],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [
     { provide: FMC_AUTH_SESSION, useValue: CATALOG_SESSION },
     { provide: FMC_LOGIN_FIELD, useValue: 'username' },
     { provide: FmcAuthApi, useValue: CATALOG_API },
+    { provide: ɵFmcAuthConfigStore, useValue: CATALOG_CONFIG },
+    { provide: CATALOG_LINK, useValue: { uid: 'x', token: 'y' } },
   ],
   styles: `
     :host {
@@ -44,6 +60,7 @@ const CATALOG_API: Pick<FmcAuthApi, 'login' | 'requestReset'> = {
       <p>With the logo of the site, from its configuration.</p>
       <fmc-login-page />
       <fmc-recovery-page />
+      <fmc-reset-password-page />
     </section>
   `,
 })

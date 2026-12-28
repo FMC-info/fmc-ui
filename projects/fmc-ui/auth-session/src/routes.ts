@@ -8,6 +8,7 @@ import { type FmcAuthPagesConfig, fmcAuthPaths } from './pages-config';
 export interface FmcAuthPageComponents {
   FmcLoginPage: Type<unknown>;
   FmcRecoveryPage: Type<unknown>;
+  FmcResetPasswordPage: Type<unknown>;
   FmcForcedChangePage: Type<unknown>;
 }
 
@@ -16,7 +17,7 @@ export interface FmcAuthRoutesOptions {
   pages: () => Promise<FmcAuthPageComponents>;
   /** The object given to `FMC_AUTH_PAGES`: its paths and `recovery` decide the routes. */
   config?: FmcAuthPagesConfig;
-  /** Guards of sign-in and recovery: pages for who has no session. */
+  /** Guards of sign-in, recovery and new password: pages for who has no session. */
   guestGuards?: CanActivateFn[];
   /** Guards of the forced change: a page for who has a temporary password. */
   forcedChangeGuards?: CanActivateFn[];
@@ -46,7 +47,10 @@ export function fmcAuthRoutes(options: FmcAuthRoutesOptions): Routes {
     route(paths.login, 'loginTitle', 'FmcLoginPage', options.guestGuards),
     ...(config.recovery === false
       ? []
-      : [route(paths.recovery, 'recoveryTitle', 'FmcRecoveryPage', options.guestGuards)]),
+      : [
+          route(paths.recovery, 'recoveryTitle', 'FmcRecoveryPage', options.guestGuards),
+          route(paths.reset, 'resetTitle', 'FmcResetPasswordPage', options.guestGuards),
+        ]),
     route(
       paths.forcedChange,
       'forcedChangeTitle',

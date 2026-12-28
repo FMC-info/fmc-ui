@@ -1,7 +1,38 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { InjectionToken } from '@angular/core';
 import type { FmcAuthPagesTexts } from '@fmc/ui/texts';
 
 // Pure rules of the pages; not part of the public API
+
+/** What the link of the reset email carries, in the fragment of its address (AU05). */
+export interface ResetLink {
+  uid: string;
+  token: string;
+}
+
+/** Takes the place of the link in the address once read: a reload has nothing to reuse. */
+export const OPENED_LINK_FRAGMENT = 'link';
+
+/** A made-up link given by the catalogue, so that it shows the form. */
+export const CATALOG_LINK = new InjectionToken<ResetLink>('fmcCatalogResetLink');
+
+export function parseResetLink(fragment: string | null): ResetLink | null {
+  if (!fragment) return null;
+  const params = new URLSearchParams(fragment);
+  const uid = params.get('uid');
+  const token = params.get('token');
+  return uid && token ? { uid, token } : null;
+}
+
+/** The messages of one field of a 400, one per rule; empty otherwise. */
+export function fieldErrors(error: unknown, key: string): string[] {
+  if (!(error instanceof HttpErrorResponse) || error.status !== 400) return [];
+  const body: unknown = error.error;
+  if (!body || typeof body !== 'object') return [];
+  const value = (body as Record<string, unknown>)[key];
+  const list = Array.isArray(value) ? value : [value];
+  return list.filter((item): item is string => typeof item === 'string' && !!item.trim());
+}
 
 export function isThrottled(error: unknown): boolean {
   return error instanceof HttpErrorResponse && error.status === 429;

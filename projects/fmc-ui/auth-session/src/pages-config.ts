@@ -33,7 +33,7 @@ export interface FmcAuthPagesConfig {
   paths?: Partial<FmcAuthPaths>;
   /** Where sign-in goes without a `returnUrl`; default `/`. */
   home?: string;
-  /** `false`: no «forgot your password» link and no recovery route. */
+  /** `false`: no «forgot your password» link, no recovery route and no new-password route. */
   recovery?: boolean;
   /** AU09: addresses of the policies, for the sentence under the sign-in button. */
   legal?: { privacy: string; cookies?: string };

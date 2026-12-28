@@ -44,9 +44,25 @@ export interface FmcAuthPagesTexts {
   privacyPolicy: string;
   cookiePolicy: string;
 
+  /** The page of the link of the reset email: heading and title of the browser tab. */
+  resetTitle: string;
+  resetIntro: string;
+  resetNewLabel: string;
+  resetConfirmLabel: string;
+  resetNewRequired: string;
+  resetConfirmRequired: string;
+  resetMismatch: string;
+  resetSubmit: string;
+  resetSubmitting: string;
+  /** In place of the form with a link that is missing, used or expired. */
+  resetInvalidLink: string;
+  resetInvalidHint: string;
+  resetAskAgain: string;
+
   // Suggestions of the buttons (U41)
   loginSubmitTip: string;
   recoverySubmitTip: string;
+  resetSubmitTip: string;
 }
 
 export const FMC_AUTH_PAGES_TEXTS_EN: FmcAuthPagesTexts = {
@@ -84,8 +100,22 @@ export const FMC_AUTH_PAGES_TEXTS_EN: FmcAuthPagesTexts = {
   privacyPolicy: 'Privacy Policy',
   cookiePolicy: 'Cookie Policy',
 
+  resetTitle: 'New password',
+  resetIntro: 'Choose a new password for your account.',
+  resetNewLabel: 'New password',
+  resetConfirmLabel: 'Repeat the new password',
+  resetNewRequired: 'Enter the new password.',
+  resetConfirmRequired: 'Repeat the new password.',
+  resetMismatch: 'The two passwords do not match.',
+  resetSubmit: 'Set the new password',
+  resetSubmitting: 'Saving…',
+  resetInvalidLink: 'The link is not valid or has expired.',
+  resetInvalidHint: 'This can happen if it has already been used or if the page has been reloaded.',
+  resetAskAgain: 'Ask for a new one',
+
   loginSubmitTip: 'Checks the credentials and opens the application.',
   recoverySubmitTip: 'Asks for the link to choose a new password.',
+  resetSubmitTip: 'Saves the chosen password in place of the old one.',
 };
 
 export const FMC_AUTH_PAGES_TEXTS = new InjectionToken<FmcAuthPagesTexts>('FMC_AUTH_PAGES_TEXTS', {

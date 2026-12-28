@@ -1451,10 +1451,10 @@ Testi: `FMC_AUTH_TEXTS`. Stile: `@source '../node_modules/@fmc/ui/fesm2022/fmc-u
 
 ## Pagine di accesso (`@fmc/ui/auth-pages`, dalla 0.9.0)
 
-Le pagine uguali in tutti i siti (AU01), sopra le API di `fmc_django.auth`: un sito cambia testi, logo, campo di accesso, percorsi e link legali. **La pagina della nuova password (il link dell'email) non c'è ancora**: finché non esce, resta del progetto.
+Le pagine uguali in tutti i siti (AU01), sopra le API di `fmc_django.auth`: un sito cambia testi, logo, campo di accesso, percorsi e link legali.
 
 - **`@fmc/ui/auth-session`** (in app.config, rotte, guard e interceptor): `fmcAuthRoutes`, `FMC_AUTH_SESSION`, `FMC_AUTH_PAGES`, `FMC_LOGIN_FIELD`, `FmcAuthApi`, `isFmcPasswordChangeRequired`, `fmcMustChangePassword`, `isFmcCsrfFailure`. Nessun componente (`check:texts`).
-- **`@fmc/ui/auth-pages`** (solo in modo pigro, dalle rotte): `FmcLoginPage` (`fmc-login-page`), `FmcRecoveryPage` (`fmc-recovery-page`), `FmcForcedChangePage` (`fmc-forced-change-page`), `FmcAuthCard` (`fmc-auth-card`, input `heading` e `subtitle`). È l'unico punto di ingresso che importa `@angular/router`.
+- **`@fmc/ui/auth-pages`** (solo in modo pigro, dalle rotte): `FmcLoginPage` (`fmc-login-page`), `FmcRecoveryPage` (`fmc-recovery-page`), `FmcResetPasswordPage` (`fmc-reset-password-page`, il link dell'email), `FmcForcedChangePage` (`fmc-forced-change-page`), `FmcAuthCard` (`fmc-auth-card`, input `heading` e `subtitle`). È l'unico punto di ingresso che importa `@angular/router`.
 
 ### Come si montano
 
@@ -1533,7 +1533,7 @@ export const routes: Routes = [
 
 **Testi.** `FMC_AUTH_PAGES_TEXTS` (le pagine), più quelli che le pagine compongono: `FMC_AUTH_TEXTS` (campo di accesso, recupero, cambio obbligato), `FMC_FORM_TEXTS`, `FMC_MFA_TEXTS_TOKEN`, `FMC_TOAST_TEXTS`.
 
-**Cosa resta al sito:** il servizio della sessione (utente corrente, `me/`, uscita), i guard, l'interceptor degli errori, `<fmc-toast>` fuori dal layout riservato e, nel backend, `users/me/` e l'indirizzo del link nelle email.
+**Cosa resta al sito:** il servizio della sessione (utente corrente, `me/`, uscita), i guard, l'interceptor degli errori, `<fmc-toast>` fuori dal layout riservato e, nel backend, `users/me/` e l'indirizzo del link nelle email: la rotta `paths.reset` con uid e token nel frammento (`https://…/reset-password#uid=…&token=…`), mai in query string.
 
 **Il servizio della sessione** usa `FmcAuthApi` per ciò che prima scriveva da sé: `csrf(context)` (chiamate insieme fanno una richiesta sola) e `logout(context)` (chiede il cookie se manca, riprova una volta sul CSRF scaduto, considera riuscita l'uscita da una sessione già chiusa). `signOut()` di `FMC_AUTH_SESSION` porta anche alla pagina di accesso.
 
@@ -1543,6 +1543,7 @@ export const routes: Routes = [
 
 - **Accesso**: nessuna lunghezza minima della password (AU09); con `mfa_required` la pagina mostra il secondo passo o la prima configurazione di `@fmc/ui/mfa`, con il ticket solo in memoria; con la password provvisoria va al cambio obbligato; altrimenti al `returnUrl`, solo se è un percorso interno e non è una pagina di accesso, o a `home`.
 - **Recupero**: la risposta è la stessa per ogni account; con il nome utente il testo rimanda a chi gestisce gli utenti (AU13).
+- **Nuova password** (rotta `paths.reset`, con `guestGuards`; con `recovery: false` non c'è): uid e token si leggono dal frammento e l'indirizzo diventa subito `#link` (AU05), così ricaricando non resta niente da riusare; restano in memoria, partono solo nel corpo della richiesta. Due campi (`next` e `confirm`) con i requisiti del backend; il rifiuto della password va sotto il primo campo, una voce per regola. Senza link, o se il server rifiuta uid o token, al posto del modulo c'è `resetInvalidLink` con «chiedine uno nuovo». Dopo il cambio va all'accesso con `?notice=password-changed`, senza lasciare la pagina nella cronologia.
 - **Cambio obbligato**: dopo il cambio il server chiude la sessione, la pagina chiama `clear()` e va all'accesso con `?notice=password-changed`; «Esci» chiama `signOut()`.
 - **Errori**: 429, rete, 5xx e 400 hanno un testo; il corpo di un 5xx non si mostra mai. Con un campo mancante c'è il messaggio in testa e il focus va sul primo.
 - **Campo di accesso non leggibile** (senza `FMC_LOGIN_FIELD`, se `api/auth/config/` fallisce): accesso e recupero non mostrano il modulo ma `loginFieldFailed` con il pulsante `retry`, che rilegge. **Si raccomanda di fornire `FMC_LOGIN_FIELD`**, e così non succede mai.

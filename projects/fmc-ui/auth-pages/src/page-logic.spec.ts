@@ -1,8 +1,29 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { FMC_AUTH_PAGES_TEXTS_EN as TEXTS } from '@fmc/ui/texts';
-import { safeReturnUrl, signInErrorText, transportText } from './page-logic';
+import {
+  OPENED_LINK_FRAGMENT,
+  parseResetLink,
+  safeReturnUrl,
+  signInErrorText,
+  transportText,
+} from './page-logic';
 
 const PAGES = ['login', 'forgot-password', 'reset-password'];
+
+describe('parseResetLink', () => {
+  it('reads uid and token from the fragment of the link of the email', () => {
+    expect(parseResetLink('uid=MQ&token=a1-b2')).toEqual({ uid: 'MQ', token: 'a1-b2' });
+  });
+
+  it.each([null, '', OPENED_LINK_FRAGMENT, 'uid=MQ', 'token=abc', 'other=1'])(
+    '«%s» is not a link',
+    (fragment) => expect(parseResetLink(fragment)).toBeNull(),
+  );
+
+  it('decodes encoded characters', () => {
+    expect(parseResetLink('uid=MQ&token=a+b%26c')).toEqual({ uid: 'MQ', token: 'a b&c' });
+  });
+});
 const failure = (status: number, error: unknown = null) => new HttpErrorResponse({ status, error });
 
 describe('safeReturnUrl', () => {

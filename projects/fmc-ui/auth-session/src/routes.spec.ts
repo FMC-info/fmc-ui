@@ -7,9 +7,11 @@ import { fmcAuthRoutes, type FmcAuthPageComponents } from './routes';
 class Login {}
 class Recovery {}
 class Forced {}
+class Reset {}
 const PAGES: FmcAuthPageComponents = {
   FmcLoginPage: Login,
   FmcRecoveryPage: Recovery,
+  FmcResetPasswordPage: Reset,
   FmcForcedChangePage: Forced,
 };
 
@@ -26,10 +28,20 @@ describe('fmcAuthRoutes', () => {
   it('mounts the pages at the paths of bartolomeo, lazily', async () => {
     const routes = fmcAuthRoutes({ pages });
 
-    expect(routes.map((r) => r.path)).toEqual(['login', 'forgot-password', 'change-password']);
+    expect(routes.map((r) => r.path)).toEqual([
+      'login',
+      'forgot-password',
+      'reset-password',
+      'change-password',
+    ]);
     expect(pages).not.toHaveBeenCalled();
     const loaded = await Promise.all(routes.map((r) => r.loadComponent!() as Promise<unknown>));
-    expect(loaded).toEqual([Login, Recovery, Forced]);
+    expect(loaded).toEqual([Login, Recovery, Reset, Forced]);
+  });
+
+  it('follows the paths of the site for the page of the link too', () => {
+    const config = { paths: { reset: 'nuova-password' } };
+    expect(fmcAuthRoutes({ pages, config })[2].path).toBe('nuova-password');
   });
 
   it('follows the paths of the site and drops the recovery it does not offer', () => {
@@ -39,8 +51,8 @@ describe('fmcAuthRoutes', () => {
 
   it('puts the guards of the site on their pages', () => {
     const routes = fmcAuthRoutes({ pages, guestGuards: [guest], forcedChangeGuards: [forced] });
-    expect(routes.map((r) => r.canActivate)).toEqual([[guest], [guest], [forced]]);
-    expect(fmcAuthRoutes({ pages }).map((r) => r.canActivate)).toEqual([[], [], []]);
+    expect(routes.map((r) => r.canActivate)).toEqual([[guest], [guest], [guest], [forced]]);
+    expect(fmcAuthRoutes({ pages }).map((r) => r.canActivate)).toEqual([[], [], [], []]);
   });
 
   it('names the tabs from the texts, as the site writes its titles', () => {
@@ -56,6 +68,7 @@ describe('fmcAuthRoutes', () => {
     expect(routes.map(titleOf)).toEqual([
       'Accedi - Acme',
       'Password recovery - Acme',
+      'New password - Acme',
       'Password change - Acme',
     ]);
     expect(titleOf(fmcAuthRoutes({ pages })[0])).toBe('Accedi');

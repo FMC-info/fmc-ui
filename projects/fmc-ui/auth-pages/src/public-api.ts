@@ -4,3 +4,4 @@ export * from './auth-pages-catalog';
 export * from './forced-change-page';
 export * from './login-page';
 export * from './recovery-page';
+export * from './reset-password-page';

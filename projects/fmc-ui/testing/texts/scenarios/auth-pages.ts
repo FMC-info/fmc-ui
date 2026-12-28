@@ -2,7 +2,12 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, type ResolveFn, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
-import { FmcForcedChangePage, FmcLoginPage, FmcRecoveryPage } from '@fmc/ui/auth-pages';
+import {
+  FmcForcedChangePage,
+  FmcLoginPage,
+  FmcRecoveryPage,
+  FmcResetPasswordPage,
+} from '@fmc/ui/auth-pages';
 import {
   FMC_AUTH_PAGES,
   FMC_AUTH_SESSION,
@@ -16,6 +21,7 @@ import { must, typeInto } from './helpers';
 
 const LOGIN = 'api/auth/login/';
 const RESET = 'api/auth/users/reset_password/';
+const CONFIRM = 'api/auth/users/reset_password_confirm/';
 const CONFIG_URL = 'api/auth/config/';
 const SESSION: FmcAuthSession = {
   user: signal(null),
@@ -128,6 +134,51 @@ const forced: Scenario = {
   },
 };
 
+const reset: Scenario = {
+  component: 'FmcResetPasswordPage',
+  providers: providers('username'),
+  setup: cookie,
+  async run(ctx) {
+    await TestBed.inject(Router).navigateByUrl('/#uid=MQ&token=t1');
+    const fixture = await ctx.mount(FmcResetPasswordPage);
+    const root = fixture.nativeElement as HTMLElement;
+    ctx.http.expectOne(CONFIG_URL).flush({ login_field: 'username', password_rules: [] });
+    const write = (next: string, confirm: string): void => {
+      typeInto(must(root, '#fmc-reset-new'), next);
+      typeInto(must(root, '#fmc-reset-confirm'), confirm);
+    };
+    const answer = (body: object, status: number): void =>
+      ctx.http.expectOne(CONFIRM).flush(body, { status, statusText: 'x' });
+    await ctx.check('the form');
+    await submit(ctx, root);
+    await ctx.check('both fields missing');
+    write('‹a›', '‹b›');
+    await submit(ctx, root);
+    await ctx.check('the two values differ');
+
+    write('‹a›', '‹a›');
+    await submit(ctx, root);
+    await ctx.check('saving');
+    answer({}, 429);
+    await ctx.check('too many attempts');
+    await submit(ctx, root);
+    ctx.http.expectOne(CONFIRM).error(new ProgressEvent('error'));
+    await ctx.check('no network');
+    await submit(ctx, root);
+    answer({}, 500);
+    await ctx.check('error of the server');
+    await submit(ctx, root);
+    answer({}, 418);
+    await ctx.check('any other error');
+    await submit(ctx, root);
+    answer({ new_password: ['‹too short›'] }, 400);
+    await ctx.check('refused by the server');
+    await submit(ctx, root);
+    answer({ token: ['‹invalid›'] }, 400);
+    await ctx.check('the link is not valid');
+  },
+};
+
 // The two states the username login never shows: the wait for the field and the email one
 const emailLogin: Scenario = {
   component: 'FmcAuthCard',
@@ -151,4 +202,4 @@ const emailLogin: Scenario = {
   },
 };
 
-export const authPagesScenarios: readonly Scenario[] = [login, recovery, forced, emailLogin];
+export const authPagesScenarios: readonly Scenario[] = [login, recovery, reset, forced, emailLogin];
