@@ -247,6 +247,14 @@ export class FmcMfaManage implements OnInit {
     return !!this.status()?.backup_codes_left;
   }
 
+  private isGone(item: Removal): boolean {
+    const s = this.status();
+    if (!s) return false;
+    return item.kind === 'totp'
+      ? !this.hasApp(s)
+      : s.passkeys.every((passkey) => passkey.id !== item.passkey.id);
+  }
+
   // The list may be old; what the head says stays, also when this read fails too
   private async readAgain(): Promise<void> {
     const said = this.error();
@@ -327,7 +335,11 @@ export class FmcMfaManage implements OnInit {
       },
       t.removeUnknown,
     );
-    if (unknown && !this.destroyRef.destroyed) await this.readAgain();
+    if (unknown && !this.destroyRef.destroyed) {
+      await this.readAgain();
+      // X01: removed after all, the button that opened the window is gone with it
+      if (this.isGone(item)) this.focusTitle();
+    }
     if (!removed) return;
     // The window closes before the outcome: behind it nothing is read
     this.report(t.removed, since);

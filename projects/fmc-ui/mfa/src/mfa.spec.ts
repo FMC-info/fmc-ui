@@ -1048,7 +1048,9 @@ describe('FmcMfaManage', () => {
       const last: FmcMfaStatus = { ...APP_LEFT, required: false, allowed: [] };
       await create(last);
       fixture.componentRef.setInput('hideUnavailable', hideUnavailable);
-      button(fixture, 'Remove').click();
+      const opener = button(fixture, 'Remove');
+      opener.focus();
+      opener.click();
       await settle(fixture);
       await confirmWith(fixture);
       http.expectOne(`${BASE}totp/`).error(new ProgressEvent('error'));
@@ -1064,8 +1066,47 @@ describe('FmcMfaManage', () => {
       // The method is gone from the list: it was removed after all
       expect(el(fixture).querySelector('h3')).toBeNull();
       expect(messages()).toEqual([]);
+      // Its button went with it: the focus is on the title, not lost
+      expect(opener.isConnected).toBe(false);
+      expect(document.activeElement).toBe(sectionTitle(fixture));
     },
   );
+
+  it.each([
+    { name: 'the app', selector: '.fmc-mfa-block .btn-error', url: 'totp/' },
+    { name: 'a passkey', selector: '[aria-label="Remove Portatile"]', url: 'passkeys/7/' },
+  ])(
+    'leaves the focus on the button when $name is still there after all',
+    async ({ selector, url }) => {
+      await create();
+      const opener = el(fixture).querySelector<HTMLButtonElement>(selector)!;
+      opener.focus();
+      opener.click();
+      await settle(fixture);
+      await confirmWith(fixture);
+      http.expectOne(`${BASE}${url}`).error(new ProgressEvent('error'));
+      await settle(fixture);
+      http.expectOne(BASE).flush(STATUS);
+      await settle(fixture);
+
+      expect(document.activeElement).toBe(opener);
+    },
+  );
+
+  it('moves the focus to the title when the passkey turns out to be gone', async () => {
+    await create();
+    const opener = el(fixture).querySelector<HTMLButtonElement>('[aria-label="Remove Portatile"]')!;
+    opener.focus();
+    opener.click();
+    await settle(fixture);
+    await confirmWith(fixture);
+    http.expectOne(`${BASE}passkeys/7/`).error(new ProgressEvent('error'));
+    await settle(fixture);
+    http.expectOne(BASE).flush(APP_LEFT);
+    await settle(fixture);
+
+    expect(document.activeElement).toBe(sectionTitle(fixture));
+  });
 
   it('keeps «not known» at the head when the list cannot be read either', async () => {
     await create(APP_LEFT);
