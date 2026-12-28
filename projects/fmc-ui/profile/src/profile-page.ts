@@ -11,7 +11,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { fmcLoginFieldState, FmcPasswordChecklist } from '@fmc/ui/auth';
+import { fmcLoginFieldState, FmcPasswordChecklist, ɵFmcAuthConfigStore } from '@fmc/ui/auth';
 import {
   FMC_AUTH_PAGES,
   FMC_AUTH_SESSION,
@@ -183,6 +183,8 @@ export class FmcProfilePage {
   });
 
   constructor() {
+    // Started here to carry the context, also with no read for the field: the checklist joins it
+    void inject(ɵFmcAuthConfigStore).read(this.sessionContext?.());
     const { current, next, confirm } = this.form.controls;
     // A message describes the old value: cleared on edit; a mismatch depends on both fields
     current.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.currentErrors.set([]));

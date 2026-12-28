@@ -224,6 +224,18 @@ describe('FmcProfilePage', () => {
     request.flush(null, NO_CONTENT);
   });
 
+  it.each([
+    { name: 'sessionContext', sessionContext: sessionMarked, mark: SESSION_MARK },
+    { name: 'context', sessionContext: undefined, mark: MARK },
+  ])(
+    'with the login field given by the site, reads the requirements with $name',
+    async ({ sessionContext, mark }) => {
+      await open({ sessionContext, field: 'username' });
+
+      expect(configRead.request.context.get(mark)).toBe(true);
+    },
+  );
+
   it('has the bar of every sheet at the end of the form', async () => {
     await open();
 

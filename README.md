@@ -1565,7 +1565,7 @@ export const routes: Routes = [
 - **Errori**: 429, rete, 5xx e 400 hanno un testo; il corpo di un 5xx non si mostra mai. Con un campo mancante c'è il messaggio in testa e il focus va sul primo.
 - **Campo di accesso non leggibile** (senza `FMC_LOGIN_FIELD`, se `api/auth/config/` fallisce): accesso e recupero non mostrano il modulo ma `loginFieldFailed` con il pulsante `retry`, che rilegge. **Si raccomanda di fornire `FMC_LOGIN_FIELD`**, e così non succede mai.
 - **`context` di `FMC_AUTH_PAGES`** va a tutte le richieste delle pagine, lettura di `config/` e secondo passo della doppia chiave compresi (i componenti di `@fmc/ui/mfa` lo ricevono nell'input `context`).
-- **`sessionContext`** (facoltativo) prende il posto di `context` per le richieste di chi ha già una sessione aperta: cambio obbligato (cambio, uscita, lettura di `config/`) e Profilo (cambio, lettura del campo di accesso). Serve al sito il cui `context` dice all'interceptor di saltare il controllo della sessione (utile in accesso e recupero): senza `sessionContext` una sessione scaduta, lì, non porta più all'accesso. Senza, vale `context`.
+- **`sessionContext`** (facoltativo) prende il posto di `context` per le richieste di chi ha già una sessione aperta: cambio obbligato (cambio, uscita, lettura di `config/`) e Profilo (cambio, lettura di `config/`). Serve al sito il cui `context` dice all'interceptor di saltare il controllo della sessione (utile in accesso e recupero): senza `sessionContext` una sessione scaduta, lì, non porta più all'accesso. Senza, vale `context`.
 
 ## Profilo (`@fmc/ui/profile`, dalla 0.9.0)
 
