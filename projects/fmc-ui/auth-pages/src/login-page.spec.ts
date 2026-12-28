@@ -439,8 +439,10 @@ describe('FmcLoginPage', () => {
     expect(request.request.context.get(MARK)).toBe(true);
   });
 
-  it('keeps «back» of the browser off the backup codes of the first set-up', async () => {
+  /** The sign-in route as `fmcAuthRoutes` mounts it, up to the codes of the first set-up. */
+  async function reachFirstCodes(): Promise<RouterTestingHarness> {
     const [mounted] = fmcAuthRoutes({ pages: () => import('@fmc/ui/auth-pages') });
+    expect(mounted.canDeactivate).toHaveLength(1);
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
@@ -450,7 +452,7 @@ describe('FmcLoginPage', () => {
         provideHttpClient(withXhr()),
         provideHttpClientTesting(),
         sessionProvider(),
-        { provide: FMC_AUTH_PAGES, useValue: {} },
+        { provide: FMC_AUTH_PAGES, useValue: { home: '/elsewhere' } },
         { provide: FMC_LOGIN_FIELD, useValue: 'username' },
         // The real library of the QR code would still be loading
         { provide: FMC_QR_MATRIX, useValue: async () => ({ size: 2, cells: [1, 0, 0, 1] }) },
@@ -472,6 +474,24 @@ describe('FmcLoginPage', () => {
     http.expectOne('api/auth/mfa/totp/confirm/').flush({ backup_codes: ['AAAA1111'] });
     await new Promise<void>((resolve) => setTimeout(resolve));
     await settle();
+    return harness;
+  }
+
+  it('once the codes are saved goes on into the site, past the same guard', async () => {
+    await reachFirstCodes();
+
+    Array.from(page.querySelectorAll('button'))
+      .find((item) => item.textContent!.includes('I have saved the codes'))!
+      .click();
+    http.expectOne(ME).flush(PERSON);
+    await new Promise<void>((resolve) => setTimeout(resolve));
+    await settle();
+
+    expect(router.url).toBe('/elsewhere');
+  });
+
+  it('keeps «back» of the browser off the backup codes of the first set-up', async () => {
+    await reachFirstCodes();
     // No window of the question here: the guard refuses, as «stay» does
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
