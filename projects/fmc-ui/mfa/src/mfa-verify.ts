@@ -18,7 +18,7 @@ import { FMC_MFA_TEXTS_TOKEN, type FmcMfaTexts } from '@fmc/ui/texts';
 import { FmcTip } from '@fmc/ui/tooltip';
 import { fmcMfaTexts } from './merge-texts';
 import { FmcMfaApi, FmcMfaMethod, fmcApiDetail } from './mfa-api';
-import { FMC_MFA_BASE_STYLES } from './mfa-styles';
+import { FMC_MFA_BASE_STYLES, FMC_MFA_VERIFY_STYLES } from './mfa-styles';
 import { FMC_WEBAUTHN } from './webauthn';
 
 /**
@@ -33,19 +33,7 @@ import { FMC_WEBAUTHN } from './webauthn';
   selector: 'fmc-mfa-verify',
   imports: [FormsModule, FmcTextField, FmcTip],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styles: [
-    FMC_MFA_BASE_STYLES,
-    `
-      .fmc-mfa-form {
-        display: flex;
-        flex-direction: column;
-        gap: 16px;
-      }
-      .fmc-mfa-switch {
-        align-self: flex-start;
-      }
-    `,
-  ],
+  styles: [FMC_MFA_BASE_STYLES, FMC_MFA_VERIFY_STYLES],
   template: `
     <section class="fmc-mfa-section fmc-mfa-verify" [attr.aria-labelledby]="titleId">
       <h2 #title class="fmc-mfa-title" tabindex="-1" [id]="titleId">{{ t().verifyTitle }}</h2>

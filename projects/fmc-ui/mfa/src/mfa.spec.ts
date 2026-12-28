@@ -8,7 +8,7 @@ import { FMC_API_BASE } from '@fmc/ui/http';
 import { FmcMfaApi, FmcMfaStatus, isFmcMfaLoginStep } from './mfa-api';
 import { FmcMfaManage } from './mfa-manage';
 import { FmcMfaSetup } from './mfa-setup';
-import { FMC_MFA_MANAGE_STYLES } from './mfa-styles';
+import { FMC_MFA_MANAGE_STYLES, FMC_MFA_VERIFY_STYLES } from './mfa-styles';
 import { FmcMfaVerify } from './mfa-verify';
 import { FmcMfaBackupCodes } from './backup-codes';
 import { FMC_QR_MATRIX, FMC_WEBAUTHN, FmcWebAuthn, fmcQrPath } from './webauthn';
@@ -237,6 +237,25 @@ describe('FmcMfaVerify', () => {
 
   afterEach(() => http.verify());
 
+  it('makes its buttons 44 px on touch screens, with every way to sign in (X01)', async () => {
+    // jsdom applies no media query: the style of the component is read
+    expect(FMC_MFA_VERIFY_STYLES).toMatch(
+      /@media \(pointer: coarse\)\s*\{\s*\.fmc-mfa-verify \.btn\s*\{\s*--size: 2\.75rem;/,
+    );
+    await create(['totp', 'passkey']);
+    // The style really is that of the component
+    const sheets = [...document.querySelectorAll('style')].map((sheet) => sheet.textContent);
+    expect(sheets.some((css) => css!.includes('.fmc-mfa-verify'))).toBe(true);
+    const buttons = () => [...el(fixture).querySelectorAll('button.btn')];
+    const covered = () => buttons().every((item) => item.closest('.fmc-mfa-verify'));
+    expect(buttons().length).toBe(4);
+    expect(covered()).toBe(true);
+    button(fixture, 'backup code').click();
+    await fixture.whenStable();
+    expect(buttons().length).toBe(3);
+    expect(covered()).toBe(true);
+  });
+
   it('sends the app code with the ticket and emits done on 204', async () => {
     await create(['totp']);
     const done = vi.fn();
@@ -435,6 +454,35 @@ describe('FmcMfaSetup', () => {
     expect(done).not.toHaveBeenCalled();
     button(fixture, 'I have saved the codes').click();
     expect(done).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps every btn in the bar of the form, which is 44 px on touch (X01)', async () => {
+    const outside = () =>
+      [...el(fixture).querySelectorAll('section .btn')].filter(
+        (item) => !item.closest('.fmc-form-actions'),
+      );
+    const inside = () => el(fixture).querySelectorAll('.fmc-form-actions .btn').length;
+    await create('S1', ['totp', 'passkey']);
+    expect([outside(), inside()]).toEqual([[], 1]);
+
+    button(fixture, 'Passkey').click();
+    await settle(fixture);
+    expect([outside(), inside()]).toEqual([[], 2]);
+    button(fixture, 'Back').click();
+    await settle(fixture);
+
+    button(fixture, 'Authenticator app').click();
+    await settle(fixture);
+    http.expectOne(`${BASE}totp/setup/`).flush({ secret: 'K', uri: 'otpauth://totp/x' });
+    await settle(fixture);
+    expect([outside(), inside()]).toEqual([[], 2]);
+
+    await type(fixture, 'fmc-mfa-setup-code', '654321');
+    await submit(fixture);
+    http.expectOne(`${BASE}totp/confirm/`).flush({ backup_codes: ['AAAA1111'] });
+    await settle(fixture);
+    // The backup codes: their three buttons
+    expect([outside(), inside()]).toEqual([[], 3]);
   });
 
   it('skips the choice with one method and sends no ticket for a logged user', async () => {

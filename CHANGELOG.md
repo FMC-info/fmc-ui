@@ -11,7 +11,7 @@ Per fmc-django 0.9.0. Con un backend 0.8.x funziona come prima, salvo dove detto
 **Doppia chiave da collegati** (`@fmc/ui/mfa`, `@fmc/ui/users`)
 
 - `fmc-mfa-manage` e `fmc-mfa-setup` senza ticket chiedono la password attuale in una finestra, una volta per azione: prima del QR e della chiave dell'app, prima della richiesta del browser per la passkey, per i codici nuovi e nella conferma di rimozione (che ora è questa finestra). Errore sul campo, `429` nella finestra. Con il ticket (pagina di accesso) niente cambia. **Con un backend 0.8.x** la finestra compare lo stesso, ma la password non viene verificata dal server.
-- Il «Rimuovi» dell'app di autenticazione ha un nome accessibile suo (testo nuovo `removeAppNamed`). Sul tocco i pulsanti di `fmc-mfa-manage` sono alti 44 px (X01).
+- Il «Rimuovi» dell'app di autenticazione ha un nome accessibile suo (testo nuovo `removeAppNamed`). Sul tocco i pulsanti di `fmc-mfa-manage` e di `fmc-mfa-verify` sono alti 44 px (X01); quelli di `fmc-mfa-setup` e dei codici di riserva lo erano già, nella barra del form.
 - **Cambia**: lo sblocco del pannello Utenti chiede la password di chi agisce, come eliminazione e password provvisoria.
 - `FmcMfaApi`: argomento facoltativo `currentPassword` di `totpSetup`, `passkeyRegisterOptions`, `newBackupCodes`, `removeTotp`, `removePasskey`; l'id della passkey entra nel percorso con `fmcPathSegment`.
 - Nuovo input `hideUnavailable` (e `shown`) di `fmc-mfa-manage`.

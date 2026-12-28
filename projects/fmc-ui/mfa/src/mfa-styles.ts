@@ -24,6 +24,24 @@ export const FMC_MFA_BASE_STYLES = `
   }
 `;
 
+/** Of `fmc-mfa-verify`, whose buttons are in no bar of the form (the bar is 44 px by itself). */
+export const FMC_MFA_VERIFY_STYLES = `
+  .fmc-mfa-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .fmc-mfa-switch {
+    align-self: flex-start;
+  }
+  /* X01: 44 px on touch; unlayered, so it wins over btn-sm of the utilities */
+  @media (pointer: coarse) {
+    .fmc-mfa-verify .btn {
+      --size: 2.75rem;
+    }
+  }
+`;
+
 /** Of `fmc-mfa-manage`: one block per method, its rows and the list of the passkeys. */
 export const FMC_MFA_MANAGE_STYLES = `
   :host([hidden]) {
