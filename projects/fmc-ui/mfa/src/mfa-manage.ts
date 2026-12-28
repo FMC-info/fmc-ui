@@ -242,6 +242,20 @@ export class FmcMfaManage implements OnInit {
     if (!this.destroyRef.destroyed) void this.load();
   }
 
+  /** For the setup it hosts: with codes left, a method more makes no new ones. */
+  hasCodes(): boolean {
+    return !!this.status()?.backup_codes_left;
+  }
+
+  // The list may be old; what the head says stays, also when this read fails too
+  private async readAgain(): Promise<void> {
+    const said = this.error();
+    // As after a removal that went through: the section and its words must not vanish
+    this.removedOne.set(true);
+    await this.load();
+    this.error.set(said);
+  }
+
   /** No method switched on and nothing of the user still saved. */
   protected unavailable(s: FmcMfaStatus): boolean {
     return !s.allowed.length && !s.passkeys.length && !this.hasApp(s);
@@ -280,6 +294,7 @@ export class FmcMfaManage implements OnInit {
     this.outcome.clear();
     const t = this.t();
     const since = this.toast.mark();
+    let unknown = false;
     const removed = await this.confirmed(
       {
         header: t.removeTitle,
@@ -298,10 +313,11 @@ export class FmcMfaManage implements OnInit {
               : this.api.removePasskey(item.passkey.id, password),
           );
         } catch (error) {
+          unknown = fmcOutcomeUnknown(error);
           // The page was left: the window that would have said it is gone
           if (this.destroyRef.destroyed) {
             const detail = fmcApiDetail(error) ?? undefined;
-            const summary = fmcOutcomeUnknown(error) ? t.removeUnknown : t.removeFailed;
+            const summary = unknown ? t.removeUnknown : t.removeFailed;
             this.toast.add({ severity: 'error', summary, detail, life: 0 }, since);
           }
           throw error;
@@ -309,7 +325,9 @@ export class FmcMfaManage implements OnInit {
         this.removedOne.set(true);
         await this.load();
       },
+      t.removeUnknown,
     );
+    if (unknown && !this.destroyRef.destroyed) await this.readAgain();
     if (!removed) return;
     // The window closes before the outcome: behind it nothing is read
     this.report(t.removed, since);
@@ -361,7 +379,7 @@ export class FmcMfaManage implements OnInit {
       },
       async (password) => {
         const request = () => firstValueFrom(this.api.newBackupCodes(password));
-        codes = (await this.codesRequest(request, true)).backup_codes;
+        codes = (await this.codesRequest(request, 'renewal')).backup_codes;
       },
       t.codesNotShown,
     );

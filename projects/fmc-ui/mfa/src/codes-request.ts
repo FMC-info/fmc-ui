@@ -5,8 +5,18 @@ import { FmcUnsavedChanges } from '@fmc/ui/unsaved-changes';
 
 // Not public API
 
-/** Given by who hosts `fmc-mfa-setup`, to read again what a request changed out of its sight. */
-export const FMC_MFA_SETUP_HOST = new InjectionToken<{ reload(): void }>('fmcMfaSetupHost');
+/** What `fmc-mfa-setup` asks of who hosts it. */
+export interface FmcMfaSetupHost {
+  /** Reads again what a request changed out of the sight of the set-up. */
+  reload(): void;
+  /** With codes left the backend makes no new ones for a method more. */
+  hasCodes(): boolean;
+}
+
+export const FMC_MFA_SETUP_HOST = new InjectionToken<FmcMfaSetupHost>('fmcMfaSetupHost');
+
+/** What the codes are to a request: the `first` ones, a `renewal`, or `kept` as they are. */
+export type FmcCodesAtStake = 'first' | 'renewal' | 'kept';
 
 /** No answer, or a failed server: what the request did cannot be told. */
 export function fmcOutcomeUnknown(error: unknown): boolean {
@@ -23,13 +33,12 @@ export function fmcCodesRequest(texts: () => FmcMfaTexts) {
   const toasts = inject(FmcToastService);
   const destroyRef = inject(DestroyRef);
 
-  // `renewal`: there were codes already, so a refusal is news too
   return async <T extends { backup_codes: readonly string[] }>(
     request: () => Promise<T>,
-    renewal = false,
+    atStake: FmcCodesAtStake = 'first',
   ): Promise<T> => {
     const since = toasts.mark();
-    const tell = (key: 'codesNotShown' | 'codesNotMade'): void => {
+    const tell = (key: 'codesNotShown' | 'codesNotMade' | 'genericError'): void => {
       if (!destroyRef.destroyed) return;
       toasts.add({ severity: 'error', summary: texts()[key], life: 0 }, since);
     };
@@ -41,8 +50,9 @@ export function fmcCodesRequest(texts: () => FmcMfaTexts) {
       if (answer.backup_codes.length) tell('codesNotShown');
       return answer;
     } catch (error) {
-      if (fmcOutcomeUnknown(error)) tell('codesNotShown');
-      else if (renewal) tell('codesNotMade');
+      // Codes `kept` are in no doubt: only the outcome of the method is
+      if (fmcOutcomeUnknown(error)) tell(atStake === 'kept' ? 'genericError' : 'codesNotShown');
+      else if (atStake === 'renewal') tell('codesNotMade');
       throw error;
     } finally {
       forget?.();

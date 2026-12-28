@@ -503,14 +503,16 @@ export class FmcMfaSetup {
   // The request that turns a method on is answered with codes shown once
   private async turnOn(request: () => Promise<{ backup_codes: string[] }>): Promise<void> {
     let unknown = false;
+    // Asked before the request; no host is the sign-in, where the method is the first one
+    const kept = this.owner?.hasCodes() ?? false;
     try {
-      const { backup_codes } = await this.codesRequest(request);
+      const { backup_codes } = await this.codesRequest(request, kept ? 'kept' : 'first');
       if (!this.destroyRef.destroyed) this.finish(backup_codes);
     } catch (error) {
       unknown = fmcOutcomeUnknown(error);
       if (!unknown) throw error;
-      // The method may be on and its codes gone: more than a generic failure
-      this.error.set(this.t().codesNotShown);
+      // With no codes before, the method may be on and its codes gone: more than a generic failure
+      this.error.set(kept ? this.t().genericError : this.t().codesNotShown);
     } finally {
       if (unknown || this.destroyRef.destroyed) this.owner?.reload();
     }

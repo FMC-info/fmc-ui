@@ -967,9 +967,18 @@ describe('FmcMfaManage', () => {
     expect(messages()).toEqual([]);
   });
 
+  const NOTHING_YET: FmcMfaStatus = {
+    ...STATUS,
+    required: false,
+    registered: [],
+    passkeys: [],
+    backup_codes_left: 0,
+    stored: { totp: false, passkeys: 0 },
+  };
+
   /** From the list, up to the request that confirms the app, still waiting for its answer. */
-  async function confirmingApp(): Promise<TestRequest> {
-    await create(PASSKEY_ONLY);
+  async function confirmingApp(status: FmcMfaStatus): Promise<TestRequest> {
+    await create(status);
     button(fixture, 'Set up the app').click();
     await settle(fixture);
     await confirmWith(fixture);
@@ -985,7 +994,7 @@ describe('FmcMfaManage', () => {
   ])(
     'reads the status again when the set-up it hosts is gone and its request $name',
     async (end) => {
-      const running = await confirmingApp();
+      const running = await confirmingApp(PASSKEY_ONLY);
       fixture.componentInstance['backToList']();
       await settle(fixture);
       expect(el(fixture).querySelector('fmc-mfa-setup')).toBeNull();
@@ -1000,8 +1009,12 @@ describe('FmcMfaManage', () => {
     },
   );
 
-  it('with no answer to the first code says the codes are in doubt, and reads the status', async () => {
-    const running = await confirmingApp();
+  // With codes left the backend makes no new ones for a method more: the old ones are in no doubt
+  it.each([
+    { name: 'the first method', status: NOTHING_YET, told: 'codesNotShown' as const },
+    { name: 'a method more', status: PASSKEY_ONLY, told: 'genericError' as const },
+  ])('with no answer while $name is turned on, says what is in doubt', async (method) => {
+    const running = await confirmingApp(method.status);
 
     running.flush({ detail: 'internal' }, { status: 500, statusText: 'x' });
     await settle(fixture);
@@ -1009,9 +1022,65 @@ describe('FmcMfaManage', () => {
     await settle(fixture);
 
     const setUp = el(fixture).querySelector('fmc-mfa-setup')!;
-    expect(setUp.textContent).toContain(FMC_MFA_TEXTS_EN.codesNotShown);
-    expect(setUp.textContent).not.toContain('internal');
+    expect(setUp.querySelector('.fmc-mfa-error')!.textContent!.trim()).toBe(
+      FMC_MFA_TEXTS_EN[method.told],
+    );
     expect(messages()).toEqual([]);
+  });
+
+  it.each([
+    { name: 'the first method', status: NOTHING_YET, told: 'codesNotShown' as const },
+    { name: 'a method more', status: PASSKEY_ONLY, told: 'genericError' as const },
+  ])('left with no answer while $name is turned on, the toast says as much', async (method) => {
+    const running = await confirmingApp(method.status);
+    fixture.destroy();
+
+    running.error(new ProgressEvent('error'));
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(messages().map((m) => m.summary)).toEqual([FMC_MFA_TEXTS_EN[method.told]]);
+  });
+
+  // Also with the section hidden when nothing is left to show (profile page)
+  it.each([false, true])(
+    'with no answer to a removal says so and reads the list again (hideUnavailable %s)',
+    async (hideUnavailable) => {
+      const last: FmcMfaStatus = { ...APP_LEFT, required: false, allowed: [] };
+      await create(last);
+      fixture.componentRef.setInput('hideUnavailable', hideUnavailable);
+      button(fixture, 'Remove').click();
+      await settle(fixture);
+      await confirmWith(fixture);
+      http.expectOne(`${BASE}totp/`).error(new ProgressEvent('error'));
+      await settle(fixture);
+
+      http.expectOne(BASE).flush({ ...NOTHING_YET, allowed: [] });
+      await settle(fixture);
+
+      expect(el(fixture).hidden).toBe(false);
+      expect(el(fixture).querySelector('[role="alert"]')!.textContent).toContain(
+        FMC_MFA_TEXTS_EN.removeUnknown,
+      );
+      // The method is gone from the list: it was removed after all
+      expect(el(fixture).querySelector('h3')).toBeNull();
+      expect(messages()).toEqual([]);
+    },
+  );
+
+  it('keeps «not known» at the head when the list cannot be read either', async () => {
+    await create(APP_LEFT);
+    button(fixture, 'Remove').click();
+    await settle(fixture);
+    await confirmWith(fixture);
+    http.expectOne(`${BASE}totp/`).flush({}, { status: 500, statusText: 'x' });
+    await settle(fixture);
+
+    http.expectOne(BASE).flush({}, { status: 500, statusText: 'x' });
+    await settle(fixture);
+
+    expect(el(fixture).querySelector('[role="alert"]')!.textContent).toContain(
+      FMC_MFA_TEXTS_EN.removeUnknown,
+    );
   });
 
   it('lets go of the page when the password of the new codes is refused', async () => {
@@ -1161,6 +1230,9 @@ describe('FmcMfaManage', () => {
       url: 'totp/',
       answer: null,
       reloads: true,
+      lost: 'It is not known whether the method was removed',
+      // The list may be old: read again
+      rereads: true,
     },
     {
       name: 'removing a passkey',
@@ -1171,6 +1243,8 @@ describe('FmcMfaManage', () => {
       url: 'passkeys/7/',
       answer: null,
       reloads: true,
+      lost: 'It is not known whether the method was removed',
+      rereads: true,
     },
   ];
 
@@ -1311,7 +1385,7 @@ describe('FmcMfaManage', () => {
   });
 
   it.each(ACTIONS.flatMap((action) => [500, 0].map((status) => ({ ...action, failed: status }))))(
-    '$name with status $failed closes the window and says the generic text',
+    '$name with status $failed closes the window and says what is known',
     async (action) => {
       await create(action.status);
       await action.start();
@@ -1321,6 +1395,10 @@ describe('FmcMfaManage', () => {
       if (action.failed === 0) request.error(new ProgressEvent('error'));
       else request.flush({ detail: 'relation does not exist' }, { status: 500, statusText: 'x' });
       await settle(fixture);
+      if ('rereads' in action) {
+        http.expectOne(BASE).flush(action.status);
+        await settle(fixture);
+      }
       expect(ownField(fixture)).toBeNull();
       const lost = 'lost' in action ? action.lost : undefined;
       expect(el(fixture).textContent).toContain(lost ?? 'Something went wrong. Try again.');
