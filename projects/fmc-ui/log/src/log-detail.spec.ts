@@ -222,6 +222,23 @@ describe('@fmc/ui/log', () => {
     expect(hasFmcLogDetail(rejected)).toBe(true);
   });
 
+  it('reads the codes of the VAT number with the names of fmc-django 0.9.0, not the old ones', () => {
+    const host = render({
+      reasons: [
+        { code: 'invalid_vat_number' },
+        { code: 'vat_number_check_digit' },
+        { code: 'invalid_partita_iva' },
+      ],
+    });
+    const texts = [...host.querySelectorAll('.fmc-log-reason')].map((li) => li.textContent?.trim());
+
+    expect(texts).toEqual([
+      'Invalid VAT number',
+      'Wrong check digit of the VAT number',
+      'invalid_partita_iva',
+    ]);
+  });
+
   it('shows a code it does not know as it is, also one named like a property of objects', () => {
     const host = render({ reasons: [{ code: 'my_project_rule' }, { code: 'constructor' }] });
     const codes = [...host.querySelectorAll('code.fmc-log-reason-code')];

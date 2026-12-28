@@ -6,6 +6,8 @@
 
 Per fmc-django 0.9.0. Con un backend 0.8.x funziona come prima, salvo dove detto qui. Nessun input rinominato.
 
+> **Rompe la compatibilità: due codici dei motivi del Log hanno un altro nome**, come in fmc-django 0.9.0, senza alias: `invalid_partita_iva` → `invalid_vat_number`, `partita_iva_check_digit` → `vat_number_check_digit`. Un sito rinomina le due chiavi di `reasonCodes` nei suoi `FMC_LOG_TEXTS`. Le righe di log scritte prima, con i codici vecchi, li mostrano come sono.
+
 **Doppia chiave da collegati** (`@fmc/ui/mfa`, `@fmc/ui/users`)
 
 - `fmc-mfa-manage` e `fmc-mfa-setup` senza ticket chiedono la password attuale in una finestra, una volta per azione: prima del QR e della chiave dell'app, prima della richiesta del browser per la passkey, per i codici nuovi e nella conferma di rimozione (che ora è questa finestra). Errore sul campo, `429` nella finestra. Con il ticket (pagina di accesso) niente cambia. **Con un backend 0.8.x** la finestra compare lo stesso, ma la password non viene verificata dal server.
@@ -76,7 +78,7 @@ Per fmc-django 0.9.0. Con un backend 0.8.x funziona come prima, salvo dove detto
 
 ### Cosa cambia un sito che adotta la 0.9.0
 
-1. **Testi**: finché manca una chiave nuova la compilazione si ferma, se il sito dà l'oggetto intero (G03). Chiavi nuove:
+1. **Testi**: finché manca una chiave nuova la compilazione si ferma, se il sito dà l'oggetto intero (G03). Chiavi rinominate: in `FMC_LOG_TEXTS.reasonCodes`, `invalid_partita_iva` diventa `invalid_vat_number` e `partita_iva_check_digit` diventa `vat_number_check_digit`. Chiavi nuove:
    - `FMC_AUTH_TEXTS.ruleUnchecked` (in inglese «: checked when you save»);
    - `FMC_AUTH_TEXTS.uncheckedNote` (in inglese «Requirements marked “i” are checked when you save.»);
    - `FMC_LOG_TEXTS.redacted` (in inglese «Hidden»);
