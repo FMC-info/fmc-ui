@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import type { CanActivateFn, ResolveFn, Route } from '@angular/router';
+import type { CanActivateFn, CanDeactivateFn, ResolveFn, Route } from '@angular/router';
 import { FMC_AUTH_PAGES_TEXTS, FMC_AUTH_PAGES_TEXTS_EN } from '@fmc/ui/texts';
 import { FMC_AUTH_PAGES, FMC_AUTH_PATHS, fmcAuthPaths } from './pages-config';
 import { fmcAuthRoutes, type FmcAuthPageComponents } from './routes';
@@ -37,6 +37,17 @@ describe('fmcAuthRoutes', () => {
     expect(pages).not.toHaveBeenCalled();
     const loaded = await Promise.all(routes.map((r) => r.loadComponent!() as Promise<unknown>));
     expect(loaded).toEqual([Login, Recovery, Reset, Forced]);
+  });
+
+  it('asks the sign-in page before leaving it, and lets go a page with nothing to say', () => {
+    const [login, ...others] = fmcAuthRoutes({ pages });
+    const ask = (page: unknown) =>
+      (login.canDeactivate![0] as CanDeactivateFn<unknown>)(page, null!, null!, null!);
+
+    expect(ask({ canLeave: () => false })).toBe(false);
+    expect(ask({ canLeave: () => true })).toBe(true);
+    expect([ask({}), ask(null)]).toEqual([true, true]);
+    expect(others.map((route) => route.canDeactivate)).toEqual([undefined, undefined, undefined]);
   });
 
   it('follows the paths of the site for the page of the link too', () => {

@@ -1,5 +1,6 @@
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
@@ -8,12 +9,16 @@ import {
   FMC_AUTH_PAGES,
   FMC_AUTH_SESSION,
   FMC_LOGIN_FIELD,
+  fmcAuthRoutes,
   type FmcAuthPagesConfig,
   type FmcLoginField,
 } from '@fmc/ui/auth-session';
-import { FmcMfaSetup, FmcMfaVerify } from '@fmc/ui/mfa';
+import { FMC_QR_MATRIX, FmcMfaSetup, FmcMfaVerify } from '@fmc/ui/mfa';
 import { FmcLoginPage } from './login-page';
 import { MARK, marked, ME, sessionProvider, setCookie, typeIn } from './test-session';
+
+@Component({ selector: 'fmc-elsewhere', template: '' })
+class Elsewhere {}
 
 const LOGIN = 'api/auth/login/';
 const CSRF = 'api/auth/csrf/';
@@ -432,6 +437,48 @@ describe('FmcLoginPage', () => {
 
     const request = http.expectOne(`api/auth/mfa/${url}/`);
     expect(request.request.context.get(MARK)).toBe(true);
+  });
+
+  it('keeps «back» of the browser off the backup codes of the first set-up', async () => {
+    const [mounted] = fmcAuthRoutes({ pages: () => import('@fmc/ui/auth-pages') });
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          { path: 'login', component: FmcLoginPage, canDeactivate: mounted.canDeactivate },
+          { path: 'elsewhere', component: Elsewhere },
+        ]),
+        provideHttpClient(withXhr()),
+        provideHttpClientTesting(),
+        sessionProvider(),
+        { provide: FMC_AUTH_PAGES, useValue: {} },
+        { provide: FMC_LOGIN_FIELD, useValue: 'username' },
+        // The real library of the QR code would still be loading
+        { provide: FMC_QR_MATRIX, useValue: async () => ({ size: 2, cells: [1, 0, 0, 1] }) },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    router = TestBed.inject(Router);
+    const harness = await RouterTestingHarness.create('/login');
+    fixture = harness.fixture;
+    page = harness.routeNativeElement as HTMLElement;
+    // With nothing to lose the page is left at once
+    expect((harness.routeDebugElement!.componentInstance as FmcLoginPage).canLeave()).toBe(true);
+    await reachSecondStep({ ...MFA_STEP, setup_required: true, methods: ['totp'] });
+    http.expectOne('api/auth/mfa/totp/setup/').flush({ secret: 'K', uri: 'otpauth://totp/x' });
+    await new Promise<void>((resolve) => setTimeout(resolve));
+    await settle();
+    typeIn(page, '#fmc-mfa-setup-code', '654321');
+    await settle();
+    http.expectOne('api/auth/mfa/totp/confirm/').flush({ backup_codes: ['AAAA1111'] });
+    await new Promise<void>((resolve) => setTimeout(resolve));
+    await settle();
+    // No window of the question here: the guard refuses, as «stay» does
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    expect(await router.navigateByUrl('/elsewhere')).toBe(false);
+    expect(router.url).toBe('/login');
+    expect(page.querySelector('fmc-mfa-backup-codes')).not.toBeNull();
+    error.mockRestore();
   });
 
   it('after the second step loads the user and goes where asked', async () => {

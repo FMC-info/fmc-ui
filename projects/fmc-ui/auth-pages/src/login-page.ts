@@ -28,6 +28,7 @@ import { FmcPasswordField, FmcTextField } from '@fmc/ui/form';
 import { type FmcMfaLoginStep, FmcMfaSetup, FmcMfaVerify } from '@fmc/ui/mfa';
 import { FMC_AUTH_PAGES_TEXTS } from '@fmc/ui/texts';
 import { FmcTip } from '@fmc/ui/tooltip';
+import { FmcUnsavedChanges } from '@fmc/ui/unsaved-changes';
 import { FmcAuthCard } from './auth-card';
 import { safeReturnUrl, signInErrorText, transportText } from './page-logic';
 
@@ -176,6 +177,7 @@ export class FmcLoginPage {
   private readonly route = inject(ActivatedRoute);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly unsaved = inject(FmcUnsavedChanges);
 
   protected readonly t = inject(FMC_AUTH_PAGES_TEXTS);
   private readonly paths = fmcAuthPaths(this.config);
@@ -288,6 +290,11 @@ export class FmcLoginPage {
           this.errorMessage.set(signInErrorText(error, this.t));
         },
       });
+  }
+
+  /** U29: asked by the route of `fmcAuthRoutes`, so that codes shown once are not lost. */
+  canLeave(): boolean | Promise<boolean> {
+    return this.unsaved.confirmLeave();
   }
 
   /** Second step done: the session is open, as after a plain sign-in. */
