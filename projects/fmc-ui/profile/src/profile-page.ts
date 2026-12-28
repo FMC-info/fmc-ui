@@ -1,10 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
+  ElementRef,
   inject,
+  Injector,
   signal,
   viewChild,
 } from '@angular/core';
@@ -145,6 +148,8 @@ export class FmcProfilePage {
   private readonly router = inject(Router);
   private readonly toasts = inject(FmcToastService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly t = inject(FMC_PROFILE_TEXTS);
 
@@ -219,15 +224,13 @@ export class FmcProfilePage {
 
   protected changePassword(): void {
     if (this.saving()) return;
-    if (this.form.invalid) {
+    const { current, next, confirm } = this.form.getRawValue();
+    // Each field says its own error at once; two values differ only when both are there
+    this.mismatch.set(!!next && !!confirm && next !== confirm);
+    if (this.form.invalid || this.mismatch()) {
       this.form.markAllAsTouched();
       this.tell('error', this.t.checkFields);
-      return;
-    }
-    const { current, next, confirm } = this.form.getRawValue();
-    this.mismatch.set(next !== confirm);
-    if (this.mismatch()) {
-      this.tell('error', this.t.checkFields);
+      this.focusFirstError();
       return;
     }
 
@@ -277,6 +280,7 @@ export class FmcProfilePage {
     const next = fieldMessages(error, 'new_password');
     this.currentErrors.set(current);
     this.newErrors.set(next);
+    if (current.length || next.length) this.focusFirstError();
     const head =
       current.length || next.length
         ? this.t.checkFields
@@ -304,6 +308,14 @@ export class FmcProfilePage {
     if (this.outcome.summary() !== this.t.checkFields) return;
     const marked = this.currentErrors().length || this.newErrors().length || this.mismatch();
     if (this.form.valid && !marked) this.outcome.clear();
+  }
+
+  // After the render: the fields say by then which one is in error, the first in the page wins
+  private focusFirstError(): void {
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+      { injector: this.injector },
+    );
   }
 
   private missing(field: Field): boolean {

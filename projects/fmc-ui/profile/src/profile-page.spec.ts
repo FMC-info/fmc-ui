@@ -412,6 +412,43 @@ describe('FmcProfilePage', () => {
     expect(describedBy('confirm')).toEqual([]);
   });
 
+  it('with the current one empty and two different new ones, says both at once', async () => {
+    await open();
+    document.body.appendChild(page);
+
+    await change('', 'new-one', 'another-one');
+
+    http.expectNone(SET_PASSWORD);
+    expect(describedBy('current')).toEqual([T.currentRequired]);
+    expect(describedBy('new')).toEqual([]);
+    expect(describedBy('confirm')).toEqual([T.mismatch]);
+    expect(head()).toContain(T.checkFields);
+    expect(document.activeElement).toBe(field('current'));
+    page.remove();
+  });
+
+  it('focuses the first field in error, also when only the last one is', async () => {
+    await open();
+    document.body.appendChild(page);
+
+    await change('old-one', 'new-one', 'another-one');
+
+    expect(document.activeElement).toBe(field('confirm'));
+    page.remove();
+  });
+
+  it('focuses the field the server refused', async () => {
+    await open();
+    document.body.appendChild(page);
+    await change('old-one', 'new-one');
+
+    http.expectOne(SET_PASSWORD).flush({ new_password: ['Too common.'] }, BAD_REQUEST);
+    await settle();
+
+    expect(document.activeElement).toBe(field('new'));
+    page.remove();
+  });
+
   it('with empty fields sends nothing and ties each message to its field', async () => {
     await open();
     await change('', '');
