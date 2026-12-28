@@ -1033,7 +1033,7 @@ constructor() {
 - Senza modifiche si esce subito. Con modifiche: il focus parte su «Resta», Esc e la X vogliono dire resta; una sola domanda anche con due navigazioni o due guard insieme.
 - Alla chiusura della scheda o al ricaricamento il browser mostra il suo avviso (`beforeunload`), solo con modifiche: è l'unico caso in cui non permette altro.
 - Una pagina con `fmc-crud-page` o `fmc-users-page`: `fmcTrackUnsavedChanges(() => this.page()?.unsavedChanges() ?? false)`, con `page` un `viewChild`. La pagina di gestione non si registra da sé: chi aggiorna il pacchetto senza mettere il guard non vede nessun cambiamento.
-- **Uscita voluta** (sessione scaduta che riporta all'accesso, «Esci»): passa senza domanda e chiude quella eventualmente aperta. Vale solo finché la navigazione non finisce, poi la pagina è di nuovo protetta. **L'interceptor della sessione scaduta deve usarla**, o l'utente resta davanti alla domanda con la sessione già chiusa:
+- **Uscita voluta** (sessione scaduta che riporta all'accesso, «Esci»): passa senza domanda e chiude quella eventualmente aperta. Vale solo finché la navigazione non finisce, poi la pagina è di nuovo protetta. Per «Esci» si usa sempre; per la sessione scaduta sceglie il sito (punto «Sessione scaduta» qui sotto):
 
   ```ts
   inject(FmcUnsavedChanges).leaveWithoutAsking(() => router.navigate(['/login']));
