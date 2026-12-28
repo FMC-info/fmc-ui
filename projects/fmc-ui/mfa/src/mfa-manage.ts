@@ -7,6 +7,7 @@ import {
   computed,
   DestroyRef,
   ElementRef,
+  forwardRef,
   inject,
   Injector,
   input,
@@ -20,7 +21,7 @@ import { FMC_MFA_TEXTS_TOKEN, type FmcMfaTexts } from '@fmc/ui/texts';
 import { FmcTip } from '@fmc/ui/tooltip';
 import { fmcTrackUnsavedChanges } from '@fmc/ui/unsaved-changes';
 import { FmcMfaBackupCodes } from './backup-codes';
-import { fmcCodesRequest } from './codes-request';
+import { FMC_MFA_SETUP_HOST, fmcCodesRequest, fmcOutcomeUnknown } from './codes-request';
 import { fmcMfaTexts } from './merge-texts';
 import { FmcMfaApi, FmcMfaMethod, FmcMfaPasskey, FmcMfaStatus, fmcApiDetail } from './mfa-api';
 import { FmcMfaSetup } from './mfa-setup';
@@ -35,6 +36,7 @@ type Removal = { kind: 'totp' } | { kind: 'passkey'; passkey: FmcMfaPasskey };
   imports: [DatePipe, FmcMessage, FmcMfaSetup, FmcMfaBackupCodes, FmcMfaPasswordWindow, FmcTip],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[attr.hidden]': "shown() ? null : ''" },
+  providers: [{ provide: FMC_MFA_SETUP_HOST, useExisting: forwardRef(() => FmcMfaManage) }],
   styles: [FMC_MFA_BASE_STYLES, FMC_MFA_MANAGE_STYLES],
   template: `
     @if (shown()) {
@@ -235,6 +237,11 @@ export class FmcMfaManage implements OnInit {
     void this.load();
   }
 
+  /** For the setup it hosts: what is saved may have changed out of its sight. */
+  reload(): void {
+    if (!this.destroyRef.destroyed) void this.load();
+  }
+
   /** No method switched on and nothing of the user still saved. */
   protected unavailable(s: FmcMfaStatus): boolean {
     return !s.allowed.length && !s.passkeys.length && !this.hasApp(s);
@@ -294,7 +301,7 @@ export class FmcMfaManage implements OnInit {
           // The page was left: the window that would have said it is gone
           if (this.destroyRef.destroyed) {
             const detail = fmcApiDetail(error) ?? undefined;
-            const summary = t.removeFailed;
+            const summary = fmcOutcomeUnknown(error) ? t.removeUnknown : t.removeFailed;
             this.toast.add({ severity: 'error', summary, detail, life: 0 }, since);
           }
           throw error;
@@ -356,6 +363,7 @@ export class FmcMfaManage implements OnInit {
         const request = () => firstValueFrom(this.api.newBackupCodes(password));
         codes = (await this.codesRequest(request, true)).backup_codes;
       },
+      t.codesNotShown,
     );
     if (!done) return;
     // After the window: the title of the codes takes the focus
@@ -367,12 +375,14 @@ export class FmcMfaManage implements OnInit {
   private async confirmed(
     asked: FmcMfaPasswordAsk,
     action: (password: string) => Promise<void>,
+    unknownOutcome = this.t().genericError,
   ): Promise<boolean> {
     this.error.set(null);
     try {
       return (await this.passwordWindow().ask(asked, action)) === true;
     } catch (err) {
-      this.error.set(fmcApiDetail(err) ?? this.t().genericError);
+      const generic = fmcOutcomeUnknown(err) ? unknownOutcome : this.t().genericError;
+      this.error.set(fmcApiDetail(err) ?? generic);
       return false;
     }
   }

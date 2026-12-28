@@ -353,6 +353,26 @@ describe('the listener of the window and the life of the application', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
+  it('keeps the page until every hold is released, and then stops listening', () => {
+    const remove = vi.spyOn(window, 'removeEventListener');
+    TestBed.configureTestingModule({});
+    const service = TestBed.inject(FmcUnsavedChanges);
+    const first = service.holdPage();
+    const second = service.holdPage();
+
+    first();
+    // Released twice, it does not take the other one with it
+    first();
+    expect(service.confirmLeave()).toBe(false);
+    expect(unload()).toBe(true);
+    expect(remove).not.toHaveBeenCalledWith('beforeunload', expect.any(Function));
+
+    second();
+    expect(service.confirmLeave()).toBe(true);
+    expect(remove).toHaveBeenCalledWith('beforeunload', expect.any(Function));
+    expect(unload()).toBe(false);
+  });
+
   it('is removed with the application, also with changes and a write still held', () => {
     const add = vi.spyOn(window, 'addEventListener');
     const remove = vi.spyOn(window, 'removeEventListener');

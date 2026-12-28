@@ -4,6 +4,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   inject,
   Injector,
@@ -19,7 +20,7 @@ import { FMC_MFA_TEXTS_TOKEN, type FmcMfaTexts } from '@fmc/ui/texts';
 import { FmcTip } from '@fmc/ui/tooltip';
 import { fmcTrackUnsavedChanges } from '@fmc/ui/unsaved-changes';
 import { FmcMfaBackupCodes } from './backup-codes';
-import { fmcCodesRequest } from './codes-request';
+import { FMC_MFA_SETUP_HOST, fmcCodesRequest, fmcOutcomeUnknown } from './codes-request';
 import { fmcMfaTexts } from './merge-texts';
 import {
   FmcMfaApi,
@@ -233,6 +234,7 @@ type Step = 'choose' | 'totp' | 'passkey' | 'codes';
                 <button
                   type="button"
                   class="btn btn-outline btn-sm"
+                  [disabled]="busy()"
                   [fmcTip]="backTip()"
                   (click)="goBack()"
                 >
@@ -263,6 +265,7 @@ type Step = 'choose' | 'totp' | 'passkey' | 'codes';
                 <button
                   type="button"
                   class="btn btn-outline btn-sm"
+                  [disabled]="busy()"
                   [fmcTip]="backTip()"
                   (click)="goBack()"
                 >
@@ -322,6 +325,8 @@ export class FmcMfaSetup {
   protected code = '';
   protected passkeyName = '';
   private readonly codesRequest = fmcCodesRequest(() => this.t());
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly owner = inject(FMC_MFA_SETUP_HOST, { optional: true });
   private kept = false;
 
   constructor() {
@@ -455,12 +460,13 @@ export class FmcMfaSetup {
       this.fieldError.set(this.t().codeRequired);
       return;
     }
-    await this.run(async () => {
-      const result = await this.codesRequest(() =>
-        firstValueFrom(this.api.totpConfirm(code, this.ticket(), this.context())),
-      );
-      this.finish(result.backup_codes);
-    }, true);
+    await this.run(
+      () =>
+        this.turnOn(() =>
+          firstValueFrom(this.api.totpConfirm(code, this.ticket(), this.context())),
+        ),
+      true,
+    );
   }
 
   protected async createPasskey(): Promise<void> {
@@ -485,12 +491,29 @@ export class FmcMfaSetup {
         this.error.set(this.t().passkeyCancelled);
         return;
       }
+      // Left while the browser asked: nobody is there to see the codes, so nothing is registered
+      if (this.destroyRef.destroyed) return;
       const name = this.passkeyName.trim();
-      const result = await this.codesRequest(() =>
+      await this.turnOn(() =>
         firstValueFrom(this.api.passkeyRegister(credential, name, this.ticket(), this.context())),
       );
-      this.finish(result.backup_codes);
     });
+  }
+
+  // The request that turns a method on is answered with codes shown once
+  private async turnOn(request: () => Promise<{ backup_codes: string[] }>): Promise<void> {
+    let unknown = false;
+    try {
+      const { backup_codes } = await this.codesRequest(request);
+      if (!this.destroyRef.destroyed) this.finish(backup_codes);
+    } catch (error) {
+      unknown = fmcOutcomeUnknown(error);
+      if (!unknown) throw error;
+      // The method may be on and its codes gone: more than a generic failure
+      this.error.set(this.t().codesNotShown);
+    } finally {
+      if (unknown || this.destroyRef.destroyed) this.owner?.reload();
+    }
   }
 
   protected codesKept(): void {

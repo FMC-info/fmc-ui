@@ -541,6 +541,51 @@ describe('FmcMfaSetup', () => {
     },
   );
 
+  it.each(['totp', 'passkey'] as const)(
+    'has no way back while the %s is being turned on',
+    async (method) => {
+      const running = await turningOn(method);
+      expect(button(fixture, 'Back to sign in').disabled).toBe(true);
+
+      running.flush({ detail: 'No.' }, { status: 400, statusText: 'x' });
+      await settle(fixture);
+      expect(button(fixture, 'Back to sign in').disabled).toBe(false);
+    },
+  );
+
+  it.each([500, 0])(
+    'left while a method is turned on and the answer is %i, says the codes are in doubt',
+    async (status) => {
+      const running = await turningOn('totp');
+      fixture.destroy();
+
+      if (status === 0) running.error(new ProgressEvent('error'));
+      else running.flush({}, { status, statusText: 'x' });
+      await new Promise((resolve) => setTimeout(resolve));
+
+      expect(
+        TestBed.inject(FmcToastService)
+          .messages()
+          .map((m) => m.summary),
+      ).toEqual([FMC_MFA_TEXTS_EN.codesNotShown]);
+    },
+  );
+
+  it('left while the browser asks for the passkey, registers nothing', async () => {
+    await create('S1', ['passkey']);
+    let answer!: (credential: { id: string; type: string }) => void;
+    webauthn.create.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    await submit(fixture);
+    http.expectOne(`${BASE}passkey/register-options/`).flush({ challenge: 'r' });
+    await settle(fixture);
+    fixture.destroy();
+
+    answer({ id: 'new', type: 'public-key' });
+    await new Promise((resolve) => setTimeout(resolve));
+
+    http.expectNone(`${BASE}passkey/register/`);
+  });
+
   it('left while a wrong first code is checked, has no codes to speak of', async () => {
     const running = await turningOn('totp');
     fixture.destroy();
@@ -922,6 +967,53 @@ describe('FmcMfaManage', () => {
     expect(messages()).toEqual([]);
   });
 
+  /** From the list, up to the request that confirms the app, still waiting for its answer. */
+  async function confirmingApp(): Promise<TestRequest> {
+    await create(PASSKEY_ONLY);
+    button(fixture, 'Set up the app').click();
+    await settle(fixture);
+    await confirmWith(fixture);
+    http.expectOne(`${BASE}totp/setup/`).flush({ secret: 'K', uri: 'otpauth://totp/x' });
+    await settle(fixture);
+    await type(fixture, 'fmc-mfa-setup-code', '654321');
+    return http.expectOne(`${BASE}totp/confirm/`);
+  }
+
+  it.each([
+    { name: 'succeeds', status: 200 },
+    { name: 'gets no answer', status: 0 },
+  ])(
+    'reads the status again when the set-up it hosts is gone and its request $name',
+    async (end) => {
+      const running = await confirmingApp();
+      fixture.componentInstance['backToList']();
+      await settle(fixture);
+      expect(el(fixture).querySelector('fmc-mfa-setup')).toBeNull();
+
+      if (end.status === 0) running.error(new ProgressEvent('error'));
+      else running.flush({ backup_codes: [] });
+      await settle(fixture);
+
+      http.expectOne(BASE).flush(STATUS);
+      await settle(fixture);
+      expect(el(fixture).textContent).toContain('Active.');
+    },
+  );
+
+  it('with no answer to the first code says the codes are in doubt, and reads the status', async () => {
+    const running = await confirmingApp();
+
+    running.flush({ detail: 'internal' }, { status: 500, statusText: 'x' });
+    await settle(fixture);
+    http.expectOne(BASE).flush(STATUS);
+    await settle(fixture);
+
+    const setUp = el(fixture).querySelector('fmc-mfa-setup')!;
+    expect(setUp.textContent).toContain(FMC_MFA_TEXTS_EN.codesNotShown);
+    expect(setUp.textContent).not.toContain('internal');
+    expect(messages()).toEqual([]);
+  });
+
   it('lets go of the page when the password of the new codes is refused', async () => {
     const running = await askNewCodes();
     running.flush({ current_password: ['Wrong.'] }, { status: 400, statusText: 'x' });
@@ -939,6 +1031,8 @@ describe('FmcMfaManage', () => {
   ])('left while the new codes are made, a toast that stays says $name', async (end) => {
     const running = await askNewCodes();
     fixture.destroy();
+    // The hold went with the page: the request still runs, the other routes are free
+    expect(changes().confirmLeave()).toBe(true);
 
     if (end.status === 0) running.error(new ProgressEvent('error'));
     else running.flush({ backup_codes: ['C1'] }, { status: end.status, statusText: 'x' });
@@ -966,8 +1060,9 @@ describe('FmcMfaManage', () => {
   it.each([
     { name: 'a wrong password', status: 400, body: { current_password: ['Wrong.'] } },
     { name: 'a refusal', status: 400, body: { detail: 'Last method.' }, detail: 'Last method.' },
-    { name: 'a server failure', status: 500, body: { detail: 'internal' } },
-  ])('left while a removal ends in $name, a toast says the method stays', async (end) => {
+    { name: 'a server failure', status: 500, body: { detail: 'internal' }, unknown: true },
+    { name: 'no answer', status: 0, body: {}, unknown: true },
+  ])('left while a removal ends in $name, a toast that stays says what is known', async (end) => {
     await create(APP_LEFT);
     button(fixture, 'Remove').click();
     await settle(fixture);
@@ -975,11 +1070,13 @@ describe('FmcMfaManage', () => {
     const request = http.expectOne(`${BASE}totp/`);
     fixture.destroy();
 
-    request.flush(end.body, { status: end.status, statusText: 'x' });
+    if (end.status === 0) request.error(new ProgressEvent('error'));
+    else request.flush(end.body, { status: end.status, statusText: 'x' });
     await new Promise((resolve) => setTimeout(resolve));
 
+    const told = end.unknown ? FMC_MFA_TEXTS_EN.removeUnknown : FMC_MFA_TEXTS_EN.removeFailed;
     expect(messages().map((m) => [m.severity, m.summary, m.detail, m.life])).toEqual([
-      ['error', FMC_MFA_TEXTS_EN.removeFailed, end.detail, 0],
+      ['error', told, end.detail, 0],
     ]);
   });
 
@@ -1053,6 +1150,8 @@ describe('FmcMfaManage', () => {
       url: 'backup-codes/',
       answer: { backup_codes: ['C1'] },
       reloads: true,
+      // With no answer the old codes may be gone: a generic failure would not say it
+      lost: 'The new backup codes were never shown',
     },
     {
       name: 'removing the app',
@@ -1223,7 +1322,8 @@ describe('FmcMfaManage', () => {
       else request.flush({ detail: 'relation does not exist' }, { status: 500, statusText: 'x' });
       await settle(fixture);
       expect(ownField(fixture)).toBeNull();
-      expect(el(fixture).textContent).toContain('Something went wrong. Try again.');
+      const lost = 'lost' in action ? action.lost : undefined;
+      expect(el(fixture).textContent).toContain(lost ?? 'Something went wrong. Try again.');
       expect(el(fixture).textContent).not.toContain('relation does not exist');
     },
   );

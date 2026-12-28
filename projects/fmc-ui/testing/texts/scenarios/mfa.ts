@@ -353,8 +353,10 @@ const manage: Scenario = {
       const blocks = root.querySelectorAll<HTMLElement>('.fmc-mfa-block');
       return must<HTMLButtonElement>(blocks[blocks.length - 1], 'button');
     };
+    await leave(remove, 'totp/', {}, 400);
+    await ctx.check('left: the removal refused');
     await leave(remove, 'totp/', {}, 500);
-    await ctx.check('left: the removal failed');
+    await ctx.check('left: the removal of unknown outcome');
     await leave(renew, 'backup-codes/', {}, 429);
     await ctx.check('left: new codes refused');
     await leave(renew, 'backup-codes/', { backup_codes: ['‹DDDD4444›'] }, 200);

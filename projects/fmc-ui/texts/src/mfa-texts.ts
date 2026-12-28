@@ -118,6 +118,8 @@ export interface FmcMfaTexts {
   /** New codes refused: nothing changed. */
   codesNotMade: string;
   removeFailed: string;
+  /** A removal with no answer, or a failed server. */
+  removeUnknown: string;
 }
 
 export const FMC_MFA_TEXTS_EN: FmcMfaTexts = {
@@ -223,6 +225,8 @@ export const FMC_MFA_TEXTS_EN: FmcMfaTexts = {
     'The new backup codes were never shown, and any old ones may no longer work: create new codes again.',
   codesNotMade: 'No new backup codes were created: the old ones still work.',
   removeFailed: 'The method was not removed.',
+  removeUnknown:
+    'It is not known whether the method was removed: check your two-step verification.',
 };
 
 /** English default as an object, kept for importers; to translate, provide `FMC_MFA_TEXTS_TOKEN`. */
