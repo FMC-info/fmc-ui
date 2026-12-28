@@ -46,7 +46,8 @@
     max-width: var(--fmc-profile-width, 48rem);
   }
 
-  :where(.fmc-profile-card) {
+  /* Never over `hidden`: the second factor draws nothing with that attribute */
+  :where(.fmc-profile-card:not([hidden])) {
     display: block;
     min-width: 0;
     padding: 1.5rem;
