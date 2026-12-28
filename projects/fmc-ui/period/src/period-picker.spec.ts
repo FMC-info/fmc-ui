@@ -500,17 +500,17 @@ describe('period.css', () => {
     expect(css).toMatch(/\.fmc-period\)\s*\{[^}]*flex-wrap: wrap/);
     expect(css).not.toContain('overflow');
     expect(css).not.toContain('nowrap');
+    const value = 'var\\(--fmc-period-size, var\\(--fmc-period-default, 2\\.5rem\\)\\)';
     expect(css).toMatch(
-      /pointer: coarse[\s\S]*--size: max\(2\.75rem, var\(--fmc-period-size, 2\.5rem\)\);/,
+      new RegExp(`pointer: coarse[\\s\\S]*--size: max\\(2\\.75rem, ${value}\\);`),
     );
   });
 
   it('makes every button 40 px with a mouse, and a site can give another height', () => {
-    expect(css).toMatch(
-      /:where\(\.fmc-period \.btn\)\s*\{\s*--size: var\(--fmc-period-size, 2\.5rem\);/,
-    );
-    // No other default anywhere in the sheet: 44 px come from the touch rule alone
-    expect(css).not.toContain('var(--fmc-period-size, 2.75rem)');
+    const value = 'var\\(--fmc-period-size, var\\(--fmc-period-default, 2\\.5rem\\)\\)';
+    expect(css).toMatch(new RegExp(`:where\\(\\.fmc-period \\.btn\\)\\s*\\{\\s*--size: ${value};`));
+    // The sheet sets no default of its own for a place: 44 px come from the touch rule alone
+    expect(css).not.toMatch(/--fmc-period-default:/);
   });
 
   it('has 44 px cells and buttons in the grids of months and years, with every pointer', () => {
