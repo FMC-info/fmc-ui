@@ -4,10 +4,11 @@ import {
   provideHttpClientTesting,
   type TestRequest,
 } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { of } from 'rxjs';
 import {
   FMC_AUTH_PAGES,
@@ -21,8 +22,11 @@ import {
 import { FmcToastService } from '@fmc/ui/feedback';
 import { FmcMfaManage, type FmcMfaStatus } from '@fmc/ui/mfa';
 import { FMC_PROFILE_TEXTS_EN } from '@fmc/ui/texts';
-import { FmcUnsavedChanges } from '@fmc/ui/unsaved-changes';
+import { FmcUnsavedChanges, fmcUnsavedChangesGuard } from '@fmc/ui/unsaved-changes';
 import { FmcProfilePage } from './profile-page';
+
+@Component({ selector: 'fmc-elsewhere', template: '' })
+class Elsewhere {}
 
 const SET_PASSWORD = 'api/auth/users/set_password/';
 const CONFIG = 'api/auth/config/';
@@ -235,6 +239,64 @@ describe('FmcProfilePage', () => {
       expect(configRead.request.context.get(mark)).toBe(true);
     },
   );
+
+  it('with backup codes on screen and the way out refused, says the change and stays usable', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          { path: 'profile', component: FmcProfilePage, canDeactivate: [fmcUnsavedChangesGuard] },
+          { path: 'entra', component: Elsewhere },
+        ]),
+        provideHttpClient(withXhr()),
+        provideHttpClientTesting(),
+        {
+          provide: FMC_AUTH_SESSION,
+          useValue: { user, load: () => of({}), clear, signOut: () => of(undefined) },
+        },
+        { provide: FMC_PROFILE, useValue: FIELDS },
+        { provide: FMC_LOGIN_FIELD, useValue: 'username' },
+        { provide: FMC_AUTH_PAGES, useValue: { paths: { login: 'entra' } } },
+      ],
+    });
+    user.set(PERSON);
+    http = TestBed.inject(HttpTestingController);
+    router = TestBed.inject(Router);
+    const harness = await RouterTestingHarness.create('/profile');
+    // Only the render and the wait of the fixture are used, not its component
+    fixture = harness.fixture as unknown as ComponentFixture<FmcProfilePage>;
+    page = harness.routeNativeElement as HTMLElement;
+    http.expectOne(CONFIG).flush({ login_field: 'username' });
+    http.expectOne(MFA_STATUS).flush({ ...ON, registered: ['totp'], backup_codes_left: 8 });
+    await settle();
+    // New backup codes, on screen and not yet saved
+    Array.from(page.querySelectorAll('button'))
+      .find((button) => button.textContent!.includes('Create new codes'))!
+      .click();
+    await settle();
+    const own = page.querySelector<HTMLInputElement>('fmc-own-password-field input')!;
+    own.value = 'x';
+    own.dispatchEvent(new Event('input'));
+    page.querySelector<HTMLButtonElement>('.fmc-confirm-dialog-confirm')!.click();
+    await settle();
+    http.expectOne('api/auth/mfa/backup-codes/').flush({ backup_codes: ['C1'] });
+    await settle();
+    http.expectOne(MFA_STATUS).flush(ON);
+    await settle();
+    // No window of the question in this test: the guard refuses, as «stay» does
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    await change('current-one', 'another');
+    http.expectOne(SET_PASSWORD).flush(null, NO_CONTENT);
+    await settle();
+
+    expect(router.url).toBe('/profile');
+    expect(head()).toContain(T.changed);
+    const submit = page.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(submit.disabled).toBe(false);
+    expect(submit.textContent).not.toContain(T.saving);
+    expect(page.querySelector('fmc-mfa-backup-codes')).not.toBeNull();
+    error.mockRestore();
+  });
 
   it('has the bar of every sheet at the end of the form', async () => {
     await open();

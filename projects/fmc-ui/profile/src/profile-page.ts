@@ -250,9 +250,16 @@ export class FmcProfilePage {
     this.wipe();
     // AU13: the server closed the session, so back to sign-in with the new password
     this.session.clear();
-    void this.router.navigate([`/${fmcAuthPaths(this.pages).login}`], {
-      queryParams: { notice: 'password-changed' },
-    });
+    void this.router
+      .navigate([`/${fmcAuthPaths(this.pages).login}`], {
+        queryParams: { notice: 'password-changed' },
+      })
+      .then((left) => {
+        // Refused (backup codes on screen, «stay»): the change is done all the same, and said here
+        if (left !== false) return;
+        this.saving.set(false);
+        this.tell('success', this.t.changed, undefined, since);
+      });
   }
 
   private refused(error: unknown, since: number): void {
