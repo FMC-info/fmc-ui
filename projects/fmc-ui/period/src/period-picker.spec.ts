@@ -500,16 +500,17 @@ describe('period.css', () => {
     expect(css).toMatch(/\.fmc-period\)\s*\{[^}]*flex-wrap: wrap/);
     expect(css).not.toContain('overflow');
     expect(css).not.toContain('nowrap');
-    expect(css).toMatch(/pointer: coarse[\s\S]*--size: max\(2\.75rem, var\(--fmc-period-size/);
+    expect(css).toMatch(
+      /pointer: coarse[\s\S]*--size: max\(2\.75rem, var\(--fmc-period-size, 2\.5rem\)\);/,
+    );
   });
 
-  it('makes every button as tall as the fields, and a site can give another height', () => {
+  it('makes every button 40 px with a mouse, and a site can give another height', () => {
     expect(css).toMatch(
-      /:where\(\.fmc-period \.btn\)\s*\{\s*--size: var\(--fmc-period-size, 2\.75rem\);/,
+      /:where\(\.fmc-period \.btn\)\s*\{\s*--size: var\(--fmc-period-size, 2\.5rem\);/,
     );
-    // As the fields of form.css
-    const form = readFileSync('projects/fmc-ui/styles/form.css', 'utf8');
-    expect(form).toMatch(/:where\(\.fmc-input\) \{[^}]*min-height: 2\.75rem/);
+    // No other default anywhere in the sheet: 44 px come from the touch rule alone
+    expect(css).not.toContain('var(--fmc-period-size, 2.75rem)');
   });
 
   it('has 44 px cells and buttons in the grids of months and years, with every pointer', () => {

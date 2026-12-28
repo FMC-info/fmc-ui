@@ -63,6 +63,15 @@ describe('crud.css', () => {
     expect(touch?.selector).toContain('.fmc-crud-filters-bar .btn');
   });
 
+  it('keeps the room of the period picker as tall as period.css makes it: 40 px, 44 on touch', () => {
+    const rooms = rules
+      .filter((r) => r.selector.endsWith(':where(.fmc-crud-filter-placeholder)'))
+      .map((r) => r.body.match(/min-height: (.*);/)?.[1]);
+    const one = 'var(--fmc-period-size, 2.5rem)';
+    const touch = `max(2.75rem, ${one})`;
+    expect(rooms).toEqual([one, touch, `calc(2 * ${one} + 0.5rem)`, `calc(2 * ${touch} + 0.5rem)`]);
+  });
+
   describe('house rules', () => {
     it('has no !important, no pointer-events and no colour written by hand', () => {
       expect(css).not.toMatch(/!important/);

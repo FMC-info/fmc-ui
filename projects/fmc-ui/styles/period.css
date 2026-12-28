@@ -65,17 +65,17 @@
     opacity: 0.4;
   }
 
-  /* Modes, arrows, period and «Today» as tall as the fields beside them; `--fmc-period-size: 2rem`
-     on an ancestor gives the small buttons of before 0.9.0 back */
+  /* Modes, arrows, period and «Today»: 40 px with a mouse, as a field of DaisyUI beside them;
+     `--fmc-period-size` on an ancestor gives another height */
   :where(.fmc-period .btn) {
-    --size: var(--fmc-period-size, 2.75rem);
+    --size: var(--fmc-period-size, 2.5rem);
   }
 
   /* X03: never under 44 px on touch screens, as in crud.css; the cells of the grids of months and
      years and their buttons are 44 px with every pointer (form.css) */
   @media (pointer: coarse) {
     :where(.fmc-period .btn) {
-      --size: max(2.75rem, var(--fmc-period-size, 2.75rem));
+      --size: max(2.75rem, var(--fmc-period-size, 2.5rem));
     }
   }
 }

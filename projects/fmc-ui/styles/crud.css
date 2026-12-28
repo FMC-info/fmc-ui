@@ -111,24 +111,24 @@
      of buttons, two on a phone, as tall as period.css makes them */
   :where(.fmc-crud-filter-placeholder) {
     display: block;
-    min-height: var(--fmc-period-size, 2.75rem);
+    min-height: var(--fmc-period-size, 2.5rem);
   }
 
   @media (pointer: coarse) {
     :where(.fmc-crud-filter-placeholder) {
-      min-height: max(2.75rem, var(--fmc-period-size, 2.75rem));
+      min-height: max(2.75rem, var(--fmc-period-size, 2.5rem));
     }
   }
 
   @media (max-width: 40rem) {
     :where(.fmc-crud-filter-placeholder) {
-      min-height: calc(2 * var(--fmc-period-size, 2.75rem) + 0.5rem);
+      min-height: calc(2 * var(--fmc-period-size, 2.5rem) + 0.5rem);
     }
   }
 
   @media (max-width: 40rem) and (pointer: coarse) {
     :where(.fmc-crud-filter-placeholder) {
-      min-height: calc(2 * max(2.75rem, var(--fmc-period-size, 2.75rem)) + 0.5rem);
+      min-height: calc(2 * max(2.75rem, var(--fmc-period-size, 2.5rem)) + 0.5rem);
     }
   }
 

@@ -628,7 +628,7 @@ protected load(period: FmcPeriodValue): void {
 Il «Reset» di una pagina chiama `discardPending()`, rimette il suo `value` di partenza e `memory.resetTo(start)`: anno e mese si ricordano, la modalità scelta dalle altre pagine no (dalla 0.8.4).
 
 - Il componente non legge lo storage: il valore glielo dà la pagina.
-- **Altezza** (dalla 0.9.0): modi, frecce, periodo e «Oggi» sono alti come i campi, 2,75rem (44 px). Un sito che rivuole i pulsanti piccoli di prima scrive `--fmc-period-size: 2rem` in un antenato (es. `:root`); col tocco non scendono comunque sotto 2,75rem.
+- **Altezza** (dalla 0.9.0): modi, frecce, periodo e «Oggi» sono alti 2,5rem (40 px) con il mouse, come un campo di DaisyUI, e 2,75rem (44 px) sul tocco; il sito non scrive niente. I campi di `@fmc/ui/form` (`.fmc-input`) restano di 44 px anche con il mouse: accanto a loro, per averli pari, `--fmc-period-size: 2.75rem` in un antenato. Con `2rem` tornano i pulsanti piccoli di prima (col tocco mai sotto 2,75rem).
 - Il periodo al centro è un pulsante: in «Mese» apre i dodici mesi con l'anno in alto (la griglia di «Valido da»), in «Anno» solo gli anni, dodici per pagina. Esc e il clic fuori chiudono. Le griglie si caricano alla prima apertura.
 - Il mese al centro si scrive come lo dà `Intl`, in italiano minuscolo («dicembre 2026»); il titolo del calendario resta con la maiuscola.
 - Una freccia al limite ha `aria-disabled` (il focus resta) e dice il motivo; un anno fuori da `years` arrivato con `value` resta visibile e scelto, e le frecce portano solo verso l'intervallo. «Oggi» è spento se l'anno corrente non si può scegliere.

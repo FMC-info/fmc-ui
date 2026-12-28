@@ -69,7 +69,7 @@ Per fmc-django 0.9.0. Con un backend 0.8.x funziona come prima, salvo dove detto
 
 **Grafica** (B-90, B-93)
 
-- **Cambia per tutti i siti: il selettore del periodo è più alto.** Modi, frecce, periodo e «Oggi» passano da 32 a 44 px (2,75rem), come i campi; anche il posto tenuto da `fmc-crud-page` mentre il selettore arriva. Variabile nuova `--fmc-period-size`: con `2rem` si torna com'era (col tocco mai sotto 2,75rem).
+- **Cambia per tutti i siti: il selettore del periodo è più alto.** Modi, frecce, periodo e «Oggi» passano da 32 a 40 px (2,5rem) con il mouse e 44 px (2,75rem) sul tocco, senza stile da scrivere nel sito; lo stesso per il posto tenuto da `fmc-crud-page` mentre il selettore arriva. Variabile nuova `--fmc-period-size`: con `2rem` si torna com'era (col tocco mai sotto 2,75rem).
 - **Cambia per tutti i siti: il fumetto si apre anche al tocco** (U41), solo dove il tocco non fa altro: controllo spento o elemento che non è un controllo; si chiude toccando fuori, scorrendo o con Esc. Su pulsanti e link attivi come prima. Un `btn` spento ha bisogno del contenitore (README «Suggerimento di un pulsante»).
 - `fmc-chart`: `labelWrap`, `labelLines` (default 2) e `labelRotation`; senza, il grafico è com'era.
 - Tabella: `badgeNote(row)` di una colonna (tipo `FmcBadgeNote`), un segno accanto o sotto il badge. Con `tip` è una sosta del Tab con nome (testo e frase) e col tocco un'area di 44 px; senza, è solo testo. Foglio `table.css`: classi `.fmc-badge-noted`, `.fmc-badge-noted-below`, `.fmc-badge-note`, `.fmc-badge-note-*`.
