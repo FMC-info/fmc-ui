@@ -217,6 +217,15 @@ describe('FmcForcedPasswordChange', () => {
       expect(buttons.every((b) => !!b.closest('.fmc-form-actions'))).toBe(true);
     });
 
+    it('outside a card keeps the bar: «Sign out» first, the submit last, also for Tab', () => {
+      const bar = host.querySelector('form .fmc-form-actions')!;
+      expect(host.querySelector('.fmc-auth-stack')).toBeNull();
+      expect([...bar.querySelectorAll('button')].map((b) => b.getAttribute('type'))).toEqual([
+        'button',
+        'submit',
+      ]);
+    });
+
     it('keeps the submit button enabled while the fields are empty', () => {
       expect(submitButton().disabled).toBe(false);
       expect(submitButton().querySelector('.loading-spinner')).toBeNull();

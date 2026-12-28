@@ -34,4 +34,8 @@ describe('auth-pages.css', () => {
     expect(text).toContain('color: var(--color-primary)');
     expect(text).toContain('text-decoration: underline');
   });
+
+  it('fades «Sign out» while it is off: its colour would still say it can be pressed', () => {
+    expect(body(':where(.fmc-auth-stack > .btn-ghost:disabled)')).toBe('opacity: 0.5;');
+  });
 });

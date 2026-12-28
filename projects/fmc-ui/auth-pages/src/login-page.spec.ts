@@ -497,14 +497,15 @@ describe('FmcLoginPage', () => {
     },
   );
 
-  it('stacks the actions of the backup codes in the card, «saved» first', async () => {
+  it('stacks the actions of the backup codes in the card, «saved» last, away from a slip', async () => {
     await reachFirstCodes();
 
     expect(page.querySelector('.fmc-form-actions')).toBeNull();
+    // The order of the DOM, so that of the screen and of Tab
     expect(stacked()).toEqual([
-      'I have saved the codes',
       'Copy the codes',
       'Download the codes (.txt)',
+      'I have saved the codes',
     ]);
   });
 

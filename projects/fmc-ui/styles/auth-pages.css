@@ -121,7 +121,8 @@
   }
 
   /* The actions of a component inside the card (forced change, second factor): as the pages write
-     theirs, one under the other, the primary first and as wide as the card, never a sticky bar */
+     theirs, one under the other and as wide as the card, never a sticky bar. The order is that of
+     the DOM: the primary first, but last for the backup codes, which a slip must not take away */
   :where(.fmc-auth-stack) {
     display: flex;
     flex-direction: column;
@@ -144,6 +145,11 @@
     color: var(--color-primary);
     font-weight: 600;
     text-decoration: underline;
+  }
+
+  /* The colour above beats the one of DaisyUI for a button that is off: faded instead */
+  :where(.fmc-auth-stack > .btn-ghost:disabled) {
+    opacity: 0.5;
   }
 
   /* X03: 44 px on touch for the link that stands alone */

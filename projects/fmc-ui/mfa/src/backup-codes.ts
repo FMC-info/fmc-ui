@@ -1,4 +1,3 @@
-import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -19,13 +18,10 @@ import { FmcTip } from '@fmc/ui/tooltip';
 import { fmcMfaTexts } from './merge-texts';
 import { FMC_MFA_BASE_STYLES } from './mfa-styles';
 
-/**
- * I codici di riserva appena creati, mostrati una volta sola: elenco in carattere fisso, copia
- * negli appunti, file .txt e «Ho salvato i codici», che li toglie dallo schermo (`done`).
- */
+/** The new backup codes, shown once: copy, .txt file and «saved», which takes them away (`done`). */
 @Component({
   selector: 'fmc-mfa-backup-codes',
-  imports: [NgTemplateOutlet, FmcTip],
+  imports: [FmcTip],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [
     FMC_MFA_BASE_STYLES,
@@ -55,7 +51,12 @@ import { FMC_MFA_BASE_STYLES } from './mfa-styles';
       </ol>
       <!-- Above the bar, which stays last: under it the outcome of «Copy» would be hidden -->
       <p class="fmc-mfa-live" role="status" aria-live="polite">{{ copyMessage() }}</p>
-      <ng-template #takeActions>
+      <!-- «Saved» last also in a card: tapped by mistake, the codes are gone for good -->
+      <div
+        class="fmc-mfa-codes-actions"
+        [class.fmc-form-actions]="!inCard"
+        [class.fmc-auth-stack]="inCard"
+      >
         <button
           type="button"
           class="btn btn-outline btn-sm"
@@ -72,8 +73,6 @@ import { FMC_MFA_BASE_STYLES } from './mfa-styles';
         >
           <i class="bi bi-download" aria-hidden="true"></i> {{ t().backupDownload }}
         </button>
-      </ng-template>
-      <ng-template #doneAction>
         <button
           type="button"
           class="btn btn-primary btn-sm"
@@ -82,15 +81,6 @@ import { FMC_MFA_BASE_STYLES } from './mfa-styles';
         >
           {{ t().backupDone }}
         </button>
-      </ng-template>
-      <!-- In a card stacked, the primary first; elsewhere the bar, the primary last -->
-      <div
-        class="fmc-mfa-codes-actions"
-        [class.fmc-form-actions]="!inCard"
-        [class.fmc-auth-stack]="inCard"
-      >
-        <ng-container [ngTemplateOutlet]="inCard ? doneAction : takeActions" />
-        <ng-container [ngTemplateOutlet]="inCard ? takeActions : doneAction" />
       </div>
     </section>
   `,
@@ -109,11 +99,11 @@ export class FmcMfaBackupCodes {
   private readonly title = viewChild<ElementRef<HTMLElement>>('title');
 
   constructor() {
-    // Il passo di prima è sparito: il focus va sul titolo dei codici, non sul body
+    // What was before is gone: the focus goes to the title of the codes, not to the body
     afterNextRender(() => this.title()?.nativeElement.focus());
   }
 
-  /** File .txt con un codice per riga (decisione 25), creato nel browser: niente richieste. */
+  /** A .txt file with one code a line, made in the browser: no request. */
   protected download(): void {
     const blob = new Blob([this.codes().join('\n') + '\n'], { type: 'text/plain' });
     downloadBlob(blob, this.t().backupFileName);
