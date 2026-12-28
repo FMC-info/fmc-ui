@@ -17,7 +17,9 @@ import { firstValueFrom } from 'rxjs';
 import { FmcTextField } from '@fmc/ui/form';
 import { FMC_MFA_TEXTS_TOKEN, type FmcMfaTexts } from '@fmc/ui/texts';
 import { FmcTip } from '@fmc/ui/tooltip';
+import { fmcTrackUnsavedChanges } from '@fmc/ui/unsaved-changes';
 import { FmcMfaBackupCodes } from './backup-codes';
+import { fmcCodesRequest } from './codes-request';
 import { fmcMfaTexts } from './merge-texts';
 import {
   FmcMfaApi,
@@ -112,7 +114,7 @@ type Step = 'choose' | 'totp' | 'passkey' | 'codes';
   ],
   template: `
     @if (step() === 'codes') {
-      <fmc-mfa-backup-codes [codes]="codes()" [texts]="texts()" (done)="done.emit()" />
+      <fmc-mfa-backup-codes [codes]="codes()" [texts]="texts()" (done)="codesKept()" />
     } @else {
       <section class="fmc-mfa-section fmc-mfa-setup" [attr.aria-labelledby]="titleId">
         <h2 #title class="fmc-mfa-title" tabindex="-1" [id]="titleId">{{ t().setupTitle }}</h2>
@@ -319,8 +321,12 @@ export class FmcMfaSetup {
   protected readonly codes = signal<string[]>([]);
   protected code = '';
   protected passkeyName = '';
+  private readonly codesRequest = fmcCodesRequest(() => this.t());
+  private kept = false;
 
   constructor() {
+    // U29: the codes on screen are shown once, leaving asks first
+    fmcTrackUnsavedChanges(() => !this.kept && this.codes().length > 0);
     // Un solo metodo possibile: niente scelta (dopo il primo disegno: la finestra ci deve essere)
     afterNextRender(() => {
       const only = this.choices();
@@ -450,8 +456,8 @@ export class FmcMfaSetup {
       return;
     }
     await this.run(async () => {
-      const result = await firstValueFrom(
-        this.api.totpConfirm(code, this.ticket(), this.context()),
+      const result = await this.codesRequest(() =>
+        firstValueFrom(this.api.totpConfirm(code, this.ticket(), this.context())),
       );
       this.finish(result.backup_codes);
     }, true);
@@ -479,16 +485,17 @@ export class FmcMfaSetup {
         this.error.set(this.t().passkeyCancelled);
         return;
       }
-      const result = await firstValueFrom(
-        this.api.passkeyRegister(
-          credential,
-          this.passkeyName.trim(),
-          this.ticket(),
-          this.context(),
-        ),
+      const name = this.passkeyName.trim();
+      const result = await this.codesRequest(() =>
+        firstValueFrom(this.api.passkeyRegister(credential, name, this.ticket(), this.context())),
       );
       this.finish(result.backup_codes);
     });
+  }
+
+  protected codesKept(): void {
+    this.kept = true;
+    this.done.emit();
   }
 
   private finish(codes: string[]): void {

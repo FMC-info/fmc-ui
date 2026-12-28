@@ -1,10 +1,16 @@
 import { HttpContext, HttpContextToken, provideHttpClient, withXhr } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  type TestRequest,
+} from '@angular/common/http/testing';
 import { type Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FmcToastService } from '@fmc/ui/feedback';
 import { DOWNLOAD_BLOB_REVOKE_MS } from '@fmc/ui/files';
 import { FMC_API_BASE } from '@fmc/ui/http';
+import { FMC_MFA_TEXTS_EN } from '@fmc/ui/texts';
+import { FmcUnsavedChanges } from '@fmc/ui/unsaved-changes';
 import { FmcMfaApi, FmcMfaStatus, isFmcMfaLoginStep } from './mfa-api';
 import { FmcMfaManage } from './mfa-manage';
 import { FmcMfaSetup } from './mfa-setup';
@@ -485,6 +491,66 @@ describe('FmcMfaSetup', () => {
     expect([outside(), inside()]).toEqual([[], 3]);
   });
 
+  /** Up to the request that turns a method on and answers with the codes, still waiting. */
+  async function turningOn(method: 'totp' | 'passkey'): Promise<TestRequest> {
+    await create('S1', [method]);
+    if (method === 'totp') {
+      http.expectOne(`${BASE}totp/setup/`).flush({ secret: 'K', uri: 'otpauth://totp/x' });
+      await settle(fixture);
+      await type(fixture, 'fmc-mfa-setup-code', '654321');
+      await submit(fixture);
+      return http.expectOne(`${BASE}totp/confirm/`);
+    }
+    await submit(fixture);
+    http.expectOne(`${BASE}passkey/register-options/`).flush({ challenge: 'r' });
+    await settle(fixture);
+    return http.expectOne(`${BASE}passkey/register/`);
+  }
+
+  it.each(['totp', 'passkey'] as const)(
+    'holds the page while the %s is turned on, then asks before leaving the codes',
+    async (method) => {
+      const running = await turningOn(method);
+      const changes = TestBed.inject(FmcUnsavedChanges);
+      expect(changes.confirmLeave()).toBe(false);
+
+      running.flush({ backup_codes: ['AAAA1111'] });
+      await settle(fixture);
+      expect(changes.hasChanges()).toBe(true);
+
+      button(fixture, 'I have saved the codes').click();
+      expect(changes.hasChanges()).toBe(false);
+      expect(changes.confirmLeave()).toBe(true);
+    },
+  );
+
+  it.each(['totp', 'passkey'] as const)(
+    'left while the %s is turned on, says the codes were never shown',
+    async (method) => {
+      const running = await turningOn(method);
+      fixture.destroy();
+
+      running.flush({ backup_codes: ['AAAA1111'] });
+      await new Promise((resolve) => setTimeout(resolve));
+
+      expect(
+        TestBed.inject(FmcToastService)
+          .messages()
+          .map((m) => m.summary),
+      ).toEqual([FMC_MFA_TEXTS_EN.codesNotShown]);
+    },
+  );
+
+  it('left while a wrong first code is checked, has no codes to speak of', async () => {
+    const running = await turningOn('totp');
+    fixture.destroy();
+
+    running.flush({ detail: 'Invalid code.' }, { status: 400, statusText: 'x' });
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(TestBed.inject(FmcToastService).messages()).toEqual([]);
+  });
+
   it('skips the choice with one method and sends no ticket for a logged user', async () => {
     await create(null, ['passkey']);
     const done = vi.fn();
@@ -820,8 +886,101 @@ describe('FmcMfaManage', () => {
     http.expectOne(BASE).flush(PASSKEY_ONLY);
 
     await expect(removal).resolves.toBeUndefined();
-    // The outcome is still told, by the toast
-    expect(add).toHaveBeenCalledWith(expect.objectContaining({ severity: 'success' }));
+    // The outcome is still told, by the toast, which now is read aloud too
+    expect(add).toHaveBeenCalledWith(
+      expect.objectContaining({ severity: 'success', announce: true }),
+      expect.anything(),
+    );
+  });
+
+  const changes = () => TestBed.inject(FmcUnsavedChanges);
+  const messages = () => TestBed.inject(FmcToastService).messages();
+
+  /** Up to the request of the new codes, still waiting for its answer. */
+  async function askNewCodes(): Promise<TestRequest> {
+    await create();
+    button(fixture, 'Create new codes').click();
+    await settle(fixture);
+    await confirmWith(fixture);
+    return http.expectOne(`${BASE}backup-codes/`);
+  }
+
+  it('holds the page while the new codes are made, then asks before leaving them', async () => {
+    const running = await askNewCodes();
+    expect(changes().confirmLeave()).toBe(false);
+
+    running.flush({ backup_codes: ['C1'] });
+    await settle(fixture);
+    http.expectOne(BASE).flush(STATUS);
+    await settle(fixture);
+    expect(changes().hasChanges()).toBe(true);
+
+    button(fixture, 'I have saved the codes').click();
+    await settle(fixture);
+    expect(changes().hasChanges()).toBe(false);
+    expect(changes().confirmLeave()).toBe(true);
+    expect(messages()).toEqual([]);
+  });
+
+  it('lets go of the page when the password of the new codes is refused', async () => {
+    const running = await askNewCodes();
+    running.flush({ current_password: ['Wrong.'] }, { status: 400, statusText: 'x' });
+    await settle(fixture);
+
+    expect(changes().confirmLeave()).toBe(true);
+    expect(messages()).toEqual([]);
+  });
+
+  it.each([
+    { name: 'codes never shown', status: 200, told: 'codesNotShown' as const },
+    { name: 'a refusal', status: 429, told: 'codesNotMade' as const },
+    { name: 'a server failure', status: 500, told: 'codesNotShown' as const },
+    { name: 'no answer', status: 0, told: 'codesNotShown' as const },
+  ])('left while the new codes are made, a toast that stays says $name', async (end) => {
+    const running = await askNewCodes();
+    fixture.destroy();
+
+    if (end.status === 0) running.error(new ProgressEvent('error'));
+    else running.flush({ backup_codes: ['C1'] }, { status: end.status, statusText: 'x' });
+    await new Promise((resolve) => setTimeout(resolve));
+    if (end.status === 200) http.expectOne(BASE).flush(STATUS);
+
+    expect(messages().map((m) => [m.severity, m.summary, m.life])).toEqual([
+      ['error', FMC_MFA_TEXTS_EN[end.told], 0],
+    ]);
+    expect(changes().confirmLeave()).toBe(true);
+  });
+
+  it('after a sign-out, the toast of the codes says nothing of the user before', async () => {
+    const running = await askNewCodes();
+    fixture.destroy();
+    TestBed.inject(FmcToastService).clear();
+
+    running.flush({ backup_codes: ['C1'] });
+    await new Promise((resolve) => setTimeout(resolve));
+    http.expectOne(BASE).flush(STATUS);
+
+    expect(messages().map((m) => m.summary)).toEqual(['A change did not complete.']);
+  });
+
+  it.each([
+    { name: 'a wrong password', status: 400, body: { current_password: ['Wrong.'] } },
+    { name: 'a refusal', status: 400, body: { detail: 'Last method.' }, detail: 'Last method.' },
+    { name: 'a server failure', status: 500, body: { detail: 'internal' } },
+  ])('left while a removal ends in $name, a toast says the method stays', async (end) => {
+    await create(APP_LEFT);
+    button(fixture, 'Remove').click();
+    await settle(fixture);
+    await confirmWith(fixture);
+    const request = http.expectOne(`${BASE}totp/`);
+    fixture.destroy();
+
+    request.flush(end.body, { status: end.status, statusText: 'x' });
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(messages().map((m) => [m.severity, m.summary, m.detail, m.life])).toEqual([
+      ['error', FMC_MFA_TEXTS_EN.removeFailed, end.detail, 0],
+    ]);
   });
 
   it('shows the refusal of the backend for the last method', async () => {
@@ -835,6 +994,8 @@ describe('FmcMfaManage', () => {
     await settle(fixture);
     expect(ownField(fixture)).toBeNull();
     expect(el(fixture).querySelector('[role="alert"]')!.textContent).toContain('Last method.');
+    // Said at the head: no toast for who is still on the page
+    expect(TestBed.inject(FmcToastService).messages()).toEqual([]);
   });
 
   it('shows new backup codes once', async () => {

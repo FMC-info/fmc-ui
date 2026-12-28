@@ -325,6 +325,40 @@ const manage: Scenario = {
     fixture = await ctx.mount(FmcMfaManage);
     ctx.http.expectOne({ method: 'GET', url: BASE }).flush({}, SERVER_ERROR);
     await ctx.check('the status could not be loaded');
+    fixture.destroy();
+
+    // The page is left while a request runs: only a toast can tell how it ended
+    const leave = async (
+      pick: (root: HTMLElement) => HTMLButtonElement,
+      url: string,
+      body: object,
+      status: number,
+    ): Promise<void> => {
+      const page = await ctx.mount(FmcMfaManage);
+      answerStatus(ctx, FULL);
+      await ctx.settle();
+      const root = page.nativeElement as HTMLElement;
+      pick(root).click();
+      await ctx.settle();
+      await confirmOwn(ctx, root);
+      const request = ctx.http.expectOne(`${BASE}${url}`);
+      page.destroy();
+      request.flush(body, { status, statusText: 'x' });
+      await ctx.settle();
+      answerStatus(ctx, FULL);
+    };
+    const remove = (root: HTMLElement) =>
+      must<HTMLButtonElement>(root, '.fmc-mfa-block .btn-error');
+    const renew = (root: HTMLElement) => {
+      const blocks = root.querySelectorAll<HTMLElement>('.fmc-mfa-block');
+      return must<HTMLButtonElement>(blocks[blocks.length - 1], 'button');
+    };
+    await leave(remove, 'totp/', {}, 500);
+    await ctx.check('left: the removal failed');
+    await leave(renew, 'backup-codes/', {}, 429);
+    await ctx.check('left: new codes refused');
+    await leave(renew, 'backup-codes/', { backup_codes: ['‹DDDD4444›'] }, 200);
+    await ctx.check('left: new codes never shown');
   },
 };
 

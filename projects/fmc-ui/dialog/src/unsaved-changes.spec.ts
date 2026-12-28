@@ -263,6 +263,35 @@ describe('unsaved changes when leaving a page (U29)', () => {
     });
   });
 
+  describe('while an answer shown once is on its way (holdPage)', () => {
+    it('refuses to leave without a question, and lets go once it has arrived', async () => {
+      const release = TestBed.inject(FmcUnsavedChanges).holdPage();
+
+      const refused = await go('/');
+      expect(await refused.done).toBe(false);
+      expect(isOpen()).toBe(false);
+      expect(router.url).toBe('/edit');
+      expect(unload()).toBe(true);
+
+      release();
+      expect(unload()).toBe(false);
+      const gone = await go('/');
+      expect(await gone.done).toBe(true);
+      expect(router.url).toBe('/');
+    });
+
+    it('lets a wanted exit go', async () => {
+      const changes = TestBed.inject(FmcUnsavedChanges);
+      changes.holdPage();
+
+      const done = changes.leaveWithoutAsking(() => router.navigateByUrl('/login'));
+      await settle();
+
+      expect(await done).toBe(true);
+      expect(router.url).toBe('/login');
+    });
+  });
+
   describe('without the window in the layout', () => {
     it('stays on the page and says why in the console', async () => {
       const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);

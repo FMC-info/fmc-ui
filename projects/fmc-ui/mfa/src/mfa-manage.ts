@@ -18,7 +18,9 @@ import { firstValueFrom } from 'rxjs';
 import { FmcMessage, FmcMessageState, FmcToastService } from '@fmc/ui/feedback';
 import { FMC_MFA_TEXTS_TOKEN, type FmcMfaTexts } from '@fmc/ui/texts';
 import { FmcTip } from '@fmc/ui/tooltip';
+import { fmcTrackUnsavedChanges } from '@fmc/ui/unsaved-changes';
 import { FmcMfaBackupCodes } from './backup-codes';
+import { fmcCodesRequest } from './codes-request';
 import { fmcMfaTexts } from './merge-texts';
 import { FmcMfaApi, FmcMfaMethod, FmcMfaPasskey, FmcMfaStatus, fmcApiDetail } from './mfa-api';
 import { FmcMfaSetup } from './mfa-setup';
@@ -222,6 +224,12 @@ export class FmcMfaManage implements OnInit {
   private readonly removedOne = signal(false);
   /** The message at the head of the section (U10). */
   protected readonly outcome = new FmcMessageState();
+  private readonly codesRequest = fmcCodesRequest(() => this.t());
+
+  constructor() {
+    // U29: the codes on screen are shown once, leaving asks first
+    fmcTrackUnsavedChanges(() => this.codes().length > 0);
+  }
 
   ngOnInit(): void {
     void this.load();
@@ -264,6 +272,7 @@ export class FmcMfaManage implements OnInit {
   protected async askRemoval(item: Removal): Promise<void> {
     this.outcome.clear();
     const t = this.t();
+    const since = this.toast.mark();
     const removed = await this.confirmed(
       {
         header: t.removeTitle,
@@ -275,18 +284,28 @@ export class FmcMfaManage implements OnInit {
         danger: true,
       },
       async (password) => {
-        await firstValueFrom(
-          item.kind === 'totp'
-            ? this.api.removeTotp(password)
-            : this.api.removePasskey(item.passkey.id, password),
-        );
+        try {
+          await firstValueFrom(
+            item.kind === 'totp'
+              ? this.api.removeTotp(password)
+              : this.api.removePasskey(item.passkey.id, password),
+          );
+        } catch (error) {
+          // The page was left: the window that would have said it is gone
+          if (this.destroyRef.destroyed) {
+            const detail = fmcApiDetail(error) ?? undefined;
+            const summary = t.removeFailed;
+            this.toast.add({ severity: 'error', summary, detail, life: 0 }, since);
+          }
+          throw error;
+        }
         this.removedOne.set(true);
         await this.load();
       },
     );
     if (!removed) return;
     // The window closes before the outcome: behind it nothing is read
-    this.report(t.removed);
+    this.report(t.removed, since);
     // X01: the button that opened the window is gone with what it removed
     this.focusTitle();
   }
@@ -303,10 +322,14 @@ export class FmcMfaManage implements OnInit {
     afterNextRender(() => this.title()?.nativeElement.focus(), { injector: this.injector });
   }
 
-  // The message announces it: the toast is only visual
-  private report(summary: string): void {
+  // The message announces it and the toast is only visual; once the page is left only the toast speaks
+  private report(summary: string, since?: number): void {
     this.outcome.success(summary);
-    this.toast.add({ severity: 'success', summary, announce: false });
+    const left = this.destroyRef.destroyed;
+    const toast = { severity: 'success' as const, summary, announce: left };
+    // Left, and maybe signed out: the mark taken before the request keeps it from the next user
+    if (left) this.toast.add(toast, since);
+    else this.toast.add(toast);
   }
 
   /** After an activation or the codes: the list again, with the focus on the title. */
@@ -330,7 +353,8 @@ export class FmcMfaManage implements OnInit {
         closeTip: t.discardTip,
       },
       async (password) => {
-        codes = (await firstValueFrom(this.api.newBackupCodes(password))).backup_codes;
+        const request = () => firstValueFrom(this.api.newBackupCodes(password));
+        codes = (await this.codesRequest(request, true)).backup_codes;
       },
     );
     if (!done) return;

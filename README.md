@@ -66,7 +66,7 @@ Chi fornisce l'oggetto intero di un token le aggiunge, o la compilazione si ferm
 - `FMC_AUTH_TEXTS`: `ruleUnchecked`, `uncheckedNote`.
 - `FMC_LOG_TEXTS`: `redacted`.
 - `FMC_META_FORM_TEXTS`: `rowMoved`.
-- `FMC_MFA_TEXTS_TOKEN`: `methodOff`, `removeAppNamed`, `ownPasswordLabel`, `ownPasswordRequired`, `addMessage`, `continueLabel`, `continueTip`, `newCodesMessage`, `discardTip`.
+- `FMC_MFA_TEXTS_TOKEN`: `methodOff`, `removeAppNamed`, `ownPasswordLabel`, `ownPasswordRequired`, `addMessage`, `continueLabel`, `continueTip`, `newCodesMessage`, `discardTip`, `codesNotShown`, `codesNotMade`, `removeFailed`.
 - `FMC_APP_SETTINGS_TEXTS_TOKEN`: `checkFields`.
 - `FMC_TOAST_TEXTS`: `failedAfterClear`.
 
@@ -1042,6 +1042,7 @@ constructor() {
   changes.leaveWithoutAsking(() => new Promise(() => location.assign(url)));
   ```
 
+- **Una risposta mostrata una volta sola** (dalla 0.9.0): `inject(FmcUnsavedChanges).holdPage()` trattiene la pagina finché non arriva (il cambio di rotta è rifiutato senza domanda, chiudere la scheda avvisa; `leaveWithoutAsking` passa lo stesso) e restituisce la funzione che la libera. La usa la doppia chiave per i codici di riserva.
 - `<fmc-unsaved-changes-dialog />` sta **sempre** nel layout: mai in un `@if`, in un pannello chiuso o in un contenitore nascosto, o la domanda si apre dove nessuno la vede. Se manca, con modifiche si resta dove si è, con un errore in console in sviluppo.
 - Contano le modifiche di **tutte** le pagine vive registrate, non solo di quella che si lascia: si registra la pagina della rotta, non un componente del layout. Una `RouteReuseStrategy` che tiene in memoria una pagina con modifiche la fa contare ancora.
 - Con il tasto Indietro del browser e il router di Angular, `withRouterConfig({ canceledNavigationResolution: 'computed' })` tiene in ordine la cronologia quando l'utente resta.
@@ -1416,6 +1417,7 @@ Pagine sulle API della doppia chiave di fmc-django (`api/auth/mfa/`). Servono `p
 - **Password di chi è collegato** (dalla 0.9.0, con fmc-django 0.9.0). Senza ticket, aggiungere un metodo, toglierne uno e rifare i codici di riserva chiedono la password attuale in una finestra, la stessa del pannello Utenti, **una volta per azione** e prima di tutto: per l'app prima della chiave e del QR, per la passkey prima della richiesta del browser. Password sbagliata (`400` su `current_password`): il testo del server sotto il campo, che si svuota; troppi tentativi (`429`): messaggio nella finestra; altri rifiuti: la finestra si chiude e il motivo va in cima. Alla chiusura la password sparisce. Con il `ticket` (configurazione durante l'accesso) non si chiede niente. La rimozione ha la conferma nella stessa finestra. **Con un backend 0.8.x** la finestra compare lo stesso, ma la password non viene verificata dal server.
 - `FmcMfaApi`: `totpSetup(ticket, context, currentPassword)`, `passkeyRegisterOptions(ticket, context, currentPassword)`, `newBackupCodes(currentPassword)`, `removeTotp(currentPassword)`, `removePasskey(id, currentPassword)`. La password è facoltativa e con il ticket non si manda.
 - **Errori**: di uno stato `0` o `5xx` si mostra solo il testo generico dei token, mai il corpo (`fmcApiDetail` dà `null`).
+- **Codici mostrati una volta sola** (dalla 0.9.0). Mentre è in corso la richiesta che li crea (codici nuovi, o il primo metodo attivato) la pagina è trattenuta (`holdPage`): il cambio di rotta è rifiutato senza domanda e chiudere la scheda avvisa. Con i codici a schermo, finché non si preme «I have saved the codes», uscire chiede conferma (U29). Servono quindi `canDeactivate: [fmcUnsavedChangesGuard]` sulla rotta che monta `fmc-mfa-manage` (il Profilo) e `<fmc-unsaved-changes-dialog />` nel layout. Se la pagina si lascia lo stesso (rotta senza guard, uscita voluta), un toast che resta dice com'è finita: `codesNotShown` (codici creati e mai visti, o esito sconosciuto) o `codesNotMade` (richiesta rifiutata, valgono i vecchi). Una rimozione che fallisce a pagina lasciata dà il toast `removeFailed`. Il backend invalida i codici vecchi appena crea i nuovi: chiudere comunque la scheda, o perdere la rete in quel momento, li perde, e si rimedia creandone altri.
 
 Le passkey usano le funzioni WebAuthn del browser (`PublicKeyCredential.parse*OptionsFromJSON`); se mancano, la scelta della passkey non compare (e se era l'unico metodo permesso lo dice un avviso). Il QR è un SVG disegnato dal componente con i moduli di `qrcode.create`, senza `innerHTML`; `qrcode` è CommonJS: per togliere l'avviso della build si aggiunge `"allowedCommonJsDependencies": ["qrcode"]` alle opzioni di build. Nei test si sostituiscono i token `FMC_WEBAUTHN` e `FMC_QR_MATRIX`. I testi vengono dal token `FMC_MFA_TEXTS_TOKEN`; l'input `texts` (parziale) vince voce per voce (`FMC_MFA_TEXTS` è l'oggetto con i default inglesi). Al cambio di passo il focus va sul titolo del passo nuovo.
 
