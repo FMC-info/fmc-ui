@@ -1467,6 +1467,7 @@ export const AUTH_PAGES: FmcAuthPagesConfig = {
   logo: { src: '/img/logo.png', alt: 'Acme', width: 560, height: 123 },
   home: '/home',
   context: shownByPage, // l'interceptor sa che l'errore lo dice la pagina
+  // sessionContext: shownByPage, // per chi è collegato, se `context` salta il controllo della sessione
   // paths: { login: 'login', recovery: 'forgot-password', reset: 'reset-password', forcedChange: 'change-password' },
   // recovery: false,
   // legal: { privacy: 'https://…', cookies: 'https://…' },
@@ -1548,6 +1549,7 @@ export const routes: Routes = [
 - **Errori**: 429, rete, 5xx e 400 hanno un testo; il corpo di un 5xx non si mostra mai. Con un campo mancante c'è il messaggio in testa e il focus va sul primo.
 - **Campo di accesso non leggibile** (senza `FMC_LOGIN_FIELD`, se `api/auth/config/` fallisce): accesso e recupero non mostrano il modulo ma `loginFieldFailed` con il pulsante `retry`, che rilegge. **Si raccomanda di fornire `FMC_LOGIN_FIELD`**, e così non succede mai.
 - **`context` di `FMC_AUTH_PAGES`** va a tutte le richieste delle pagine, lettura di `config/` e secondo passo della doppia chiave compresi (i componenti di `@fmc/ui/mfa` lo ricevono nell'input `context`).
+- **`sessionContext`** (facoltativo) prende il posto di `context` per le richieste di chi ha già una sessione aperta: cambio obbligato (cambio, uscita, lettura di `config/`) e Profilo (cambio, lettura del campo di accesso). Serve al sito il cui `context` dice all'interceptor di saltare il controllo della sessione (utile in accesso e recupero): senza `sessionContext` una sessione scaduta, lì, non porta più all'accesso. Senza, vale `context`.
 
 ## Profilo (`@fmc/ui/profile`, dalla 0.9.0)
 
@@ -1594,7 +1596,7 @@ providers: [{ provide: FMC_PROFILE, useValue: PROFILE }];
 - **Dati**: sola lettura. L'email non si cambia dal Profilo (la cambia lo staff). Sotto i dati una frase dice a chi rivolgersi, secondo il campo di accesso (`FMC_LOGIN_FIELD` o `config/`); finché non si conosce non si scrive.
 - **Password**: attuale, nuova con `fmc-password-checklist` (dal server: con un backend 0.8.x non compare) e ripetuta. Errori del server sul campo, messaggio in testa e toast (U10); di `0` e `5xx` mai il corpo. Dopo il cambio il server chiude la sessione: la pagina chiama `clear()` di `FMC_AUTH_SESSION` e va all'accesso con `?notice=password-changed`. Se la pagina è stata lasciata, l'esito arriva in un toast. Con qualcosa di scritto il guard chiede prima di uscire (U29).
 - **Doppia chiave**: con nessun metodo acceso (`MFA_TOTP_ACT` e `MFA_PASSKEY_ACT` spenti) e niente di registrato la sezione non c'è e il sottotitolo non la nomina; con qualcosa di registrato c'è, solo per toglierlo. Le sue azioni chiedono la password (vedi «Doppia chiave»).
-- **Interceptor**: il cambio password parte con il `context` di `FMC_AUTH_PAGES`, come le altre pagine che dicono l'errore da sé. Le richieste della doppia chiave no.
+- **Interceptor**: il cambio password parte con il `sessionContext` di `FMC_AUTH_PAGES` (senza, il `context`), perché la pagina dice l'errore da sé. Le richieste della doppia chiave no.
 - **Aspetto**: `profile.css` in `@layer components`, a specificità zero; variabili facoltative `--fmc-profile-width` (48rem), `--fmc-profile-card-bg` (`--brand-surface`), `--fmc-profile-card-shadow` (`--brand-shadow-panel`).
 
 ## Utenti (`@fmc/ui/users`)

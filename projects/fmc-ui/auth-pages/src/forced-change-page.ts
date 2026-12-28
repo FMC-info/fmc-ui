@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { FmcForcedPasswordChange } from '@fmc/ui/auth';
+import { FmcForcedPasswordChange, ɵFmcAuthConfigStore } from '@fmc/ui/auth';
 import { FMC_AUTH_PAGES, FMC_AUTH_SESSION, fmcAuthPaths } from '@fmc/ui/auth-session';
 import { FmcToastService } from '@fmc/ui/feedback';
 import { FMC_AUTH_PAGES_TEXTS } from '@fmc/ui/texts';
@@ -31,8 +31,15 @@ export class FmcForcedChangePage {
   private readonly toasts = inject(FmcToastService);
   private readonly t = inject(FMC_AUTH_PAGES_TEXTS);
 
-  protected readonly context = this.config.context?.() ?? null;
+  // A session is open here: an expired one must still lead to sign-in
+  private readonly sessionContext = this.config.sessionContext ?? this.config.context;
+  protected readonly context = this.sessionContext?.() ?? null;
   protected readonly signingOut = signal(false);
+
+  constructor() {
+    // Started here to carry the context; the checklist joins the same read
+    void inject(ɵFmcAuthConfigStore).read(this.context ?? undefined);
+  }
 
   protected finishChange(): void {
     // U26: the server closed the session, so back to sign-in with the new password
@@ -44,7 +51,7 @@ export class FmcForcedChangePage {
 
   protected signOut(): void {
     this.signingOut.set(true);
-    this.session.signOut(this.config.context?.()).subscribe({
+    this.session.signOut(this.sessionContext?.()).subscribe({
       error: () => {
         this.signingOut.set(false);
         this.toasts.add({ severity: 'error', summary: this.t.signOutFailed, life: TOAST_LIFE });

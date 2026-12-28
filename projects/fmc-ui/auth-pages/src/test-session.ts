@@ -11,6 +11,8 @@ import {
 export const ME = 'api/auth/users/me/';
 export const MARK = new HttpContextToken<boolean>(() => false);
 export const marked = () => new HttpContext().set(MARK, true);
+export const SESSION_MARK = new HttpContextToken<boolean>(() => false);
+export const sessionMarked = () => new HttpContext().set(SESSION_MARK, true);
 
 export function sessionProvider(override: Partial<FmcAuthSession> = {}): Provider {
   return {

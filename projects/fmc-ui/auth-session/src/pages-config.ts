@@ -39,6 +39,8 @@ export interface FmcAuthPagesConfig {
   legal?: { privacy: string; cookies?: string };
   /** Context of the requests of the pages: the site's interceptor knows the page tells the error. */
   context?: () => HttpContext;
+  /** The same for who has a session open (forced change, profile); default `context`. */
+  sessionContext?: () => HttpContext;
 }
 
 export const FMC_AUTH_PAGES = new InjectionToken<FmcAuthPagesConfig>('FMC_AUTH_PAGES', {

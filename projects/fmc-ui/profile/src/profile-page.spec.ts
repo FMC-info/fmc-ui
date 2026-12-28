@@ -1,5 +1,9 @@
 import { HttpContext, HttpContextToken, provideHttpClient, withXhr } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  type TestRequest,
+} from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -29,6 +33,8 @@ const T = FMC_PROFILE_TEXTS_EN;
 
 const MARK = new HttpContextToken<boolean>(() => false);
 const marked = (): HttpContext => new HttpContext().set(MARK, true);
+const SESSION_MARK = new HttpContextToken<boolean>(() => false);
+const sessionMarked = (): HttpContext => new HttpContext().set(SESSION_MARK, true);
 
 interface Person {
   username: string;
@@ -62,6 +68,9 @@ const RULES = [
 interface Options {
   user?: Person;
   field?: FmcLoginField;
+  /** The site gives no `FMC_LOGIN_FIELD`: the page reads it from `config/`. */
+  readField?: boolean;
+  sessionContext?: () => HttpContext;
   mfa?: FmcMfaStatus;
   /** `null`: a backend that does not say the requirements. */
   rules?: readonly object[] | null;
@@ -72,6 +81,7 @@ describe('FmcProfilePage', () => {
   let page: HTMLElement;
   let http: HttpTestingController;
   let router: Router;
+  let configRead: TestRequest;
   const user = signal<object | null>(PERSON);
   const clear = vi.fn();
 
@@ -97,8 +107,18 @@ describe('FmcProfilePage', () => {
         provideHttpClientTesting(),
         { provide: FMC_AUTH_SESSION, useValue: session },
         { provide: FMC_PROFILE, useValue: FIELDS },
-        { provide: FMC_LOGIN_FIELD, useValue: options.field ?? 'username' },
-        { provide: FMC_AUTH_PAGES, useValue: { context: marked, paths: { login: 'entra' } } },
+        {
+          provide: FMC_LOGIN_FIELD,
+          useValue: options.readField ? null : (options.field ?? 'username'),
+        },
+        {
+          provide: FMC_AUTH_PAGES,
+          useValue: {
+            context: marked,
+            sessionContext: options.sessionContext,
+            paths: { login: 'entra' },
+          },
+        },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -108,7 +128,8 @@ describe('FmcProfilePage', () => {
     page = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
     const rules = options.rules === undefined ? RULES : options.rules;
-    http.expectOne(CONFIG).flush({
+    configRead = http.expectOne(CONFIG);
+    configRead.flush({
       login_field: 'username',
       ...(rules ? { password_rules: rules } : {}),
     });
@@ -188,6 +209,19 @@ describe('FmcProfilePage', () => {
     await open({ field: name });
 
     expect(page.querySelector('.fmc-profile-help')!.textContent!.trim()).toBe(help);
+  });
+
+  it('with sessionContext uses it for the read and the change, not the one of the guests', async () => {
+    await open({ sessionContext: sessionMarked, readField: true });
+    expect(configRead.request.context.get(SESSION_MARK)).toBe(true);
+    expect(configRead.request.context.get(MARK)).toBe(false);
+
+    await change('current-one', 'another');
+
+    const request = http.expectOne(SET_PASSWORD);
+    expect(request.request.context.get(SESSION_MARK)).toBe(true);
+    expect(request.request.context.get(MARK)).toBe(false);
+    request.flush(null, NO_CONTENT);
   });
 
   it('has the bar of every sheet at the end of the form', async () => {

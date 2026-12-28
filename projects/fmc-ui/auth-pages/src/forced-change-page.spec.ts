@@ -1,12 +1,24 @@
 import { provideHttpClient, withXhr } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  type TestRequest,
+} from '@angular/common/http/testing';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
-import { FMC_AUTH_PAGES, type FmcAuthSession } from '@fmc/ui/auth-session';
+import { FMC_AUTH_PAGES, type FmcAuthPagesConfig, type FmcAuthSession } from '@fmc/ui/auth-session';
 import { FmcToastService } from '@fmc/ui/feedback';
 import { FmcForcedChangePage } from './forced-change-page';
-import { MARK, marked, sessionProvider, setCookie, typeIn } from './test-session';
+import {
+  MARK,
+  marked,
+  SESSION_MARK,
+  sessionMarked,
+  sessionProvider,
+  setCookie,
+  typeIn,
+} from './test-session';
 
 const SET_PASSWORD = 'api/auth/users/set_password/';
 const CONFIG = 'api/auth/config/';
@@ -17,20 +29,19 @@ describe('FmcForcedChangePage', () => {
   let page: HTMLElement;
   let http: HttpTestingController;
   let router: Router;
+  let configRead: TestRequest;
   const clear = vi.fn();
   const signOut = vi.fn<FmcAuthSession['signOut']>();
 
-  beforeEach(async () => {
-    clear.mockReset();
-    signOut.mockReset();
-    setCookie('abc');
+  async function open(config: FmcAuthPagesConfig = { context: marked }): Promise<void> {
+    TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         provideHttpClient(withXhr()),
         provideHttpClientTesting(),
         sessionProvider({ clear, signOut }),
-        { provide: FMC_AUTH_PAGES, useValue: { context: marked, paths: { login: 'entra' } } },
+        { provide: FMC_AUTH_PAGES, useValue: { paths: { login: 'entra' }, ...config } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -40,13 +51,21 @@ describe('FmcForcedChangePage', () => {
     page = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
     // The requirements come from the backend
-    http.expectOne(CONFIG).flush({
+    configRead = http.expectOne(CONFIG);
+    configRead.flush({
       login_field: 'username',
       password_rules: [{ rule: 'minlength', value: 15, text: 'At least 15 characters' }],
     });
     // The shared read of `config/` is a promise: a turn of the loop, then the render
     await new Promise<void>((resolve) => setTimeout(resolve));
     await settle();
+  }
+
+  beforeEach(async () => {
+    clear.mockReset();
+    signOut.mockReset();
+    setCookie('abc');
+    await open();
   });
 
   afterEach(() => {
@@ -78,6 +97,28 @@ describe('FmcForcedChangePage', () => {
     expect(page.querySelector('fmc-password-checklist')?.textContent).toContain(
       'At least 15 characters',
     );
+  });
+
+  it('reads the requirements with the context of the pages', () => {
+    expect(configRead.request.context.get(MARK)).toBe(true);
+  });
+
+  it('with sessionContext uses it for every request, not the one of the guests', async () => {
+    signOut.mockReturnValue(of(undefined));
+    await open({ context: marked, sessionContext: sessionMarked });
+    expect(configRead.request.context.get(SESSION_MARK)).toBe(true);
+    expect(configRead.request.context.get(MARK)).toBe(false);
+
+    signOutButton().click();
+    expect(signOut.mock.calls[0][0]?.get(SESSION_MARK)).toBe(true);
+    expect(signOut.mock.calls[0][0]?.get(MARK)).toBe(false);
+
+    await open({ context: marked, sessionContext: sessionMarked });
+    await change('temporary', 'short');
+    const request = http.expectOne(SET_PASSWORD);
+    expect(request.request.context.get(SESSION_MARK)).toBe(true);
+    expect(request.request.context.get(MARK)).toBe(false);
+    request.flush(null, NO_CONTENT);
   });
 
   it('after the change forgets the session and goes to sign-in with its notice', async () => {

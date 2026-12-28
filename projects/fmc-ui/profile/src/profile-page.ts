@@ -153,8 +153,11 @@ export class FmcProfilePage {
     return user ? this.profile.fields(user) : [];
   });
 
+  // A session is open here: an expired one must still lead to sign-in
+  private readonly sessionContext = this.pages.sessionContext ?? this.pages.context;
+
   // Nothing is said of the login field until it is known: a wrong sentence would mislead
-  private readonly login = fmcLoginFieldState(this.pages.context);
+  private readonly login = fmcLoginFieldState(this.sessionContext);
   protected readonly dataHelp = computed(() => {
     const view = this.login.view();
     if (!view) return '';
@@ -233,7 +236,7 @@ export class FmcProfilePage {
 
     const since = this.toasts.mark();
     // A18: a write is not cancelled by leaving the page, and its outcome is still told
-    this.api.setPassword(current, next, this.pages.context?.()).subscribe({
+    this.api.setPassword(current, next, this.sessionContext?.()).subscribe({
       next: () => this.succeeded(since),
       error: (error: unknown) => this.refused(error, since),
     });
