@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.9.0 (non rilasciata)
+## 0.9.0 (2026-12-28)
 
 > **Rompe la compatibilità: chi usa i componenti della doppia chiave (`@fmc/ui/mfa`) o lo sblocco del pannello Utenti aggiorna `fmc-django` e `@fmc/ui` INSIEME alla 0.9.0.** Con fmc-django 0.9.0 aggiungere o togliere un metodo, rifare i codici e sbloccare un utente vogliono la password di chi agisce, e la chiedono solo i componenti di `@fmc/ui` 0.9.0: con `@fmc/ui` 0.8.x il server rifiuta queste operazioni. Al contrario (`@fmc/ui` 0.9.0 con fmc-django 0.8.x) funzionano, ma la password chiesta non è controllata dal server.
 
