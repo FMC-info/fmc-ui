@@ -25,7 +25,7 @@ describe('fmcAuthRoutes', () => {
 
   beforeEach(() => pages.mockClear());
 
-  it('mounts the pages at the paths of bartolomeo, lazily', async () => {
+  it('mounts the pages at the paths given by the site, lazily', async () => {
     const routes = fmcAuthRoutes({ pages });
 
     expect(routes.map((r) => r.path)).toEqual([
