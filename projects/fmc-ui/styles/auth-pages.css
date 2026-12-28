@@ -120,6 +120,32 @@
     font-weight: 600;
   }
 
+  /* The actions of a component inside the card (forced change, second factor): as the pages write
+     theirs, one under the other, the primary first and as wide as the card, never a sticky bar */
+  :where(.fmc-auth-stack) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+  }
+
+  /* The height of `btn-lg`, as the submit of the other pages */
+  :where(.fmc-auth-stack > .btn) {
+    width: 100%;
+    --size: calc(var(--size-field, 0.25rem) * 12);
+    --fontsize: 1.125rem;
+  }
+
+  /* «Sign out» reads as the link under the other forms */
+  :where(.fmc-auth-stack > .btn-ghost) {
+    --btn-bg: transparent;
+    --btn-border: transparent;
+    --fontsize: 0.875rem;
+    color: var(--color-primary);
+    font-weight: 600;
+    text-decoration: underline;
+  }
+
   /* X03: 44 px on touch for the link that stands alone */
   @media (pointer: coarse) {
     :where(.fmc-auth-back) > a {

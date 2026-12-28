@@ -1,10 +1,13 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { FMC_AUTH_PAGES } from '@fmc/ui/auth-session';
+import { ɵFMC_CARD_ACTIONS } from '@fmc/ui/form';
 
 /** The frame of the pages of accounts: logo of the site, heading and content (`auth-pages.css`). */
 @Component({
   selector: 'fmc-auth-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // What is projected here stacks its actions as the pages do, in no sticky bar
+  providers: [{ provide: ɵFMC_CARD_ACTIONS, useValue: true }],
   styles: `
     :host {
       display: block;

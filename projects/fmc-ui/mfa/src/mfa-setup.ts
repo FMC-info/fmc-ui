@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import type { HttpContext } from '@angular/common/http';
 import {
   afterNextRender,
@@ -15,7 +16,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
-import { FmcTextField } from '@fmc/ui/form';
+import { FmcTextField, ɵFMC_CARD_ACTIONS } from '@fmc/ui/form';
 import { FMC_MFA_TEXTS_TOKEN, type FmcMfaTexts } from '@fmc/ui/texts';
 import { FmcTip } from '@fmc/ui/tooltip';
 import { fmcTrackUnsavedChanges } from '@fmc/ui/unsaved-changes';
@@ -51,7 +52,14 @@ type Step = 'choose' | 'totp' | 'passkey' | 'codes';
 
 @Component({
   selector: 'fmc-mfa-setup',
-  imports: [FormsModule, FmcTextField, FmcMfaBackupCodes, FmcMfaPasswordWindow, FmcTip],
+  imports: [
+    FormsModule,
+    NgTemplateOutlet,
+    FmcTextField,
+    FmcMfaBackupCodes,
+    FmcMfaPasswordWindow,
+    FmcTip,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [
     FMC_MFA_BASE_STYLES,
@@ -172,7 +180,11 @@ type Step = 'choose' | 'totp' | 'passkey' | 'codes';
                 </li>
               }
             </ul>
-            <div class="fmc-form-actions fmc-mfa-actions">
+            <div
+              class="fmc-mfa-actions"
+              [class.fmc-form-actions]="!inCard"
+              [class.fmc-auth-stack]="inCard"
+            >
               @if (ticket()) {
                 <button
                   type="button"
@@ -230,7 +242,7 @@ type Step = 'choose' | 'totp' | 'passkey' | 'codes';
                 [(ngModel)]="code"
                 (ngModelChange)="appCodeTyped($event)"
               />
-              <div class="fmc-form-actions fmc-mfa-actions">
+              <ng-template #back>
                 <button
                   type="button"
                   class="btn btn-outline btn-sm"
@@ -240,6 +252,8 @@ type Step = 'choose' | 'totp' | 'passkey' | 'codes';
                 >
                   {{ backLabel() }}
                 </button>
+              </ng-template>
+              <ng-template #confirm>
                 <button
                   type="submit"
                   class="btn btn-primary btn-sm"
@@ -248,6 +262,14 @@ type Step = 'choose' | 'totp' | 'passkey' | 'codes';
                 >
                   {{ t().confirmApp }}
                 </button>
+              </ng-template>
+              <div
+                class="fmc-mfa-actions"
+                [class.fmc-form-actions]="!inCard"
+                [class.fmc-auth-stack]="inCard"
+              >
+                <ng-container [ngTemplateOutlet]="inCard ? confirm : back" />
+                <ng-container [ngTemplateOutlet]="inCard ? back : confirm" />
               </div>
             </form>
           }
@@ -261,7 +283,7 @@ type Step = 'choose' | 'totp' | 'passkey' | 'codes';
                 [help]="t().passkeyNameHelp"
                 [(ngModel)]="passkeyName"
               />
-              <div class="fmc-form-actions fmc-mfa-actions">
+              <ng-template #back>
                 <button
                   type="button"
                   class="btn btn-outline btn-sm"
@@ -271,6 +293,8 @@ type Step = 'choose' | 'totp' | 'passkey' | 'codes';
                 >
                   {{ backLabel() }}
                 </button>
+              </ng-template>
+              <ng-template #create>
                 <button
                   type="submit"
                   class="btn btn-primary btn-sm"
@@ -279,6 +303,14 @@ type Step = 'choose' | 'totp' | 'passkey' | 'codes';
                 >
                   <i class="bi bi-fingerprint" aria-hidden="true"></i> {{ t().createPasskey }}
                 </button>
+              </ng-template>
+              <div
+                class="fmc-mfa-actions"
+                [class.fmc-form-actions]="!inCard"
+                [class.fmc-auth-stack]="inCard"
+              >
+                <ng-container [ngTemplateOutlet]="inCard ? create : back" />
+                <ng-container [ngTemplateOutlet]="inCard ? back : create" />
               </div>
             </form>
           }
@@ -302,6 +334,7 @@ export class FmcMfaSetup {
   /** «Torna all'accesso» nella prima configurazione (ticket scaduto o ripensamento). */
   readonly backToLogin = output<void>();
 
+  protected readonly inCard = inject(ɵFMC_CARD_ACTIONS);
   private readonly base = inject(FMC_MFA_TEXTS_TOKEN);
   private readonly api = inject(FmcMfaApi);
   private readonly webauthn = inject(FMC_WEBAUTHN);

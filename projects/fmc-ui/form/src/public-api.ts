@@ -36,6 +36,7 @@ export * from './date-field';
 export * from './date-range-field';
 // Private, for @fmc/ui/period. The grids stay out: a static export would undo the `@defer` of them
 export { FmcPeriodPanel as ɵFmcPeriodPanel } from './period-panel';
+export { FMC_CARD_ACTIONS as ɵFMC_CARD_ACTIONS } from './card-actions';
 export { fmcPickerPopup as ɵfmcPickerPopup } from './picker-popup';
 export * from './select-field';
 export * from './autocomplete-field';

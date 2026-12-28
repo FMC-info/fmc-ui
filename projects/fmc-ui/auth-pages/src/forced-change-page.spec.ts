@@ -99,6 +99,16 @@ describe('FmcForcedChangePage', () => {
     );
   });
 
+  it('stacks its actions as the other pages: the submit first and no sticky bar', () => {
+    expect(page.querySelector('.fmc-form-actions')).toBeNull();
+    const actions = [...page.querySelectorAll('form .fmc-auth-stack > button')];
+    expect(actions.map((button) => button.textContent!.trim())).toEqual([
+      'Change password',
+      'Sign out',
+    ]);
+    expect(actions.map((button) => button.getAttribute('type'))).toEqual(['submit', 'button']);
+  });
+
   it('reads the requirements with the context of the pages', () => {
     expect(configRead.request.context.get(MARK)).toBe(true);
   });

@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -12,6 +13,7 @@ import {
 } from '@angular/core';
 import { fmcCopyText } from '@fmc/ui/clipboard';
 import { downloadBlob } from '@fmc/ui/files';
+import { ɵFMC_CARD_ACTIONS } from '@fmc/ui/form';
 import { FMC_MFA_TEXTS_TOKEN, type FmcMfaTexts } from '@fmc/ui/texts';
 import { FmcTip } from '@fmc/ui/tooltip';
 import { fmcMfaTexts } from './merge-texts';
@@ -23,7 +25,7 @@ import { FMC_MFA_BASE_STYLES } from './mfa-styles';
  */
 @Component({
   selector: 'fmc-mfa-backup-codes',
-  imports: [FmcTip],
+  imports: [NgTemplateOutlet, FmcTip],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [
     FMC_MFA_BASE_STYLES,
@@ -53,7 +55,7 @@ import { FMC_MFA_BASE_STYLES } from './mfa-styles';
       </ol>
       <!-- Above the bar, which stays last: under it the outcome of «Copy» would be hidden -->
       <p class="fmc-mfa-live" role="status" aria-live="polite">{{ copyMessage() }}</p>
-      <div class="fmc-form-actions fmc-mfa-codes-actions">
+      <ng-template #takeActions>
         <button
           type="button"
           class="btn btn-outline btn-sm"
@@ -70,6 +72,8 @@ import { FMC_MFA_BASE_STYLES } from './mfa-styles';
         >
           <i class="bi bi-download" aria-hidden="true"></i> {{ t().backupDownload }}
         </button>
+      </ng-template>
+      <ng-template #doneAction>
         <button
           type="button"
           class="btn btn-primary btn-sm"
@@ -78,6 +82,15 @@ import { FMC_MFA_BASE_STYLES } from './mfa-styles';
         >
           {{ t().backupDone }}
         </button>
+      </ng-template>
+      <!-- In a card stacked, the primary first; elsewhere the bar, the primary last -->
+      <div
+        class="fmc-mfa-codes-actions"
+        [class.fmc-form-actions]="!inCard"
+        [class.fmc-auth-stack]="inCard"
+      >
+        <ng-container [ngTemplateOutlet]="inCard ? doneAction : takeActions" />
+        <ng-container [ngTemplateOutlet]="inCard ? takeActions : doneAction" />
       </div>
     </section>
   `,
@@ -88,6 +101,7 @@ export class FmcMfaBackupCodes {
   readonly texts = input<Partial<FmcMfaTexts> | null>(null);
   readonly done = output<void>();
 
+  protected readonly inCard = inject(ɵFMC_CARD_ACTIONS);
   private readonly base = inject(FMC_MFA_TEXTS_TOKEN);
   protected readonly t = computed(() => fmcMfaTexts(this.texts(), this.base));
   protected readonly copyMessage = signal('');

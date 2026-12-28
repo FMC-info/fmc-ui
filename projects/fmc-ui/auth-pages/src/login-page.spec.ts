@@ -13,7 +13,7 @@ import {
   type FmcAuthPagesConfig,
   type FmcLoginField,
 } from '@fmc/ui/auth-session';
-import { FMC_QR_MATRIX, FmcMfaSetup, FmcMfaVerify } from '@fmc/ui/mfa';
+import { FMC_QR_MATRIX, FMC_WEBAUTHN, FmcMfaSetup, FmcMfaVerify } from '@fmc/ui/mfa';
 import { FmcLoginPage } from './login-page';
 import { MARK, marked, ME, sessionProvider, setCookie, typeIn } from './test-session';
 
@@ -476,6 +476,37 @@ describe('FmcLoginPage', () => {
     await settle();
     return harness;
   }
+
+  const stacked = () =>
+    [...page.querySelectorAll('.fmc-auth-stack > button')].map((item) => item.textContent!.trim());
+
+  it.each([
+    { method: 'totp', primary: 'Confirm' },
+    { method: 'passkey', primary: 'Create the passkey' },
+  ])(
+    'stacks the actions of the set-up of the $method in the card, the primary first',
+    async ({ method, primary }) => {
+      // jsdom has no passkeys: without a browser that does, the method is not offered
+      TestBed.overrideProvider(FMC_WEBAUTHN, { useValue: { supported: () => true } });
+      await open();
+      await reachSecondStep({ ...MFA_STEP, setup_required: true, methods: [method] });
+      await settle();
+
+      expect(page.querySelector('.fmc-form-actions')).toBeNull();
+      expect(stacked()).toEqual([primary, 'Back to sign in']);
+    },
+  );
+
+  it('stacks the actions of the backup codes in the card, «saved» first', async () => {
+    await reachFirstCodes();
+
+    expect(page.querySelector('.fmc-form-actions')).toBeNull();
+    expect(stacked()).toEqual([
+      'I have saved the codes',
+      'Copy the codes',
+      'Download the codes (.txt)',
+    ]);
+  });
 
   it('once the codes are saved goes on into the site, past the same guard', async () => {
     await reachFirstCodes();
