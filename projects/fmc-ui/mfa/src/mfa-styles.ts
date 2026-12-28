@@ -1,9 +1,4 @@
-/**
- * Stile comune dei componenti della doppia chiave: sezione a colonna, titolo h2 di misura
- * contenuta (la pagina che li ospita ha già il suo h1) e paragrafi senza margini propri, così la
- * spaziatura la decide il `gap`. Il padding si azzera perché i siti danno spesso uno stile
- * globale ai `section` delle pagine pubbliche. Solo token --brand-*.
- */
+/** Shared by the second factor; padding reset because sites style every `section`. */
 export const FMC_MFA_BASE_STYLES = `
   .fmc-mfa-section {
     display: flex;
@@ -23,7 +18,7 @@ export const FMC_MFA_BASE_STYLES = `
     line-height: 1.3;
     color: var(--brand-dark);
   }
-  /* Il titolo riceve il focus solo dal codice, al cambio di passo: niente cornice */
+  /* The title takes the focus from the code only: no outline */
   .fmc-mfa-title:focus {
     outline: none;
   }
@@ -68,5 +63,11 @@ export const FMC_MFA_MANAGE_STYLES = `
   .fmc-mfa-muted {
     color: var(--brand-text-muted);
     font-size: 0.875rem;
+  }
+  /* X01: 44 px on touch; unlayered, so it wins over btn-sm of the utilities */
+  @media (pointer: coarse) {
+    .fmc-mfa-manage .btn {
+      --size: 2.75rem;
+    }
   }
 `;

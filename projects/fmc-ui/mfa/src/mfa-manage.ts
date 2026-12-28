@@ -5,6 +5,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   inject,
   Injector,
@@ -24,15 +25,7 @@ import { FmcMfaSetup } from './mfa-setup';
 import { FMC_MFA_BASE_STYLES, FMC_MFA_MANAGE_STYLES } from './mfa-styles';
 import { FmcMfaPasswordWindow, type FmcMfaPasswordAsk } from './password-window';
 
-/**
- * La doppia chiave dell'utente collegato (AU03): app di autenticazione, passkey e codici di
- * riserva, con aggiunta e rimozione. Le regole le decide il backend: `allowed` dice quali metodi
- * si possono attivare, e con la verifica obbligatoria l'ultimo metodo non si toglie (il pulsante
- * resta, il backend risponde 400 e il messaggio va in cima). Rimozione e codici nuovi chiedono in
- * una finestra la password dell'utente (fmc-django 0.9.0); un metodo nuovo la chiede
- * `fmc-mfa-setup`. Ciò che resta salvato di un metodo spento (`stored` ed elenco delle passkey)
- * si vede e si può solo togliere: tornerebbe valido se il metodo si riaccende.
- */
+/** Second factor of the signed-in user (AU03); a method switched off can only be removed. */
 type Removal = { kind: 'totp' } | { kind: 'passkey'; passkey: FmcMfaPasskey };
 
 @Component({
@@ -73,9 +66,8 @@ type Removal = { kind: 'totp' } | { kind: 'passkey'; passkey: FmcMfaPasskey };
           @if (s.required && !unavailable(s)) {
             <p class="alert alert-info alert-soft">{{ t().requiredNotice }}</p>
           }
-          <!-- Nessun metodo acceso sul sito e niente di registrato: lo si dice, invece di una pagina
-               con il solo titolo -->
-          @if (unavailable(s)) {
+          <!-- Instead of a lone title; after a removal the outcome is already said -->
+          @if (unavailable(s) && !removedOne()) {
             <p class="alert alert-info alert-soft fmc-mfa-unavailable">{{ t().unavailable }}</p>
           }
 
@@ -92,6 +84,7 @@ type Removal = { kind: 'totp' } | { kind: 'passkey'; passkey: FmcMfaPasskey };
                   <button
                     type="button"
                     class="btn btn-outline btn-error btn-sm"
+                    [attr.aria-label]="t().removeAppNamed"
                     [fmcTip]="t().removeAppTip"
                     (click)="askRemoval({ kind: 'totp' })"
                   >
@@ -216,6 +209,7 @@ export class FmcMfaManage implements OnInit {
   private readonly api = inject(FmcMfaApi);
   private readonly toast = inject(FmcToastService);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly title = viewChild<ElementRef<HTMLElement>>('title');
   private readonly passwordWindow = viewChild.required(FmcMfaPasswordWindow);
 
@@ -225,7 +219,7 @@ export class FmcMfaManage implements OnInit {
   protected readonly adding = signal<FmcMfaMethod[] | null>(null);
   protected readonly codes = signal<string[]>([]);
   protected readonly error = signal<string | null>(null);
-  private readonly removedOne = signal(false);
+  protected readonly removedOne = signal(false);
   /** The message at the head of the section (U10). */
   protected readonly outcome = new FmcMessageState();
 
@@ -233,7 +227,7 @@ export class FmcMfaManage implements OnInit {
     void this.load();
   }
 
-  /** Nessun metodo acceso sul sito (MFA_*_ACT spenti) e niente dell'utente ancora registrato. */
+  /** No method switched on and nothing of the user still saved. */
   protected unavailable(s: FmcMfaStatus): boolean {
     return !s.allowed.length && !s.passkeys.length && !this.hasApp(s);
   }
@@ -304,6 +298,8 @@ export class FmcMfaManage implements OnInit {
   }
 
   private focusTitle(): void {
+    // Trap: a removal can end after the page was left, and a render hook then throws (NG0911)
+    if (this.destroyRef.destroyed) return;
     afterNextRender(() => this.title()?.nativeElement.focus(), { injector: this.injector });
   }
 
@@ -313,7 +309,7 @@ export class FmcMfaManage implements OnInit {
     this.toast.add({ severity: 'success', summary, announce: false });
   }
 
-  /** Fine di un'attivazione o dei codici: di nuovo l'elenco, con il focus sul titolo. */
+  /** After an activation or the codes: the list again, with the focus on the title. */
   protected backToList(): void {
     this.adding.set(null);
     this.codes.set([]);

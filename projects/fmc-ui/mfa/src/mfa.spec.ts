@@ -8,6 +8,7 @@ import { FMC_API_BASE } from '@fmc/ui/http';
 import { FmcMfaApi, FmcMfaStatus, isFmcMfaLoginStep } from './mfa-api';
 import { FmcMfaManage } from './mfa-manage';
 import { FmcMfaSetup } from './mfa-setup';
+import { FMC_MFA_MANAGE_STYLES } from './mfa-styles';
 import { FmcMfaVerify } from './mfa-verify';
 import { FmcMfaBackupCodes } from './backup-codes';
 import { FMC_QR_MATRIX, FMC_WEBAUTHN, FmcWebAuthn, fmcQrPath } from './webauthn';
@@ -736,6 +737,45 @@ describe('FmcMfaManage', () => {
     expect(el(fixture).querySelector('[aria-label="Portatile: remove it"]')).not.toBeNull();
   });
 
+  it('names «Remove» of the app from its own text (removeAppNamed)', async () => {
+    await create();
+    expect(el(fixture).querySelector('[aria-label="Remove the authenticator app"]')).not.toBeNull();
+    fixture.componentRef.setInput('texts', { removeAppNamed: 'Drop the app' });
+    await settle(fixture);
+    expect(el(fixture).querySelector('.fmc-mfa-block .btn-error')!.getAttribute('aria-label')).toBe(
+      'Drop the app',
+    );
+  });
+
+  it('makes its buttons 44 px on touch screens, over `btn-sm`', async () => {
+    // jsdom applies no media query: the style of the component is read
+    expect(FMC_MFA_MANAGE_STYLES).toMatch(
+      /@media \(pointer: coarse\)\s*\{\s*\.fmc-mfa-manage \.btn\s*\{\s*--size: 2\.75rem;/,
+    );
+    await create();
+    const buttons = [...el(fixture).querySelectorAll('section button.btn')];
+    expect(buttons.length).toBeGreaterThan(0);
+    for (const item of buttons) expect(item.closest('.fmc-mfa-manage')).not.toBeNull();
+  });
+
+  it('left while a removal runs, ends it without touching the gone page', async () => {
+    await create();
+    const add = vi.spyOn(TestBed.inject(FmcToastService), 'add');
+    const removal = fixture.componentInstance['askRemoval']({ kind: 'totp' });
+    await settle(fixture);
+    await confirmWith(fixture);
+    const request = http.expectOne(`${BASE}totp/`);
+    fixture.destroy();
+
+    request.flush(null, { status: 204, statusText: 'No Content' });
+    await new Promise((resolve) => setTimeout(resolve));
+    http.expectOne(BASE).flush(PASSKEY_ONLY);
+
+    await expect(removal).resolves.toBeUndefined();
+    // The outcome is still told, by the toast
+    expect(add).toHaveBeenCalledWith(expect.objectContaining({ severity: 'success' }));
+  });
+
   it('shows the refusal of the backend for the last method', async () => {
     await create(APP_LEFT);
     button(fixture, 'Remove').click();
@@ -1074,7 +1114,9 @@ describe('FmcMfaManage', () => {
     expect(removal.request.body).toEqual({ current_password: OWN });
     removal.flush(null, { status: 204, statusText: 'No Content' });
     await settle(fixture);
-    http.expectOne(BASE).flush({ ...off, backup_codes_left: 0, stored: undefined });
+    http
+      .expectOne(BASE)
+      .flush({ ...off, backup_codes_left: 0, stored: { totp: false, passkeys: 0 } });
     await settle(fixture);
     expect(headings()).not.toContain('Authenticator app');
     expect(actions()).not.toContain('Set up the app');
@@ -1188,6 +1230,8 @@ describe('FmcMfaManage with hideUnavailable (the profile page)', () => {
     expect(el(fixture).querySelector('section > fmc-message')!.textContent).toContain(
       'Method removed.',
     );
+    // Not the two sentences together
+    expect(el(fixture).querySelector('.fmc-mfa-unavailable')).toBeNull();
     expect(document.activeElement).toBe(sectionTitle(fixture));
   });
 

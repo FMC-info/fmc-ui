@@ -74,6 +74,8 @@ export interface FmcMfaTexts {
   removed: string;
   /** Accessible name of the «Remove» of a passkey, with `{name}`. */
   removeNamed: string;
+  /** Accessible name of the «Remove» of the authenticator app. */
+  removeAppNamed: string;
   // Suggestions of the buttons (U41): what each one does, never its name again
   verifySubmitTip: string;
   usePasskeyTip: string;
@@ -182,6 +184,7 @@ export const FMC_MFA_TEXTS_EN: FmcMfaTexts = {
   saved: 'Method turned on.',
   removed: 'Method removed.',
   removeNamed: 'Remove {name}',
+  removeAppNamed: 'Remove the authenticator app',
   verifySubmitTip: 'Checks the code and, if it is right, signs you in.',
   usePasskeyTip: 'Asks this device for your fingerprint, face or PIN to sign in.',
   useBackupCodeTip: 'Signs in with one of the codes you saved, when the other way is not at hand.',
