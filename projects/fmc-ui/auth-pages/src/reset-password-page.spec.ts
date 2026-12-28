@@ -88,8 +88,14 @@ describe('FmcResetPasswordPage', () => {
     return ids.map((item) => page.querySelector(`#${item}`)?.textContent?.trim() ?? '');
   }
 
-  const listed = (id: string) =>
-    Array.from(page.querySelectorAll(`#${id}-error li`), (li) => (li.textContent ?? '').trim());
+  // The items of a field whose error is a list, only if the field points to it
+  function listed(id: string): string[] {
+    const ids = field(id).getAttribute('aria-describedby')?.split(' ') ?? [];
+    if (!ids.includes(`${id}-error`)) return [];
+    return Array.from(page.querySelectorAll(`#${id}-error li`), (li) =>
+      (li.textContent ?? '').trim(),
+    );
+  }
 
   beforeEach(() => setCookie('abc'));
 
@@ -229,13 +235,15 @@ describe('FmcResetPasswordPage', () => {
     http.expectOne(CONFIRM).flush({ new_password: ['Too short.', 'Too common.'] }, BAD);
     await settle();
 
+    // One line per rule, in the box the field points to, read out as an alert
     expect(listed('fmc-reset-new')).toEqual(['Too short.', 'Too common.']);
+    expect(page.querySelector('#fmc-reset-new-error')?.getAttribute('role')).toBe('alert');
     expect(head()).toBe(CHECK);
     expect(document.activeElement).toBe(field('fmc-reset-new'));
     expect(sendButton().disabled).toBe(false);
 
     await write('#fmc-reset-new', '1234');
-    expect(listed('fmc-reset-new')).toEqual([]);
+    expect(describedBy('fmc-reset-new')).toEqual([]);
     expect(head()).toBeUndefined();
   });
 
@@ -269,11 +277,20 @@ describe('FmcResetPasswordPage', () => {
     expect(document.activeElement).toBe(page.querySelector('a[href="/entra"]'));
   });
 
-  it.each(['', '#link', '#uid=MQ'])(
-    'opened with «%s» says the link is not valid and asks the server nothing',
-    async (fragment) => {
+  it.each([
+    ['', '/reset-password'],
+    ['#link', '/reset-password#link'],
+    ['#uid=MQ', '/reset-password#link'],
+    ['#token=abc', '/reset-password#link'],
+    ['#uid=MQ&amp;token=abc', '/reset-password#link'],
+    ['#anything', '/reset-password#link'],
+  ])(
+    'opened with «%s» says the link is not valid, asks nothing and keeps no secret (AU05)',
+    async (fragment, address) => {
       await open(fragment);
 
+      expect(router.url).toBe(address);
+      expect(TestBed.inject(Location).path(true)).toBe(address);
       expect(page.querySelector('form')).toBeNull();
       expect(page.querySelector('[role="alert"]')?.textContent).toContain(
         'The link is not valid or has expired.',

@@ -167,8 +167,11 @@ export class FmcResetPasswordPage {
     confirm.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.mismatch.set(false));
     // Read on every navigation: the cleaned `#link` is not a link and keeps the one in memory
     this.route.fragment.pipe(takeUntilDestroyed()).subscribe((fragment) => {
+      if (!fragment || fragment === OPENED_LINK_FRAGMENT) return;
       const link = parseResetLink(fragment);
       if (link) this.open(link);
+      // AU05: a broken link leaves the address too, whatever secret it carries
+      this.hideLink();
     });
   }
 
@@ -219,7 +222,6 @@ export class FmcResetPasswordPage {
     this.link.set(link);
     // Started here to carry the context of the pages; the checklist joins the same read
     void this.configStore.read(this.config.context?.());
-    this.hideLink();
   }
 
   // AU05: after the render, the router refuses a second navigation during the first one
