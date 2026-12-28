@@ -1233,6 +1233,15 @@ describe('FmcMfaManage with hideUnavailable (the profile page)', () => {
     // Not the two sentences together
     expect(el(fixture).querySelector('.fmc-mfa-unavailable')).toBeNull();
     expect(document.activeElement).toBe(sectionTitle(fixture));
+
+    // With the outcome closed the section is not a lone title
+    el(fixture).querySelector<HTMLButtonElement>('section > fmc-message button')!.click();
+    await settle(fixture);
+    expect(el(fixture).querySelector('section > fmc-message')!.textContent).not.toContain(
+      'Method removed.',
+    );
+    expect(el(fixture).querySelector('.fmc-mfa-unavailable')).not.toBeNull();
+    expect(el(fixture).hidden).toBe(false);
   });
 
   it('shows the section with a method switched on', async () => {

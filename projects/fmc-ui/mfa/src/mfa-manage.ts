@@ -66,8 +66,8 @@ type Removal = { kind: 'totp' } | { kind: 'passkey'; passkey: FmcMfaPasskey };
           @if (s.required && !unavailable(s)) {
             <p class="alert alert-info alert-soft">{{ t().requiredNotice }}</p>
           }
-          <!-- Instead of a lone title; after a removal the outcome is already said -->
-          @if (unavailable(s) && !removedOne()) {
+          <!-- Instead of a lone title; not together with the outcome of a removal -->
+          @if (unavailable(s) && !outcome.summary()) {
             <p class="alert alert-info alert-soft fmc-mfa-unavailable">{{ t().unavailable }}</p>
           }
 
@@ -219,7 +219,7 @@ export class FmcMfaManage implements OnInit {
   protected readonly adding = signal<FmcMfaMethod[] | null>(null);
   protected readonly codes = signal<string[]>([]);
   protected readonly error = signal<string | null>(null);
-  protected readonly removedOne = signal(false);
+  private readonly removedOne = signal(false);
   /** The message at the head of the section (U10). */
   protected readonly outcome = new FmcMessageState();
 
